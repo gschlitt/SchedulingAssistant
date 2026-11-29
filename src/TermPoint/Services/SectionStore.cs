@@ -108,7 +108,13 @@ public class SectionStore
     /// The IDs of all semesters to load. Passing an empty sequence is valid and
     /// produces an empty cache.
     /// </param>
-    public void Reload(ISectionRepository sectionRepo, IEnumerable<string> semesterIds)
+    /// <param name="editedSectionId">
+    /// The one existing section whose edit caused this reload, or null when anything else may have changed (inserts,
+    /// deletes, several sections, an external writer). While <see cref="SectionsChanged"/> runs it is readable as
+    /// <see cref="EditedSectionId"/>, so the section list can replace just that card instead of rebuilding every card,
+    /// which costs seconds with many subjects in focus (the cards are not virtualized by default).
+    /// </param>
+    public void Reload(ISectionRepository sectionRepo, IEnumerable<string> semesterIds, string? editedSectionId = null)
     {
         var dict = new Dictionary<string, IReadOnlyList<Section>>();
         foreach (var semId in semesterIds)
@@ -116,8 +122,22 @@ public class SectionStore
 
         _sectionsBySemester = dict;
         Sections = dict.Values.SelectMany(v => v).ToList();
-        SectionsChanged?.Invoke();
+        EditedSectionId = editedSectionId;
+        try
+        {
+            SectionsChanged?.Invoke();
+        }
+        finally
+        {
+            EditedSectionId = null;
+        }
     }
+
+    /// <summary>
+    /// During <see cref="SectionsChanged"/> only: the one existing section whose edit caused the reload, or null when
+    /// subscribers must assume anything changed. See the <c>editedSectionId</c> parameter of <see cref="Reload"/>.
+    /// </summary>
+    public string? EditedSectionId { get; private set; }
 
     /// <summary>
     /// Sets <see cref="FilteredSectionIds"/> and fires <see cref="FilteredIdsChanged"/>.

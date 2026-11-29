@@ -203,7 +203,7 @@ public sealed class SectionWritePathTests : IDisposable
     public void ContextMenu_IsOneStep_WithTheApprovedLabel(TileSubPanel panel, string label)
     {
         var section = _sections.GetById(_aId)!;
-        var menu = new SectionContextMenuViewModel(_sections, () => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks(),
+        var menu = new SectionContextMenuViewModel(_sections, _ => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks(),
             history: _history);
         menu.Load(section, 2, 600,
             [new Instructor { Id = "i1", FirstName = "Ann", LastName = "Lee", IsActive = true }],

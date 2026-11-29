@@ -371,10 +371,14 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// menu or a drag), so every view, this one included through <c>SectionsChanged</c>, reloads in one shot.
     /// Closes an open section card, so callers check <see cref="OpenCardMessages.WhyRefused"/> first.
     /// </summary>
-    private void ReloadSectionStore()
+    /// <param name="editedSectionId">
+    /// The one existing section the save changed, so the section list replaces just its card instead of rebuilding
+    /// every card (seconds with many subjects in focus).
+    /// </param>
+    private void ReloadSectionStore(string editedSectionId)
     {
         var semIds = _semesterContext.SelectedSemesters.Select(s => s.Semester.Id);
-        _sectionStore.Reload(_sectionRepo, semIds);
+        _sectionStore.Reload(_sectionRepo, semIds, editedSectionId);
     }
 
     /// <summary>
@@ -456,7 +460,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
         var label = HistoryText.Move(HistoryText.Heading(courseCode, section.SectionCode), moves);
         section.Schedule = preview.Result.Schedule!;
         _history.RecordOrRun(label, () => _sectionRepo.Update(section));
-        ReloadSectionStore();
+        ReloadSectionStore(section.Id);
         SelectSection(section.Id);
         return true;
     }

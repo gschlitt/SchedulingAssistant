@@ -14,7 +14,7 @@ public enum TileSubPanel { None, Instructors, Room, Tags, Flag }
 public partial class SectionContextMenuViewModel : ObservableObject
 {
     private readonly ISectionRepository _sectionRepo;
-    private readonly Action _onSaved;
+    private readonly Action<string> _onSaved;
     private readonly WriteLockService _lockService;
     private readonly ISectionCardState _cardState;
     private readonly SectionHistory? _history;
@@ -121,7 +121,7 @@ public partial class SectionContextMenuViewModel : ObservableObject
 
     /// <summary>Creates the menu view model.</summary>
     /// <param name="sectionRepo">Repository the menu's edits are saved through.</param>
-    /// <param name="onSaved">Called after a successful save.</param>
+    /// <param name="onSaved">Called after a successful save, with the ID of the section saved.</param>
     /// <param name="lockService">The write lock; reader mode refuses edits (<see cref="CanConfirm"/>).</param>
     /// <param name="cardState">Whether a section card is open (refuses edits, see <see cref="RefusalMessage"/>).</param>
     /// <param name="marks">
@@ -135,7 +135,7 @@ public partial class SectionContextMenuViewModel : ObservableObject
     /// </param>
     /// <param name="history">The undo history; each Confirm is one step. Null (the tests) runs the save unrecorded.</param>
     /// <param name="showSectionsWithTags">Adds tags to the grid's Tags filter ("any" logic); null (the tests) leaves the item without effect.</param>
-    public SectionContextMenuViewModel(ISectionRepository sectionRepo, Action onSaved, WriteLockService lockService,
+    public SectionContextMenuViewModel(ISectionRepository sectionRepo, Action<string> onSaved, WriteLockService lockService,
         ISectionCardState cardState, SectionMarks marks, AccessPicture? picture = null, SectionHistory? history = null,
         Action<IReadOnlyList<string>>? showSectionsWithTags = null)
     {
@@ -393,7 +393,7 @@ public partial class SectionContextMenuViewModel : ObservableObject
             _ => HistoryText.ChangeFlag(heading),
         };
         _history.RecordOrRun(label, () => _sectionRepo.Update(section));
-        _onSaved();
+        _onSaved(section.Id);
         IsOpen = false;
     }
 

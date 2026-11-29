@@ -387,7 +387,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
         // Reload the list whenever any external code updates the section cache
         // (e.g. the schedule grid context menu, commitment CRUD, or semester changes).
-        _sectionStore.SectionsChanged += Reload;
+        _sectionStore.SectionsChanged += OnStoreSectionsChanged;
 
         // Sync SelectedItem whenever the selection is changed from another view.
         _sectionStore.SelectionChanged += OnStoreSelectionChanged;
@@ -500,6 +500,21 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// </para>
     /// </summary>
     public void Reload() => Load();
+
+    /// <summary>
+    /// The section cache was reloaded by someone else (the grid's drag or right-click menu, commitments, semester
+    /// changes). When the store says one existing section was edited (<see cref="SectionStore.EditedSectionId"/>),
+    /// only that card is replaced, as after a card Apply; otherwise the whole list is rebuilt. A full rebuild
+    /// re-realizes every card and took about 8 seconds per grid drop with many subjects in focus (2026-11-28).
+    /// </summary>
+    private void OnStoreSectionsChanged()
+    {
+        if (_sectionStore.EditedSectionId is { } id
+            && _sectionStore.Sections.FirstOrDefault(s => s.Id == id) is { } edited
+            && TryUpdateCardInPlace(edited, selectCard: false))
+            return;
+        Load();
+    }
 
     /// <summary>
     /// Re-queries the database for the current semester set, updates the
@@ -705,7 +720,12 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// </para>
     /// </summary>
     /// <param name="s">The just-saved section whose card should be refreshed.</param>
-    private bool TryUpdateCardInPlace(Section s)
+    /// <param name="selectCard">
+    /// True (a card Apply) selects the fresh card; false (an edit made elsewhere, such as a grid drop) keeps the
+    /// selection as it was, moving it to the fresh card only if the old one was selected.
+    /// </param>
+    /// <returns>True when the list was updated; false when the caller must rebuild it.</returns>
+    private bool TryUpdateCardInPlace(Section s, bool selectCard = true)
     {
         // Locate the existing card for this section.
         int oldIndex = -1;
@@ -745,11 +765,13 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
         // Remove the stale card, then insert the fresh one at its correct sorted position within
         // its semester group (the edit may have changed a sort key, e.g. the section code).
+        // Read the selection first: removing the selected card may clear it.
+        bool wasSelected = ReferenceEquals(SelectedItem, old);
         SectionItems.RemoveAt(oldIndex);
         int insertIndex = ComputeSortedInsertIndex(newVm, s.SemesterId);
         SectionItems.Insert(insertIndex, newVm);
 
-        SelectedItem = newVm;
+        if (selectCard || wasSelected) SelectedItem = newVm;
 
         // Re-derive the cheap per-card flags (no container rebuild): filter highlight and conflicts.
         ApplyFilterHighlights();
@@ -1352,12 +1374,12 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
                     var semIds = _semesterContext.SelectedSemesters.Select(sem => sem.Semester.Id);
 
-                    // Suppress this VM's own SectionsChanged → Reload() handler so the section list
+                    // Suppress this VM's own SectionsChanged handler so the section list
                     // is refreshed exactly once (below), rather than twice. The store reload still
                     // notifies the Schedule Grid and Workload Panel.
-                    _sectionStore.SectionsChanged -= Reload;
+                    _sectionStore.SectionsChanged -= OnStoreSectionsChanged;
                     _sectionStore.Reload(_sectionRepo, semIds); // notifies Grid + Workload via SectionsChanged
-                    _sectionStore.SectionsChanged += Reload;
+                    _sectionStore.SectionsChanged += OnStoreSectionsChanged;
 
                     // Fast path: for an edit of an existing section, refresh just that one card in
                     // place (granular Remove+Insert) instead of replacing the whole collection — the
@@ -1726,7 +1748,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     {
         _lockService.LockStateChanged -= OnLockStateChanged;
         _semesterContext.PropertyChanged -= OnSemesterContextChanged;
-        _sectionStore.SectionsChanged -= Reload;
+        _sectionStore.SectionsChanged -= OnStoreSectionsChanged;
         _sectionStore.SelectionChanged -= OnStoreSelectionChanged;
         _sectionStore.FilteredIdsChanged -= ApplyFilterHighlights;
         AppSettings.SettingChanged -= OnAppSettingChanged;

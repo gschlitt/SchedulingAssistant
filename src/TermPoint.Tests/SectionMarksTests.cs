@@ -122,7 +122,7 @@ public sealed class SectionMarksTests : IDisposable
         Section section, SectionMarks marks, WriteLockService? lockService = null, FakeSectionCardState? state = null)
     {
         var menu = new SectionContextMenuViewModel(
-            _sectionRepo, () => { }, lockService ?? _fx.Lock, state ?? new FakeSectionCardState(), marks);
+            _sectionRepo, _ => { }, lockService ?? _fx.Lock, state ?? new FakeSectionCardState(), marks);
         menu.Load(section, 1, 510, new List<Instructor>(), new List<Room>(), new List<SchedulingEnvironmentValue>());
         return menu;
     }
@@ -138,7 +138,7 @@ public sealed class SectionMarksTests : IDisposable
         tagged.TagIds = ["t1", "t2"];
         IReadOnlyList<string>? shown = null;
         var menu = new SectionContextMenuViewModel(
-            _sectionRepo, () => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks(), showSectionsWithTags: ids => shown = ids);
+            _sectionRepo, _ => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks(), showSectionsWithTags: ids => shown = ids);
         menu.Load(tagged, 1, 510, [], [], []);
         menu.IsOpen = true;
 

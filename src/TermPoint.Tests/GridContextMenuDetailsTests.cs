@@ -58,7 +58,7 @@ public sealed class GridContextMenuDetailsTests : IDisposable
     /// <summary>A menu loaded for <paramref name="section"/> with the test's instructors, tags and section type.</summary>
     private SectionContextMenuViewModel LoadMenu(Section section, string heading = "HIST 101 A")
     {
-        var menu = new SectionContextMenuViewModel(_sectionRepo, () => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks());
+        var menu = new SectionContextMenuViewModel(_sectionRepo, _ => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks());
         menu.Load(section, 1, 510, [_ines, _ada, _hugo], new List<Room>(), [_first, _online], null, 0,
             heading, [_lab], [_blended]);
         return menu;
