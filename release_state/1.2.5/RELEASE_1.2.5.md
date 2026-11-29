@@ -85,21 +85,22 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** Ranked suggestions built 2026-11-27 (grid lines and panel list show the two best moves; move marks, ▲ on movers and stranded lines gone), checked on the UBC copy; not committed, not yet seen in the app.
+**State:** Ranked suggestions built 2026-11-27 (grid lines and panel list show the two best moves; move marks, ▲ on movers and stranded lines gone), checked on the UBC copy; committed 2026-11-28 as unfinished, not yet seen in the app.
 2026-11-28: code-health cleanup with no behaviour change (dead code out, fewest-moves search folded under the ranking); the bigger restructuring waits for Greg's next round (item notes, "Code health").
 Earlier work (reason hovers, Why lists, same-tags filter, stepping box) committed as unfinished on 2026-11-27.
 
 <details>
-<summary>Steps (4 left)</summary>
+<summary>Steps (3 left)</summary>
 
-1. Commit the ranked suggestions (on Greg's word or `/handoff`).
-2. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
-3. G: editor pointer and drag line.
-4. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
+1. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
+2. G: editor pointer and drag line.
+3. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
 
 </details>
 
 **Open questions:**
+- Greg has a further round of changes in mind (said 2026-11-28); hear it before the next step.
+- Use other watches' gains as a tie-breaker in the ranking (recommended), or leave the ranking per watch?
 - What's new still says watches "mark only conflicts that cost students something"; the lines are now the best moves: reword?
 - DRAFT panel line for two separate problems: "Move X or Y to a free time: fixes one of 2 separate problems keeping W from a full slate."
 - "10 sections stranded, 10 of them trace back to MECH220 101": say "all of them" when it is every one?
