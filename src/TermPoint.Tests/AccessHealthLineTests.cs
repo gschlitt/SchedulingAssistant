@@ -89,14 +89,14 @@ public sealed class AccessHealthLineTests
         };
         var inputs = Simple(sections);
         Assert.Equal("No full slate · best partial covers 2 of 3 · A or B can't fit · 1 conflict",
-            AccessText.HealthLine(inputs, AnalyzeAll(inputs), Campus, new HashSet<string> { "A 1", "B 1" }));
+            AccessText.HealthLine(inputs, AnalyzeAll(inputs, keptInPlace: new HashSet<string> { "A 1", "B 1" }), Campus));
     }
 
     /// <summary>The phrase whose text is <paramref name="text"/>, from a watch over <paramref name="sections"/>.</summary>
     private static HealthPhrase Phrase(IReadOnlyList<Section> sections, string text, IReadOnlySet<string>? kept = null)
     {
         var inputs = Simple(sections);
-        return Assert.Single(AccessText.HealthPhrases(inputs, AnalyzeAll(inputs), Campus, keptInPlace: kept), p => p.Text == text);
+        return Assert.Single(AccessText.HealthPhrases(inputs, AnalyzeAll(inputs, keptInPlace: kept), Campus), p => p.Text == text);
     }
 
     [Fact]

@@ -181,23 +181,35 @@ public sealed class AccessGridPictureTests : IDisposable
         Assert.True(looks["A A2"].Faded);
     }
 
+    /// <summary>
+    /// Tiles show what is, lines show what you could do (Greg, 2026-11-27): the sections a suggested move would move
+    /// get no triangle and no hover of their own; the suggestion's line carries the wording.
+    /// </summary>
     [Fact]
-    public void WithNoFullSlate_TheSectionsToMoveAreMarked()
+    public void WithNoFullSlate_TheSectionsToMoveGetNoTriangle_TheirLineSaysWhatToDo()
     {
         var inputs = Simple([Sec("A", "A1", meetings: At(0, 9, 10)), Sec("B", "B1", meetings: At(0, 9, 10))]);
-        var looks = Looks(inputs, AnalyzeAll(inputs));
+        var analysis = AnalyzeAll(inputs);
+        var looks = Looks(inputs, analysis);
 
-        Assert.True(looks["A A1"].CantFit);
-        Assert.Equal("▲", looks["A A1"].Mark);
-        Assert.Equal("A A1 conflicts with B B1, so **W** has no full slate. Try moving A A1 or B B1.", looks["A A1"].Hover);
+        Assert.False(looks["A A1"].CantFit);
+        Assert.Equal(string.Empty, looks["A A1"].Mark);
+        Assert.Equal(string.Empty, looks["A A1"].Hover);
+        Assert.False(looks["B B1"].CantFit);
+
+        var mark = Assert.Single(ConflictMarks.For(analysis, markAll: false));
+        Assert.Equal(ConflictMarkKind.Suggestion, mark.Kind);
+        var tip = AccessText.SuggestionTip(inputs, mark.Suggestion!, "**W**", []);
+        Assert.Equal("A A1 conflicts with B B1. Moving either to a free time gives **W** a full slate (1 slate).", tip);
     }
 
     /// <summary>
-    /// The CHBE-Y3 case (Greg, 2026-11-25): two courses whose only discussions clash. Only the discussions get the ▲;
-    /// the lectures fit fine and get no mark (their hover says they are their course's only lecture, as with a full slate).
+    /// The CHBE-Y3 case (Greg, 2026-11-25): two courses whose only discussions clash. Since 2026-11-27 no section gets
+    /// the ▲ for it: the discussions are the suggestion's line, and the lectures fit fine (their hover says they are
+    /// their course's only lecture, as with a full slate).
     /// </summary>
     [Fact]
-    public void WithNoFullSlate_OnlyTheSectionsInTheClashGetTheTriangle()
+    public void WithNoFullSlate_TheDiscussionsInTheClashAreTheSuggestion_NoTriangles()
     {
         var inputs = Simple([
             Sec("C346", "101", type: Lecture, meetings: At([0, 2, 4], 10, 11)),
@@ -205,10 +217,12 @@ public sealed class AccessGridPictureTests : IDisposable
             Sec("C352", "101", type: Lecture, meetings: At([0, 1, 3], 12.5, 14)),
             Sec("C352", "T1A", type: Discussion, meetings: At(0, 14, 16)),
         ], Crs("C346", Lecture, Discussion), Crs("C352", Lecture, Discussion));
-        var looks = Looks(inputs, AnalyzeAll(inputs));
+        var analysis = AnalyzeAll(inputs);
+        var looks = Looks(inputs, analysis);
 
-        Assert.True(looks["C346 T1A"].CantFit);
-        Assert.True(looks["C352 T1A"].CantFit);
+        Assert.False(looks["C346 T1A"].CantFit);
+        Assert.False(looks["C352 T1A"].CantFit);
+        Assert.Equal(["C346 T1A", "C352 T1A"], Ids(Assert.Single(analysis.Suggestions.Moves).Sections));
         Assert.False(looks["C346 101"].CantFit);
         Assert.False(looks["C352 101"].CantFit);
         Assert.Equal(string.Empty, looks["C346 101"].Mark);
@@ -427,16 +441,17 @@ public sealed class AccessGridPictureTests : IDisposable
     public void ALook_IsRepeatedOnlyByAMarkSayingTheSame()
     {
         var a = Sec("A", "A1"); var b = Sec("B", "B1");
-        ConflictMark Mark(ConflictMarkKind kind, Section? x = null) => new(kind, a, b, [], x);
+        ConflictMark Mark(ConflictMarkKind kind) => new(kind, a, b, []);
         var stranded = new AccessTileLook(Stranded: true, Hover: "h");
 
-        Assert.True(stranded.IsRepeatedBy(Mark(ConflictMarkKind.Stranded, a), a.Id));
-        Assert.False(stranded.IsRepeatedBy(Mark(ConflictMarkKind.Stranded, b), a.Id));
-        Assert.True(new AccessTileLook(CantFit: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Move), a.Id));
-        Assert.False(new AccessTileLook(Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Move), a.Id));
+        // a suggestion's line says what a move would do, which no look says: both stay
+        Assert.False(stranded.IsRepeatedBy(Mark(ConflictMarkKind.Suggestion), a.Id));
+        Assert.False(new AccessTileLook(CantFit: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Suggestion), a.Id));
+        Assert.False(new AccessTileLook(Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Suggestion), a.Id));
         Assert.True(new AccessTileLook(Usable: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Harmless), a.Id));
+        Assert.False(new AccessTileLook(Usable: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Plain), a.Id));
         Assert.False(new AccessTileLook(Essential: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Plain), a.Id));
-        Assert.False(new AccessTileLook(Stranded: true).IsRepeatedBy(Mark(ConflictMarkKind.Stranded, a), a.Id));
+        Assert.False(new AccessTileLook(Usable: true).IsRepeatedBy(Mark(ConflictMarkKind.Harmless), a.Id));
     }
 
     [Fact]

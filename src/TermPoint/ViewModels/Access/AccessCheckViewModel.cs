@@ -158,12 +158,6 @@ public sealed partial class AccessCheckViewModel : ViewModelBase
     /// <summary>True when <see cref="Notice"/> is drawn quietly (the read-only comment).</summary>
     [ObservableProperty] private bool _noticeIsQuiet;
 
-    /// <summary>True when the Set up button shows under <see cref="Notice"/> (not set up, and this computer can save).</summary>
-    [ObservableProperty] private bool _showSetUpButton;
-
-    /// <summary>The Set up button's text.</summary>
-    public string SetUpButtonText => AccessText.CheckSetUpButtonText;
-
     /// <summary>True once the check has run (results or a "nothing to check" line are on screen).</summary>
     [ObservableProperty] private bool _hasRun;
 
@@ -188,9 +182,6 @@ public sealed partial class AccessCheckViewModel : ViewModelBase
     /// <summary>Runs the check (or opens the setup wizard first); the Check all courses button of the list and Check again.</summary>
     public IRelayCommand RunCommand { get; }
 
-    /// <summary>Opens the setup wizard, then runs the check (the Set up button under the not-set-up line).</summary>
-    public IRelayCommand SetUpCommand { get; }
-
     /// <summary>Goes back to the list of watches.</summary>
     public IRelayCommand BackCommand { get; }
 
@@ -214,11 +205,9 @@ public sealed partial class AccessCheckViewModel : ViewModelBase
         _campusRepo = campusRepo;
         _sectionStore = sectionStore;
         RunCommand = new RelayCommand(Run);
-        SetUpCommand = new RelayCommand(Run, () => _setup.CanSave);
         BackCommand = new RelayCommand(() => BackRequested?.Invoke());
         // Never unsubscribed: singletons that live as long as the services of one database.
         _state.Changed += OnStateChanged;
-        _setup.CanSaveChanged += () => SetUpCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Any change marks results already on screen as out of date, and re-reads whether the setup is done.</summary>
@@ -243,7 +232,7 @@ public sealed partial class AccessCheckViewModel : ViewModelBase
                     _setup.RequestSetupWizard(Run);
                     return;
                 }
-                ShowMessage(AccessText.CheckNotSetUpReadOnlyText, quiet: true, setUpButton: false);
+                ShowMessage(AccessText.CheckNotSetUpReadOnlyText, quiet: true);
                 return;
             }
             RunCheck();
@@ -251,7 +240,7 @@ public sealed partial class AccessCheckViewModel : ViewModelBase
         catch (Exception ex)
         {
             App.Logger.LogError(ex, "AccessCheckViewModel.Run");
-            ShowMessage("The courses couldn't be checked. Your work is safe; try again.", quiet: false, setUpButton: false);
+            ShowMessage(AccessText.CheckFailedText, quiet: false);
         }
     }
 
@@ -266,7 +255,6 @@ public sealed partial class AccessCheckViewModel : ViewModelBase
         Semesters.Clear();
         Notice = null;
         NoticeIsQuiet = false;
-        ShowSetUpButton = false;
         FooterLead = string.Empty;
 
         if (_results.Count == 0 || _results.All(r => r.Semester.Inputs.SectionTypes.All(t => !t.IsComponent)))
@@ -317,7 +305,7 @@ public sealed partial class AccessCheckViewModel : ViewModelBase
     }
 
     /// <summary>Shows a message in place of results.</summary>
-    private void ShowMessage(string text, bool quiet, bool setUpButton)
+    private void ShowMessage(string text, bool quiet)
     {
         Semesters.Clear();
         _results = null;
@@ -325,7 +313,6 @@ public sealed partial class AccessCheckViewModel : ViewModelBase
         IsOutOfDate = false;
         Notice = text;
         NoticeIsQuiet = quiet;
-        ShowSetUpButton = setUpButton;
         FooterLead = string.Empty;
         CanCheckAgain = _setup.IsSetUp;
         ShowRequested?.Invoke();

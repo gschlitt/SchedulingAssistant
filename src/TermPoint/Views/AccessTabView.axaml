@@ -322,6 +322,26 @@
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>
 
+					<!--  Moves that would help (Greg, 2026-11-27: tiles show what is, lines show what you could do): the same
+					      moves as the grid's lines, best first; section names are links, and the hover says what "a free
+					      time" means  -->
+					<StackPanel Margin="0,2,0,0" IsVisible="{Binding HasSuggestions}" Spacing="1">
+						<TextBlock Classes="body" FontSize="{StaticResource FontSizeAccessText}" Foreground="{StaticResource TextSecondary}" Text="{Binding MovesHeadingText}" />
+						<ItemsControl Margin="8,0,0,0" ItemsSource="{Binding Suggestions}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate>
+									<TextBlock
+										Classes="body"
+										FontSize="{StaticResource FontSizeAccessText}"
+										TextWrapping="Wrap"
+										ToolTip.Tip="{Binding #DetailPage.DataContext.FreeTimeTip}"
+										h:InlineFormatter.LinkCommand="{Binding #DetailPage.DataContext.SelectSectionCommand}"
+										h:InlineFormatter.Text="{Binding}" />
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</StackPanel>
+
 					<!--  The selected section to move: why its partners can't be avoided (the hover gives the last step only; Greg 2026-11-27)  -->
 					<ItemsControl Margin="8,0,0,2" IsVisible="{Binding IsMoveWhyShown}" ItemsSource="{Binding MoveWhyLines}">
 						<ItemsControl.ItemTemplate>
@@ -540,11 +560,10 @@
 
 			<ScrollViewer VerticalScrollBarVisibility="Auto">
 				<StackPanel Spacing="4">
-					<!--  Before setup, nothing to check, or a failure: one line (quiet when read-only)  -->
+					<!--  Before setup (read-only; an editor gets the setup wizard instead), nothing to check, or a failure: one line (quiet when read-only)  -->
 					<StackPanel IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Spacing="3">
 						<TextBlock Classes="quiet" IsVisible="{Binding NoticeIsQuiet}" Text="{Binding Notice}" />
 						<TextBlock Classes="body" IsVisible="{Binding !NoticeIsQuiet}" Text="{Binding Notice}" />
-						<Button Classes="abtn" HorizontalAlignment="Left" Command="{Binding SetUpCommand}" Content="{Binding SetUpButtonText}" IsVisible="{Binding ShowSetUpButton}" />
 					</StackPanel>
 
 					<TextBlock Classes="body" Foreground="{StaticResource NotificationWarningText}" IsVisible="{Binding IsOutOfDate}" Text="{Binding OutOfDateText}" />

@@ -377,6 +377,30 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.Equal("3 slates · 1 conflict", _detail.HealthLine);
     }
 
+    /// <summary>
+    /// A watch with no full slate lists its suggested moves under the health line, and the line itself no longer names
+    /// "try moving" (the list does); a watch with a full slate and nothing stranded has no list.
+    /// </summary>
+    [Fact]
+    public void NoFullSlate_TheSuggestionsAreListed_AndTheHealthLineDoesNotNameTheMove()
+    {
+        _store.Reload(_sectionRepo, [_fall, _winter]);
+        _semesters.Reload(new AcademicYearRepository(_fx.Db), new SemesterRepository(_fx.Db), _yearId,
+            new HashSet<string> { _fall, _winter });
+        _picture.OpenWatch(_tag.Id);
+
+        Assert.True(_detail.HasSuggestions);   // Winter: A 1 and B 1 clash, no full slate
+        var line = Assert.Single(_detail.Suggestions);
+        Assert.Contains("Move A 1 or B 1 to a free time", AccessText.Plain(line));
+        Assert.Contains("a full slate (1 slate)", AccessText.Plain(line));
+        Assert.Equal("A 1 conflicts with B 1", _detail.HealthLine);   // one section per course: the one-section wording
+        Assert.DoesNotContain("try moving", _detail.HealthLine);
+
+        _detail.SemesterChoices.Single(c => c.Name == "Fall").ChooseCommand.Execute(null);
+        Assert.False(_detail.HasSuggestions);
+        Assert.Empty(_detail.Suggestions);
+    }
+
     [Fact]
     public void ACheckedCourse_ShowsTheCheckHeader()
     {

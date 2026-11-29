@@ -484,6 +484,13 @@ component-name list until confirmed course by course. 8d (superseded): courses f
     best partial ("best partial covers 5 of 6 · X or Y can't fit"). Mark all conflicts with no full slate adds the
     other conflicts with the plain hover "X conflicts with Y." (no claim that students can get around them). Code:
     `MoveSuggestions`, `ConflictMarks`.
+    **Superseded 2026-11-27 (Greg: "tiles show what is, lines show what you could do"; item notes, "User axioms").**
+    Tiles carry the facts (faded = stranded, ◆, ●); lines are the watch's **two best single moves** to a free time,
+    the same two as the Access panel's "Moves that would help", ranked: brings back a full slate (fewest stranded
+    after, then most slates), then most stranded sections freed, then most slates. No ▲ on sections to move, no
+    stranded lines. With no full slate the roles are judged against the top move (following it uncovers nothing).
+    Two separate one-move problems keep their two-problem hover. Mark all conflicts: every other conflict, "harmless"
+    only when both sections are in some full slate. Code: `MoveRanking`, `ConflictMarks`.
 
 **Carrying forward (Q6)**
 34. A copied watch is the same watch (name, enabled, course set, tag/level rule) in the new semester, with its own

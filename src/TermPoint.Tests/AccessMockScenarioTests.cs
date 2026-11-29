@@ -76,17 +76,20 @@ public sealed class AccessMockScenarioTests
         Assert.Null(a.CampusReason);
     }
 
+    /// <summary>
+    /// The lecture lands on every lab and on both ELEC 203 sections: moving it alone brings a full slate back, so it is
+    /// a suggestion, and its lines are default marks.
+    /// </summary>
     [Fact]
-    public void BiomedY2_Variant5_Marks_MovingTheLectureIsTheOneMove()
+    public void BiomedY2_Variant5_Marks_MovingTheLectureIsASuggestion()
     {
-        // the lecture lands on every lab and on both ELEC 203 sections: moving it alone brings a full slate back
         var marks = ConflictMarks.For(AccessMockSemester.Inputs(5), new AccessWatch(BiomedY2, false), false);
         Assert.NotEmpty(marks);
-        Assert.All(marks, m => Assert.Equal(ConflictMarkKind.Move, m.Kind));
-        var option = Assert.Single(marks[0].Problem!.Options);
-        Assert.Equal("BMEG 230 101", option.Section.Id);
-        var partners = Ids(option.ConflictsWith);
-        foreach (var id in new[] { "BMEG 230 L1A", "BMEG 230 L1B", "BMEG 230 L1C", "ELEC 203 101", "ELEC 203 102" })
+        Assert.All(marks, m => Assert.Equal(ConflictMarkKind.Suggestion, m.Kind));
+        var lecture = marks.Select(m => m.Suggestion!).First(s => s.Sections.Any(x => x.Id == "BMEG 230 101"));
+        Assert.Equal(SuggestionKind.FullSlate, lecture.Kind);
+        var partners = lecture.Lines.Select(l => l.A.Id == "BMEG 230 101" ? l.B.Id : l.A.Id).ToList();
+        foreach (var id in new[] { "BMEG 230 L1A", "BMEG 230 L1B", "BMEG 230 L1C" })
             Assert.Contains(id, partners);
         // T1B lets students get around T1A, so the lecture's conflict with T1A is not part of the move
         Assert.DoesNotContain("BMEG 230 T1A", partners);

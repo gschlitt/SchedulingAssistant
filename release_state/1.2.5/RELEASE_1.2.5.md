@@ -2,7 +2,7 @@
 
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
 **MinimumVersionToWrite:** not asked yet.
-**Updated:** 2026-11-27
+**Updated:** 2026-11-28
 
 ## Work
 
@@ -85,14 +85,14 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** On branch 1.2.5, committed 2026-11-27 as unfinished: hovers give reasons, Why lists, "Show sections with the same tags", stepping waits for a box; full suite passed.
-Greg's user axioms adopted; the new direction (tiles show facts, lines show the two best moves) and its wording are approved but not built.
-Until it is built, the grid still marks every move option and only the first reason of each stranded section, which the direction replaces.
+**State:** Ranked suggestions built 2026-11-27 (grid lines and panel list show the two best moves; move marks, ▲ on movers and stranded lines gone), checked on the UBC copy; not committed, not yet seen in the app.
+2026-11-28: code-health cleanup with no behaviour change (dead code out, fewest-moves search folded under the ranking); the bigger restructuring waits for Greg's next round (item notes, "Code health").
+Earlier work (reason hovers, Why lists, same-tags filter, stepping box) committed as unfinished on 2026-11-27.
 
 <details>
 <summary>Steps (4 left)</summary>
 
-1. Build the ranked suggestions (item notes, "Tiles show what is"): panel list and grid lines for the two best moves, the stranded summary, the outer list's top move; drop the move marks and first-reason lines.
+1. Commit the ranked suggestions (on Greg's word or `/handoff`).
 2. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
 3. G: editor pointer and drag line.
 4. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
@@ -100,6 +100,10 @@ Until it is built, the grid still marks every move option and only the first rea
 </details>
 
 **Open questions:**
+- What's new still says watches "mark only conflicts that cost students something"; the lines are now the best moves: reword?
+- DRAFT panel line for two separate problems: "Move X or Y to a free time: fixes one of 2 separate problems keeping W from a full slate."
+- "10 sections stranded, 10 of them trace back to MECH220 101": say "all of them" when it is every one?
+- When the second suggestion is the other end of the first's conflict (MECH-Y2, CPEN-Y3, ENVE-Y4): keep it, or show a different conflict?
 - Loose tags (a "4th year" tag where students take some courses, not all): do watches need a "take some of these" kind judged by course pairs instead of full slates?
 - Mark all conflicts with a watch open adds only that watch's extra conflicts: should it also cover watches whose tags are in the filter?
 - When a watch gains a full slate, a few stranded sections can appear for the first time (axiom 4's one limit): acceptable if the moment is announced?

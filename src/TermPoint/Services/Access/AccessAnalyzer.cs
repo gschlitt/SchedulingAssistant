@@ -32,11 +32,14 @@ public static class AccessAnalyzer
     /// <param name="subsetCourseIds">Courses to analyse; <c>null</c> for all the watch's offered courses.</param>
     /// <param name="pinnedSectionIds">Pinned section ids; <c>null</c> for none.</param>
     /// <param name="cap">The slate-count cap.</param>
+    /// <param name="keptInPlace">Ids of sections the user has said can't move (never suggested; see <see cref="Analysis.KeptInPlace"/>); null for none.</param>
     /// <returns>The analysis.</returns>
     public static Analysis Analyze(
         AccessInputs inputs, AccessWatch watch,
-        IReadOnlySet<string>? subsetCourseIds = null, IReadOnlySet<string>? pinnedSectionIds = null, int cap = DefaultCap) =>
-        AnalyzeCore(inputs, watch.CoveredSections(inputs), !watch.MultiCampus, subsetCourseIds, pinnedSectionIds, cap, watch.TagId);
+        IReadOnlySet<string>? subsetCourseIds = null, IReadOnlySet<string>? pinnedSectionIds = null, int cap = DefaultCap,
+        IReadOnlySet<string>? keptInPlace = null) =>
+        AnalyzeCore(inputs, watch.CoveredSections(inputs), !watch.MultiCampus, subsetCourseIds, pinnedSectionIds, cap,
+            watch.TagId, keptInPlace);
 
     /// <summary>
     /// Analyses a set of covered sections.
@@ -47,20 +50,24 @@ public static class AccessAnalyzer
     /// <param name="subsetCourseIds">Courses to analyse; <c>null</c> for all offered. Subsets are by course, never by component (rule 17).</param>
     /// <param name="pinnedSectionIds">Pinned section ids; <c>null</c> for none (rule 18).</param>
     /// <param name="cap">The slate-count cap; must be at least 1.</param>
+    /// <param name="keptInPlace">Ids of sections the user has said can't move; null for none.</param>
     /// <returns>The analysis.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="cap"/> is less than 1.</exception>
     public static Analysis Analyze(
         AccessInputs inputs, IReadOnlyList<Section> covered, bool multiCampus,
-        IReadOnlySet<string>? subsetCourseIds, IReadOnlySet<string>? pinnedSectionIds, int cap = DefaultCap) =>
-        AnalyzeCore(inputs, covered, !multiCampus, subsetCourseIds, pinnedSectionIds, cap, null);
+        IReadOnlySet<string>? subsetCourseIds, IReadOnlySet<string>? pinnedSectionIds, int cap = DefaultCap,
+        IReadOnlySet<string>? keptInPlace = null) =>
+        AnalyzeCore(inputs, covered, !multiCampus, subsetCourseIds, pinnedSectionIds, cap, null, keptInPlace);
 
     /// <summary>The shared implementation; <paramref name="watchTagId"/> is set only for watches (the untagged flag).</summary>
     private static Analysis AnalyzeCore(
         AccessInputs inputs, IReadOnlyList<Section> covered, bool oneCampusRule,
-        IReadOnlySet<string>? subsetCourseIds, IReadOnlySet<string>? pinnedSectionIds, int cap, string? watchTagId)
+        IReadOnlySet<string>? subsetCourseIds, IReadOnlySet<string>? pinnedSectionIds, int cap, string? watchTagId,
+        IReadOnlySet<string>? keptInPlace)
     {
         if (cap < 1) throw new ArgumentOutOfRangeException(nameof(cap), "The cap must be at least 1.");
         var pins = pinnedSectionIds ?? NoIds;
+        var kept = keptInPlace ?? NoIds;
         var offered = covered.Where(s => s.CourseId is not null).Select(s => s.CourseId!)
             .Distinct().OrderBy(c => c, inputs.CourseOrder).ToList();
         var chosen = subsetCourseIds is null ? offered : offered.Where(subsetCourseIds.Contains).ToList();
@@ -72,6 +79,8 @@ public static class AccessAnalyzer
                 PinnedSectionIds = pins,
                 OneCampusRule = oneCampusRule,
                 Health = AccessHealth.TooLarge,
+                KeptInPlace = kept,
+                Cap = cap,
             };
         var grouping = ComponentGrouping.Build(inputs, covered, chosen, pins);
         var groups = grouping.Groups;
@@ -118,7 +127,7 @@ public static class AccessAnalyzer
                 foreach (var pin in groups.SelectMany(g => g.Candidates).Where(s => pins.Contains(s.Id)))
                 {
                     var rest = pins.Where(id => id != pin.Id).ToHashSet();
-                    var without = AnalyzeCore(inputs, covered, oneCampusRule, subsetCourseIds, rest, cap, null);
+                    var without = AnalyzeCore(inputs, covered, oneCampusRule, subsetCourseIds, rest, cap, null, null);
                     if (without.HasSlate && without.Roles.TryGetValue(pin.Id, out var role) && role == SectionRole.Stranded)
                         pinBlocks.Add(new PinBlock(pin, without.StrandedReasonFor(pin)));
                 }
@@ -145,11 +154,24 @@ public static class AccessAnalyzer
             if (oneCampus.Count == 0) mixedReason = AccessReasons.Campus(groups);
         }
 
+        // With no full slate (and neither pins nor the campus rule to blame): the fewest sections to move, and the
+        // one-move fixes ranked by what each would give (MoveRanking).
+        bool movesApply = noSlate && pinBlocks.Count == 0 && campusReason is null;
+        var moves = movesApply ? FewestMoves.Find(groups, search, kept) : FewestMoves.None;
+        var fixes = moves.MovesNeeded == 1 && moves.Problems.Count == 1
+            ? MoveRanking.RankFixes(groups, search, moves.Problems[0].Options, cap)
+            : [];
+
         // Roles (rules 20, 21), against the slates that count: the full slates, or with none (and neither pins nor the
-        // campus rule to blame) the most complete partial slates (Greg, 2026-11-27: otherwise a watch with no full
-        // slate hid its stranded sections, which then seemed to appear when an unrelated conflict was fixed).
-        var counting = Counting(search, groups, counted, cap,
-            hasSlate ? [[]] : noSlate && pinBlocks.Count == 0 && campusReason is null ? search.FewestSkipSets(2) : []);
+        // campus rule to blame) partial slates (Greg, 2026-11-27: otherwise a watch with no full slate hid its stranded
+        // sections, which then seemed to appear when an unrelated conflict was fixed). With a one-move fix, the partial
+        // slates that leave out the top fix's group (axiom 4, Greg 2026-11-27: following the top suggestion must never
+        // uncover a stranded section); otherwise the most complete partial slates.
+        IReadOnlyList<int[]> skipSets = hasSlate ? [[]]
+            : !movesApply ? []
+            : fixes.Count > 0 ? fixes[0].Select(f => new[] { f.Group }).ToArray()
+            : search.FewestSkipSets(2);
+        var counting = Counting(search, groups, counted, cap, skipSets);
         var roles = new Dictionary<string, SectionRole>();
         var essential = new List<Section>();
         var only = new List<Section>();
@@ -216,6 +238,11 @@ public static class AccessAnalyzer
             SectionsWithoutTimes = noTimes,
             Health = health,
             HasUntaggedSections = untagged,
+            KeptInPlace = kept,
+            Cap = cap,
+            FewestMoves = moves,
+            FixRanking = fixes,
+            Search = search,
         };
     }
 

@@ -11,7 +11,8 @@ namespace TermPoint.ViewModels.Access;
 /// <param name="Faded">Drawn faded: an unticked course, or not in the slate being shown.</param>
 /// <param name="Stranded">In no slate: no student taking the watch's courses can use it.</param>
 /// <param name="Essential">Every slate uses it (●): its component's other sections can't fit.</param>
-/// <param name="CantFit">A course that can't fit with the rest (▲): this section is of it, or is a pin no slate can use.</param>
+/// <param name="CantFit">A course that can't fit with the rest because of the one-campus rule (▲ on every section of
+/// it), or a pin no slate can use. Not for sections a move would help: those are the suggestions' lines (Greg, 2026-11-27).</param>
 /// <param name="Caution">Hard to reach or heavy load (◆).</param>
 /// <param name="InSlate">In the slate being stepped to: drawn as a ghost.</param>
 /// <param name="Pinned">Pinned: only slates with it count.</param>
@@ -35,21 +36,14 @@ public sealed record AccessTileLook(
     /// Whether a conflict mark of the open watch already says what this look's hover says, so the tile's hover shows
     /// the mark's line alone (Greg, 2026-11-25: the two lines repeated each other). The mark's line is kept because
     /// it is the same with or without the watch open and names every conflict, where the look names one.
-    /// Stranded repeats a Stranded mark about this section; can't fit (a section to move) repeats a move mark on it;
-    /// usable repeats a harmless mark ("other sections still let students get around"). An essential or only section
-    /// and an Other mark say different things, so both stay.
+    /// Usable repeats a harmless mark ("other sections still let students get around"). A suggestion's line says what
+    /// a move would do, which no look says, so both stay.
     /// </summary>
     /// <param name="mark">A mark of the open watch that involves this section on the tile's day.</param>
     /// <param name="sectionId">This section's id.</param>
     /// <returns>True when the look's hover adds nothing to the mark's line.</returns>
     public bool IsRepeatedBy(ConflictMark mark, string sectionId) =>
-        !string.IsNullOrEmpty(Hover) && mark.Kind switch
-        {
-            ConflictMarkKind.Stranded => Stranded && mark.X?.Id == sectionId,
-            ConflictMarkKind.Move => CantFit,
-            ConflictMarkKind.Harmless => Usable,
-            _ => false,
-        };
+        !string.IsNullOrEmpty(Hover) && mark.Kind == ConflictMarkKind.Harmless && Usable;
 
     /// <summary>
     /// The mark drawn after the label: "▲" for can't fit, "◆" for a caution, "●" for essential; empty for none.
@@ -77,7 +71,7 @@ public static class GridAccessPicture
         if (!picture.IsOpen || inputs is null || analysis is null) return new Dictionary<string, AccessTileLook>();
         var cautions = Cautions.For(analysis);
         return Build(inputs, analysis, picture.Name, picture.CoveredSections, picture.CurrentSlate, cautions,
-            picture.IsCourseOnly, campusName, picture.KeptInPlace);
+            picture.IsCourseOnly, campusName);
     }
 
     /// <summary>
@@ -91,57 +85,45 @@ public static class GridAccessPicture
     /// <param name="cautions">The analysis's cautions.</param>
     /// <param name="isCourseOnly">True when one course is checked alone (no "Multi-campus is off" in reasons).</param>
     /// <param name="campusName">Gives a campus's name from its id.</param>
-    /// <param name="keptInPlace">Ids of sections the user has said can't move; null for none.</param>
     /// <returns>The looks by section id.</returns>
     public static IReadOnlyDictionary<string, AccessTileLook> Build(
         AccessInputs inputs, Analysis analysis, string name, IReadOnlyList<Section> covered,
-        IReadOnlyList<Section>? slate, IReadOnlyList<Caution> cautions, bool isCourseOnly, Func<string?, string> campusName,
-        IReadOnlySet<string>? keptInPlace = null)
+        IReadOnlyList<Section>? slate, IReadOnlyList<Caution> cautions, bool isCourseOnly, Func<string?, string> campusName)
     {
         var looks = new Dictionary<string, AccessTileLook>();
         var chosen = analysis.ChosenCourseIds.ToHashSet();
         var pins = analysis.PinnedSectionIds;
         var inSlate = slate?.Select(s => s.Id).ToHashSet();
         var cautionBySection = cautions.GroupBy(c => c.Section.Id).ToDictionary(g => g.Key, g => g.First());
-        var kept = keptInPlace ?? new HashSet<string>();
-        var movers = Movers(analysis, kept);
+        var withWhy = MovesWithWhy(analysis);
         // With no full slate the roles are judged against the slates the suggested move would bring.
-        string? move = AccessText.SuggestedMove(analysis, kept);
+        string? move = AccessText.SuggestedMove(analysis);
         foreach (var s in covered)
         {
-            var look = LookOf(inputs, analysis, name, s, chosen, inSlate, cautionBySection, movers, kept, move, isCourseOnly, campusName);
+            var look = LookOf(inputs, analysis, name, s, chosen, inSlate, cautionBySection, withWhy, move, isCourseOnly, campusName);
             looks[s.Id] = pins.Contains(s.Id) ? look with { Pinned = true } : look;
         }
         return looks;
     }
 
-    /// <summary>One section to move, with its problem and how many separate problems the watch has.</summary>
-    private sealed record Mover(MoveOption Option, MoveProblem Problem, int ProblemCount);
-
     /// <summary>
-    /// With no full slate, the sections that get the ▲: the sections to move, the fewest moves that bring a full
-    /// slate back (<see cref="MoveSuggestions"/>; Greg, 2026-11-25: show what can be done, not every conflict).
-    /// Tangled problems give none. With the campus rule to blame no time conflict is the reason, so this is empty and
-    /// <see cref="LookOf"/> puts the ▲ on every section of the courses that can't fit, as before.
+    /// The sections of the suggested moves that bring a full slate back whose move reason has a chain: the Access panel
+    /// shows their "Why" list when one is selected (<see cref="AccessText.MoveWhyLines"/>), so their tiles say "Click it
+    /// to see why." The suggestions themselves are the grid's lines, not a look (Greg, 2026-11-27: tiles show what is).
     /// </summary>
-    /// <param name="a">The analysis (with its ticks and pins).</param>
-    /// <param name="kept">Ids of sections the user has said can't move.</param>
-    /// <returns>The sections to move by id; empty when there is a full slate.</returns>
-    private static IReadOnlyDictionary<string, Mover> Movers(Analysis a, IReadOnlySet<string> kept)
-    {
-        var movers = new Dictionary<string, Mover>();
-        var moves = MoveSuggestions.For(a, kept);
-        foreach (var problem in moves.Problems)
-            foreach (var option in problem.Options)
-                movers.TryAdd(option.Section.Id, new Mover(option, problem, moves.Problems.Count));
-        return movers;
-    }
+    /// <param name="a">The analysis.</param>
+    /// <returns>The section ids.</returns>
+    private static IReadOnlySet<string> MovesWithWhy(Analysis a) =>
+        a.Suggestions.Moves.Where(m => m.Kind == SuggestionKind.FullSlate)
+            .SelectMany(m => m.Sections)
+            .Where(s => a.Reasons.MoveReasonFor(s) is { Chain.Count: > 0 })
+            .Select(s => s.Id).ToHashSet();
 
     /// <summary>One covered section's look (the body of the mock's <c>entry</c>); <paramref name="move"/> is
     /// <see cref="AccessText.SuggestedMove"/>, null with a full slate.</summary>
     private static AccessTileLook LookOf(
         AccessInputs inputs, Analysis a, string name, Section s, IReadOnlySet<string> chosen, IReadOnlySet<string>? inSlate,
-        IReadOnlyDictionary<string, Caution> cautions, IReadOnlyDictionary<string, Mover> movers, IReadOnlySet<string> kept,
+        IReadOnlyDictionary<string, Caution> cautions, IReadOnlySet<string> withWhy,
         string? move, bool isCourseOnly, Func<string?, string> campusName)
     {
         string label = AccessText.SectionLabel(inputs, s);
@@ -187,14 +169,8 @@ public static class GridAccessPicture
                     : AccessText.CourseCantFitTip(code, name, AccessText.CampusWhy(inputs, cr, false, campusName));
                 return new AccessTileLook(CantFit: true, Hover: hover);
             }
-            if (movers.TryGetValue(s.Id, out var mover))
-                return new AccessTileLook(CantFit: true, Hover: AccessText.MoveTip(inputs, s,
-                    mover.Option.ConflictsWith, mover.Problem, mover.ProblemCount, name),
-                    HasWhy: mover.Option.Reason is { Chain.Count: > 0 });
-            if (kept.Contains(s.Id))
-                return new AccessTileLook(Hover: AccessText.KeptInPlaceTip(label));
-            // Otherwise on to the roles, judged against the most complete partial slates (Greg, 2026-11-27: a
-            // stranded section is marked whether or not there is a full slate).
+            // Otherwise on to the roles, judged against partial slates (Greg, 2026-11-27: a stranded section is marked
+            // whether or not there is a full slate).
         }
 
         if (role == SectionRole.Stranded)
@@ -215,9 +191,13 @@ public static class GridAccessPicture
                 : "section";
             return new AccessTileLook(Hover: AccessText.OnlySectionTip(label, code, word, move is not null));
         }
+        // A section the user keeps in place says so where it would otherwise say little.
+        if (a.KeptInPlace.Contains(s.Id))
+            return new AccessTileLook(Hover: AccessText.KeptInPlaceTip(label));
         // "Can be part of a slate" would be false with no full slate.
         if (role == SectionRole.Usable && a.HasSlate)
             return new AccessTileLook(Hover: AccessText.UsableTip(label, name), Usable: true);
-        return new AccessTileLook();
+        // A suggested move's section: its line says what moving it would do; the panel says why it can't stay.
+        return new AccessTileLook(HasWhy: withWhy.Contains(s.Id));
     }
 }

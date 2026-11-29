@@ -51,34 +51,131 @@ public static partial class AccessText
     public const string LetMoveText = "Suggest moving this again";
 
     /// <summary>
-    /// The hover line of a section in a move suggestion, on its tile and on its conflict marks: what it conflicts
-    /// with and which sections to move (<see cref="MoveSuggestions"/>). Read with the ▲ on the sections to move.
+    /// The hover of a line of one of two separate problems (<see cref="SuggestionKind.OneOfTwoProblems"/>): what the
+    /// section conflicts with, and which sections' move fixes that problem.
     /// </summary>
     /// <param name="inputs">The semester view (for course codes).</param>
     /// <param name="section">The section the line is about.</param>
-    /// <param name="conflictsWith">The sections it conflicts with in the suggestion.</param>
+    /// <param name="conflictsWith">The sections it conflicts with on the line.</param>
     /// <param name="problem">The problem: moving any one of its sections fixes it.</param>
-    /// <param name="problemCount">How many separate problems the watch has (1 or 2).</param>
     /// <param name="watchName">The watch's name, already bold where it should be.</param>
+    /// <returns>"CPEN481 101 conflicts with ELEC481 101. This is one of 2 separate problems keeping GEOE-Y4 from a full
+    /// slate; moving CPEN481 101 or ELEC481 101 fixes it."</returns>
+    // approved wording (fewest moves, 2026-11-26)
+    public static string SeparateProblemTip(AccessInputs inputs, Section section, IReadOnlyList<Section> conflictsWith,
+        MoveProblem problem, string watchName) =>
+        $"{SectionLabel(inputs, section)} conflicts with {ByCourse(inputs, conflictsWith)}. This is one of 2 separate problems "
+        + $"keeping {watchName} from a full slate; moving {ByCourseOr(inputs, problem.Options.Select(o => o.Section))} fixes it.";
+
+    // ── Suggested moves (Greg, 2026-11-27: tiles show what is, lines show what you could do) ─────────
+
+    /// <summary>The heading of the Access panel's list of suggested moves.</summary>
+    // approved wording (suggestions, Greg 2026-11-27)
+    public const string MovesHeadingText = "Moves that would help:";
+
+    /// <summary>The hover of a suggestion in the Access panel: what "a free time" means.</summary>
+    // approved wording (suggestions, Greg 2026-11-27)
+    public const string FreeTimeTip =
+        "A time when it conflicts with no other section of the watches it's in. Instructors, rooms and other courses aren't checked.";
+
+    /// <summary>
+    /// The hover of a suggestion's line on the grid (on both its sections' tiles): the conflict the move clears, and
+    /// what the move gives.
+    /// </summary>
+    /// <param name="inputs">The semester view.</param>
+    /// <param name="s">The suggestion (a <see cref="SuggestionKind.FullSlate"/> or <see cref="SuggestionKind.Frees"/> one).</param>
+    /// <param name="watchName">The watch's name, already bold.</param>
+    /// <param name="elsewhere">What the move would do for other watches (<see cref="SemesterAccess.EffectsElsewhere"/>).</param>
     /// <returns>
-    /// "CIVL303 T1A conflicts with CIVL315 101, CIVL315's only lecture, so CIVL-Y3 has no full slate. Try moving
-    /// CIVL303 T1A or CIVL315 101." When the narrative gives no move reason for the section (it is the partner, not an
-    /// option, or no group's whole domain conflicts with it), the conflict names <paramref name="conflictsWith"/> alone.
+    /// "EOSC331 101 conflicts with EOSC329 L1B and L1C, the only EOSC329 labs students can take. Moving EOSC331 101 to
+    /// a free time gives GEOE-Y3 a full slate (24 slates, 13 sections stranded)."; for either of two sections
+    /// "CIVL303 T1A conflicts with CIVL315 101. Moving either to a free time gives …"; for freeing "EOSC323 101
+    /// conflicts with CIVL311 L1A and L1B. Moving EOSC323 101 to a free time frees 11 stranded sections in GEOE-Y3
+    /// (4 → 112 slates)." Each other watch adds "It also frees 2 in CIVL-Y3." or "It also gives CIVL-Y3 a full slate."
     /// </returns>
-    // approved wording (fewest moves, 2026-11-26; qualifier, clarity Greg 2026-11-27)
-    public static string MoveTip(AccessInputs inputs, Section section, IReadOnlyList<Section> conflictsWith,
-        MoveProblem problem, int problemCount, string watchName)
+    // approved wording (suggestions, Greg 2026-11-27)
+    public static string SuggestionTip(AccessInputs inputs, Suggestion s, string watchName,
+        IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)> elsewhere)
     {
-        string movers = ByCourseOr(inputs, problem.Options.Select(o => o.Section));
-        var reason = problem.Options.FirstOrDefault(o => o.Section.Id == section.Id)?.Reason;
-        string conflict = reason is null
-            ? $"{SectionLabel(inputs, section)} conflicts with {ByCourse(inputs, conflictsWith)}"
-            : $"{SectionLabel(inputs, section)} conflicts with {NamesAnd(inputs, reason.Against)}, "
-              + Qualifier(inputs, reason.Against, reason.Narrowed, "students");
-        return problemCount <= 1
-            ? $"{conflict}, so {watchName} has no full slate. Try moving {movers}."
-            : $"{conflict}. This is one of {problemCount} separate problems keeping {watchName} from a full slate; moving {movers} fixes it.";
+        string conflict;
+        string mover;
+        if (s.Sections.Count == 2)
+        {
+            conflict = $"{SectionLabel(inputs, s.Sections[0])} conflicts with {SectionLabel(inputs, s.Sections[1])}. ";
+            mover = "either";
+        }
+        else
+        {
+            var x = s.Sections[0];
+            var partners = s.Lines.Select(l => l.A.Id == x.Id ? l.B : l.A).ToList();
+            conflict = s.Reason is { } r
+                ? $"{SectionLabel(inputs, x)} conflicts with {NamesAnd(inputs, r.Against)}, {Qualifier(inputs, r.Against, r.Narrowed, "students")}. "
+                : partners.Count > 0 ? $"{SectionLabel(inputs, x)} conflicts with {NamesAnd(inputs, partners)}. " : string.Empty;
+            mover = SectionLabel(inputs, x);
+        }
+        string gain = s.Kind == SuggestionKind.FullSlate
+            ? $"gives {watchName} a full slate ({FixOutcomeText(s)})"
+            : $"frees {Plural(s.Freed.Count, "stranded section", "stranded sections")} in {watchName}{SlatesGainText(s)}";
+        return $"{conflict}Moving {mover} to a free time {gain}.{ElsewhereText(elsewhere)}";
     }
+
+    /// <summary>
+    /// A suggestion as a line of the Access panel's "Moves that would help".
+    /// </summary>
+    /// <param name="inputs">The semester view.</param>
+    /// <param name="s">The suggestion.</param>
+    /// <param name="watchName">The watch's name, already bold.</param>
+    /// <param name="elsewhere">What the move would do for other watches.</param>
+    /// <returns>
+    /// "Move CIVL303 T1A or CIVL315 101 to a free time: CIVL-Y3 gets a full slate (214 slates, 2 sections stranded).",
+    /// "Move MECH220 101 to a free time: frees 9 stranded sections (4 → 112 slates).", each other watch adding "It also
+    /// frees 2 in CIVL-Y3." For one of two separate problems: "Move X or Y to a free time: fixes one of 2 separate
+    /// problems keeping W from a full slate." (DRAFT wording, for Greg).
+    /// </returns>
+    // approved wording (suggestions, Greg 2026-11-27), except the separate-problems line (DRAFT)
+    public static string SuggestionLine(AccessInputs inputs, Suggestion s, string watchName,
+        IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)> elsewhere)
+    {
+        string move = $"Move {ByCourseOr(inputs, s.Sections)} to a free time: ";
+        return s.Kind switch
+        {
+            SuggestionKind.FullSlate => $"{move}{watchName} gets a full slate ({FixOutcomeText(s)}).{ElsewhereText(elsewhere)}",
+            SuggestionKind.Frees =>
+                $"{move}frees {Plural(s.Freed.Count, "stranded section", "stranded sections")}{SlatesGainText(s)}.{ElsewhereText(elsewhere)}",
+            _ => $"{move}fixes one of 2 separate problems keeping {watchName} from a full slate.",
+        };
+    }
+
+    /// <summary>
+    /// The outer list's suggestion with no full slate (the top one only): "try moving CPEN223 101", or "try moving
+    /// CIVL303 T1A or CIVL315 101".
+    /// </summary>
+    /// <param name="inputs">The semester view.</param>
+    /// <param name="top">The top suggestion, a <see cref="SuggestionKind.FullSlate"/> one.</param>
+    /// <returns>The phrase.</returns>
+    // approved wording (suggestions, Greg 2026-11-27)
+    public static string TryMovingText(AccessInputs inputs, Suggestion top) => $"try moving {ByCourseOr(inputs, top.Sections)}";
+
+    /// <summary>"214 slates, 2 sections stranded", "68 slates" (none stranded), "more than 10,000 slates, …" when capped.</summary>
+    private static string FixOutcomeText(Suggestion s)
+    {
+        string slates = s.SlatesAfterCapped
+            ? $"more than {s.SlatesAfter.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} slates"
+            : Plural(s.SlatesAfter, "slate", "slates");
+        return s.StrandedAfter == 0 ? slates : $"{slates}, {Plural(s.StrandedAfter, "section stranded", "sections stranded")}";
+    }
+
+    /// <summary>" (4 → 112 slates)" for a watch with a full slate before and after, neither count capped; empty otherwise.</summary>
+    private static string SlatesGainText(Suggestion s) =>
+        s.SlatesBefore > 0 && s.SlatesAfter > 0 && !s.SlatesBeforeCapped && !s.SlatesAfterCapped
+            ? $" ({s.SlatesBefore.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} → {Plural(s.SlatesAfter, "slate", "slates")})"
+            : string.Empty;
+
+    /// <summary>" It also frees 2 in CIVL-Y3. It also gives ENVE-Y3 a full slate." (each watch's name bold); empty for none.</summary>
+    private static string ElsewhereText(IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)> elsewhere) =>
+        string.Concat(elsewhere.Select(e => e.Effect.GivesFullSlate
+            ? $" It also gives {Bold(e.Tag.Name)} a full slate."
+            : $" It also frees {e.Effect.Freed.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} in {Bold(e.Tag.Name)}."));
 
     /// <summary>The hover line of a section the user has kept in place, while the watch has no full slate.</summary>
     /// <param name="label">The section's name.</param>
@@ -188,12 +285,11 @@ public static partial class AccessText
     /// suggested moves" for two separate problems (the roles are judged against the most complete partial slates,
     /// <see cref="Analysis.CountingSkipSets"/>). Null with a full slate, or when no role is judged.
     /// </summary>
-    /// <param name="a">The analysis.</param>
-    /// <param name="keptInPlace">Ids of sections the user has said can't move; null for none.</param>
+    /// <param name="a">The analysis (made with the sections kept in place).</param>
     /// <returns>The phrase, or null.</returns>
-    public static string? SuggestedMove(Analysis a, IReadOnlySet<string>? keptInPlace) =>
+    public static string? SuggestedMove(Analysis a) =>
         a.HasSlate || a.CountingSkipSets.Count == 0 ? null
-        : MoveSuggestions.For(a, keptInPlace).Problems.Count == 2 ? "the suggested moves" : "the suggested move";
+        : a.Suggestions.ProblemCount == 2 ? "the suggested moves" : "the suggested move";
 
     /// <summary>The hover line of a section that is in at least one slate.</summary>
     /// <param name="label">The section's name.</param>

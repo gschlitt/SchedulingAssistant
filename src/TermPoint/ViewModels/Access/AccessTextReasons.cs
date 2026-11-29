@@ -78,23 +78,6 @@ public static partial class AccessText
         $"{studentsIn} can't take {label}: {clause}";
 
     /// <summary>
-    /// The sentence a clash gives for sections it rules out, as the grid's mark hover says it: "Students in **W** can't
-    /// take X: it conflicts with …" for one section, "… can't take X or Y: they conflict with …" for several.
-    /// </summary>
-    /// <param name="inputs">The semester view.</param>
-    /// <param name="watchName">The watch's name, already bold.</param>
-    /// <param name="ruledOut">The stranded sections (at least one).</param>
-    /// <param name="against">The clash's remaining domain.</param>
-    /// <param name="narrowed">Whether earlier steps narrowed it.</param>
-    /// <returns>The sentence.</returns>
-    // approved wording (clarity, Greg 2026-11-27)
-    public static string ClashTip(AccessInputs inputs, string watchName, IReadOnlyList<Section> ruledOut,
-        IReadOnlyList<Section> against, bool narrowed) =>
-        ruledOut.Count == 1
-            ? $"Students in {watchName} can't take {SectionLabel(inputs, ruledOut[0])}: it conflicts with {NamesAnd(inputs, against)}, {Qualifier(inputs, against, narrowed)}."
-            : $"Students in {watchName} can't take {ByCourseOr(inputs, ruledOut)}: they conflict with {NamesAnd(inputs, against)}, {Qualifier(inputs, against, narrowed)}.";
-
-    /// <summary>
     /// Why a stranded section is out, as the clause after "can't take X:" or "X is stranded:", from its narrative's
     /// last step: the clash it can't get round, or the footprint every way of filling some components makes.
     /// </summary>

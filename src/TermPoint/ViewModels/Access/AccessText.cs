@@ -166,9 +166,14 @@ public static partial class AccessText
     /// <param name="day">The day number of the hovered line (1 = Monday).</param>
     /// <param name="marks">Every mark that involves <paramref name="section"/> on <paramref name="day"/>, with its watch.</param>
     /// <param name="isHidden">Why a section is not on the grid (null when it is shown); null when everything is shown.</param>
+    /// <param name="elsewhere">
+    /// What a watch's suggested move would do for the other watches, by (watch id, suggestion)
+    /// (<see cref="SemesterAccess.EffectsElsewhere"/>); null to say nothing about other watches.
+    /// </param>
     /// <returns>The lines, in order; empty when no mark involves the section on that day.</returns>
     public static IReadOnlyList<string> ConflictTips(
-        AccessInputs inputs, Section section, int day, IReadOnlyList<WatchMark> marks, Func<string, HiddenReason?>? isHidden = null)
+        AccessInputs inputs, Section section, int day, IReadOnlyList<WatchMark> marks, Func<string, HiddenReason?>? isHidden = null,
+        Func<string, Suggestion, IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)>>? elsewhere = null)
     {
         var mine = marks.Where(m => (m.Mark.A.Id == section.Id || m.Mark.B.Id == section.Id)
                                     && m.Mark.Meetings.Any(p => p.A.Day == day)).ToList();
@@ -186,29 +191,17 @@ public static partial class AccessText
             string w = Bold(ks[0].WatchName);
             void Say(string text) => lines.Add((many ? $"{w}: " : string.Empty) + text);
 
-            // Stranded: one sentence per set of stranded sections whose narrative clashes against the same sections.
-            // approved wording (clarity, Greg 2026-11-27)
-            var mergedOrder = new List<string>();
-            var merged = new Dictionary<string, (ReasonStep Step, List<Section> Xs)>();
-            foreach (var k in ks.Where(m => m.Mark.Kind == ConflictMarkKind.Stranded && m.Mark.Reason is not null).Select(m => m.Mark))
+            // Suggested moves: one sentence per suggestion, the same on both ends of its lines. Not led by "**W**: " even
+            // when several watches speak: the sentence already names the watch.
+            foreach (var group in ks.Where(m => m.Mark.Kind == ConflictMarkKind.Suggestion)
+                         .GroupBy(m => m.Mark.Suggestion!, ReferenceEqualityComparer.Instance))
             {
-                var x = k.X!;
-                var step = k.Reason!;
-                string key = $"{ByCourse(inputs, step.Against)}|{step.Narrowed}";
-                if (!merged.TryGetValue(key, out var entry)) { merged[key] = entry = (step, []); mergedOrder.Add(key); }
-                if (!entry.Xs.Any(e => e.Id == x.Id)) entry.Xs.Add(x);
+                var s = (Suggestion)group.Key!;
+                if (s.Kind == SuggestionKind.OneOfTwoProblems)
+                    Say(SeparateProblemTip(inputs, section, group.Select(m => OtherEnd(m.Mark)).ToList(), s.Problem!, w));
+                else
+                    lines.Add(SuggestionTip(inputs, s, w, elsewhere?.Invoke(watchId, s) ?? []));
             }
-            foreach (var key in mergedOrder)
-            {
-                var (step, xs) = merged[key];
-                // Not led by "**W**: " even when several watches speak: the sentence already names the watch.
-                lines.Add(ClashTip(inputs, w, xs, step.Against, step.Narrowed));
-            }
-
-            // Move (no full slate): one sentence per problem, naming this line's conflicts and the sections to move.
-            foreach (var problemMarks in ks.Where(m => m.Mark.Kind == ConflictMarkKind.Move).GroupBy(m => m.Mark.Problem))
-                Say(MoveTip(inputs, section, problemMarks.Select(m => OtherEnd(m.Mark)).ToList(), problemMarks.Key!,
-                    problemMarks.First().Mark.ProblemCount, w));
 
             // approved wording (round 6)
             var hl = ks.Where(m => m.Mark.Kind == ConflictMarkKind.Harmless).Select(m => OtherEnd(m.Mark)).ToList();
@@ -386,17 +379,16 @@ public static partial class AccessText
     /// sections; <c>null</c> (the list's rows) leaves them out. A watch whose pins stop a full slate names the pins
     /// instead of a best partial.
     /// </param>
-    /// <param name="keptInPlace">Ids of sections the user has said can't move (<see cref="AccessState.KeptInPlace"/>),
-    /// so a watch with no full slate names the same sections to move as the grid; null for none.</param>
     /// <param name="brief">
-    /// True for the list's rows: a course that can't be taken even alone is not explained when a move is suggested,
-    /// since the suggestion names the same sections (the watch's detail keeps the sentence). Every kind of finding is
-    /// still there, so the rows treat every watch alike (Greg, 2026-11-27).
+    /// True for the list's rows, which name the top suggested move with no full slate ("try moving CPEN223 101"), and
+    /// then leave out a course that can't be taken even alone, since the suggestion names the same sections. False for
+    /// the watch's detail, which lists the suggestions under the line ("Moves that would help") and so doesn't name
+    /// them in it. Every kind of finding is still there, so the rows treat every watch alike (Greg, 2026-11-27).
     /// </param>
     /// <returns>The phrases, some with a hover or a warning (the mock's tips and <c>warn</c>); never empty.</returns>
     public static IReadOnlyList<HealthPhrase> HealthPhrases(
         AccessInputs inputs, Analysis a, Func<string?, string> campusName, IReadOnlyList<Caution>? cautions = null,
-        IReadOnlySet<string>? keptInPlace = null, bool brief = false)
+        bool brief = false)
     {
         var segs = new List<HealthPhrase>();
         // approved wording (Q53, Greg 2026-11-24)
@@ -416,7 +408,7 @@ public static partial class AccessText
                 segs.Add(new($"depends on {NameList(a.EssentialByTimingSections.Select(s => SectionLabel(inputs, s)).ToList())}",
                     DependsOnTip(inputs, a)));
             if (a.StrandedSections.Count > 0)
-                segs.Add($"{Plural(a.StrandedSections.Count, "section", "sections")} stranded");
+                segs.Add(StrandedSummary(inputs, a));
             if (cautions is { Count: > 0 })
             {
                 int hard = cautions.Count(c => c.Kind == CautionKind.HardToReach), heavy = cautions.Count - hard;
@@ -506,18 +498,20 @@ public static partial class AccessText
         {
             // approved wording (round 6d)
             segs.Add("No full slate");
-            var moves = MoveSuggestions.For(a, keptInPlace);
-            if (!brief || moves.Problems.Count == 0)
+            var suggestions = a.Suggestions;
+            bool fix = suggestions.Top is { Kind: SuggestionKind.FullSlate };
+            bool named = brief && fix || suggestions.ProblemCount == 2;
+            if (!brief || !named)
                 foreach (var x in a.SelfFailCourses) segs.Add(SelfFailWhy(inputs, a, x, campusName));
             if (a.CampusReason is { } cr) segs.Add(new(CampusWhy(inputs, cr, false, campusName), CampusTip(cr, false)));
-            // The same suggestion the grid's ▲ and lines show (Greg, 2026-11-26: the course-level "X or Y can't fit"
-            // no longer matched them); with nothing suggested, the best partial as before.
-            // approved wording (Greg, 2026-11-26)
-            else if (moves.Problems.Count == 1)
-                segs.Add($"try moving {ByCourseOr(inputs, moves.Problems[0].Options.Select(o => o.Section))}");
-            else if (moves.Problems.Count > 1)
-                segs.Add($"{moves.Problems.Count} separate problems");
-            else if (a.BestPartial is { Alternatives.Count: > 0 } best)
+            // The list's rows name the top suggested move, the same as the grid's first line (Greg, 2026-11-27); the
+            // detail lists the suggestions under the line instead. With nothing suggested, the best partial.
+            // approved wording (Greg, 2026-11-26 and 2026-11-27)
+            else if (brief && fix)
+                segs.Add(TryMovingText(inputs, suggestions.Top!));
+            else if (suggestions.ProblemCount == 2)
+                segs.Add("2 separate problems");
+            else if (!fix && a.BestPartial is { Alternatives.Count: > 0 } best)
             {
                 segs.Add($"best partial covers {(best.Complete ? "" : "at least ")}{best.Covers} of {best.Of}");
                 segs.Add(CantFitText(inputs, best));
@@ -558,9 +552,26 @@ public static partial class AccessText
     /// <param name="inputs">The semester view the analysis was made on.</param>
     /// <param name="analysis">The watch's analysis over the whole semester.</param>
     /// <param name="campusName">Gives a campus's name from its id (for the campus reasons).</param>
-    /// <param name="keptInPlace">Ids of sections the user has said can't move; null for none.</param>
     /// <returns>The line.</returns>
-    public static string HealthLine(AccessInputs inputs, Analysis analysis, Func<string?, string> campusName,
-        IReadOnlySet<string>? keptInPlace = null) =>
-        string.Join(PhraseSeparator, HealthPhrases(inputs, analysis, campusName, keptInPlace: keptInPlace, brief: true).Select(p => p.Text));
+    public static string HealthLine(AccessInputs inputs, Analysis analysis, Func<string?, string> campusName) =>
+        string.Join(PhraseSeparator, HealthPhrases(inputs, analysis, campusName, brief: true).Select(p => p.Text));
+
+    /// <summary>
+    /// The stranded phrase of a health line: "13 sections stranded", or with one section behind at least half of them
+    /// (and at least two) "13 sections stranded, 12 of them trace back to EOSC323 101" (Greg, 2026-11-27, axiom 8:
+    /// with many issues, summarize; the root is the forced section most narratives start from,
+    /// <see cref="StrandedReasons.MainRoot"/>).
+    /// </summary>
+    /// <param name="inputs">The semester view.</param>
+    /// <param name="a">The analysis (with at least one stranded section).</param>
+    /// <returns>The phrase.</returns>
+    // approved wording (suggestions, Greg 2026-11-27)
+    private static string StrandedSummary(AccessInputs inputs, Analysis a)
+    {
+        int n = a.StrandedSections.Count;
+        string count = $"{Plural(n, "section", "sections")} stranded";
+        return a.Reasons.MainRoot(a.StrandedSections) is { } root && root.Count >= 2 && root.Count * 2 >= n
+            ? $"{count}, {root.Count.ToString("N0", CultureInfo.InvariantCulture)} of them trace back to {SectionLabel(inputs, root.Root)}"
+            : count;
+    }
 }

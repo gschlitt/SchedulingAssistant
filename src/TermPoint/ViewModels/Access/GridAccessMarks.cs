@@ -85,7 +85,8 @@ public sealed class GridAccessMarks
                 var lines = AccessText.ConflictTips(semester.Inputs, sections[sectionId], day, marks,
                     id => visibleSectionIds.Contains(id) ? null
                         : inSubjectFocus is not null && sections.TryGetValue(id, out var hidden) && !inSubjectFocus(hidden)
-                            ? HiddenReason.Subjects : HiddenReason.Filters);
+                            ? HiddenReason.Subjects : HiddenReason.Filters,
+                    semester.EffectsElsewhere);
                 if (lines.Count > 0) hover[(sectionId, day)] = lines;
                 if (openWatchId is not null && lookOf?.Invoke(sectionId) is { } look
                     && marks.Any(m => m.WatchId == openWatchId && look.IsRepeatedBy(m.Mark, sectionId)))

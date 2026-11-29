@@ -9,7 +9,7 @@ namespace TermPoint.Tests;
 /// <summary>
 /// <see cref="StrandedReasons"/> (the narrative behind the stranded sections and move options, Greg 2026-11-27) and
 /// its wording (<see cref="AccessText.StrandedClause"/>, <see cref="AccessText.WhyLines"/>,
-/// <see cref="AccessText.MoveTip"/>): hand-built cases for each kind of step, the strings Greg approved, and a brute-force
+/// <see cref="AccessText.SuggestionTip"/>): hand-built cases for each kind of step, the strings Greg approved, and a brute-force
 /// check that nothing the narrative rules out is in any slate that counts.
 /// </summary>
 public sealed class AccessStrandedReasonsTests
@@ -258,10 +258,13 @@ public sealed class AccessStrandedReasonsTests
         Assert.Null(AccessText.StrandedClause(inputs, pinned, Sect(inputs, "B b1")));
     }
 
+    /// <summary>
+    /// A's only section A 1 (Monday 9) strands B 1 and B 2 (both Monday 9). Tiles show what is (the strandings are on the
+    /// B tiles), the line shows what you could do: moving A 1 frees both, in one sentence on both ends of both lines.
+    /// </summary>
     [Fact]
-    public void W1_TheMergedMarkHover_NamesOneOrSeveralStrandedSections()
+    public void W1_TheFreesHover_NamesTheSeveralStrandedSectionsItFrees()
     {
-        // A's only section A 1 (Monday 9) strands B 1 and B 2 (both Monday 9)
         var sections = new List<Section>
         {
             Sec("A", "1", Lecture, At(0, 9, 10)),
@@ -270,10 +273,9 @@ public sealed class AccessStrandedReasonsTests
         var inputs = Simple(sections);
         var marks = ConflictMarks.For(inputs, inputs.Sections, false, false)
             .Select(m => new WatchMark("w", "Y2", m)).ToList();
-        var tip = Assert.Single(AccessText.ConflictTips(inputs, sections[0], 1, marks));
-        Assert.Equal("Students in **Y2** can't take B 1 or 2: they conflict with A 1, A's only section.", tip);
-        var one = Assert.Single(AccessText.ConflictTips(inputs, sections[1], 1, marks));
-        Assert.Equal("Students in **Y2** can't take B 1: it conflicts with A 1, A's only section.", one);
+        const string expected = "A 1 conflicts with B 1 and 2. Moving A 1 to a free time frees 2 stranded sections in **Y2** (1 → 3 slates).";
+        Assert.Equal(expected, Assert.Single(AccessText.ConflictTips(inputs, sections[0], 1, marks)));
+        Assert.Equal(expected, Assert.Single(AccessText.ConflictTips(inputs, sections[1], 1, marks)));
     }
 
     [Fact]
@@ -332,39 +334,45 @@ public sealed class AccessStrandedReasonsTests
 
     // ── Moves ────────────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>A suggestion to move one section to a full slate, as the ranking would build it, for the wording tests.</summary>
+    private static Suggestion OneSectionFix(Section s, IReadOnlyList<Section> partners, MoveReason? reason, int slatesAfter) =>
+        new(SuggestionKind.FullSlate, [s], partners.Select(t => new SectionPair(s, t)).ToList(), reason,
+            0, false, slatesAfter, false, 0, [], null);
+
+    /// <summary>W2: a move's reason names the group whose only section it conflicts with, and its hover says so.</summary>
     [Fact]
-    public void W2_AMoveOption_NamesTheSectionsItConflictsWithAndAQualifier()
+    public void W2_AMoveReason_NamesTheSectionsItConflictsWithAndAQualifier()
     {
         // A 1 and B 1 clash with no full slate; each is forced when the other's component is left out
         var (inputs, a) = Run([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)),
             Sec("C", "1", Lecture, At(3, 9, 10)), Sec("C", "2", Lecture, At(4, 9, 10))]);
-        var moves = MoveSuggestions.For(a, null);
-        var problem = Assert.Single(moves.Problems);
-        var option = problem.Options.Single(o => o.Section.Id == "A 1");
-        Assert.NotNull(option.Reason);
-        Assert.Equal(["B 1"], Ids(option.Reason!.Against));
-        Assert.False(option.Reason.Narrowed);
-        Assert.Equal("A 1 conflicts with B 1, B's only section, so **W** has no full slate. Try moving A 1 or B 1.",
-            AccessText.MoveTip(inputs, option.Section, option.ConflictsWith, problem, 1, "**W**"));
+        var a1 = inputs.Sections.Single(s => s.Id == "A 1");
+        var reason = a.Reasons.MoveReasonFor(a1);
+        Assert.NotNull(reason);
+        Assert.Equal(["B 1"], Ids(reason!.Against));
+        Assert.False(reason.Narrowed);
+        Assert.Equal("A 1 conflicts with B 1, B's only section. Moving A 1 to a free time gives **W** a full slate (2 slates).",
+            AccessText.SuggestionTip(inputs, OneSectionFix(a1, reason.Against, reason, 2), "**W**", []));
     }
 
+    /// <summary>W2: when earlier steps narrowed the group, the qualifier says it is the only one students can take.</summary>
     [Fact]
-    public void W2_ANarrowedGroup_SaysTheOnlyOneStudentsCanStillTake()
+    public void W2_ANarrowedGroup_SaysTheOnlyOneStudentsCanTake()
     {
         // P 1 clashes with R 2, which is all that is left of R once S's only section (Tuesday) rules out R 1
         var (inputs, a) = Run([
             Sec("P", "1", Lecture, At(0, 9, 10)),
             Sec("R", "1", Lecture, At(1, 9, 10)), Sec("R", "2", Lecture, At(0, 9, 10)),
             Sec("S", "1", Lecture, At(1, 9, 10))]);
-        var moves = MoveSuggestions.For(a, null);
-        var problem = Assert.Single(moves.Problems);
-        var option = problem.Options.Single(o => o.Section.Id == "P 1");
-        Assert.True(option.Reason!.Narrowed);
-        Assert.Equal(["R 2"], Ids(option.Reason.Against));
-        Assert.StartsWith("P 1 conflicts with R 2, the only R section students can take, so **W** has no full slate. Try moving ",
-            AccessText.MoveTip(inputs, option.Section, option.ConflictsWith, problem, 1, "**W**"));
+        var p1 = inputs.Sections.Single(s => s.Id == "P 1");
+        var reason = a.Reasons.MoveReasonFor(p1);
+        Assert.True(reason!.Narrowed);
+        Assert.Equal(["R 2"], Ids(reason.Against));
+        Assert.StartsWith("P 1 conflicts with R 2, the only R section students can take. Moving P 1 to a free time ",
+            AccessText.SuggestionTip(inputs, OneSectionFix(p1, reason.Against, reason, 1), "**W**", []));
     }
 
+    /// <summary>The move "Why" list: the steps that took the partner group's other sections away, then what is left.</summary>
     [Fact]
     public void MoveWhy_ListsWhatTookTheOtherSectionsAway_ThenWhatIsLeft()
     {
@@ -373,28 +381,29 @@ public sealed class AccessStrandedReasonsTests
             Sec("P", "1", Lecture, At(0, 9, 10)),
             Sec("R", "1", Lecture, At(1, 9, 10)), Sec("R", "2", Lecture, At(0, 9, 10)),
             Sec("S", "1", Lecture, At(1, 9, 10))]);
-        var option = MoveSuggestions.For(a, null).Problems.Single().Options.Single(o => o.Section.Id == "P 1");
+        var p1 = inputs.Sections.Single(s => s.Id == "P 1");
         Assert.Equal(
             ["1. S 1 is S's only section, so students can't take R 1, which conflicts with it.",
              "2. That leaves R 2, and P 1 conflicts with it."],
-            AccessText.MoveWhyLines(inputs, a, option.Section, option.Reason!));
+            AccessText.MoveWhyLines(inputs, a, p1, a.Reasons.MoveReasonFor(p1)!));
     }
 
+    /// <summary>No move "Why" list when nothing was ruled out first: the hover already says it all.</summary>
     [Fact]
     public void MoveWhy_IsEmpty_WhenNothingWasRuledOutFirst()
     {
         var (inputs, a) = Run([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10))]);
-        foreach (var option in MoveSuggestions.For(a, null).Problems.SelectMany(p => p.Options))
-            if (option.Reason is { } reason) Assert.Empty(AccessText.MoveWhyLines(inputs, a, option.Section, reason));
+        foreach (var s in inputs.Sections)
+            if (a.Reasons.MoveReasonFor(s) is { } reason) Assert.Empty(AccessText.MoveWhyLines(inputs, a, s, reason));
     }
 
+    /// <summary>W2: a section with no move reason names the conflicts its move would clear, with no qualifier.</summary>
     [Fact]
-    public void W2_ASectionWithNoMoveReason_KeepsTodaysText()
+    public void W2_ASectionWithNoMoveReason_NamesItsConflictsAlone()
     {
         var a1 = Sec("A", "1", Lecture, At(0, 9, 10)); var b1 = Sec("B", "1", Lecture, At(0, 9, 10));
         var inputs = Simple([a1, b1]);
-        var problem = new MoveProblem([new MoveOption(a1, [b1])]);
-        Assert.Equal("A 1 conflicts with B 1, so **W** has no full slate. Try moving A 1.",
-            AccessText.MoveTip(inputs, a1, [b1], problem, 1, "**W**"));
+        Assert.Equal("A 1 conflicts with B 1. Moving A 1 to a free time gives **W** a full slate (1 slate).",
+            AccessText.SuggestionTip(inputs, OneSectionFix(a1, [b1], null, 1), "**W**", []));
     }
 }

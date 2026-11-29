@@ -37,9 +37,8 @@ public sealed class SlateSearch
     private readonly bool[][] _campusOk;
     private readonly bool _oneCampusRule;
     private readonly Dictionary<string, int> _indexById = new();
-
-    /// <summary>Number of groups searched.</summary>
-    public int GroupCount => _groups.Count;
+    // A section moved to a free time (WithFree): its time conflicts are set aside; -1 for none.
+    private readonly int _free = -1;
 
     /// <summary>
     /// Builds the compatibility matrix over every candidate of every group.
@@ -85,8 +84,8 @@ public sealed class SlateSearch
             }
     }
 
-    /// <summary>Shares another search's matrix with a different campus rule.</summary>
-    private SlateSearch(SlateSearch other, bool oneCampusRule)
+    /// <summary>Shares another search's matrix with a different campus rule or free section.</summary>
+    private SlateSearch(SlateSearch other, bool oneCampusRule, int free)
     {
         _groups = other._groups;
         _sections = other._sections;
@@ -96,13 +95,24 @@ public sealed class SlateSearch
         _campusOk = other._campusOk;
         _indexById = other._indexById;
         _oneCampusRule = oneCampusRule;
+        _free = free;
     }
 
     /// <summary>The same groups and matrix with the one-campus rule switched on or off.</summary>
     /// <param name="oneCampusRule">Whether in-person sections at different campuses are incompatible.</param>
     /// <returns>A search on the same matrix; this instance is unchanged.</returns>
     public SlateSearch WithCampusRule(bool oneCampusRule) =>
-        oneCampusRule == _oneCampusRule ? this : new SlateSearch(this, oneCampusRule);
+        oneCampusRule == _oneCampusRule ? this : new SlateSearch(this, oneCampusRule, _free);
+
+    /// <summary>
+    /// The same groups and matrix with one section moved to a free time: its time conflicts are set aside, while the
+    /// campus rule still applies to it (a move changes a time, never a campus). The test behind every suggested move
+    /// (<see cref="MoveRanking"/>): "free time" means a time when it conflicts with no other section of the groups
+    /// searched; instructors, rooms and allowed start times are not checked.
+    /// </summary>
+    /// <param name="moved">The section moved; when it is not a candidate, the search is unchanged.</param>
+    /// <returns>A search on the same matrix; this instance is unchanged.</returns>
+    internal SlateSearch WithFree(Section moved) => new(this, _oneCampusRule, IndexOf(moved));
 
     /// <summary>
     /// Counts slates up to a cap, smallest group first, recording which sections appear in some slate and how
@@ -176,6 +186,16 @@ public sealed class SlateSearch
         return f >= 0 && Exists(AllGroups(), f, IndexOf(ignoreA), IndexOf(ignoreB));
     }
 
+    /// <summary>Whether some filling of the given groups contains <paramref name="fixedSection"/> (a partial slate with it).</summary>
+    /// <param name="fixedSection">The section that must be in the filling; its group must be among <paramref name="groupIndexes"/>.</param>
+    /// <param name="groupIndexes">The groups taking part, by index.</param>
+    /// <returns><c>true</c> when such a filling exists; <c>false</c> when none does, the section is not a candidate, or its group is not taking part.</returns>
+    internal bool ExistsWith(Section fixedSection, IReadOnlyList<int> groupIndexes)
+    {
+        int f = IndexOf(fixedSection);
+        return f >= 0 && groupIndexes.Contains(_groupOf[f]) && Exists(groupIndexes, f, -1, -1);
+    }
+
     /// <summary>Whether a slate exists for only the groups of the given courses (a "partial slate", rule 17).</summary>
     /// <param name="courseIds">The courses taking part.</param>
     /// <returns><c>true</c> when those courses' groups can be filled together.</returns>
@@ -185,7 +205,7 @@ public sealed class SlateSearch
     /// <summary>
     /// Whether every group except <paramref name="skipGroups"/> can be filled together: with those groups' sections
     /// moved somewhere free, would a full slate exist? The test behind the fewest sections to move
-    /// (<see cref="MoveSuggestions"/>).
+    /// (<see cref="FewestMoves"/>).
     /// </summary>
     /// <param name="skipGroups">The groups left out, by index.</param>
     /// <returns><c>true</c> when the other groups can be filled.</returns>
@@ -196,7 +216,7 @@ public sealed class SlateSearch
     /// The smallest sets of groups whose leaving out lets the rest be filled: the most complete partial slates (Greg,
     /// 2026-11-27: with no full slate, stranded, depends on and the cautions are judged against these, so every watch
     /// reports them). Sets of one group first; if none works, every working pair. The same test
-    /// <see cref="MoveSuggestions"/> runs, without the sections kept in place: the analysis describes the schedule,
+    /// <see cref="FewestMoves"/> runs, without the sections kept in place: the analysis describes the schedule,
     /// not the session.
     /// </summary>
     /// <param name="maxSize">The largest set to try (1 or 2).</param>
@@ -307,7 +327,7 @@ public sealed class SlateSearch
     /// <summary>Whether two sections of different groups may share a slate.</summary>
     private bool Compatible(int i, int j, int ignoreA, int ignoreB)
     {
-        bool timeOk = _timeOk[i][j]
+        bool timeOk = _timeOk[i][j] || i == _free || j == _free
             || (ignoreA >= 0 && ((i == ignoreA && j == ignoreB) || (i == ignoreB && j == ignoreA)));
         return timeOk && (!_oneCampusRule || _campusOk[i][j]);
     }

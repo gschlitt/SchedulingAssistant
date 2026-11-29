@@ -1,0 +1,108 @@
+using System.IO;
+using TermPoint.Data;
+using TermPoint.Data.Repositories;
+using TermPoint.Models;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
+using TermPoint.ViewModels.Management;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace TermPoint.Tests;
+
+/// <summary>
+/// PROBE (temporary; moved to release_state after running): the ranked suggestions on the UBC copy. For every tag as a
+/// watch: the list row, the detail line, the suggestions (panel and hover wording), the lines drawn; the time for every
+/// watch's analysis and marks (what AccessState.Compute does); then Greg's EOSC323 101 move to 12:00.
+/// </summary>
+public sealed class ZzSuggestionsProbe(ITestOutputHelper output)
+{
+    [Fact]
+    public void Probe()
+    {
+        string src = @"C:\ProgramData\TermPoint\UBC\FAS-TT.db";
+        if (!File.Exists(src)) return;
+        string temp = Path.Combine(Path.GetTempPath(), $"rank-{Guid.NewGuid():N}.db");
+        File.Copy(src, temp);
+        var lines = new List<string>();
+        void Say(string s) { lines.Add(s); output.WriteLine(s); }
+        List<Section> sections; Dictionary<string, Course> courses; List<SchedulingEnvironmentValue> types, tags; bool setUp;
+        Dictionary<string, IReadOnlySet<string>> byCourse;
+        using (var db = new DatabaseContext(temp))
+        {
+            var sectionRepo = new SectionRepository(db);
+            var semester = new SemesterRepository(db).GetAll().OrderByDescending(s => sectionRepo.CountBySemesterId(s.Id)).First();
+            var env = new SchedulingEnvironmentRepository(db);
+            tags = env.GetAll(SchedulingEnvironmentTypes.Tag);
+            types = env.GetAll(SchedulingEnvironmentTypes.SectionType);
+            sections = sectionRepo.GetAll(semester.Id);
+            courses = new CourseRepository(db).GetAll().ToDictionary(c => c.Id);
+            setUp = new AccessChecksSetupRepository(db).IsSetUp();
+            byCourse = sectionRepo.GetSectionTypeIdsByCourse().ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+        string P(string s) => AccessText.Plain(s);
+
+        SemesterAccess Compute(out long ms)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var inputs = new AccessInputs(sections, courses, types, setUp, byCourse);
+            var watches = new List<WatchAccess>();
+            foreach (var tag in tags)
+            {
+                var watch = new AccessWatch(tag.Id, tag.WatchMultiCampus);
+                if (watch.CoveredSections(inputs).Count == 0) continue;
+                var analysis = AccessAnalyzer.Analyze(inputs, watch);
+                watches.Add(new WatchAccess(tag, watch, ConflictMarks.For(analysis, false), () => analysis));
+            }
+            ms = sw.ElapsedMilliseconds;
+            return new SemesterAccess("s", inputs, watches);
+        }
+
+        void Report(SemesterAccess sem, Func<string, bool> which)
+        {
+            foreach (var w in sem.Watches.Where(w => which(w.Tag.Name)))
+            {
+                var a = w.Analysis;
+                if (a.Health == AccessHealth.TooLarge || (a.HasSlate && a.StrandedSections.Count == 0)) continue;
+                string name = AccessText.Bold(w.Tag.Name);
+                Say("");
+                Say($"===== {w.Tag.Name}");
+                Say($"   row:    {P(AccessText.HealthLine(sem.Inputs, a, _ => "campus"))}");
+                Say($"   detail: {P(string.Join(" · ", AccessText.HealthPhrases(sem.Inputs, a, _ => "campus", Cautions.For(a)).Select(p => p.Text)))}");
+                foreach (var m in a.Suggestions.Moves)
+                {
+                    var elsewhere = sem.EffectsElsewhere(w.Tag.Id, m);
+                    Say($"   panel:  {P(AccessText.SuggestionLine(sem.Inputs, m, name, elsewhere))}");
+                    if (m.Kind != SuggestionKind.OneOfTwoProblems)
+                        Say($"   hover:  {P(AccessText.SuggestionTip(sem.Inputs, m, name, elsewhere))}");
+                    Say($"   lines:  {string.Join("; ", m.Lines.Select(l => $"{P(AccessText.SectionLabel(sem.Inputs, l.A))} x {P(AccessText.SectionLabel(sem.Inputs, l.B))}"))}");
+                }
+                Say($"   marks drawn: {w.Marks.Count}");
+            }
+        }
+
+        var before = Compute(out long ms1);
+        // second run, warm
+        before = Compute(out ms1);
+        Report(before, _ => true);
+        Say("");
+        Say($"Every watch, analysis + marks: {ms1} ms ({before.Watches.Count} watches).");
+        var sw2 = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var w in before.Watches) foreach (var m in w.Analysis.Suggestions.Moves) _ = before.EffectsElsewhere(w.Tag.Id, m);
+        Say($"Effects on other watches, every suggestion: {sw2.ElapsedMilliseconds} ms.");
+
+        // Greg's move: EOSC323 101 from Mon/Wed 14:00 to 12:00 (clashes with nothing).
+        var inputs0 = before.Inputs;
+        var eosc = sections.First(s => P(AccessText.SectionLabel(inputs0, s)) == "EOSC323 101");
+        foreach (var m in eosc.Schedule) m.StartMinutes = 12 * 60;
+        var after = Compute(out long ms2);
+        Say("");
+        Say("########## AFTER MOVING EOSC323 101 TO 12:00");
+        Report(after, n => n is "GEOE-Y3" or "CIVL-Y3");
+        Say($"Every watch, analysis + marks: {ms2} ms.");
+
+        File.WriteAllLines(Path.Combine(Path.GetTempPath(), "rank-probe.txt"), lines);
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { File.Delete(temp); } catch { }
+    }
+}

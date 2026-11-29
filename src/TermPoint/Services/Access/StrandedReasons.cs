@@ -71,7 +71,7 @@ public sealed record MoveReason(int Group, IReadOnlyList<Section> Against, bool 
 /// <para><b>Steps:</b> a <see cref="ReasonStepKind.Clash"/> against the whole remaining domain of one group (one
 /// section is the "forced" case), or a <see cref="ReasonStepKind.Footprint"/> over two or three groups. Steps found
 /// by combining groups cap at <see cref="MaxCombinations"/> combinations; a cluster over the cap is skipped (never
-/// guessed at: an unexplained section just keeps today's wording).</para>
+/// guessed at: an unexplained section keeps the older wording, from <see cref="Analysis.StrandedReasonFor"/>).</para>
 ///
 /// <para>Empty (nothing explained) when no slate is judged, when pins narrow the groups, and for the single-section
 /// and too-large cases. Pure; built lazily by <see cref="Analysis.Reasons"/>.</para>
@@ -124,6 +124,25 @@ public sealed class StrandedReasons
     public IReadOnlyList<ReasonStep> ChainFor(Section section) =>
         StepFor(section) is { } own ? Ancestors(Steps, [own.Index]) : [];
 
+    /// <summary>
+    /// The single section that most of the given stranded sections' narratives trace back to: the forced section of a
+    /// first step (a clash against one section, resting on nothing) that the most chains contain (Greg, 2026-11-27,
+    /// axiom 8: with many issues, summarize). Ties go to the earlier step.
+    /// </summary>
+    /// <param name="stranded">The stranded sections.</param>
+    /// <returns>The root and how many of <paramref name="stranded"/> trace back to it; null when no chain starts at one section.</returns>
+    public (Section Root, int Count)? MainRoot(IReadOnlyList<Section> stranded)
+    {
+        var counts = new Dictionary<int, int>();
+        foreach (var x in stranded)
+            foreach (var step in ChainFor(x))
+                if (step.After.Count == 0 && step.Kind == ReasonStepKind.Clash && step.Against.Count == 1)
+                    counts[step.Index] = counts.GetValueOrDefault(step.Index) + 1;
+        if (counts.Count == 0) return null;
+        var best = counts.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).First();
+        return (Steps[best.Key].Against[0], best.Value);
+    }
+
     /// <summary>Some steps and every step they rest on, ordered by step index.</summary>
     /// <param name="steps">The steps of one run.</param>
     /// <param name="start">The indices to start from.</param>
@@ -153,8 +172,11 @@ public sealed class StrandedReasons
     /// Why a section that a move suggestion offers to move can't stay put: a group whose whole remaining domain, judged
     /// against the first counting slate kind that leaves the section's own group out, conflicts with it in time (a
     /// move changes only a time, so a campus split is not a reason to move). Only the one-group case is explained.
+    /// When no counting slate kind leaves the group out (a one-move fix ranked below the top one, whose group the
+    /// counting slates fill: <see cref="MoveRanking"/>), the slates that leave out just that group are used, unless
+    /// none exists (a statement about no slate at all would be empty).
     /// </summary>
-    /// <param name="option">A section offered by <see cref="MoveSuggestions"/>.</param>
+    /// <param name="option">A section a suggested move offers to move (<see cref="MoveRanking"/>).</param>
     /// <returns>The reason; null when none (no such group, or no narrative for this analysis).</returns>
     public MoveReason? MoveReasonFor(Section option)
     {
@@ -164,14 +186,16 @@ public sealed class StrandedReasons
         int setIndex = -1;
         for (int i = 0; i < a.CountingSkipSets.Count; i++)
             if (a.CountingSkipSets[i].Contains(go)) { setIndex = i; break; }
-        if (setIndex < 0) return null;
+        // Runs of a counting skip set are keyed by its index; runs that leave out one group alone by -1 - group.
+        int key = setIndex >= 0 ? setIndex : -1 - go;
         Run? run;
         lock (_gate)
         {
-            if (!_moveRuns.TryGetValue(setIndex, out run))
-                _moveRuns[setIndex] = run = Propagate(a, a.CountingSkipSets[setIndex]);
+            if (!_moveRuns.TryGetValue(key, out run))
+                _moveRuns[key] = run = setIndex >= 0 ? Propagate(a, a.CountingSkipSets[setIndex])
+                    : a.Search.ExistsWithout([go]) ? Propagate(a, [go]) : null;
         }
-        if (run is null) return null;
+        if (run is null || run.Contradiction) return null;
         for (int h = 0; h < a.Groups.Count; h++)
         {
             if (!run.Dom.TryGetValue(h, out var dom) || dom.Count == 0) continue;

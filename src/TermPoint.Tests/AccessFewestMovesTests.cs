@@ -6,13 +6,13 @@ using static TermPoint.Tests.AccessTestKit;
 namespace TermPoint.Tests;
 
 /// <summary>
-/// <see cref="MoveSuggestions"/>: the fewest sections to move to bring a full slate back (Greg, 2026-11-25). One move,
+/// <see cref="FewestMoves"/>: the fewest sections to move to bring a full slate back (Greg, 2026-11-25). One move,
 /// two separate one-move problems, tangled problems, sections kept in place, and the cases where it does not apply.
 /// </summary>
-public sealed class AccessMoveSuggestionsTests
+public sealed class AccessFewestMovesTests
 {
-    private static MoveSuggestions For(IReadOnlyList<Section> sections, IReadOnlySet<string>? kept = null, params Course[] courses) =>
-        MoveSuggestions.For(AnalyzeAll(Simple(sections, courses)), kept);
+    private static FewestMoves For(IReadOnlyList<Section> sections, IReadOnlySet<string>? kept = null, params Course[] courses) =>
+        AnalyzeAll(Simple(sections, courses), keptInPlace: kept).FewestMoves;
 
     private static string[] Movers(MoveProblem problem) => Ids(problem.Options.Select(o => o.Section));
 
@@ -20,14 +20,14 @@ public sealed class AccessMoveSuggestionsTests
     public void FullSlate_DoesNotApply()
     {
         var moves = For([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(1, 9, 10))]);
-        Assert.Same(MoveSuggestions.None, moves);
+        Assert.Same(FewestMoves.None, moves);
     }
 
     [Fact]
     public void CampusRuleToBlame_DoesNotApply()
     {
         var moves = For([Sec("A", "1", Lecture, At(0, 9, 10), "abb"), Sec("B", "1", Lecture, At(1, 9, 10), "chil")]);
-        Assert.Same(MoveSuggestions.None, moves);
+        Assert.Same(FewestMoves.None, moves);
     }
 
     [Fact]

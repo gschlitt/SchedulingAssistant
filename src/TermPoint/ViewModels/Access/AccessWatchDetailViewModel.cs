@@ -295,8 +295,23 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
     public ObservableCollection<AccessFlagViewModel> Flags { get; } = [];
 
     /// <summary>
-    /// The "Why" list of the selected section when it is one the move suggestion offers to move (shown under the
-    /// health line, which names the suggestion); empty otherwise.
+    /// The suggested moves, best first, as the lines of "Moves that would help" (Greg, 2026-11-27: the same moves as
+    /// the grid's lines); empty when there are none. Each is <see cref="Helpers.InlineFormatter"/> markup with links.
+    /// </summary>
+    [ObservableProperty] private IReadOnlyList<string> _suggestions = [];
+
+    /// <summary>Whether <see cref="Suggestions"/> has moves to show (the heading and list show).</summary>
+    [ObservableProperty] private bool _hasSuggestions;
+
+    /// <summary>The heading of the suggested moves.</summary>
+    public string MovesHeadingText => AccessText.MovesHeadingText;
+
+    /// <summary>The hover of a suggested move: what "a free time" means.</summary>
+    public string FreeTimeTip => AccessText.FreeTimeTip;
+
+    /// <summary>
+    /// The "Why" list of the selected section when it is one a suggested move offers to move (shown under the
+    /// suggestions); empty otherwise.
     /// </summary>
     [ObservableProperty] private IReadOnlyList<string> _moveWhyLines = [];
 
@@ -367,7 +382,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
             catch (Exception ex)
             {
                 App.Logger.LogError(ex, "AccessWatchDetailViewModel.MultiCampus");
-                LastErrorMessage = "The Multi-campus setting couldn't be saved. Your work is safe; try again.";
+                LastErrorMessage = AccessText.MultiCampusNotSavedText;
             }
             // the save redraws everything; this puts the box back when the save was refused or failed
             Refresh();
@@ -601,11 +616,18 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
         if (a.IsSubset) phrases.Add(AccessText.SubsetText(a));
         if (a.PinnedSectionIds.Count > 0)
             phrases.Add($"{AccessText.Plural(a.PinnedSectionIds.Count, "section", "sections")} pinned");
-        phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions, _state.KeptInPlace));
+        phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions));
         IsHealthAttention = tooLarge || !a.HasSlate || a.MissingComponents.Count > 0;
         HealthPhrases = phrases.Select((p, i) => new HealthPhraseItem(p.Text, AccessText.Plain(p.Tip), p.Warn, IsHealthAttention,
             i < phrases.Count - 1 ? " · " : string.Empty)).ToList();
         HealthLine = AccessText.Plain(string.Join(" · ", phrases.Select(p => p.Text)));
+
+        // The suggested moves, with what each would do for the other watches (a course checked alone names none).
+        var semester = _picture.Semester;
+        string watchName = check ? name : AccessText.Bold(name);
+        Suggestions = tooLarge ? [] : a.Suggestions.Moves.Select(m => AccessText.SuggestionLine(inputs, m, watchName,
+            !check && semester is not null && _picture.TagId is { } tagId ? semester.EffectsElsewhere(tagId, m) : [])).ToList();
+        HasSuggestions = Suggestions.Count > 0;
 
         RebuildPins(inputs);
         RebuildFlags(inputs, a, cautions, name, check, CampusName, tooLarge);
@@ -634,6 +656,8 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
         HasSemesterChoice = false;
         HealthPhrases = [];
         HealthLine = string.Empty;
+        Suggestions = [];
+        HasSuggestions = false;
         PinChips.Clear();
         HasPins = false;
         Flags.Clear();
@@ -686,9 +710,10 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
         Flags.Clear();
         _moveWhy = [];
         if (tooLarge) return;
-        foreach (var option in MoveSuggestions.For(a, _state.KeptInPlace).Problems.SelectMany(p => p.Options))
-            if (option.Reason is { } reason && AccessText.MoveWhyLines(inputs, a, option.Section, reason) is { Count: > 0 } lines)
-                _moveWhy.TryAdd(option.Section.Id, lines);
+        foreach (var section in a.Suggestions.Moves.Where(m => m.Kind == SuggestionKind.FullSlate).SelectMany(m => m.Sections))
+            if (a.Reasons.MoveReasonFor(section) is { } reason
+                && AccessText.MoveWhyLines(inputs, a, section, reason) is { Count: > 0 } lines)
+                _moveWhy.TryAdd(section.Id, lines);
         foreach (var s in a.StrandedSections)
             Flags.Add(new AccessFlagViewModel(AccessText.StrandedFlagText(inputs, a, s, name, check, campusName), false,
                 s.Id, AccessText.WhyLines(inputs, a, s)));

@@ -252,12 +252,14 @@ public sealed class AccessPicture
 
     /// <summary>
     /// Whether the right-click menu offers to keep a section in place (or to let it move again): the open watch
-    /// covers it and has no full slate, or it is kept already (so it can always be let go).
+    /// covers it and suggests moves (with or without a full slate, since moves that free stranded sections are
+    /// suggested too), or it is kept already (so it can always be let go).
     /// </summary>
     /// <param name="sectionId">The section id.</param>
     /// <returns><c>true</c> when the item belongs in the menu.</returns>
     public bool OffersKeepInPlace(string sectionId) =>
-        _state.KeptInPlace.Contains(sectionId) || (IsOpen && Covers(sectionId) && Analysis is { HasSlate: false });
+        _state.KeptInPlace.Contains(sectionId)
+        || (IsOpen && Covers(sectionId) && Analysis is { } a && (!a.HasSlate || a.StrandedSections.Count > 0));
 
     /// <summary>Keeps a section in place, or lets it move again (<see cref="AccessState.ToggleKeptInPlace"/>).</summary>
     /// <param name="sectionId">The section id.</param>
@@ -293,11 +295,14 @@ public sealed class AccessPicture
             if (IsCourseOnly)
             {
                 var covered = inputs.SectionsByCourse.TryGetValue(_courseId!, out var mine) ? mine : [];
-                _analysis = AccessAnalyzer.Analyze(inputs, covered, false, null, pins);
+                _analysis = AccessAnalyzer.Analyze(inputs, covered, false, null, pins, keptInPlace: _state.KeptInPlace.ToHashSet());
             }
             else if (Watch is { } w)
             {
-                _analysis = AccessAnalyzer.Analyze(inputs, w.Watch, _ticked, pins);
+                // Every course ticked and nothing pinned: the snapshot's analysis of the whole watch (the same one the
+                // grid's lines come from, so the panel's suggestions are the lines' suggestions).
+                _analysis = _ticked is null && pins.Count == 0 ? w.Analysis
+                    : AccessAnalyzer.Analyze(inputs, w.Watch, _ticked, pins, keptInPlace: _state.KeptInPlace.ToHashSet());
             }
             return _analysis;
         }

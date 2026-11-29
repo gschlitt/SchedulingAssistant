@@ -4,8 +4,8 @@ namespace TermPoint.Services.Access;
 
 /// <summary>
 /// One access watch's results for one semester: the watch (a watched tag), its analysis and its conflict marks.
-/// The marks are computed with the snapshot; the analysis only when first asked for, because the grid needs the
-/// marks alone and the Access tab (later) is the one that reads the analysis.
+/// Both are made with the snapshot: the marks are drawn from the analysis's suggested moves, and the analysis is kept
+/// for the Access tab.
 /// </summary>
 public sealed class WatchAccess
 {
@@ -41,7 +41,33 @@ public sealed class WatchAccess
 /// <param name="SemesterId">The semester's id.</param>
 /// <param name="Inputs">The semester's inputs (the saved sections, no proposal).</param>
 /// <param name="Watches">One entry per watched tag, in the tags' sort order.</param>
-public sealed record SemesterAccess(string SemesterId, AccessInputs Inputs, IReadOnlyList<WatchAccess> Watches);
+public sealed record SemesterAccess(string SemesterId, AccessInputs Inputs, IReadOnlyList<WatchAccess> Watches)
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Suggestion, IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)>> _effects =
+        new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// What a watch's suggested move would do for the other watches of this semester (Greg, 2026-11-27: each suggestion
+    /// states its effect on the other watches it touches, axiom 3), in the watches' order. A move of either of two
+    /// sections names an effect only when both would give it. Worked out once per suggestion and kept.
+    /// </summary>
+    /// <param name="watchTagId">The tag id of the watch the suggestion belongs to (left out).</param>
+    /// <param name="suggestion">The suggestion.</param>
+    /// <returns>The other watches it would help, with how; empty for none, and for one of two separate problems.</returns>
+    public IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)> EffectsElsewhere(string watchTagId, Suggestion suggestion) =>
+        _effects.GetOrAdd(suggestion, s =>
+        {
+            if (s.Kind == SuggestionKind.OneOfTwoProblems) return [];
+            var result = new List<(SchedulingEnvironmentValue, MoveEffect)>();
+            foreach (var other in Watches)
+            {
+                if (other.Tag.Id == watchTagId) continue;
+                var effects = s.Sections.Select(x => MoveRanking.EffectOn(other.Analysis, x)).ToList();
+                if (effects[0] is { } first && effects.All(e => e == first)) result.Add((other.Tag, first));
+            }
+            return result;
+        });
+}
 
 /// <summary>
 /// What <see cref="AccessState"/> hands out: the results for every loaded semester, each analysed on its own

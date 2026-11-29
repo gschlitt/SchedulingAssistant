@@ -106,7 +106,7 @@ public sealed class AccessState
 
     /// <summary>
     /// Ids of the sections the user has said can't move (right-click on the grid): with no full slate, they are never
-    /// suggested to move (<see cref="MoveSuggestions"/>). One set for every watch, since a section that can't move
+    /// suggested to move (<see cref="MoveRanking"/>). One set for every watch, since a section that can't move
     /// can't move for any of them. Session only, never saved; a database switch starts empty (a new instance).
     /// </summary>
     public IReadOnlySet<string> KeptInPlace => _keptInPlace;
@@ -280,6 +280,8 @@ public sealed class AccessState
         bool setUp = _setupRepo.IsSetUp();
         var suggestion = _sectionRepo.GetSectionTypeIdsByCourse();
         bool markAll = MarkAllConflicts;
+        // A copy: the analyses keep it, and the live set changes when the user keeps or lets go of a section.
+        var kept = _keptInPlace.ToHashSet();
 
         var result = new Dictionary<string, SemesterAccess>();
         foreach (var (semesterId, sections) in bySemester)
@@ -289,8 +291,9 @@ public sealed class AccessState
             foreach (var tag in tags)
             {
                 var watch = AccessWatch.FromTag(tag);
-                watches.Add(new WatchAccess(tag, watch, ConflictMarks.For(inputs, watch, markAll, _keptInPlace),
-                    () => AccessAnalyzer.Analyze(inputs, watch)));
+                // The marks need the analysis (its suggested moves), so it is made here once and shared.
+                var analysis = AccessAnalyzer.Analyze(inputs, watch, keptInPlace: kept);
+                watches.Add(new WatchAccess(tag, watch, ConflictMarks.For(analysis, markAll), () => analysis));
             }
             result[semesterId] = new SemesterAccess(semesterId, inputs, watches);
         }

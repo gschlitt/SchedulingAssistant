@@ -112,7 +112,7 @@ public sealed class GridWatchFocusTests : IDisposable
     {
         Assert.Single(_grid.GridData.ProgramConflicts);
         var lines = _grid.GridData.ConflictHoverLines[(_biolSection.Id, 1)];
-        Assert.Contains("BIOL101 A conflicts with CHEM101 A, so **Pre-med** has no full slate. Try moving BIOL101 A or CHEM101 A.", lines);
+        Assert.Contains("BIOL101 A conflicts with CHEM101 A. Moving either to a free time gives **Pre-med** a full slate (1 slate).", lines);
         Assert.DoesNotContain(lines, l => l.Contains("hidden by the filters"));
     }
 

@@ -1,0 +1,203 @@
+
+===== BMEG-Y2
+   row:    No full slate · try moving CPEN223 101 · 5 sections stranded, 3 of them trace back to BMEG230 101 · 15 conflicts
+   detail: No full slate · 5 sections stranded, 3 of them trace back to BMEG230 101 · 1 section hard to reach · 2 sections carry a heavy load · 15 conflicts
+   panel:  Move CPEN223 101 to a free time: **BMEG-Y2** gets a full slate (68 slates, 5 sections stranded).
+   hover:  CPEN223 101 conflicts with CPEN221B B_T1A, CPEN221B's only discussion. Moving CPEN223 101 to a free time gives **BMEG-Y2** a full slate (68 slates, 5 sections stranded).
+   lines:  CPEN223 101 x CPEN221B B_T1A
+   panel:  Move CPEN221B B_T1A to a free time: **BMEG-Y2** gets a full slate (4 slates, 11 sections stranded).
+   hover:  CPEN221B B_T1A conflicts with CPEN223 101, CPEN223's only lecture. Moving CPEN221B B_T1A to a free time gives **BMEG-Y2** a full slate (4 slates, 11 sections stranded).
+   lines:  CPEN221B B_T1A x CPEN223 101
+   marks drawn: 1
+
+===== ENVE-Y3
+   row:    60 slates · 5 sections stranded · 19 conflicts
+   detail: 60 slates · 5 sections stranded · 19 conflicts
+   panel:  Move CHBE373 T1A to a free time: frees 2 stranded sections (60 → 77 slates).
+   hover:  CHBE373 T1A conflicts with CIVL315 L1L and EOSC210 L1A. Moving CHBE373 T1A to a free time frees 2 stranded sections in **ENVE-Y3** (60 → 77 slates).
+   lines:  CHBE373 T1A x CIVL315 L1L; CHBE373 T1A x EOSC210 L1A
+   panel:  Move CHBE364 101 to a free time: frees 1 stranded section (60 → 70 slates).
+   hover:  CHBE364 101 conflicts with EOSC210 L1J. Moving CHBE364 101 to a free time frees 1 stranded section in **ENVE-Y3** (60 → 70 slates).
+   lines:  CHBE364 101 x EOSC210 L1J
+   marks drawn: 3
+
+===== CHBE-Y4
+   row:    CHBE453 001 conflicts with CHBE453 T0A
+   detail: CHBE453 001 conflicts with CHBE453 T0A
+   panel:  Move CHBE453 001 or T0A to a free time: **CHBE-Y4** gets a full slate (1 slate).
+   hover:  CHBE453 001 conflicts with CHBE453 T0A. Moving either to a free time gives **CHBE-Y4** a full slate (1 slate).
+   lines:  CHBE453 001 x CHBE453 T0A
+   marks drawn: 1
+
+===== CHML-Y4
+   row:    CHBE454 001 conflicts with CHBE454 T0A
+   detail: CHBE454 001 conflicts with CHBE454 T0A
+   panel:  Move CHBE454 001 or T0A to a free time: **CHML-Y4** gets a full slate (1 slate).
+   hover:  CHBE454 001 conflicts with CHBE454 T0A. Moving either to a free time gives **CHML-Y4** a full slate (1 slate).
+   lines:  CHBE454 001 x CHBE454 T0A
+   marks drawn: 1
+
+===== ENVE-Y4
+   row:    3 slates · depends on ENVE401 T0B · 2 sections stranded, 2 of them trace back to ENVE401 001 · 3 conflicts
+   detail: 3 slates · depends on ENVE401 T0B · 2 sections stranded, 2 of them trace back to ENVE401 001 · 3 conflicts
+   panel:  Move ENVE401 T0A to a free time: frees 1 stranded section (3 → 7 slates).
+   hover:  ENVE401 T0A conflicts with ENVE401 001. Moving ENVE401 T0A to a free time frees 1 stranded section in **ENVE-Y4** (3 → 7 slates).
+   lines:  ENVE401 T0A x ENVE401 001
+   panel:  Move ENVE401 001 to a free time: frees 1 stranded section (3 → 6 slates).
+   hover:  ENVE401 001 conflicts with ENVE401 T0A. Moving ENVE401 001 to a free time frees 1 stranded section in **ENVE-Y4** (3 → 6 slates).
+   lines:  ENVE401 001 x ENVE401 T0A
+   marks drawn: 1
+
+===== GEOE-Y2
+   row:    28 slates · 7 sections stranded · 17 conflicts
+   detail: 28 slates · 7 sections stranded · 5 sections carry a heavy load · 17 conflicts
+   panel:  Move CIVL230 101 to a free time: frees 3 stranded sections (28 → 52 slates).
+   hover:  CIVL230 101 conflicts with EOSC210 L1H and L1J and EOSC220 L1B. Moving CIVL230 101 to a free time frees 3 stranded sections in **GEOE-Y2** (28 → 52 slates).
+   lines:  CIVL230 101 x EOSC210 L1H; CIVL230 101 x EOSC210 L1J; CIVL230 101 x EOSC220 L1B
+   panel:  Move EOSC220 101 to a free time: frees 2 stranded sections (28 → 36 slates).
+   hover:  EOSC220 101 conflicts with EOSC210 L1B and L1G. Moving EOSC220 101 to a free time frees 2 stranded sections in **GEOE-Y2** (28 → 36 slates).
+   lines:  EOSC220 101 x EOSC210 L1B; EOSC220 101 x EOSC210 L1G
+   marks drawn: 5
+
+===== MINE-Y2
+   row:    11 slates · 4 sections stranded, 2 of them trace back to MINE200 101 · 8 conflicts
+   detail: 11 slates · 4 sections stranded, 2 of them trace back to MINE200 101 · 8 conflicts
+   panel:  Move MINE202 101 to a free time: frees 1 stranded section (11 → 13 slates).
+   hover:  MINE202 101 conflicts with EOSC210 L1I. Moving MINE202 101 to a free time frees 1 stranded section in **MINE-Y2** (11 → 13 slates).
+   lines:  MINE202 101 x EOSC210 L1I
+   panel:  Move MECH260 101 to a free time: frees 1 stranded section (11 → 12 slates).
+   hover:  MECH260 101 conflicts with EOSC210 L1E. Moving MECH260 101 to a free time frees 1 stranded section in **MINE-Y2** (11 → 12 slates).
+   lines:  MECH260 101 x EOSC210 L1E
+   marks drawn: 2
+
+===== CIVL-Y3
+   row:    No full slate · try moving CIVL303 T1A or CIVL315 101 · 2 sections stranded, 2 of them trace back to CIVL332 T1A · 26 conflicts
+   detail: No full slate · 2 sections stranded, 2 of them trace back to CIVL332 T1A · 26 conflicts
+   panel:  Move CIVL303 T1A or CIVL315 101 to a free time: **CIVL-Y3** gets a full slate (214 slates, 2 sections stranded).
+   hover:  CIVL303 T1A conflicts with CIVL315 101. Moving either to a free time gives **CIVL-Y3** a full slate (214 slates, 2 sections stranded).
+   lines:  CIVL303 T1A x CIVL315 101
+   panel:  Move CIVL332 T1A to a free time: frees 2 stranded sections.
+   hover:  CIVL332 T1A conflicts with CIVL315 L1M and L1N. Moving CIVL332 T1A to a free time frees 2 stranded sections in **CIVL-Y3**.
+   lines:  CIVL332 T1A x CIVL315 L1M; CIVL332 T1A x CIVL315 L1N
+   marks drawn: 3
+
+===== GEOE-Y3
+   row:    No full slate · try moving EOSC331 101 · depends on EOSC321 L1C, EOSC323 L1E +1 more · 13 sections stranded, 12 of them trace back to EOSC323 101 · 1 section without times · 62 conflicts
+   detail: No full slate · depends on EOSC321 L1C, EOSC323 L1E +1 more · 13 sections stranded, 12 of them trace back to EOSC323 101 · 1 section without times · 62 conflicts
+   panel:  Move EOSC331 101 to a free time: **GEOE-Y3** gets a full slate (24 slates, 13 sections stranded).
+   hover:  EOSC331 101 conflicts with EOSC329 L1B and L1C, the only EOSC329 labs students can take. Moving EOSC331 101 to a free time gives **GEOE-Y3** a full slate (24 slates, 13 sections stranded).
+   lines:  EOSC331 101 x EOSC329 L1B; EOSC331 101 x EOSC329 L1C
+   panel:  Move EOSC323 101 to a free time: frees 10 stranded sections.
+   hover:  EOSC323 101 conflicts with CIVL311 L1A and L1B. Moving EOSC323 101 to a free time frees 10 stranded sections in **GEOE-Y3**.
+   lines:  EOSC323 101 x CIVL311 L1A; EOSC323 101 x CIVL311 L1B
+   marks drawn: 4
+
+===== GEOE-Y4
+   row:    No full slate · 2 separate problems · 2 conflicts
+   detail: No full slate · 2 separate problems · 2 conflicts
+   panel:  Move CIVL410 101 or MECH431 101 to a free time: fixes one of 2 separate problems keeping **GEOE-Y4** from a full slate.
+   lines:  CIVL410 101 x MECH431 101
+   panel:  Move CPEN481 101 or ELEC481 101 to a free time: fixes one of 2 separate problems keeping **GEOE-Y4** from a full slate.
+   lines:  CPEN481 101 x ELEC481 101
+   marks drawn: 2
+
+===== CPEN-Y3
+   row:    3 slates · depends on CPEN391 L1B · 2 sections stranded, 2 of them trace back to CPEN331 101 · 2 conflicts
+   detail: 3 slates · depends on CPEN391 L1B · 2 sections stranded, 2 of them trace back to CPEN331 101 · 2 conflicts
+   panel:  Move CPEN331 101 to a free time: frees 2 stranded sections (3 → 7 slates).
+   hover:  CPEN331 101 conflicts with CPEN391 L1A. Moving CPEN331 101 to a free time frees 2 stranded sections in **CPEN-Y3** (3 → 7 slates).
+   lines:  CPEN331 101 x CPEN391 L1A
+   panel:  Move CPEN391 L1A to a free time: frees 1 stranded section (3 → 7 slates).
+   hover:  CPEN391 L1A conflicts with CPEN331 101. Moving CPEN391 L1A to a free time frees 1 stranded section in **CPEN-Y3** (3 → 7 slates).
+   lines:  CPEN391 L1A x CPEN331 101
+   marks drawn: 1
+
+===== CPEN-Y4
+   row:    CPEN481 101 conflicts with ELEC481 101
+   detail: CPEN481 101 conflicts with ELEC481 101
+   panel:  Move CPEN481 101 or ELEC481 101 to a free time: **CPEN-Y4** gets a full slate (1 slate). It also gives **ELEC-Y4** a full slate.
+   hover:  CPEN481 101 conflicts with ELEC481 101. Moving either to a free time gives **CPEN-Y4** a full slate (1 slate). It also gives **ELEC-Y4** a full slate.
+   lines:  CPEN481 101 x ELEC481 101
+   marks drawn: 1
+
+===== ELEC-Y4
+   row:    CPEN481 101 conflicts with ELEC481 101
+   detail: CPEN481 101 conflicts with ELEC481 101
+   panel:  Move CPEN481 101 or ELEC481 101 to a free time: **ELEC-Y4** gets a full slate (1 slate). It also gives **CPEN-Y4** a full slate.
+   hover:  CPEN481 101 conflicts with ELEC481 101. Moving either to a free time gives **ELEC-Y4** a full slate (1 slate). It also gives **CPEN-Y4** a full slate.
+   lines:  CPEN481 101 x ELEC481 101
+   marks drawn: 1
+
+===== MANU-Y2
+   row:    No full slate · try moving MANU231 101 or MANU261 101 · 1 section without times · 1 conflict
+   detail: No full slate · 1 section without times · 1 conflict
+   panel:  Move MANU231 101 or MANU261 101 to a free time: **MANU-Y2** gets a full slate (8 slates).
+   hover:  MANU231 101 conflicts with MANU261 101. Moving either to a free time gives **MANU-Y2** a full slate (8 slates).
+   lines:  MANU231 101 x MANU261 101
+   marks drawn: 1
+
+===== ELEC-Y3
+   row:    3 slates · 2 sections stranded, 2 of them trace back to ELEC301 101 · 2 conflicts
+   detail: 3 slates · 2 sections stranded, 2 of them trace back to ELEC301 101 · 2 conflicts
+   panel:  Move ELEC301 101 to a free time: frees 2 stranded sections (3 → 5 slates).
+   hover:  ELEC301 101 conflicts with ELEC342 L1A and L1B. Moving ELEC301 101 to a free time frees 2 stranded sections in **ELEC-Y3** (3 → 5 slates).
+   lines:  ELEC301 101 x ELEC342 L1A; ELEC301 101 x ELEC342 L1B
+   marks drawn: 2
+
+===== MANU-Y4
+   row:    No full slate · try moving MANU430 001 or L0B · 1 section stranded · 3 conflicts
+   detail: No full slate · 1 section stranded · 3 conflicts
+   panel:  Move MANU430 001 or L0B to a free time: **MANU-Y4** gets a full slate (1 slate, 1 section stranded).
+   hover:  MANU430 001 conflicts with MANU430 L0B. Moving either to a free time gives **MANU-Y4** a full slate (1 slate, 1 section stranded).
+   lines:  MANU430 001 x MANU430 L0B
+   panel:  Move MANU430 L0A to a free time: **MANU-Y4** gets a full slate (1 slate, 1 section stranded).
+   hover:  MANU430 L0A conflicts with MECH491 101, MECH491's only lecture. Moving MANU430 L0A to a free time gives **MANU-Y4** a full slate (1 slate, 1 section stranded).
+   lines:  MANU430 L0A x MECH491 101
+   marks drawn: 2
+
+===== MECH-Y2
+   row:    4 slates · depends on MECH221 T1C, MECH221 L1A +2 more · 10 sections stranded, 10 of them trace back to MECH220 101 · 7 sections without times · 20 conflicts
+   detail: 4 slates · depends on MECH221 T1C, MECH221 L1A +2 more · 10 sections stranded, 10 of them trace back to MECH220 101 · 7 sections without times · 20 conflicts
+   panel:  Move MECH220 101 to a free time: frees 9 stranded sections (4 → 112 slates).
+   hover:  MECH220 101 conflicts with MECH221 T1A and T1B and MECH224 101. Moving MECH220 101 to a free time frees 9 stranded sections in **MECH-Y2** (4 → 112 slates).
+   lines:  MECH220 101 x MECH221 T1A; MECH220 101 x MECH221 T1B; MECH220 101 x MECH224 101
+   panel:  Move MECH221 T1A to a free time: frees 6 stranded sections (4 → 56 slates).
+   hover:  MECH221 T1A conflicts with MECH220 101. Moving MECH221 T1A to a free time frees 6 stranded sections in **MECH-Y2** (4 → 56 slates).
+   lines:  MECH221 T1A x MECH220 101
+   marks drawn: 3
+
+===== MINE-Y4
+   row:    MINE402 101 conflicts with MINE491 001 · 1 more conflict
+   detail: MINE402 101 conflicts with MINE491 001 · 1 more conflict
+   panel:  Move MINE491 001 to a free time: **MINE-Y4** gets a full slate (1 slate).
+   hover:  MINE491 001 conflicts with MINE402 101 and MINE432 101. Moving MINE491 001 to a free time gives **MINE-Y4** a full slate (1 slate).
+   lines:  MINE491 001 x MINE402 101; MINE491 001 x MINE432 101
+   marks drawn: 2
+
+Every watch, analysis + marks: 29 ms (43 watches).
+Effects on other watches, every suggestion: 0 ms.
+
+########## AFTER MOVING EOSC323 101 TO 12:00
+
+===== CIVL-Y3
+   row:    No full slate · try moving CIVL303 T1A or CIVL315 101 · 2 sections stranded, 2 of them trace back to CIVL332 T1A · 26 conflicts
+   detail: No full slate · 2 sections stranded, 2 of them trace back to CIVL332 T1A · 26 conflicts
+   panel:  Move CIVL303 T1A or CIVL315 101 to a free time: **CIVL-Y3** gets a full slate (214 slates, 2 sections stranded).
+   hover:  CIVL303 T1A conflicts with CIVL315 101. Moving either to a free time gives **CIVL-Y3** a full slate (214 slates, 2 sections stranded).
+   lines:  CIVL303 T1A x CIVL315 101
+   panel:  Move CIVL332 T1A to a free time: frees 2 stranded sections.
+   hover:  CIVL332 T1A conflicts with CIVL315 L1M and L1N. Moving CIVL332 T1A to a free time frees 2 stranded sections in **CIVL-Y3**.
+   lines:  CIVL332 T1A x CIVL315 L1M; CIVL332 T1A x CIVL315 L1N
+   marks drawn: 3
+
+===== GEOE-Y3
+   row:    No full slate · try moving EOSC331 101 · 3 sections stranded · 1 section without times · 60 conflicts
+   detail: No full slate · 3 sections stranded · 7 sections hard to reach · 3 sections carry a heavy load · 1 section without times · 60 conflicts
+   panel:  Move EOSC331 101 to a free time: **GEOE-Y3** gets a full slate (100 slates, 3 sections stranded).
+   hover:  EOSC331 101 conflicts with EOSC330 L1C and L1D, the only EOSC330 labs students can take. Moving EOSC331 101 to a free time gives **GEOE-Y3** a full slate (100 slates, 3 sections stranded).
+   lines:  EOSC331 101 x EOSC330 L1C; EOSC331 101 x EOSC330 L1D
+   panel:  Move EOSC330 L1A or EOSC350 L1B to a free time: **GEOE-Y3** gets a full slate (6 slates, 18 sections stranded).
+   hover:  EOSC330 L1A conflicts with EOSC350 L1B. Moving either to a free time gives **GEOE-Y3** a full slate (6 slates, 18 sections stranded).
+   lines:  EOSC330 L1A x EOSC350 L1B
+   marks drawn: 3
+Every watch, analysis + marks: 25 ms.

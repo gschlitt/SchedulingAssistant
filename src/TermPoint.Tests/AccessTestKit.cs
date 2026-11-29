@@ -87,8 +87,9 @@ internal static class AccessTestKit
 
     /// <summary>Analyses every section of the inputs as one set, Multi-campus off, no subset, no pins.</summary>
     public static Analysis AnalyzeAll(AccessInputs inputs, bool multiCampus = false,
-        IReadOnlySet<string>? subset = null, IReadOnlySet<string>? pins = null, int cap = AccessAnalyzer.DefaultCap) =>
-        AccessAnalyzer.Analyze(inputs, inputs.Sections, multiCampus, subset, pins, cap);
+        IReadOnlySet<string>? subset = null, IReadOnlySet<string>? pins = null, int cap = AccessAnalyzer.DefaultCap,
+        IReadOnlySet<string>? keptInPlace = null) =>
+        AccessAnalyzer.Analyze(inputs, inputs.Sections, multiCampus, subset, pins, cap, keptInPlace);
 
     /// <summary>The ids of the given sections.</summary>
     public static string[] Ids(IEnumerable<Section> sections) => sections.Select(s => s.Id).ToArray();

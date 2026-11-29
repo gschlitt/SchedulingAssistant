@@ -28,13 +28,8 @@ public static partial class AccessText
     public const string CheckNotSetUpReadOnlyText =
         "Access watches aren't set up for this database yet. Someone who can edit it needs to set them up before courses can be checked.";
 
-    /// <summary>What the page says before the access setup when this computer can save (the Set up button follows).</summary>
-    // approved wording (round 9, with "access checks" now "access watches")
-    public const string CheckNotSetUpText = "Access watches aren't set up yet. Set them up to check courses.";
-
-    /// <summary>The Set up button of <see cref="CheckNotSetUpText"/>.</summary>
-    // approved wording (round 9)
-    public const string CheckSetUpButtonText = "Set up";
+    /// <summary>What the page says when the check failed. DRAFT wording, for Greg (F).</summary>
+    public const string CheckFailedText = "The courses couldn't be checked. Your work is safe; try again.";
 
     /// <summary>The note above results that were made before the last change.</summary>
     // approved wording (round 9)

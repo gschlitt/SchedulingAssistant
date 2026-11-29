@@ -70,9 +70,11 @@ public sealed class Analysis
     /// <summary>
     /// The slates the roles, cautions and stranded marks are judged against, as the groups each leaves out (Greg,
     /// 2026-11-27: every watch reports stranded and depends on, full slate or not). With a full slate one empty set
-    /// (the full slates). With none, the most complete partial slates: every smallest set of one or two groups whose
-    /// leaving out lets the rest be filled (<see cref="SlateSearch.FewestSkipSets"/>). Empty when nothing is judged:
-    /// no groups, pins or the campus rule to blame, or more than two groups must be left out.
+    /// (the full slates). With none and a one-move fix, the top fix's group (two sets when either end of one conflict
+    /// would do: <see cref="MoveRanking"/>), so following the top suggestion uncovers no stranded section (axiom 4).
+    /// With no fix, the most complete partial slates: every smallest set of one or two groups whose leaving out lets
+    /// the rest be filled (<see cref="SlateSearch.FewestSkipSets"/>). Empty when nothing is judged: no groups, pins or
+    /// the campus rule to blame, or more than two groups must be left out.
     /// </summary>
     public IReadOnlyList<IReadOnlyList<int>> CountingSkipSets { get; internal init; } = [];
 
@@ -150,4 +152,39 @@ public sealed class Analysis
     /// no slate is judged, when pins are set, and for the single-section and too-large cases.
     /// </summary>
     public StrandedReasons Reasons => LazyInitializer.EnsureInitialized(ref _reasons, () => StrandedReasons.Build(this));
+
+    /// <summary>
+    /// Ids of the sections the user has said can't move (right-click "Don't suggest moving this"), as the analysis was
+    /// made with: never suggested, and with no full slate they decide which fix the roles are judged against.
+    /// </summary>
+    public IReadOnlySet<string> KeptInPlace { get; internal init; } = new HashSet<string>();
+
+    /// <summary>The slate-count cap the analysis was made with.</summary>
+    internal int Cap { get; init; } = AccessAnalyzer.DefaultCap;
+
+    /// <summary>
+    /// With no full slate (and neither pins nor the campus rule to blame): the fewest sections to move, the options
+    /// <see cref="MoveRanking"/> ranks; <see cref="Access.FewestMoves.None"/> otherwise.
+    /// </summary>
+    internal FewestMoves FewestMoves { get; init; } = FewestMoves.None;
+
+    /// <summary>The one-move fixes with their outcomes, best first (<see cref="MoveRanking.RankFixes"/>); empty when there are none.</summary>
+    internal IReadOnlyList<IReadOnlyList<FixOutcome>> FixRanking { get; init; } = [];
+
+    private SlateSearch? _search;
+
+    /// <summary>A search over <see cref="Groups"/> with this analysis's campus rule, shared by everything that asks after it.</summary>
+    internal SlateSearch Search
+    {
+        get => LazyInitializer.EnsureInitialized(ref _search, () => new SlateSearch(Groups, OneCampusRule));
+        init => _search = value;
+    }
+
+    private AccessSuggestions? _suggestions;
+
+    /// <summary>
+    /// The suggested moves, best first (<see cref="MoveRanking"/>): what the grid's lines and the Access panel's "Moves
+    /// that would help" show. Built on first use and then kept.
+    /// </summary>
+    public AccessSuggestions Suggestions => LazyInitializer.EnsureInitialized(ref _suggestions, () => MoveRanking.For(this));
 }

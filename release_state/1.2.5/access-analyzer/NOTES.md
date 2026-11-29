@@ -8,9 +8,9 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design: [designs/1.2.5/access-a
 - `designs/1.2.5/access-analyzer.md`: the spec. Status block at the top; Terms (D2); decisions D1-D29; Phase 2 rules 1-41; Phase 3 wireframe rounds table; Phase 4 (what is stored, the watch upgrade) and Phase 5 (layers, saving, tests) at the end.
 - `designs/1.2.5/access-analyzer-handoff.md`: older handoff (written 2026-11-10). Its branch and release notes are out of date; the ledger replaces it for state. Its summary of the method and working agreements still holds.
 - `designs/wireframes/`: the clickable HTML wireframes (rounds 1-8 settled; r8 is components in Courses, the setup wizard and D28; r9, Check all courses, settled 2026-11-23; all planned rounds done). Each round starts as a copy of the last and keeps its own file as the record. Reviewing them in Claude's browser pane: see `docs/dev/dev-machines.md` (to load an edited file afresh, close the tab and open the `file:///` URL again; reload and a same-tab navigate can keep the old page and its test clicks). `window.__access` exposes the mock's engine (`proposal`, `accessChanges`, `analysesFor`) for checking scenarios from the console.
-- For the no-full-slate trial: `Services/Access/MoveSuggestions.cs` (rules and why in its doc comment),
-  `SlateSearch.ExistsWithout`/`FewestConflictsOf`, `ConflictMarks.For`, `GridAccessPicture.Movers`, and the section
-  "No full slate: what to mark" below.
+- For the suggested moves (lines and panel, 2026-11-27): `Services/Access/MoveRanking.cs` (its options come from
+  `FewestMoves.cs`, the fewest-moves search, renamed from `MoveSuggestions` on 2026-11-28), then the sections "User
+  axioms, suggestions, tiles and lines" and "Code health" below.
 - `src/TermPoint/Services/Access/`: the engine (piece C); start with `AccessAnalyzer.cs`, `AccessInputs.cs`, `ConflictMarks.cs`. Shape in "Piece C: engine shape" below. Tests: `src/TermPoint.Tests/Access*Tests.cs`; `AccessEngineMeasurementTests` times it on a copy of the UBC demo database.
 - Piece D's session state and UI (to build E on): `Services/Access/AccessState.cs` (invalidate it after any change to
   component types, courses' components or the set-up mark), `AccessWatchToggler.cs`, `ViewModels/Access/`
@@ -756,7 +756,7 @@ Greg first). `MinimumVersionToWrite`: No (nothing saved).
 </details>
 
 <details>
-<summary>User axioms, suggestions, tiles and lines (2026-11-27; direction adopted, not built)</summary>
+<summary>User axioms, suggestions, tiles and lines (2026-11-27; built, not committed)</summary>
 
 **What Greg saw.** CIVL-Y3 and GEOE-Y3 in the filter. He moved EOSC323 101 (Mon/Wed 14:00) to Mon/Wed 12:00, where it
 clashes with nothing. New red lines appeared (CIVL311 labs and discussions, EOSC329 L1A, EOSC330 L1A …). Greg: "I moved
@@ -840,12 +840,36 @@ the watches it's in. Instructors, rooms and other courses aren't checked." Healt
 them trace back to EOSC323 101" (one root covering at least half and at least 2). Outer list: "No full slate · try
 moving CPEN223 101" (top suggestion only). Lines drawn for a "frees" move: the moved section's conflicts that appear
 in the freed sections' reason chains.
-**To build next (read first):** this section and "Suggested moves and summaries" above (ranking, pruning, the probe);
-`Services/Access/MoveSuggestions.cs` (today's options), `StrandedReasons.cs` (reason chains: the prune set and the
-summary's roots), `ConflictMarks.cs` (Move marks and first-reason Stranded marks to retire), `ViewModels/Access/
-GridAccessPicture.cs` (the ▲ and move hovers), `AccessWatchDetailViewModel.cs` (panel; the move Why list),
-`AccessTextReasons.cs`, and probes/AccessSuggestProbe.cs.txt (simulates "a free time" as no meetings). With no full
-slate, judge stranded against the top suggestion's fix (axiom 4). Run the probe's numbers again as a check.
+**Built (2026-11-27, uncommitted; full suite 5293 passed, 0 failed; the panel's list added to `AccessTabView.axaml`
+under the health line, full build clean, not yet seen in the app; Greg's eye check pending).** Read first:
+`Services/Access/MoveRanking.cs` (rules, ranking, axiom 4 and pruning in its doc). Pieces: `SlateSearch.WithFree`
+(a move to a free time = the section's time conflicts set aside, campus rule kept; replaces the probe's "no meetings",
+which also dropped the campus rule); `AccessAnalyzer` ranks the one-move fixes (`MoveRanking.RankFixes`, exact
+outcome per option) and judges the roles against the top fix's group (`CountingSkipSets`); `Analysis.Suggestions`
+(lazy; also `KeptInPlace`, so the analysis is made with the kept set: `AccessState` passes a copy, `AccessPicture`
+reuses the snapshot's analysis when nothing is unticked or pinned); `ConflictMarks` kinds are now Suggestion /
+Harmless / Plain (Move and Stranded marks gone; Harmless only when neither end is stranded); no ▲ on sections to move
+(campus and pin ▲ stay); `StrandedReasons.MainRoot` for the health line's "N of them trace back to X";
+`MoveReasonFor` falls back to the option's own group (a lower-ranked fix); `SemesterAccess.EffectsElsewhere` for "It
+also frees 2 in W"; panel `AccessWatchDetailViewModel.Suggestions`. Wording in `AccessTextPicture` (`SuggestionTip`,
+`SuggestionLine`, `TryMovingText`, `MovesHeadingText`, `FreeTimeTip`). Tests: `AccessMoveRankingTests`,
+`AccessSuggestionTextTests` plus the old ones adapted (Sonnet; reviewed).
+Choices made while building, for Greg's eye: a frees move with no full slate is judged with the top fix assumed
+(the stranded shown are the top fix's); either end of one conflict merges only when the outcome is identical (same
+slates, same stranded sections), else both show, ranked (BMEG-Y2, and the frees pairs ENVE-Y4, CPEN-Y3, MECH-Y2,
+whose second suggestion is the other end of the first's line); frees ties go to a move with a line, then the root
+(GEOE-Y3: EOSC323 101, not one of CIVL311's six discussions); two separate problems keep today's hover, one panel
+line each (DRAFT "Move X or Y to a free time: fixes one of 2 separate problems keeping W from a full slate."); the
+detail's health line no longer says "try moving" (the list below says it), the outer row does; "Don't suggest moving
+this" now also shows on full-slate watches with stranded sections; a fix's line goes to its reason's sections
+(the hover names them), so a section clashing with two forced sections draws one line (single-section watches, which
+have no narrative, draw both).
+UBC check ([probes/ranking-ubc-2026-11-27.txt](probes/ranking-ubc-2026-11-27.txt), code beside it): GEOE-Y3 24
+slates / 13 stranded then EOSC323 101 frees 10 (approved example said 11, from the probe's shifting basis); CIVL-Y3
+the pair (214, 2); BMEG-Y2 CPEN223 101 (68, 5) above T1A (4, 11); MECH-Y2 4 → 112. After Greg's EOSC323 101 move:
+3 lines (was a flood), 13 → 3 stranded, the top fix now 100 slates. Every watch, analysis and marks: 126 ms.
+Not done: the What's new entry still says watches "mark only conflicts that cost students something: a section no
+one … can use, or no way to take every course", no longer what the lines are (Greg to reword); help text in H.
 **Stepper off by default (done 2026-11-27):** stepping through slates waits for a "Step through slates" box (approved
 wording, round 3) in the watch panel, shown with 2+ slates; it faded sections by itself, which clashed with fading
 meaning stranded. `AccessPicture.SetStepping`/`HasSlatesToStep`.
@@ -864,6 +888,38 @@ counting slates use (not the first reason). Options themselves live in the Acces
 grid. CIVL-Y3: one red line T1A × 101, no ▲. GEOE-Y3 before: EOSC331 101's conflicts red, ▲ on it; after Greg's move:
 nothing red from the move, the panel says one move of any of 8 sections fixes it. Known limit: when the watch gains a
 full slate (or needs fewer moves) the basis changes and newly judgeable stranded sections can appear; to discuss.
+
+</details>
+
+<details>
+<summary>Code health (assessment and cleanup, 2026-11-28)</summary>
+
+Greg asked whether the Access code had become a patchwork after many rounds. Assessment: the layering holds (pure
+static engine, one stateful `AccessState`, all wording in `AccessText`) and the core (grouping, slate search,
+counting, roles) has been stable since piece C. The "why" and "what to do" layer had sediment: older approaches left
+beside their replacements.
+
+**Done (no behaviour change):** `MoveSuggestions` renamed `FewestMoves` and made internal (only `MoveRanking` and the
+analyzer use it; its tests-only `For` and the never-read `MoveOption.Reason` removed); `Analysis.Moves` is
+`FewestMoves`; the one-problem `MoveTip` became `SeparateProblemTip` (the only form still shown); deleted the unused
+`AccessText.ClashTip` (its test now pins `Qualifier` directly), `SlateSearch.GroupCount`, and the Check page's
+"Set up" button with its command and wording (unreachable since round 9: an editor gets the wizard, a reader the
+quiet line); two hard-coded failure lines moved into `AccessText` (`CheckFailedText`, `MultiCampusNotSavedText`,
+DRAFT); "today's wording" in comments now names the older path. `CountingSkipSets` kept its name: "the slates that
+count" is the vocabulary used consistently across the engine; only which slates count changed.
+
+**Left for after the next round of work (it may reshape them):**
+1. Two explanations of a stranded section: the older `Analysis.StrandedReasonFor` / `AccessText.StrandedWhy` and the
+   narrative `StrandedReasons` (the grid falls back to the older one for the few sections the narrative can't explain,
+   e.g. MANU430 L0A). Retire one, or make the fallback explicit.
+2. Best partial (`AccessReasons.Best`, its bounded search, `CantFitText`) now serves only the health phrase when
+   nothing is suggested and the campus-rule ▲.
+3. `AccessWatchDetailViewModel` (~800 lines: health, flags, Why lists, suggestions, stepper, courses, semester switch)
+   wants splitting into child view models.
+4. `Analysis` mixes results with engine working data (`FewestMoves`, `FixRanking`, `Search`, `Cap`).
+5. Small: `IsRepeatedBy`/`RepeatedLooks` now serve one case (harmless line vs usable hover); the unused `AccessLegend*`
+   resources in `AppColors.axaml`/`AppLayout.axaml`; `SchedulingEnvironmentListView.axaml` hard-codes "Stop counting
+   it" instead of binding `AccessText.StopCountingButton` (both need Greg to close those files in VS).
 
 </details>
 
