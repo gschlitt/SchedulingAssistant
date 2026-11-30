@@ -245,8 +245,11 @@ public class SharedScheduleCsvParser
 
         if (!string.IsNullOrEmpty(freqStr))
         {
-            if (IsValidFrequency(freqStr))
-                frequency = freqStr;
+            // The same rules as the section importer and the meeting editors: odd, even, or a week
+            // list with ranges ("1-5", "8+"), stored spelled out (see ScheduleText.ParseWeekList).
+            var parsed = ScheduleText.ParseFrequency(freqStr);
+            if (parsed.IsValid)
+                frequency = parsed.Value;
             else
                 warning = $"Invalid frequency '{freqStr}' treated as weekly";
         }
@@ -260,17 +263,6 @@ public class SharedScheduleCsvParser
         };
 
         return new RowParseResult(courseCode, sectionCode, NullIfEmpty(notes), meeting, null, warning);
-    }
-
-    private static bool IsValidFrequency(string freq)
-    {
-        if (freq.Equals("odd", StringComparison.OrdinalIgnoreCase) ||
-            freq.Equals("even", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        // Comma-separated integers
-        var parts = freq.Split(',');
-        return parts.All(p => int.TryParse(p.Trim(), out int n) && n > 0);
     }
 
     private static string? NullIfEmpty(string s) => string.IsNullOrWhiteSpace(s) ? null : s;

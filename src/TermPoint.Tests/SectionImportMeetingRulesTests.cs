@@ -200,6 +200,7 @@ public class SectionImportMeetingRulesTests
     [InlineData("Even Weeks", "even")]
     [InlineData("1,6,7", "1,6,7")]
     [InlineData("7, 1,6", "1,6,7")]
+    [InlineData("1-3, 17+", "1,2,3,17,18")]
     public void Frequency_IsStoredInTheEditorsForm(string typed, string? stored)
     {
         var report = PlanMeeting("M", "1000", "1100", typed);
@@ -208,10 +209,11 @@ public class SectionImportMeetingRulesTests
         Assert.Equal(stored, report.Plan.NewSections.Single().Meetings.Single().Frequency);
     }
 
-    /// <summary>A repeated or zero custom week is a problem.</summary>
+    /// <summary>A zero, backwards or too-late custom week is a problem.</summary>
     [Theory]
-    [InlineData("1,1")]
     [InlineData("0,2")]
+    [InlineData("5-3")]
+    [InlineData("20")]
     public void BadCustomWeeks_AreAProblem(string typed)
     {
         var problem = Assert.Single(PlanMeeting("M", "1000", "1100", typed).Problems);

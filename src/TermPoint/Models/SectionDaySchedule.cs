@@ -1,3 +1,5 @@
+using TermPoint.Services;
+
 namespace TermPoint.Models;
 
 /// <summary>
@@ -44,8 +46,19 @@ public class SectionDaySchedule : PersistedRecord
     ///   "odd"  — meets on odd-numbered weeks (1, 3, 5, …)
     ///   "even" — meets on even-numbered weeks (2, 4, 6, …)
     ///   "1,6,7" — meets only on the listed week numbers (sorted, comma-separated integers)
+    /// <para>
+    /// Week lists are always stored spelled out, never as ranges: "1-5" typed in the editor is stored as
+    /// "1,2,3,4,5" and "8+" as "8,9,...,18", so versions that read only plain lists stay correct. See
+    /// <c>ScheduleText.ParseWeekList</c> (why) and <see cref="DisplayFrequency"/> (how it is shown).
+    /// </para>
     /// </summary>
     public string? Frequency { get; set; }
+
+    /// <summary>
+    /// The last week of a term as TermPoint counts it: "odd" and "even" run to here, an open range
+    /// such as "8+" is stored as week 8 to here, and the editor accepts no later week.
+    /// </summary>
+    public const int LastWeek = 18;
 
     /// <summary>
     /// Returns an independent copy of this meeting: every persisted property plus the unknown JSON fields
@@ -71,13 +84,27 @@ public class SectionDaySchedule : PersistedRecord
 
     /// <summary>
     /// Returns a parenthesised display annotation for the meeting frequency,
-    /// e.g. "(odd)", "(even)", "(1,6,7)". Returns an empty string when the meeting
+    /// e.g. "(odd)", "(even)", "(1, 6-7)", "(1-5, 10+)". Returns an empty string when the meeting
     /// occurs every week (Frequency is null or empty).
     /// </summary>
     /// <param name="frequency">The raw stored frequency string.</param>
     /// <returns>Formatted annotation, or empty string for weekly meetings.</returns>
     public static string FormatFrequency(string? frequency) =>
-        string.IsNullOrEmpty(frequency) ? string.Empty : $"({frequency})";
+        string.IsNullOrEmpty(frequency) ? string.Empty : $"({DisplayFrequency(frequency)})";
+
+    /// <summary>
+    /// The meeting frequency as people read and type it: "odd", "even", or a week list with its runs
+    /// shown as ranges ("1-5, 8, 10+"). Every place that shows a frequency uses this (or
+    /// <see cref="FormatFrequency"/>), so ranges look the same everywhere.
+    /// </summary>
+    /// <param name="frequency">The raw stored frequency string.</param>
+    /// <returns>The frequency for display, or an empty string for weekly meetings.</returns>
+    public static string DisplayFrequency(string? frequency) => frequency switch
+    {
+        null or "" => string.Empty,
+        "odd" or "even" => frequency,
+        _ => ScheduleText.FormatWeekList(frequency),
+    };
 
     /// <summary>
     /// Returns <c>true</c> when two frequency values share at least one week in common.
@@ -108,11 +135,10 @@ public class SectionDaySchedule : PersistedRecord
     /// </summary>
     private static HashSet<int> ExpandToWeekSet(string frequency)
     {
-        const int maxWeeks = 18;
         if (frequency == "odd")
-            return new HashSet<int>(Enumerable.Range(1, maxWeeks).Where(w => w % 2 == 1));
+            return new HashSet<int>(Enumerable.Range(1, LastWeek).Where(w => w % 2 == 1));
         if (frequency == "even")
-            return new HashSet<int>(Enumerable.Range(1, maxWeeks).Where(w => w % 2 == 0));
+            return new HashSet<int>(Enumerable.Range(1, LastWeek).Where(w => w % 2 == 0));
 
         var set = new HashSet<int>();
         foreach (var part in frequency.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

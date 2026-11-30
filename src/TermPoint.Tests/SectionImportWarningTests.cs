@@ -556,7 +556,8 @@ public class SectionImportWarningTests
     [InlineData("even", "3,4", true)]
     [InlineData("1,3", "2,4", false)]
     [InlineData("1,3", "3,5", true)]
-    [InlineData("odd", "21", true)]
+    [InlineData("odd", "17", true)]
+    [InlineData("even", "15+", true)]
     public void Overlap_DependsOnSharingAWeek(string first, string second, bool warns)
     {
         var report = SectionImportPlanner.Plan(

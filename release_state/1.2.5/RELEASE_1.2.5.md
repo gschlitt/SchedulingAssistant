@@ -2,7 +2,7 @@
 
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
 **MinimumVersionToWrite:** not asked yet.
-**Updated:** 2026-11-28
+**Updated:** 2026-11-29
 
 ## Work
 
@@ -163,6 +163,27 @@ None.
 - Setting filters from the right-click (Greg's first idea): skipped for now; later in this entry, or its own entry?
 
 Notes: [grid-right-click-details/NOTES.md](grid-right-click-details/NOTES.md)
+
+</details>
+
+<details>
+<summary><b>Week ranges in Custom frequency; blank weeks no longer saved as weekly</b> · Needs testing</summary>
+
+**Goal:** the meeting editors' Custom weeks box accepts ranges (1-5) and open ranges (8+) as well as lists, with hover help and a clear message for each mistake; every display of a frequency shows ranges; Apply refuses blank or wrong weeks instead of saving the meeting as weekly. Done means it is in the app and hand-checked by Greg.
+
+**State:** Built 2026-11-29, not committed: both compile checks pass; full suite passes after one test updated for the approved stricter import. `MinimumVersionToWrite`: No (weeks are still stored spelled out).
+
+<details>
+<summary>Steps (1 left)</summary>
+
+1. Greg hand-checks the weeks box (hover help, messages, no row widening), Apply refusing blank weeks, and ranges on Schedule View tiles and section cards.
+
+</details>
+
+**Open questions:**
+- The import message for text like "fortnightly" still mentions only plain week lists: reword it to mention ranges?
+
+Notes: [custom-week-ranges/NOTES.md](custom-week-ranges/NOTES.md)
 
 </details>
 

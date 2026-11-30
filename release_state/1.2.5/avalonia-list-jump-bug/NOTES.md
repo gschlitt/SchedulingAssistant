@@ -65,6 +65,10 @@ Draft comment: [COMMENT_DRAFT.md](COMMENT_DRAFT.md). Repro: `tools/VspGrowDriftR
 <details>
 <summary>Technical issues</summary>
 
+- 2026-11-29: with "Faster section list" on, the jump also takes the cursor out of an editor box (seen in the Custom
+  weeks box: Avalonia recycles and rebuilds the open card). Off, it behaves. Avalonia PR 22892 (timunie) targets the
+  bug: draft, CI green, no maintainer review yet, labelled for 12.2.x backport; its PR NuGet build could be tried
+  against tools/ScrollAnchorProbe.
 - The interactive mode (`-- --interactive`) builds but has not been opened by hand yet; a screen recording from it would
   help the post.
 

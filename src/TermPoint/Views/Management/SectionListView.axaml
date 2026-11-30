@@ -479,6 +479,7 @@
 
                                         <!--  Frequency  -->
                                         <ComboBox
+                                            x:Name="FreqCombo"
                                             Grid.Row="0"
                                             Grid.Column="3"
                                             Margin="2,0,2,0"
@@ -492,21 +493,26 @@
 
                                         <!--
                                             Custom weeks input — sits directly below the Frequency ComboBox in the
-                                            same column (col 3), so both controls share the same width. Only
-                                            visible when Frequency="Custom".
+                                            same column (col 3). Only visible when Frequency="Custom". Its width is
+                                            pinned to the ComboBox's: the column sizes to its content (shared by every
+                                            row), so without the pin the typed text and the unwrapped message line
+                                            widened it and pushed the rest of every row sideways. Pinned, the message
+                                            wraps under the box. Hover help comes from CustomWeeksHelp.
                                         -->
                                         <StackPanel
                                             Grid.Row="1"
                                             Grid.Column="3"
                                             Margin="2,2,2,0"
-                                            IsVisible="{Binding IsCustomFrequency}">
+                                            IsVisible="{Binding IsCustomFrequency}"
+                                            Width="{Binding #FreqCombo.Bounds.Width}">
                                             <TextBox
                                                 Padding="3,1"
                                                 HorizontalAlignment="Stretch"
                                                 FontSize="11"
+                                                b:LostFocusCommandBehavior.Command="{Binding CommitCustomWeeksCommand}"
                                                 Text="{Binding CustomWeeksText}"
-                                                ToolTip.Tip="{Binding CustomWeeksError}"
-                                                PlaceholderText="e.g. 1,3,5" />
+                                                ToolTip.Tip="{Binding CustomWeeksHelp}"
+                                                PlaceholderText="e.g. 1-5" />
                                             <TextBlock
                                                 FontSize="9"
                                                 Foreground="{StaticResource ErrorText}"
