@@ -65,6 +65,49 @@ public static partial class AccessText
         }
     }
 
+    /// <summary>
+    /// The lines a what-if shows while a meeting is dragged (round 7b): one per watch, worst first, at most two;
+    /// with more than two changes, the worst and "Access: and N more watches.".
+    /// </summary>
+    /// <param name="inputs">The semester view with the what-if laid over it.</param>
+    /// <param name="changes">The changes, worst first (<see cref="AccessNotices.WhatIf"/>).</param>
+    /// <param name="watchName">Gives a watch's name from its tag id.</param>
+    /// <returns>The lines; empty when nothing changes.</returns>
+    // approved wording (round 7, "at most two lines")
+    public static IReadOnlyList<string> WhatIfLines(AccessInputs inputs, IReadOnlyList<AccessChange> changes,
+        Func<string, string> watchName)
+    {
+        if (changes.Count <= 2) return changes.Select(c => WhatIfLine(inputs, c, watchName(c.WatchId))).ToList();
+        return [WhatIfLine(inputs, changes[0], watchName(changes[0].WatchId)), $"Access: and {changes.Count - 1} more watches."];
+    }
+
+    /// <summary>One what-if line: "Access:" and one short clause for one watch's change.</summary>
+    /// <param name="inputs">The semester view with the what-if laid over it.</param>
+    /// <param name="c">The change.</param>
+    /// <param name="w">The watch's name.</param>
+    /// <returns>The line, e.g. "Access: Enviro Y2 would have no full slate.".</returns>
+    // approved wording (round 7; stranded in 7b)
+    public static string WhatIfLine(AccessInputs inputs, AccessChange c, string w)
+    {
+        var sections = c.SectionIds
+            .Select(id => inputs.Sections.FirstOrDefault(s => s.Id == id))
+            .OfType<Section>().ToList();
+        return c.Kind switch
+        {
+            AccessChangeKind.Lost => c.WasSingleSection
+                ? $"Access: {w}'s sections would no longer fit together."
+                : $"Access: {w} would have no full slate.",
+            AccessChangeKind.Restored => c.WasSingleSection
+                ? $"Access: {w}'s sections would fit together again."
+                : $"Access: {w} would have a full slate again.",
+            AccessChangeKind.Essential =>
+                $"Access: every {w} slate would use {JoinAnd(sections.Select(s => SectionLabel(inputs, s)).ToList())}.",
+            AccessChangeKind.Mixes => $"Access: every {w} slate would mix campuses.",
+            AccessChangeKind.Stranded => $"Access: {CompactSections(inputs, sections)} would be stranded in {w}.",
+            _ => $"Access: {JoinAnd(c.CourseIds.Select(inputs.CourseCode).ToList())} would leave {w}.",
+        };
+    }
+
     /// <summary>The sentence a saved change leaves in the Access tab.</summary>
     /// <param name="inputs">The semester view the notice is about (now).</param>
     /// <param name="watchName">The watch's name (its tag's name).</param>

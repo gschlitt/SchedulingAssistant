@@ -149,6 +149,40 @@ public static class AccessNotices
         return found.OrderBy(c => c.Kind).ToList();
     }
 
+    /// <summary>
+    /// What a proposal would do to the watches of a saved semester (piece G, the drag line): the watches that cover a
+    /// section the proposal adds, replaces or removes are analysed again on the what-if and compared with their saved
+    /// analyses, as <see cref="Compare"/> does for a save. The saved state is only read, so this may run off the UI
+    /// thread while the UI keeps using <paramref name="saved"/> (its analyses are immutable; their lazy parts are
+    /// thread-safe).
+    /// </summary>
+    /// <param name="saved">The semester's saved results.</param>
+    /// <param name="proposal">The what-if.</param>
+    /// <param name="cancel">Stops between watches once the answer is no longer wanted.</param>
+    /// <returns>The what-if view and its changes, worst first; no changes when nothing would make a notice.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
+    public static (AccessInputs View, IReadOnlyList<AccessChange> Changes) WhatIf(
+        SemesterAccess saved, Proposal proposal, CancellationToken cancel = default)
+    {
+        var view = saved.Inputs.With(proposal);
+        var touched = proposal.UpsertedSections.Select(s => s.Id).Concat(proposal.RemovedSectionIds).ToHashSet();
+        var before = new List<WatchAccess>();
+        var after = new List<WatchAccess>();
+        foreach (var w in saved.Watches)
+        {
+            // A watch covers a touched section if the saved section or its replacement carries the tag.
+            bool covers = w.Watch.CoveredSections(saved.Inputs).Any(s => touched.Contains(s.Id))
+                          || proposal.UpsertedSections.Any(s => s.TagIds.Contains(w.Tag.Id));
+            if (!covers) continue;
+            cancel.ThrowIfCancellationRequested();
+            var now = AccessAnalyzer.Analyze(view, w.Watch, keptInPlace: w.Analysis.KeptInPlace);
+            before.Add(w);
+            after.Add(new WatchAccess(w.Tag, w.Watch, [], () => now));
+        }
+        cancel.ThrowIfCancellationRequested();
+        return (view, Compare(new SemesterAccess(saved.SemesterId, saved.Inputs, before), new SemesterAccess(saved.SemesterId, view, after)));
+    }
+
     /// <summary>The worst change between two analyses of one watch, or null when none of them makes a notice.</summary>
     private static AccessChange? WorstChange(string watchId, Analysis was, Analysis now)
     {

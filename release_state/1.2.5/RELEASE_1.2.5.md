@@ -85,15 +85,15 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** Ranked suggestions built 2026-11-27 (grid lines and panel list show the two best moves; move marks, ▲ on movers and stranded lines gone), checked on the UBC copy; committed 2026-11-28 as unfinished, not yet seen in the app.
-2026-11-28: code-health cleanup with no behaviour change (dead code out, fewest-moves search folded under the ranking); the bigger restructuring waits for Greg's next round (item notes, "Code health").
-Earlier work (reason hovers, Why lists, same-tags filter, stepping box) committed as unfinished on 2026-11-27.
+**State:** On branch 1.2.5. Drag line built 2026-11-29: while a meeting is held, the Access lines show in a box by the
+pointer (Greg moved it there from the top of the grid), worked out in the background; full suite passed; not yet seen in the app.
+The editor pointer went to the backlog. Ranked suggestions, reason hovers, Why lists and the stepping box still await Greg's check in the app.
 
 <details>
 <summary>Steps (3 left)</summary>
 
 1. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
-2. G: editor pointer and drag line.
+2. Greg tries the drag line in the app: drag sections of GEOE-Y3 and CIVL-Y3 on the UBC copy (speed, and whether the box by the pointer gets in the way).
 3. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
 
 </details>

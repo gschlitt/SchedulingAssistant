@@ -923,6 +923,30 @@ count" is the vocabulary used consistently across the engine; only which slates 
 
 </details>
 
+**Piece G narrowed to the drag line (Greg, 2026-11-29).** The editor pointer went to the backlog; the drag line (round
+7b: "Access: …" lines in a bar floating over the grid while a meeting is held over a spot; no Open) is G now.
+
+**Drag what-if measured (2026-11-29, `AccessDragWhatIfMeasurementTests`, the UBC copy `UBC\FAS-TT.db` via
+`TERMPOINT_ACCESS_MEASURE_DB`).** One what-if = move the meeting, lay the section over the saved ones as a proposal,
+analyse the watches covering it, compare. Every meeting of every watched section, every weekday, half-hour starts:
+- 9 watched tags: 18,918 spots, median 0.64 ms, p90 1.7, p99 6.3, max 139 ms; 36% of spots would show a line.
+- All 43 tags as watches (`TERMPOINT_ACCESS_ALL_TAGS=1`): 56,461 spots, median 0.49, p90 2.0, p99 7.4, max 157 ms.
+- The slow spots repeat for the same few sections (mostly lecture 101s in one watch each): real search cost, not GC.
+- So: nearly always inside a frame, but about 1 spot in 100 would stutter the drag if run on the UI thread.
+
+**Drag line built (2026-11-29, Greg chose "in the background").** Read first: `AccessNotices.WhatIf` (Notices.cs:
+analyse only the watches covering the moved section on the proposal, compare with the saved analyses),
+`AccessText.WhatIfLines`/`WhatIfLine` (AccessTextNotices.cs, round 7's approved clauses), the drag-line block in
+`ScheduleGridViewModel` (`UpdateDragAccess`, `RunDragAccessAsync`: thread pool, newest spot wins, cancel on a new
+spot or drag end), and in `ScheduleGridView.axaml.cs` the box (`UpdateDragAccessBox`, `PlaceDragAccessBox`) under
+the drag's time label. Greg moved it there from 7b's bar over the top of the grid (2026-11-29: "float near the mouse").
+Tests: `AccessDragWhatIfTests`.
+- Thread safety: the saved snapshot is only read; `Analysis` fields are init-only, its lazies use
+  `LazyInitializer`, and `StrandedReasons`' one mutable cache is locked. In WASM (no threads) `Task.Run` runs on the
+  main thread later: the same cost as before, no worse.
+- The drop is unchanged: it saves and the save makes the notices.
+- Not yet seen in the app.
+
 <details>
 <summary>Dead ends</summary>
 

@@ -420,6 +420,8 @@ public partial class ScheduleGridView : UserControl
             UpdateSelectionHighlight();
         else if (e.PropertyName == nameof(ScheduleGridViewModel.TileFontSize))
             Render();
+        else if (e.PropertyName is nameof(ScheduleGridViewModel.DragAccessLines))
+            UpdateDragAccessBox();
         else if (e.PropertyName == nameof(ScheduleGridViewModel.GhostBlocks))
         {
             RenderGhostOverlay();
@@ -2257,6 +2259,7 @@ public partial class ScheduleGridView : UserControl
 
         drag.Preview = session.Preview(day, rawStart, drag.Free, moveAlone: !drag.MoveGroup, data.FirstRowMinutes, data.LastRowMinutes);
         DrawDragVisuals(drag, pos);
+        _vm.UpdateDragAccess(session, drag.Preview);
     }
 
     /// <summary>
@@ -2373,6 +2376,70 @@ public partial class ScheduleGridView : UserControl
             labelX = pos.X - offset - label.DesiredSize.Width;
         Canvas.SetLeft(label, Math.Max(0, labelX));
         Canvas.SetTop(label, pos.Y + offset);
+        PlaceDragAccessBox(pos);
+    }
+
+    /// <summary>
+    /// The drag line's box (Access Analyzer round 7b; Greg, 2026-11-29: near the pointer rather than over the top of
+    /// the grid): the view model's <see cref="ScheduleGridViewModel.DragAccessLines"/> under the time label, following
+    /// it. Not in <see cref="_dragControls"/>: those are rebuilt on every new spot, while the lines change only when
+    /// the background what-if answers. Null while there are no lines.
+    /// </summary>
+    private Border? _dragAccessBox;
+
+    /// <summary>
+    /// Rebuilds the drag line's box from the view model's lines (called when they change), or removes it when there
+    /// are none or nothing is lifted. Bad news gets the Access notices' attention border, good news the plain one.
+    /// </summary>
+    private void UpdateDragAccessBox()
+    {
+        if (_canvas is null) return;
+        if (_dragAccessBox is not null) _canvas.Children.Remove(_dragAccessBox);
+        _dragAccessBox = null;
+        if (_vm is null || _drag is not { Lifted: true } drag || _vm.DragAccessLines.Count == 0) return;
+
+        var lines = new StackPanel();
+        foreach (var line in _vm.DragAccessLines)
+            lines.Children.Add(new TextBlock
+            {
+                Text       = line,
+                FontSize   = Resource<double>("FontSizeAccessText", 11),
+                Foreground = Res("TextPrimary"),
+            });
+        _dragAccessBox = new Border
+        {
+            Background       = Res("AccessNoticeBackground"),
+            BorderBrush      = Res(_vm.DragAccessIsBad ? "AccessNoticeBadBorder" : "AccessNoticeGoodBorder"),
+            BorderThickness  = new Thickness(1),
+            CornerRadius     = new CornerRadius(3),
+            Padding          = Resource<Thickness>("MeetingDragLabelPadding", new Thickness(4, 1)),
+            IsHitTestVisible = false,
+            ZIndex           = DragZIndex + 1,
+            Child            = lines,
+        };
+        _dragAccessBox.Measure(Size.Infinity);
+        _canvas.Children.Add(_dragAccessBox);
+        PlaceDragAccessBox(drag.LastPoint);
+    }
+
+    /// <summary>
+    /// Puts the drag line's box just under the time label, on the same side of the pointer; at the grid's right
+    /// edge it flips left with the label, and at the bottom it goes above the pointer instead.
+    /// </summary>
+    /// <param name="pos">The pointer, in canvas coordinates.</param>
+    private void PlaceDragAccessBox(Point pos)
+    {
+        if (_canvas is null || _dragAccessBox is not { } box) return;
+        double offset = Resource<double>("MeetingDragLabelOffset", 14);
+        double labelHeight = _dragLabel?.DesiredSize.Height ?? 0;
+        double x = pos.X + offset;
+        if (!double.IsNaN(_canvas.Width) && x + box.DesiredSize.Width > _canvas.Width)
+            x = pos.X - offset - box.DesiredSize.Width;
+        double y = pos.Y + offset + labelHeight + 2;
+        if (!double.IsNaN(_canvas.Height) && y + box.DesiredSize.Height > _canvas.Height)
+            y = pos.Y - offset - box.DesiredSize.Height;
+        Canvas.SetLeft(box, Math.Max(0, x));
+        Canvas.SetTop(box, Math.Max(0, y));
     }
 
     /// <summary>Removes the ghosts and label from the canvas and forgets what was drawn.</summary>
@@ -2398,6 +2465,8 @@ public partial class ScheduleGridView : UserControl
         _drag = null;
         StopAutoScroll();
         ClearDragVisuals();
+        if (drag is { Lifted: true }) _vm?.EndDragAccess();
+        UpdateDragAccessBox(); // _drag is null now, so this removes the box
         if (_dragTopLevel is { } top)
         {
             top.RemoveHandler(InputElement.KeyDownEvent, OnDragKeyDown);
