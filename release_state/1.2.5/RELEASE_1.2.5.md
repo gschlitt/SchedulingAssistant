@@ -2,7 +2,7 @@
 
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
 **MinimumVersionToWrite:** not asked yet.
-**Updated:** 2026-11-29
+**Updated:** 2026-11-30
 
 ## Work
 
@@ -85,21 +85,23 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** On branch 1.2.5. Drag line built 2026-11-29: while a meeting is held, the Access lines show in a box by the
-pointer (Greg moved it there from the top of the grid), worked out in the background; full suite passed; not yet seen in the app.
-The editor pointer went to the backlog. Ranked suggestions, reason hovers, Why lists and the stepping box still await Greg's check in the app.
+**State:** On branch 1.2.5; drag line built and committed (2026-11-29). Greg wants another rework of the reporting
+(2026-11-30): too much negative detail, mostly stranded sections, would swamp a first import; lead with how well each
+watch works and with suggested moves, details on demand. Discussed, nothing decided or built.
 
 <details>
-<summary>Steps (3 left)</summary>
+<summary>Steps (4 left)</summary>
 
-1. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
-2. Greg tries the drag line in the app: drag sections of GEOE-Y3 and CIVL-Y3 on the UBC copy (speed, and whether the box by the pointer gets in the way).
-3. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
+1. Hear the rest of Greg's rework, then write it up as a design revision (Alice-and-Bob story, wording for his approval).
+2. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
+3. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
+4. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
 
 </details>
 
 **Open questions:**
-- Greg has a further round of changes in mind (said 2026-11-28); hear it before the next step.
+- The reporting rework: a positive headline per watch (seats where capacities exist, share of sections otherwise)? Change lines in words rather than numbers (Greg's thought was cut off there)?
+- A watch with no full slate never gets a notice or drag line: compare its best partial slate instead? Draft wording in the notes.
 - Use other watches' gains as a tie-breaker in the ranking (recommended), or leave the ranking per watch?
 - What's new still says watches "mark only conflicts that cost students something"; the lines are now the best moves: reword?
 - DRAFT panel line for two separate problems: "Move X or Y to a free time: fixes one of 2 separate problems keeping W from a full slate."

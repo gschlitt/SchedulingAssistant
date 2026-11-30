@@ -945,7 +945,36 @@ Tests: `AccessDragWhatIfTests`.
   `LazyInitializer`, and `StrandedReasons`' one mutable cache is locked. In WASM (no threads) `Task.Run` runs on the
   main thread later: the same cost as before, no worse.
 - The drop is unchanged: it saves and the save makes the notices.
-- Not yet seen in the app.
+- In the app (2026-11-30) Greg found it silent on a watch with no full slate (see the next section); not yet seen
+  showing a line.
+
+**Reporting rework discussion (2026-11-30; nothing decided or built).** Greg, picturing a user's first import of last
+year's schedule (which "sort of worked"): most of what the Access tab says is negative, chiefly stranded sections; on a
+busy schedule that becomes overwhelming noise, and users would flounder or rebel. Negative detail should stay
+available on demand (like Show all conflicts); suggested moves should come forward. He wants "yet another rework":
+hear it before building anything.
+- Stranded in one watch may not matter. Two separate questions: does the watch still have enough choices; and is the
+  section any use to watch students at all (stranded in every watch that has it)?
+- A measure instead of a list. Seat ceiling: per component, add up the capacities of the sections the watch can use;
+  take the smallest. It is an upper bound (sections pair up through their times; the exact figure needs a packing
+  calculation), so a low figure is always right and a high one can flatter; users can check it by hand. The widest
+  single slate (its smallest section) is a floor. An optional cohort size per watch was floated; shelved until
+  capacities exist.
+- Capacity data: UBC publishes none; the UFV BIOL copy has none on any of its 336 sections, 80 courses or 4 rooms
+  (a section's capacity is filled from its course or the default setting only when it is created). So seats would
+  show nothing today; a share of sections ("can use 3 of 5 CHEM 213 labs") needs no data.
+- Greg: temper good news with sharing, e.g. "uses 3 of 5 CHEM 213 labs, which share students with GEOG Y2". Shared
+  should mean sections both watches can use.
+- Claude proposed staying silent unless the watch's weakest component moves. Greg disagreed: a move that takes 1 of 2
+  labs is significant even when tutorials are weaker.
+- Greg: report change in words, not numbers ("80% of labs"); his message was cut off at that point.
+- Claude considered a baseline (accept the imported state, warn only about new faults) and did not pursue it: a
+  positive headline makes it unneeded, and it would mean saving something new.
+- Watches with no full slate are silent: `AccessNotices.WorstChange` checks only Left and Restored when there is no
+  full slate before (stranded and essential are undefined then), so drags and saves on such a watch say nothing. Greg
+  hit this in the app. `Analysis.BestPartial` (`Covers` of `Of`, `CantFit`, `Complete`) is already computed then and
+  could be compared, only when both are `Complete`. DRAFT wording: "Access: fewer (more) of W's courses would fit
+  together."; notice: "Moving X means fewer of W's courses fit together. Open W for more detail."
 
 <details>
 <summary>Dead ends</summary>
