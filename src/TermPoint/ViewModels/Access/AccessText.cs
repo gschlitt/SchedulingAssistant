@@ -385,10 +385,16 @@ public static partial class AccessText
     /// the watch's detail, which lists the suggestions under the line ("Moves that would help") and so doesn't name
     /// them in it. Every kind of finding is still there, so the rows treat every watch alike (Greg, 2026-11-27).
     /// </param>
+    /// <param name="watchName">
+    /// The watch's name, for the help hover of an Incomplete watch (<see cref="IncompleteTip"/>); <c>null</c> for no
+    /// hover (the list's rows, whose line is plain text).
+    /// </param>
+    /// <param name="courseAlone">True for a course checked alone, which is not a watch, so a missing component keeps
+    /// round 6d's "No full slate" wording rather than "Incomplete".</param>
     /// <returns>The phrases, some with a hover or a warning (the mock's tips and <c>warn</c>); never empty.</returns>
     public static IReadOnlyList<HealthPhrase> HealthPhrases(
         AccessInputs inputs, Analysis a, Func<string?, string> campusName, IReadOnlyList<Caution>? cautions = null,
-        bool brief = false)
+        bool brief = false, string? watchName = null, bool courseAlone = false)
     {
         var segs = new List<HealthPhrase>();
         // approved wording (Q53, Greg 2026-11-24)
@@ -420,9 +426,27 @@ public static partial class AccessText
             ? $"{(lead ? "More" : "more")} than {a.SlateCount.ToString("N0", CultureInfo.InvariantCulture)} slates"
             : Plural(a.SlateCount, "slate", "slates");
 
-        if (a.MissingComponents.Count > 0)
+        if (a.IsIncomplete && !courseAlone)
         {
-            // approved wording (round 6d, gap 4)
+            // approved wording (Greg, 2026-12-01): a watch missing a component is broken, and says only that. One
+            // phrase per course, its missing components joined; the same words whether or not such sections exist.
+            bool first = true;
+            foreach (var byCourse in a.MissingComponents.GroupBy(x => x.CourseId))
+            {
+                string course = inputs.CourseCode(byCourse.Key);
+                var words = byCourse.Select(x => PartWord(inputs, x.ComponentTypeId)).Distinct().ToList();
+                string text = $"{course}'s {JoinAnd(words.Select(w => w + "s").ToList())} aren't in this watch";
+                segs.Add(new HealthPhrase(first ? $"Incomplete: {text}" : text,
+                    watchName is null ? null : IncompleteTip(course, words, watchName)));
+                first = false;
+            }
+            if (a.NotCountedSections.Count > 0) segs.Add($"{Plural(a.NotCountedSections.Count, "section", "sections")} not counted");
+            return segs;
+        }
+
+        if (a.IsIncomplete)
+        {
+            // A course checked alone: approved wording (round 6d, gap 4)
             segs.Add("No full slate");
             foreach (var x in a.MissingComponents)
             {
@@ -543,6 +567,37 @@ public static partial class AccessText
         if (union.Count - k == 1) return new($"only one of {JoinAnd(union)} fits", tip);
         return new($"{k} of {JoinAnd(union)} can't fit", tip);
     }
+
+    /// <summary>
+    /// The help hover of an Incomplete watch's phrase for one course: what students take, and how to fix it.
+    /// </summary>
+    /// <param name="courseCode">The course's code.</param>
+    /// <param name="words">The course's missing components, as <see cref="PartWord"/> gives them (singular).</param>
+    /// <param name="watchName">The watch's (tag's) name.</param>
+    /// <returns>The hover, two paragraphs.</returns>
+    // approved wording (Greg, 2026-12-01)
+    public static string IncompleteTip(string courseCode, IReadOnlyList<string> words, string watchName)
+    {
+        string article = courseCode.Length > 0 && "AEIOU".Contains(char.ToUpperInvariant(courseCode[0])) ? "an" : "a";
+        return $"Students taking {courseCode} take {JoinAnd(words.Select(w => $"one {w}").ToList())}, but none of its " +
+               $"{JoinOr(words.Select(w => w + "s").ToList())} are in this watch. Until they are, TermPoint can't check " +
+               $"whether students can take all of {watchName}'s courses.\n\n" +
+               $"To fix it, tag {article} {courseCode} {JoinAnd(words)} {watchName}. If {courseCode} doesn't need " +
+               $"{(words.Count == 1 ? "it" : "them")}, change its components in Courses.";
+    }
+
+    /// <summary>
+    /// The hover of a watch's row in the Access tab: the help of an Incomplete watch (<see cref="IncompleteTip"/>, one
+    /// per course missing a component); <c>null</c> for any other watch, whose row has no hover.
+    /// </summary>
+    /// <param name="inputs">The semester view the analysis was made on.</param>
+    /// <param name="analysis">The watch's analysis.</param>
+    /// <param name="watchName">The watch's (tag's) name.</param>
+    /// <returns>The hover, or <c>null</c>.</returns>
+    public static string? RowTip(AccessInputs inputs, Analysis analysis, string watchName) =>
+        !analysis.IsIncomplete ? null : string.Join("\n\n", analysis.MissingComponents.GroupBy(x => x.CourseId)
+            .Select(g => IncompleteTip(inputs.CourseCode(g.Key),
+                g.Select(x => PartWord(inputs, x.ComponentTypeId)).Distinct().ToList(), watchName)));
 
     /// <summary>
     /// The one-line health of a watch for the Access tab: phrases joined with " · " (a port of the r9 wireframe's

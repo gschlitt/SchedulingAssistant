@@ -230,7 +230,7 @@ public sealed class AccessHealthLineTests
     }
 
     [Fact]
-    public void MissingComponent_SaysWhetherTheTypeIsInTheWatchOrHasNoSections()
+    public void MissingComponent_SaysIncomplete_WhetherOrNotTheSectionsExist()
     {
         var x = Crs("X", Lecture, Lab);
         var withoutLab = new[]
@@ -238,13 +238,13 @@ public sealed class AccessHealthLineTests
             Sec("X", "101", Lecture, At(0, 9, 10)),
             Sec("Y", "1", Lecture, At(1, 9, 10)), Sec("Y", "2", Lecture, At(2, 9, 10)),
         };
-        Assert.Equal("No full slate · X has no labs this term · 2 slates without X", Line(withoutLab, x));
+        Assert.Equal("Incomplete: X's labs aren't in this watch", Line(withoutLab, x));
 
         // The labs exist in the semester but the watch does not cover them.
         var all = withoutLab.Append(Sec("X", "L1", Lab, At(3, 9, 10))).ToList();
         var inputs = Simple(all, x);
         var a = AccessAnalyzer.Analyze(inputs, withoutLab, false, null, null);
-        Assert.Equal("No full slate · X's labs aren't in this watch · 2 slates without X", Line(inputs, a));
+        Assert.Equal("Incomplete: X's labs aren't in this watch", Line(inputs, a));
     }
 
     [Fact]

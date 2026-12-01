@@ -87,12 +87,15 @@ public static class AccessAnalyzer
         var search = new SlateSearch(groups, oneCampusRule);
 
         bool hasGroups = groups.Count > 0;
-        var counted = hasGroups ? search.Count(cap) : new SlateCountResult(0, false, NoIds, new Dictionary<string, int>());
-        bool noSlate = hasGroups && counted.Count == 0;
+        // A missing component makes the watch Incomplete (Analysis.IsIncomplete): nothing past that fact is judged, so
+        // no slates are counted and noSlate stays false (no reasons, moves or roles follow).
+        bool incomplete = grouping.Missing.Count > 0;
+        var counted = hasGroups && !incomplete ? search.Count(cap) : new SlateCountResult(0, false, NoIds, new Dictionary<string, int>());
+        bool noSlate = hasGroups && !incomplete && counted.Count == 0;
         bool hasSlate = counted.Count > 0;
 
         // Round 6c: one section per component
-        bool single = hasGroups && groups.All(g => g.All.Count == 1);
+        bool single = hasGroups && !incomplete && groups.All(g => g.All.Count == 1);
         var singlePairs = new List<SectionPair>();
         if (single)
         {
@@ -194,7 +197,7 @@ public static class AccessAnalyzer
             }
         }
 
-        var noTimes = groups.SelectMany(g => g.Candidates)
+        var noTimes = incomplete ? [] : groups.SelectMany(g => g.Candidates)
             .Where(s => s.Schedule.Count == 0 && (!hasSlate || counted.UsedSectionIds.Contains(s.Id))).ToList();
 
         var health = noSlate || grouping.Missing.Count > 0 || grouping.NotCounted.Count > 0 ? AccessHealth.Attention

@@ -93,6 +93,9 @@
 	<SolidColorBrush x:Key="AccessDragBoxGoodBorder" Color="#94A3B8" />
 	<!--  A watch's change since the last save (one "changed" colour for gains and losses alike), and the section card's "If applied:" lines.  -->
 	<SolidColorBrush x:Key="AccessChanged" Color="#1D6FE0" />
+	<!--  The framed box that holds a watch's change since the last save (border: AccessChanged).  -->
+	<SolidColorBrush x:Key="AccessChangedBackground" Color="#EEF4FD" />
+	<FontWeight x:Key="AccessChangedFontWeight">SemiBold</FontWeight>
 	<!--  A watch's "Show on grid" eye while Schedule View follows it (off: AccessWatchEyeOff).  -->
 	<SolidColorBrush x:Key="AccessGridEyeOn" Color="#2B4C7E" />
 	<!--  The tinted banner while pins narrow the slates, and the bar above the grid while a watch is open.  -->

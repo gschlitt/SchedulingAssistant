@@ -315,6 +315,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
                 line = $"{(semesterNames.TryGetValue(semester.SemesterId, out var sn) ? sn : semester.SemesterId)}: {line}";
             if (!old.TryGetValue(watch.Tag.Id, out var row))
                 row = new AccessWatchRowViewModel(watch.Tag.Name, line, analysis.Health, watch.Tag.Id, semester.SemesterId);
+            row.HealthTip = AccessText.RowTip(semester.Inputs, analysis, watch.Tag.Name);
             row.Update(watch.Tag.Name, line, analysis.Health, semester.SemesterId,
                 ChangeLinesOf(snapshot, watch.Tag.Id, several, semesterNames, row.Changes),
                 SharesOf(semester, watch.Tag.Id, usable[semester.SemesterId]));

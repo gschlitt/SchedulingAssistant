@@ -635,7 +635,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         if (a.IsSubset) phrases.Add(AccessText.SubsetText(a));
         if (a.PinnedSectionIds.Count > 0)
             phrases.Add($"{AccessText.Plural(a.PinnedSectionIds.Count, "section", "sections")} pinned");
-        phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions));
+        phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions, watchName: check ? null : name, courseAlone: check));
         IsHealthAttention = tooLarge || !a.HasSlate || a.MissingComponents.Count > 0;
         HealthPhrases = phrases.Select((p, i) => new HealthPhraseItem(p.Text, AccessText.Plain(p.Tip), p.Warn, IsHealthAttention,
             i < phrases.Count - 1 ? " · " : string.Empty)).ToList();

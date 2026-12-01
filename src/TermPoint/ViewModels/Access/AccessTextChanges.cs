@@ -41,6 +41,13 @@ public static partial class AccessText
     // approved wording (reporting-by-change revision, "Shares line")
     public const string SharesTip = "Sections both watches can use.";
 
+    /// <summary>The hover of a watch's change box (the blue lines since the starting point).</summary>
+    // approved wording (Greg, 2026-12-01)
+    public const string ChangesTip =
+        "Changes since your last save: what your edits have done for this watch's students, compared with the schedule " +
+        "as it was last saved (or opened, or refreshed). Undo and redo update it, and an edit that puts something back " +
+        "cancels out. Saving starts afresh and clears it.";
+
     /// <summary>The hover of a watch's "Show on grid" eye.</summary>
     // approved wording (reporting-by-change revision: the eye is named "Show on grid")
     public const string ShowOnGridTip = "Show on grid";

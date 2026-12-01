@@ -192,6 +192,7 @@
 														FontSize="{StaticResource FontSizeAccessText}"
 														Foreground="{StaticResource TextPrimary}"
 														Text="{Binding HealthLine}"
+														ToolTip.Tip="{Binding HealthTip}"
 														TextWrapping="Wrap" />
 													<Panel Grid.Column="3" Margin="6,0,2,0" VerticalAlignment="Center">
 														<Path Width="6" Height="6" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource TextFaint}" IsVisible="{Binding !IsExpanded}" Stretch="Uniform" />
@@ -201,15 +202,26 @@
 											</Button>
 										</Grid>
 
-										<!--  Change since the last save, in the "changed" colour; a collapsed line opens its full list  -->
-										<ItemsControl Margin="19,0,0,0" IsVisible="{Binding HasChanges}" ItemsSource="{Binding Changes}">
+										<!--  Change since the last save, in the "changed" colour, framed so it stands out (Greg, 2026-12-01);
+										      a collapsed line opens its full list; the hover says how it works  -->
+										<Border
+											Margin="19,2,0,2"
+											Padding="5,2"
+											HorizontalAlignment="Left"
+											Background="{StaticResource AccessChangedBackground}"
+											BorderBrush="{StaticResource AccessChanged}"
+											BorderThickness="1"
+											CornerRadius="3"
+											IsVisible="{Binding HasChanges}"
+											ToolTip.Tip="{Binding ChangesTip}">
+										<ItemsControl ItemsSource="{Binding Changes}">
 											<ItemsControl.ItemTemplate>
 												<DataTemplate>
 													<StackPanel>
-														<TextBlock FontSize="{StaticResource FontSizeAccessText}" Foreground="{StaticResource AccessChanged}" IsVisible="{Binding !IsCollapsed}" Text="{Binding Text}" TextWrapping="Wrap" />
+														<TextBlock FontSize="{StaticResource FontSizeAccessText}" FontWeight="{StaticResource AccessChangedFontWeight}" Foreground="{StaticResource AccessChanged}" IsVisible="{Binding !IsCollapsed}" Text="{Binding Text}" TextWrapping="Wrap" />
 														<Button Classes="alink" HorizontalAlignment="Left" Command="{Binding ToggleListCommand}" IsVisible="{Binding IsCollapsed}">
 															<StackPanel Orientation="Horizontal" Spacing="3">
-																<TextBlock VerticalAlignment="Center" Foreground="{StaticResource AccessChanged}" Text="{Binding Text}" TextWrapping="Wrap" />
+																<TextBlock VerticalAlignment="Center" FontWeight="{StaticResource AccessChangedFontWeight}" Foreground="{StaticResource AccessChanged}" Text="{Binding Text}" TextWrapping="Wrap" />
 																<Path Width="6" Height="6" VerticalAlignment="Center" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource AccessChanged}" IsVisible="{Binding !IsListOpen}" Stretch="Uniform" />
 																<Path Width="6" Height="6" VerticalAlignment="Center" Data="{StaticResource ChevronDownIcon}" Fill="{StaticResource AccessChanged}" IsVisible="{Binding IsListOpen}" Stretch="Uniform" />
 															</StackPanel>
@@ -217,7 +229,7 @@
 														<ItemsControl Margin="10,0,0,0" IsVisible="{Binding IsListOpen}" ItemsSource="{Binding Details}">
 															<ItemsControl.ItemTemplate>
 																<DataTemplate>
-																	<TextBlock FontSize="{StaticResource FontSizeAccessText}" Foreground="{StaticResource AccessChanged}" Text="{Binding}" TextWrapping="Wrap" />
+																	<TextBlock FontSize="{StaticResource FontSizeAccessText}" FontWeight="{StaticResource AccessChangedFontWeight}" Foreground="{StaticResource AccessChanged}" Text="{Binding}" TextWrapping="Wrap" />
 																</DataTemplate>
 															</ItemsControl.ItemTemplate>
 														</ItemsControl>
@@ -225,6 +237,7 @@
 												</DataTemplate>
 											</ItemsControl.ItemTemplate>
 										</ItemsControl>
+										</Border>
 
 										<!--  "Shares sections with CPEN-Y3 and ELEC-Y2.": each name expands that watch and scrolls to it  -->
 										<ItemsControl Margin="19,0,0,0" IsVisible="{Binding HasShares}" ItemsSource="{Binding Shares}" ToolTip.Tip="{Binding SharesTip}">

@@ -153,7 +153,7 @@ public static class MoveRanking
     /// <returns>The suggestions; <see cref="AccessSuggestions.None"/> when there are none, the watch is too large or pins are set.</returns>
     internal static AccessSuggestions For(Analysis a)
     {
-        if (a.Health == AccessHealth.TooLarge || a.PinnedSectionIds.Count > 0 || a.HasNoGroups) return AccessSuggestions.None;
+        if (a.Health == AccessHealth.TooLarge || a.IsIncomplete || a.PinnedSectionIds.Count > 0 || a.HasNoGroups) return AccessSuggestions.None;
         var moves = new List<Suggestion>();
         if (!a.HasSlate)
         {
@@ -181,7 +181,8 @@ public static class MoveRanking
     /// <returns>The effect; null when it does nothing there, or the other watch doesn't cover it, is too large or has pins.</returns>
     public static MoveEffect? EffectOn(Analysis other, Section moved)
     {
-        if (other.Health == AccessHealth.TooLarge || other.PinnedSectionIds.Count > 0
+        // An Incomplete watch can't gain a full slate from any move (Greg, 2026-12-01: it is broken until fixed).
+        if (other.Health == AccessHealth.TooLarge || other.IsIncomplete || other.PinnedSectionIds.Count > 0
             || GroupOf(other.Groups, moved) < 0)
             return null;
         var free = other.Search.WithFree(moved);

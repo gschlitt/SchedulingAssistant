@@ -28,6 +28,13 @@ public sealed class Analysis
     /// <summary>Components with no sections (rule 10); their courses are left out.</summary>
     public IReadOnlyList<MissingComponent> MissingComponents { get; internal init; } = [];
 
+    /// <summary>
+    /// Whether a course is missing a component: the watch is broken, "Incomplete" (Greg, 2026-12-01). No move can
+    /// supply a missing component, so nothing else is judged until it is fixed: no slates are counted, no roles,
+    /// suggestions, effects on other watches or change lines. Only the conflict switch still marks its conflicts.
+    /// </summary>
+    public bool IsIncomplete => MissingComponents.Count > 0;
+
     /// <summary>Sections of multi-component courses that fill no component (rule 8).</summary>
     public IReadOnlyList<Section> NotCountedSections { get; internal init; } = [];
 

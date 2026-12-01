@@ -1057,6 +1057,72 @@ Per computer: `AppSettings.MarkAllConflictsWatchIds` (the box never shipped, so 
 A switch never restarts the change lines. A course checked alone has no switch (Greg approved the plan without one).
 Hover and What's new wording approved the same day.
 
+**What's new draft for the change lines (Opus, 2026-12-01; awaiting Greg).** Answers the two open questions
+("new wording around the change lines" and "the lines are now the best moves: reword?"). Today's access bullet
+predates both the change lines and the suggested-move lines. Draft, replacing that one bullet with two (the save
+bullet, `HistoryText.WhatsNew`, unchanged):
+- "Access watches show what your edits did: since your last save, each watch says in blue which sections students
+  gained or lost, and while you drag a meeting a box by the pointer says the same before you drop it."
+- "Watches now mark only the conflicts that cost students something, and suggest the moves that help most. To see
+  every conflict of a watch, turn on its conflict switch (→←) in the Access tab."
+Shorter alternative for the first: "Access watches now show, in blue, what your edits have gained or lost for
+students since your last save." Greg (2026-12-01): hold off, other changes are coming; keep it as a task.
+
+**Missing components stop the analysis (Greg's proposal, 2026-12-01; built and committed).** IGEN-Y3 has no
+full slate because ELEC203's lectures and discussions aren't in the watch, yet MECH-Y3's hover on MECH375 101 said
+moving it or ELEC341 101 "gives IGEN-Y3 a full slate". Untrue: no move can supply a missing component. Proposal: a
+watch with a missing component reports only that, and takes no part in suggestions, marks, drag box or card lines,
+or other watches' hovers, until it is fixed. Greg's answers (2026-12-01): the philosophy is that a watch missing a
+component on any course is **broken**, is marked as such, and offers help. The conflict switch still marks its
+conflicts; "the other sections fit together" (and the slate count without the course) goes, it is clutter; no change
+lines while broken, and when it is restored it gets the blue line; one wording whatever the cause (the user works it
+out), with better hover help; nothing else in the hovers. Lead word **"Incomplete:"** approved (Greg, 2026-12-01),
+replacing "No full slate" on such rows. Row approved (Greg, 2026-12-01): "Incomplete: ELEC203's lectures and
+discussions aren't in this watch", a course's components joined, the one wording even when no such section exists
+(the "has no lectures this term" variant goes; the user can figure it out). Hover approved (Greg, 2026-12-01).
+**Built and committed 2026-12-01** (`Analysis.IsIncomplete`; the analyzer counts no slates and judges no roles
+when a component is missing; `MoveRanking.For`/`EffectOn` and `AccessChanges.Compare` skip it; `AccessText.HealthPhrases`
+gains `watchName`/`courseAlone`, `IncompleteTip`). The cause of the false hover: `EffectOn` saw an Incomplete watch's
+remaining groups gain a slate. A course checked alone keeps round 6d's "No full slate · X has no labs this term". The
+hover shows on the expanded detail's phrase and on the row's line (`AccessText.RowTip`, `HealthTip`; no other row has
+a hover). A
+restore to no full slate (other conflicts) shows no blue line. Tests: `AccessIncompleteTests`; three old tests
+re-pinned. Approved hover text:
+"Students taking ELEC203 take one lecture and one discussion, but none of its lectures or discussions are in this
+watch. Until they are, TermPoint can't check whether students can take all of IGEN-Y3's courses. / To fix it, tag an
+ELEC203 lecture and discussion IGEN-Y3. If ELEC203 doesn't need them, change its components in Courses." (preset
+watch: "change the watch's filter so it shows them").
+
+**Change box (Greg, 2026-12-01; built and committed).** The blue change lines sit in a framed box (light blue
+`AccessChangedBackground`, `AccessChanged` border), semibold (`AccessChangedFontWeight`), with a hover
+(`AccessText.ChangesTip`, approved): "Changes since your last save: what your edits have done for this watch's
+students, compared with the schedule as it was last saved (or opened, or refreshed). Undo and redo update it, and an
+edit that puts something back cancels out. Saving starts afresh and clears it." Not yet seen in the app.
+
+**When a grid mark is drawn (worked out 2026-12-01 from `ConflictMarks.For`, `MoveRanking`, `GridAccessMarks`).** A line
+joins two sections when, for some watch whose eye is on (expanded or on the grid doesn't matter): both are counted
+candidates of the watch, in different component groups (two components of one course count); their meetings overlap
+(one line per overlapping meeting pair); and either the watch's conflict switch is on (every such conflict), or the
+pair is a line of one of the watch's top two suggestions (`MaxShown`). Suggestions: with no full slate, a single move
+that brings one back (or two separate one-move problems, each drawn); otherwise a move that frees stranded sections,
+whose lines go only to conflicts named in the freed sections' Why chains. None when the watch is Incomplete, over 30
+courses, or the section is kept in place. Pins and unticked courses don't affect the grid; marks cover the whole
+semester, not just what the filters show. "A free time" is checked against the watch's own sections only.
+
+**Suggestions behind a checkbox (Greg, 2026-12-01; discussed, set aside, not built).** Greg proposed hiding
+suggestions (panel list and grid lines) behind a "Suggestions" checkbox on an open watch, under the summary and
+shares lines, off by default and not saved, and dropping the open watch's repeated summary line. Then he paused
+("roll back on my thoughts"). Points found: suggestions appear in three places (the detail's "Moves that would help",
+the grid's lines and their other-watch hovers, and the closed row's "try moving X" from the brief health line,
+`AccessText.HealthPhrases`); the detail's summary line differs from the row's when pins are set and carries phrase
+hovers and links, so removing it means the row line takes the detail's version while open. Open choices: closing a
+watch turns Suggestions off?; drop "try moving X" from the row?; drop the "Moves that would help" heading? Draft hover
+(not approved): "Suggestions: moves that would help this watch's students, listed here and drawn as red lines between
+the sections on the schedule. • With no full slate: a single move that brings one back. If two separate problems each
+need a move, both are shown. • Otherwise: a move that frees stranded sections. At most two moves are shown, best
+first. "A free time" is a time when the section conflicts with no other section in this watch; rooms, instructors
+and allowed start times aren't checked. Sections you keep in place are never moved."
+
 
 <details>
 <summary>Dead ends</summary>

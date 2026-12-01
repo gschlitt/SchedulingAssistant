@@ -78,6 +78,9 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
     /// <summary>The one-line health, e.g. "3 slates · 1 section stranded · 2 conflicts" (see <see cref="AccessText.HealthLine"/>).</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string _healthLine = string.Empty;
 
+    /// <summary>The health line's hover: only an Incomplete watch has one (<see cref="AccessText.RowTip"/>).</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string? _healthTip;
+
     /// <summary>The worst health of the watch's semesters.</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
     [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(IsAttention))]
@@ -136,6 +139,9 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
 
     /// <summary>The shares line's hover.</summary>
     public string SharesTip => AccessText.SharesTip;
+
+    /// <summary>The change box's hover: how the change since the last save works.</summary>
+    public string ChangesTip => AccessText.ChangesTip;
 
     /// <summary>The grid eye's hover.</summary>
     public string ShowOnGridTip => AccessText.ShowOnGridTip;

@@ -76,11 +76,13 @@ public static class AccessChanges
     /// <returns>The change; <see cref="WatchChange.IsEmpty"/> when nothing changed.</returns>
     public static WatchChange Compare(string watchId, Analysis was, Analysis now)
     {
-        if (was.Health == AccessHealth.TooLarge || now.Health == AccessHealth.TooLarge)
+        // An Incomplete watch shows no change while it is broken; once restored it speaks only of gaining (or not)
+        // a full slate against the broken state (Greg, 2026-12-01).
+        if (was.Health == AccessHealth.TooLarge || now.Health == AccessHealth.TooLarge || now.IsIncomplete)
             return new WatchChange(watchId, null, false, 0, null, [], [], [], [], null, [], []);
 
-        var left = was.OfferedCourseIds.Where(c => !now.OfferedCourseIds.Contains(c)).ToList();
-        var joined = now.OfferedCourseIds.Where(c => !was.OfferedCourseIds.Contains(c)).ToList();
+        var left = was.IsIncomplete ? [] : was.OfferedCourseIds.Where(c => !now.OfferedCourseIds.Contains(c)).ToList();
+        var joined = was.IsIncomplete ? [] : now.OfferedCourseIds.Where(c => !was.OfferedCourseIds.Contains(c)).ToList();
 
         bool hadFull = HasFullSlate(was), hasFull = HasFullSlate(now);
         bool? full = hadFull == hasFull ? null : hasFull;

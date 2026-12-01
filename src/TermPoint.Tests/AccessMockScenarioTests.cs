@@ -29,7 +29,8 @@ public sealed class AccessMockScenarioTests
                 foreach (bool multi in new[] { false, true })
                 {
                     var a = Watch(variant, tag, multi);
-                    int expected = a.HasNoGroups ? 0 : BruteForceCount(a.Groups, !multi);
+                    // An Incomplete watch counts no slates (Greg, 2026-12-01).
+                    int expected = a.HasNoGroups || a.IsIncomplete ? 0 : BruteForceCount(a.Groups, !multi);
                     Assert.True(expected < AccessAnalyzer.DefaultCap, $"variant {variant} {tag}: too big to cross-check");
                     Assert.True(expected == a.SlateCount, $"variant {variant}, {tag}, multi={multi}: engine {a.SlateCount}, brute force {expected}");
                 }
@@ -148,7 +149,8 @@ public sealed class AccessMockScenarioTests
         var missing = Assert.Single(a.MissingComponents);
         Assert.Equal(("BMEG 230", Discussion, false), (missing.CourseId, missing.ComponentTypeId, missing.SectionsExistInView));
         Assert.DoesNotContain(a.Groups, g => g.CourseId == "BMEG 230");
-        Assert.True(a.HasSlate);   // CHBE 201 and ELEC 203 still fit
+        Assert.True(a.IsIncomplete);
+        Assert.False(a.HasSlate);   // Incomplete: no slates are counted (Greg, 2026-12-01)
         Assert.Equal(AccessHealth.Attention, a.Health);
     }
 

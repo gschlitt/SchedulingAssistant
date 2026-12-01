@@ -88,7 +88,7 @@ public sealed class AccessAnalyzerTests
         Assert.DoesNotContain(a.Groups, g => g.CourseId == "A");
         Assert.Equal(2, a.Groups.Count);   // B's two components
         Assert.Equal(AccessHealth.Attention, a.Health);
-        Assert.True(a.HasSlate);
+        Assert.False(a.HasSlate);   // Incomplete: nothing past the missing component is judged (Greg, 2026-12-01)
     }
 
     [Fact]
