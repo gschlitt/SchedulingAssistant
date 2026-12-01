@@ -85,14 +85,14 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** On branch 1.2.5; drag line built and committed (2026-11-29). Greg wants another rework of the reporting
-(2026-11-30): too much negative detail, mostly stranded sections, would swamp a first import; lead with how well each
-watch works and with suggested moves, details on demand. Discussed, nothing decided or built.
+**State:** On branch 1.2.5; drag line built and committed (2026-11-29). Reporting rework (2026-11-30): direction
+agreed with Greg (every watch stays in view, blue change-since-save lines, live change in the drag box and the card,
+notices go); the design revision and all its wording approved by Greg the same day. Nothing built.
 
 <details>
 <summary>Steps (4 left)</summary>
 
-1. Hear the rest of Greg's rework, then write it up as a design revision (Alice-and-Bob story, wording for his approval).
+1. Build the reporting-by-change revision (engine full comparison, starting point in session state, one expandable list, card lines), then compile checks and the full suite.
 2. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
 3. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
 4. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
@@ -100,7 +100,7 @@ watch works and with suggested moves, details on demand. Discussed, nothing deci
 </details>
 
 **Open questions:**
-- The reporting rework: a positive headline per watch (seats where capacities exist, share of sections otherwise)? Change lines in words rather than numbers (Greg's thought was cut off there)?
+- What's new: new wording around the change lines, to draft for Greg (replaces the question below).
 - A watch with no full slate never gets a notice or drag line: compare its best partial slate instead? Draft wording in the notes.
 - Use other watches' gains as a tie-breaker in the ranking (recommended), or leave the ranking per watch?
 - What's new still says watches "mark only conflicts that cost students something"; the lines are now the best moves: reword?
@@ -123,7 +123,7 @@ watch works and with suggested moves, details on demand. Discussed, nothing deci
 - A database with converted watches but no setup hides Add a watch and Mark all conflicts: is that right?
 - After setup with no watches the Access tab is blank: does it need a line?
 
-Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.2.5/access-analyzer.md](../../designs/1.2.5/access-analyzer.md).
+Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.2.5/access-analyzer.md](../../designs/1.2.5/access-analyzer.md); revision [access-reporting-by-change.md](../../designs/1.2.5/access-reporting-by-change.md).
 
 </details>
 

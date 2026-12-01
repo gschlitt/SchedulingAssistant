@@ -976,6 +976,36 @@ hear it before building anything.
   could be compared, only when both are `Complete`. DRAFT wording: "Access: fewer (more) of W's courses would fit
   together."; notice: "Moving X means fewer of W's courses fit together. Open W for more detail."
 
+**Reporting rework: Greg's outline (2026-11-30; direction agreed, design revision not yet written).** Where we erred:
+treating each watch as something to optimise on its own (click in, work its problems), while most edits affect other
+watches whose summaries sit out of sight. The work is across the watches that are on (e.g. all 2nd-year watches,
+then 3rd-year), and what matters is change (better/worse), not the overall state. Mostly presentation; the analysis
+classes stay.
+- **Panel:** every watch's summary always shown (summary content unchanged for now); clicking a watch expands it in
+  place, others stay visible; several can be expanded (scroll); stable order; no watch groups. Expanded content as now.
+- **Change since last save:** at the top of each changed watch, one line in one "changed" colour (bright blue, from
+  AppColors), e.g. "CHEM-Y2: Added access to CHEM 213 L1A, TU3. Lost access to TU1." Net change since the last save
+  (a later edit undoing a loss removes it); follows undo; cleared on save; updated as each edit completes. Big changes
+  get a summary line that expands. Access = a section stops or starts being stranded, plus full slate gained/lost,
+  courses leaving, campus mixing. No full slate: movement towards or away from a slate.
+- **Starting point:** the database as opened, saved, refreshed (reader) or taken over. Other edits that change results
+  (ticks, a watch's filter, course components) reset that watch's starting point.
+- **Save notices go entirely.**
+- **Live, while editing:** the drag box shows the drag's own full change per affected watch (including the meeting
+  leaving its old place), not the accumulated one; trimming decided later. The section editor before Apply shows the
+  same at the bottom of the card, driven by day/time, tags and section type.
+- **Grid:** keep the remaining suggestion lines; they still follow the one watch clicked into for Schedule View
+  (expanded in the panel ≠ selected for the grid).
+- **Other watches (Greg chose, 2026-11-30):** the expanded watch gets a line naming the watches it shares sections
+  with, each a link that opens that watch, e.g. "Shares 6 sections with CPEN-Y3, 2 with ELEC-Y2" (DRAFT wording).
+  Shared = sections both watches can use (Greg, earlier the same day). Rejected for now: hovering a panel row to light up
+  its sections on the grid; tile hovers naming every watch; markers on tiles.
+- **Revision written and approved (Greg, 2026-11-30, wording included):**
+  [designs/1.2.5/access-reporting-by-change.md](../../../designs/1.2.5/access-reporting-by-change.md). Changes from the
+  outline: a "Show on grid" eye picks the grid's watch; the shares line names watches without counts and sits on every
+  row; the card's lines go above Apply. Next: build it (Opus plans, Sonnet codes; `AccessTabView.axaml` and the card's
+  view need Greg to close them in VS).
+
 <details>
 <summary>Dead ends</summary>
 
