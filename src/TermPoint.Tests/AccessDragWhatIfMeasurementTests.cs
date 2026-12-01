@@ -14,7 +14,7 @@ namespace TermPoint.Tests;
 /// <summary>
 /// Access Analyzer piece G: times the drag line's what-if on real data. While a meeting is held over a spot, the
 /// moved section is laid over the saved sections as a <see cref="Proposal"/>, the watches covering it are analysed
-/// again and compared with the saved analyses (<see cref="AccessNotices.Compare"/>). The question it answers: can
+/// again and compared with the saved analyses (<see cref="AccessChanges.Compare(SemesterAccess, SemesterAccess)"/>). The question it answers: can
 /// this run on every snapped spot within a frame, or must it wait for the pointer to rest? Sweeps every meeting of
 /// every watched section over every weekday at half-hour starts, 8:00 to 20:00. Works on a temporary copy of
 /// <see cref="AccessEngineMeasurementTests.SourceDbPath"/>; writes to the test output and to
@@ -108,7 +108,7 @@ public sealed class AccessDragWhatIfMeasurementTests(ITestOutputHelper output)
                 var view = inputs.With(new Proposal([moved], []));
                 var covering = watches.Where(w => section.TagIds.Contains(w.Tag.Id)).ToList();
                 var after = covering.ToDictionary(w => w.Tag.Id, w => AccessAnalyzer.Analyze(view, w.Watch));
-                var changes = AccessNotices.Compare(
+                var changes = AccessChanges.Compare(
                     Semester(inputs, covering, id => saved[id]),
                     Semester(view, covering, id => after[id]));
                 double ms = sw.Elapsed.TotalMilliseconds;

@@ -7,8 +7,8 @@ using static TermPoint.Tests.AccessTestKit;
 namespace TermPoint.Tests;
 
 /// <summary>
-/// Mark all conflicts on the grid: with no watch open every watch adds its extra marks; with a watch open only that
-/// watch does (the others keep the marks that cost students something). Greg, 2026-11-26.
+/// A watch's extra marks (its conflict switch on) are drawn whether or not a watch is on the grid (Greg, 2026-12-01:
+/// the switch per watch replaced "a watch on the grid hides the others' extra marks").
 /// </summary>
 public sealed class GridAccessMarksScopeTests
 {
@@ -41,9 +41,9 @@ public sealed class GridAccessMarksScopeTests
     }
 
     [Fact]
-    public void AWatchOpen_OnlyThatWatchAddsExtraConflicts()
+    public void AWatchOnTheGrid_DoesNotHideTheOthersExtraConflicts()
     {
         var marks = GridAccessMarks.Build(TwoWatches(), new HashSet<string>(), openWatchId: "t2");
-        Assert.Equal(new HashSet<string> { "t2" }, Seen(marks));
+        Assert.Equal(new HashSet<string> { "t1", "t2" }, Seen(marks));
     }
 }

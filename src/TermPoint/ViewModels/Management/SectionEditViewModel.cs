@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.ViewModels.Access;
 using TermPoint.ViewModels.GridView;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -340,8 +341,12 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         OnPropertyChanged(nameof(AreOtherFieldsEnabled));
     }
 
+    /// <summary>The section type decides which component a section is, so the "If applied:" lines are checked again.</summary>
+    partial void OnSelectedSectionTypeIdChanged(string? value) => RefreshAccessLines();
+
     partial void OnSelectedCourseIdChanged(string? value)
     {
+        RefreshAccessLines();
         SectionCodeError = null;
         OnPropertyChanged(nameof(IsSectionCodeEnabled));
         OnPropertyChanged(nameof(AreOtherFieldsEnabled));
@@ -422,6 +427,7 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         foreach (var meeting in Meetings)
             meeting.SetSectionCampus(value);
         RefreshRoomBrowser();
+        RefreshAccessLines();
     }
 
     /// <summary>
@@ -687,6 +693,9 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         TagSelections = new ObservableCollection<TagSelectionViewModel>(
             allTags.Select(t => new TagSelectionViewModel(t, section.TagIds.Contains(t.Id))));
         WireSelectionSummary(TagSelections, nameof(TagSummary));
+        // Tags decide which watches cover the section: the "If applied:" lines follow them.
+        foreach (var tag in TagSelections)
+            tag.PropertyChanged += (_, e) => { if (e.PropertyName == "IsSelected") RefreshAccessLines(); };
 
         ResourceSelections = new ObservableCollection<ResourceSelectionViewModel>(
             allResources.Select(r => new ResourceSelectionViewModel(r, section.ResourceIds.Contains(r.Id))));
@@ -1309,6 +1318,92 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
 
         var lines = _checkConflicts(draft);
         ConflictWarning = lines.Count == 0 ? null : string.Join("\n", lines);
+        // Whatever can make a conflict can change access too (the meetings): the "If applied:" lines follow.
+        RefreshAccessLines();
+    }
+
+    // ── "If applied:" lines (Access, reporting-by-change revision) ─────────────
+
+    /// <summary>
+    /// Works out, off the UI thread, what applying a draft of this section would change for the access watches
+    /// (<see cref="TermPoint.Services.Access.AccessChanges.WhatIf"/>), worded as the drag box words it. Set by the
+    /// parent VM after construction, like <see cref="CheckConflicts"/>; while null (tests, the WASM demo's editor
+    /// without access) no lines are shown. Setting it runs a first check at once.
+    /// </summary>
+    public Func<Section, CancellationToken, Task<IReadOnlyList<WhatIfLine>>>? CheckAccess
+    {
+        get => _checkAccess;
+        set
+        {
+            _checkAccess = value;
+            RefreshAccessLines();
+        }
+    }
+    private Func<Section, CancellationToken, Task<IReadOnlyList<WhatIfLine>>>? _checkAccess;
+    private CancellationTokenSource? _accessCancel;
+
+    /// <summary>
+    /// The watches applying the card would change, one line each ("MECH-Y2: would add access to 9 sections"), shown
+    /// above Apply under <see cref="IfAppliedHeading"/>. Empty while the card's fields are incomplete or invalid, and
+    /// when no watch would change.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAccessLines))]
+    private IReadOnlyList<WhatIfLine> _accessLines = [];
+
+    /// <summary>Whether the "If applied:" area shows.</summary>
+    public bool HasAccessLines => AccessLines.Count > 0;
+
+    /// <summary>The heading above the lines.</summary>
+    public string IfAppliedHeading => AccessText.IfAppliedHeading;
+
+    /// <summary>
+    /// Checks the draft again: cancels the check in flight, clears the lines when the fields are incomplete or
+    /// invalid, else starts a new check whose answer is shown only if it is still the newest. The draft is a copy:
+    /// <c>_section</c> is never touched, so Cancel still discards everything.
+    /// </summary>
+    private void RefreshAccessLines()
+    {
+        if (_checkAccess is null) return;
+        _accessCancel?.Cancel();
+        _accessCancel?.Dispose();
+        _accessCancel = null;
+        if (string.IsNullOrEmpty(SelectedCourseId) || Meetings is null
+            || MeetingTimeValidator.Validate(Meetings, "meeting", "meetings") is not null)
+        {
+            AccessLines = [];
+            return;
+        }
+        // Only what the access engine reads is changed on the copy: course, meetings, section type, campus, tags.
+        var draft = SectionListViewModel.CloneSection(_section);
+        draft.CourseId = SelectedCourseId;
+        draft.SectionCode = SectionCode.Trim();
+        draft.Schedule = BuildScheduleFromRows();
+        draft.SectionTypeId = string.IsNullOrEmpty(SelectedSectionTypeId) ? null : SelectedSectionTypeId;
+        draft.CampusId = string.IsNullOrEmpty(SelectedCampusId) ? null : SelectedCampusId;
+        draft.TagIds = TagSelections?.Where(t => t.IsSelected).Select(t => t.Value.Id).ToList() ?? draft.TagIds;
+        var cancel = new CancellationTokenSource();
+        _accessCancel = cancel;
+        _ = RunAccessCheckAsync(draft, cancel);
+    }
+
+    /// <summary>Runs one check and shows its lines if it is still the newest. Never throws: a failure is logged and clears the lines.</summary>
+    /// <param name="draft">The draft section.</param>
+    /// <param name="cancel">This check's cancellation; it is the newest while it is <see cref="_accessCancel"/>.</param>
+    /// <returns>A task that completes when the lines are shown or dropped.</returns>
+    private async Task RunAccessCheckAsync(Section draft, CancellationTokenSource cancel)
+    {
+        try
+        {
+            var lines = await _checkAccess!(draft, cancel.Token);
+            if (_accessCancel == cancel) AccessLines = lines;
+        }
+        catch (OperationCanceledException) { /* a newer edit superseded it */ }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "SectionEditViewModel.RunAccessCheckAsync");
+            if (_accessCancel == cancel) AccessLines = [];
+        }
     }
 
     [RelayCommand]

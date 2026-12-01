@@ -97,17 +97,17 @@ public sealed class AccessTabTests : IDisposable
     // ── The tab ───────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Rows_AreSortedAttentionFirstThenByName()
+    public void Rows_AreSortedByNameOnly_SoTheyNeverMoveAsHealthChanges()
     {
         _canWrite = true;
         var tab = NewTab();
         LoadBoth();
-        // Zeta needs a look (Winter), so it leads although Alpha sorts first by name.
-        Assert.Equal(["Zeta", "Alpha"], tab.Rows.Select(r => r.Name).ToArray());
-        Assert.True(tab.Rows[0].IsAttention);
-        Assert.Equal("▲", tab.Rows[0].Mark);
-        Assert.True(tab.Rows[1].IsOk);
-        Assert.Equal("○", tab.Rows[1].Mark);
+        // Zeta needs a look (Winter), but the order is by name: Alpha stays first.
+        Assert.Equal(["Alpha", "Zeta"], tab.Rows.Select(r => r.Name).ToArray());
+        Assert.True(tab.Rows[1].IsAttention);
+        Assert.Equal("▲", tab.Rows[1].Mark);
+        Assert.True(tab.Rows[0].IsOk);
+        Assert.Equal("○", tab.Rows[0].Mark);
         Assert.True(tab.HasRows);
         Assert.False(tab.IsEmpty);
     }
@@ -168,14 +168,24 @@ public sealed class AccessTabTests : IDisposable
     }
 
     [Fact]
-    public void MarkAllConflicts_IsTwoWay_AndWorksReadOnly()
+    public void ARowsConflictSwitch_TogglesThatWatchOnly_AndWorksReadOnly()
     {
         _canWrite = false;
         var tab = NewTab();
-        Assert.False(tab.MarkAllConflicts);
-        tab.MarkAllConflicts = true;
-        Assert.True(_state.MarkAllConflicts);
-        Assert.True(tab.MarkAllConflicts);
+        LoadBoth();
+        var alpha = tab.Rows.Single(r => r.Name == "Alpha");
+        var zeta = tab.Rows.Single(r => r.Name == "Zeta");
+        Assert.False(alpha.IsMarkingAll);
+        Assert.Equal(AccessText.MarkAllOffTip, alpha.MarkAllTip);
+
+        tab.ToggleMarkAllCommand.Execute(alpha);
+        Assert.True(_state.IsMarkingAll(alpha.TagId));
+        Assert.True(alpha.IsMarkingAll);
+        Assert.Equal(AccessText.MarkAllOnTip, alpha.MarkAllTip);
+        Assert.False(zeta.IsMarkingAll);
+
+        tab.ToggleMarkAllCommand.Execute(alpha);
+        Assert.False(alpha.IsMarkingAll);
     }
 
     [Fact]

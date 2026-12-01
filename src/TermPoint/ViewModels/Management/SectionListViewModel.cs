@@ -338,6 +338,9 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
     // ── Constructor ────────────────────────────────────────────────────────────
 
+    /// <summary>The access results, for the open card's "If applied:" lines; null in tests that do not need them.</summary>
+    private readonly TermPoint.Services.Access.AccessState? _accessState;
+
     public SectionListViewModel(
         ISectionRepository sectionRepo,
         ICourseRepository courseRepo,
@@ -358,8 +361,10 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         FocusService focus,
         SubjectColorPresenter subjectColors,
         SectionMarks marks,
-        SectionHistory? history = null)
+        SectionHistory? history = null,
+        TermPoint.Services.Access.AccessState? accessState = null)
     {
+        _accessState = accessState;
         _history = history;
         _focus = focus;
         _subjectColors = subjectColors;
@@ -1413,6 +1418,26 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
                 draft,
                 _sectionStore.SectionsBySemester.TryGetValue(semesterId, out var semSections) ? semSections : [],
                 conflictRoomLabels, conflictInstructorLabels, conflictCourseLabels);
+
+        // The card's "If applied:" lines: what applying it would change for the access watches, against the results now
+        // (the change of this one edit, not the change since the save). Read on the UI thread, worked out off it.
+        if (_accessState is not null)
+        {
+            var access = _accessState;
+            editVm.CheckAccess = async (draft, token) =>
+            {
+                if (!access.Current.Semesters.TryGetValue(semesterId, out var current)) return [];
+                // No token on Task.Run, and an empty answer when cancelled: AccessChanges.WhatIf says why it doesn't throw.
+                return await Task.Run(() =>
+                {
+                    if (TermPoint.Services.Access.AccessChanges.WhatIf(
+                            current, new TermPoint.Services.Access.Proposal([draft], []), token) is not var (view, changes))
+                        return (IReadOnlyList<TermPoint.ViewModels.Access.WhatIfLine>)[];
+                    var names = current.Watches.ToDictionary(w => w.Tag.Id, w => w.Tag.Name);
+                    return TermPoint.ViewModels.Access.AccessText.WhatIfLines(view, changes, id => names[id]);
+                });
+            };
+        }
 
         // Wire the Room Availability Browser factory (disabled in multi-semester mode)
         if (!_semesterContext.IsMultiSemesterMode)

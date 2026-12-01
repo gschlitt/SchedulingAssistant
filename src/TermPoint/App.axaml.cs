@@ -515,6 +515,8 @@ public partial class App : Application
             sp.GetRequiredService<IDatabaseContext>(), sp.GetRequiredService<SectionStore>(),
             sp.GetRequiredService<ISectionRepository>(), sp.GetRequiredService<SemesterContext>(),
             () => sp.GetRequiredService<ISectionCardState>(), App.Checkout, App.Logger));
+        // The save signals, for services in the shared registration that start afresh at a save (the Access tab's change lines).
+        services.AddSingleton<ISaveSignals>(App.Checkout);
         services.AddSingleton<IAcademicYearRepository, AcademicYearRepository>();
         services.AddSingleton<ISemesterRepository, SemesterRepository>();
         services.AddSingleton<IInstructorRepository, InstructorRepository>();
@@ -778,7 +780,9 @@ public partial class App : Application
             sp.GetRequiredService<ISectionRepository>(),
             sp.GetRequiredService<ICourseRepository>(),
             sp.GetRequiredService<ISchedulingEnvironmentRepository>(),
-            sp.GetRequiredService<IAccessChecksSetupRepository>()));
+            sp.GetRequiredService<IAccessChecksSetupRepository>(),
+            sp.GetService<ISaveSignals>(),                              // null in the WASM demo, which never saves
+            sp.GetRequiredService<IDatabaseContext>().ChangeLog));      // its reset tells of a refresh or a demotion
         // The eye on a tag, shared by the filter's Tags popup, Scheduling Environment and the Access tab.
         services.AddSingleton<AccessWatchToggler>();
         // Every write of the access setup (wizard, Component boxes, courses' components) and the requests to open the wizard.
@@ -789,7 +793,12 @@ public partial class App : Application
         // The Access tab beside Workload (desktop and WASM demo).
         services.AddSingleton<AccessWatchDetailViewModel>();
         services.AddSingleton<AccessCheckViewModel>();
-        services.AddSingleton<AccessTabViewModel>();
+        services.AddSingleton<AccessTabViewModel>(sp => new AccessTabViewModel(
+            sp.GetRequiredService<AccessState>(), sp.GetRequiredService<SemesterContext>(),
+            sp.GetRequiredService<ICampusRepository>(), sp.GetRequiredService<AccessWatchToggler>(),
+            sp.GetRequiredService<AccessSetupService>(), sp.GetRequiredService<AccessPicture>(),
+            sp.GetRequiredService<AccessWatchDetailViewModel>(), sp.GetRequiredService<AccessCheckViewModel>(),
+            sp.GetRequiredService<SectionStore>()));
         services.AddSingleton<SectionListViewModel>();
         services.AddSingleton<ISectionCardState>(sp => sp.GetRequiredService<SectionListViewModel>());
         services.AddSingleton<MeetingListViewModel>();

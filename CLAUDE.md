@@ -27,7 +27,7 @@ No hardcoded dimensions in ViewModels: pixel widths/heights and other view conce
 - **Dependency upgrades:** after Avalonia, run `dotnet run --project tools/ScrollAnchorProbe`; after Microsoft.Data.Sqlite / SQLitePCLRaw, run `dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --filter "FullyQualifiedName~CheckoutServiceUnchangedSaveTests|FullyQualifiedName~SqliteContentHashTests"`. (Why: comments beside those package references in `TermPoint.csproj`.)
 - **Hot reload (HotAvalonia, Debug only):** saving a view's `.axaml` updates the running app. Saving an app-wide
   resource file (`AppColors.axaml`, `AppLayout.axaml`, `Icons.axaml`) rebuilds `MainWindow`'s contents: the loading
-  curtain returns and the startup wiring is lost, so restart instead. HotAvalonia 3.1.0 failed on Avalonia 12.1
+  curtain returns and the startup wiring is lost, so restart instead. A reload writes nothing to VS Output (confirmed working 2026-12-01). HotAvalonia 3.1.0 failed on Avalonia 12.1
   (3.1.5 works): after an Avalonia upgrade, check that a view edit still hot-reloads.
 - **Type selectors match the exact type:** a `TextBlock.body` style does not reach a `SelectableTextBlock` (or any subclass); set its size and colour directly.
 - **Italic TextBlocks clip their last letter** (the slant overhangs the measured width): give an italic status line about 2px of right `Padding`.
@@ -49,8 +49,22 @@ No hardcoded dimensions in ViewModels: pixel widths/heights and other view conce
   `dotnet build src/TermPoint/TermPoint.csproj -f net10.0 -t:Compile --no-restore -v q`
   The `-f net10.0` is required: the project multi-targets (`net10.0;net10.0-browser`), and `-t:Compile` without `-f` fails with MSB4057. Compile-to-target avoids bin\Debug DLL locks held by Visual Studio.
   Run it again with `-f net10.0-browser` (the WASM demo build). If `--no-restore` Debug builds report unresolved Debug-only packages after a Release restore, run `dotnet restore src/TermPoint.Tests/TermPoint.Tests.csproj`.
-- **Full test suite** (~80s, 900+ tests): `dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --nologo -v q`
-  Scope to the area you changed when iterating: `--filter "FullyQualifiedName~CheckoutService"`
+- **Full test suite** (~10 min, 5000+ tests): `dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --nologo -v q`
+- **Which tests to run** (Greg, 2026-12-01: iteration speed matters; not the full suite every turn):
+  1. **None:** AXAML-only, comments, docs, wording constants. Compile checks only (they compile the AXAML). If a test pins the wording, run that test.
+  2. **The area's tests:** a logic change within one area. Add the neighbouring area when the change crosses into it (e.g. Access + grid).
+  3. **The full suite:** before every `/handoff` commit, after a change to shared code (`SectionStore`, `DatabaseContext`, `AppSettings`, base classes, repositories), and before release testing.
+  4. **The harness:** persistence work only (below).
+
+  There are no `[Trait]` categories; test classes are named by area, so filter on the class name:
+
+  | Area | `--filter` |
+  |---|---|
+  | Access Analyzer | `"FullyQualifiedName~Access"` |
+  | Schedule grid, meeting drag | `"FullyQualifiedName~ScheduleGrid\|FullyQualifiedName~MeetingDrag\|FullyQualifiedName~Grid"` |
+  | Section card, list | `"FullyQualifiedName~Section"` |
+  | Save, lock, checkout | `"FullyQualifiedName~Checkout\|FullyQualifiedName~Save\|FullyQualifiedName~Lock\|FullyQualifiedName~Restore\|FullyQualifiedName~Backup\|FullyQualifiedName~Network"` |
+  | Imports | `"FullyQualifiedName~Import"` |
 - **Full suite with the harness** (~40 min, 4000+ tests; required for persistence work):
   `TERMPOINT_HARNESS=1 dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --nologo -v q -o <out> --logger "trx;LogFileName=<out>.trx"`.
   Without `TERMPOINT_HARNESS` the harness tests skip. It spawns its own testhosts for `RandomWalkShardTests` (they are not strays). Always write a .trx on full runs.

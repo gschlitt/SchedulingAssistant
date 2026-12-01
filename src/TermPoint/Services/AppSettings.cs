@@ -192,11 +192,12 @@ public class AppSettings
     public double TileFontSize { get; set; } = 11.0;
 
     /// <summary>
-    /// The Access tab's "Mark all conflicts" box (Access Analyzer round 6b): when false (the default) the grid marks
-    /// only the conflicts that cost something; when true it marks every conflict between sections of different
-    /// components. Per computer, not per database. Set through <c>AccessState.MarkAllConflicts</c>, which saves it.
+    /// The watches (tag ids) whose conflict switch is on in the Access tab (Greg, 2026-12-01; it replaced one "Mark all
+    /// conflicts" box for every watch): for these the grid marks every conflict between sections of different
+    /// components, not only those that cost something. Per computer, not per database (an id of another database's
+    /// tag is simply never matched). Set through <c>AccessState.SetMarkAll</c>, which saves it.
     /// </summary>
-    public bool MarkAllAccessConflicts { get; set; } = false;
+    public List<string> MarkAllConflictsWatchIds { get; set; } = new();
 
     /// <summary>
     /// Whether the Courses flyout's Components column is open (Access Analyzer 8c), per computer. Null means the user

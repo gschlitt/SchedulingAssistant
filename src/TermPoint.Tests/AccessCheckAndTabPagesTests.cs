@@ -290,48 +290,86 @@ public sealed class AccessCheckAndTabPagesTests : IDisposable
     // ── The tab's pages and notices ──────────────────────────────────────────────────────────────
 
     [Fact]
-    public void OpeningARow_OpensTheDetail_AndBackReturnsToTheList()
+    public void ClickingARow_ExpandsItInPlace_WithoutTouchingTheGrid()
     {
         Assert.True(_tab.IsListPage);
         var row = Assert.Single(_tab.Rows);
         Assert.Equal(_tag.Id, row.TagId);
         Assert.Equal(_fall, row.SemesterId);
 
-        _tab.OpenWatchCommand.Execute(row);
-        Assert.True(_tab.IsDetailPage);
-        Assert.False(_tab.IsListPage);
+        _tab.ToggleExpandCommand.Execute(row);
+        Assert.True(_tab.IsListPage); // the list stays
+        Assert.True(row.IsExpanded);
+        Assert.False(_picture.IsOpen); // expanding never changes the grid
+        var detail = Assert.IsType<AccessWatchDetailViewModel>(row.Detail);
+        Assert.NotSame(_tab.Detail, detail); // its own detail, not the grid's
+        Assert.False(detail.ShowsOnGrid);
+        Assert.Equal("W", detail.Name);
+
+        _tab.ToggleExpandCommand.Execute(row);
+        Assert.False(row.IsExpanded);
+        Assert.Null(row.Detail);
+    }
+
+    [Fact]
+    public void TheGridEye_ShowsOneWatch_AndTheExpandedRowUsesTheGridsDetail()
+    {
+        var row = _tab.Rows[0];
+        _tab.ToggleExpandCommand.Execute(row);
+        _tab.ShowOnGridCommand.Execute(row);
         Assert.True(_picture.IsOpen);
-        Assert.Equal("W", _tab.Detail.Name);
-
-        _tab.Detail.BackCommand.Execute(null);
+        Assert.Equal(_tag.Id, _picture.TagId);
+        Assert.True(row.IsOnGrid);
+        Assert.Same(_tab.Detail, row.Detail);
         Assert.True(_tab.IsListPage);
+
+        _tab.ShowOnGridCommand.Execute(row); // off again
         Assert.False(_picture.IsOpen);
+        Assert.False(row.IsOnGrid);
+        Assert.NotSame(_tab.Detail, row.Detail);
+        Assert.True(row.IsExpanded);
     }
 
     [Fact]
-    public void TheLegendBarsClose_AlsoReturnsToTheList()
+    public void TheLegendBarsClose_TurnsTheEyeOff()
     {
-        _tab.OpenWatchCommand.Execute(_tab.Rows[0]);
+        var row = _tab.Rows[0];
+        _tab.ShowOnGridCommand.Execute(row);
         _picture.Close();
+        Assert.False(row.IsOnGrid);
         Assert.True(_tab.IsListPage);
     }
 
     [Fact]
-    public void WhenTheOpenWatchGoes_TheTabReturnsToTheList()
+    public void WhenAnExpandedWatchGoes_ItsRowGoes()
     {
-        _tab.OpenWatchCommand.Execute(_tab.Rows[0]);
+        var row = _tab.Rows[0];
+        _tab.ToggleExpandCommand.Execute(row);
         _tag.IsAccessWatch = false;
         _envRepo.Update(_tag);
         _state.Invalidate();
+        Assert.Empty(_tab.Rows);
+        Assert.Null(row.Detail);
         Assert.True(_tab.IsListPage);
     }
 
     [Fact]
-    public void ASave_MakesANotice_WithOpenAndDismiss_AndLightsTheDot()
+    public void RowsAreKeptAcrossRefreshes()
+    {
+        var row = _tab.Rows[0];
+        _tab.ToggleExpandCommand.Execute(row);
+        var detail = row.Detail;
+        _state.Invalidate();
+        Assert.Same(row, _tab.Rows[0]);
+        Assert.Same(detail, row.Detail);
+    }
+
+    [Fact]
+    public void AnEdit_GivesTheRowAChangeLine_AndLightsTheDot()
     {
         DoSetup();
         _ = _state.Current;
-        Assert.Empty(_tab.Notices);
+        Assert.All(_tab.Rows, r => Assert.False(r.HasChanges));
         Assert.False(_tab.NeedsALook); // a stranded section is fragile, not attention
 
         // S 1 is W's lone section of S; B's sections are W's too. Moving BL1 onto Monday leaves no lab that fits B 1.
@@ -340,19 +378,10 @@ public sealed class AccessCheckAndTabPagesTests : IDisposable
         _sectionRepo.Update(bl1);
         _store.Reload(_sectionRepo, [_fall]);
 
-        var notice = Assert.Single(_tab.Notices);
-        Assert.True(notice.IsBad);
-        Assert.StartsWith("The conflict between B BL1 and B B1 means W has no full slate. Open W for more detail.", notice.Text);
-        Assert.True(_tab.HasNotices);
+        var row = _tab.Rows.Single(r => r.Name == "W");
+        var line = Assert.Single(row.Changes);
+        Assert.Equal("No full slate now", line.Text);
+        Assert.False(line.IsCollapsed);
         Assert.True(_tab.NeedsALook);
-
-        notice.OpenCommand.Execute(null);
-        Assert.True(_tab.IsDetailPage);
-        Assert.Equal("W", _tab.Detail.Name);
-        _tab.Detail.BackCommand.Execute(null);
-
-        notice.DismissCommand.Execute(null);
-        Assert.Empty(_tab.Notices);
-        Assert.False(_tab.HasNotices);
     }
 }

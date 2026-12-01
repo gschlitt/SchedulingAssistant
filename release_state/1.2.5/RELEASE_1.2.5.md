@@ -85,14 +85,14 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** On branch 1.2.5; drag line built and committed (2026-11-29). Reporting rework (2026-11-30): direction
-agreed with Greg (every watch stays in view, blue change-since-save lines, live change in the drag box and the card,
-notices go); the design revision and all its wording approved by Greg the same day. Nothing built.
+**State:** On branch 1.2.5. Reporting-by-change revision built and committed (2026-12-01), with Greg's first fixes:
+rows by name, no hovers while dragging, a rule between watches, and a conflict switch per watch in place of Mark all
+conflicts (checked in the app). Full suite passes.
 
 <details>
 <summary>Steps (4 left)</summary>
 
-1. Build the reporting-by-change revision (engine full comparison, starting point in session state, one expandable list, card lines), then compile checks and the full suite.
+1. Greg finishes checking the reporting-by-change build in the app: expanding rows, the grid eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
 2. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
 3. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
 4. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
@@ -101,6 +101,8 @@ notices go); the design revision and all its wording approved by Greg the same d
 
 **Open questions:**
 - What's new: new wording around the change lines, to draft for Greg (replaces the question below).
+- Two eyes on a row: green Unwatch at the left (as before), "Show on grid" at the right. Right icons and places?
+- The card's Apply is at its top, so "If applied:" sits at the very top of the card: right, or near the bottom?
 - A watch with no full slate never gets a notice or drag line: compare its best partial slate instead? Draft wording in the notes.
 - Use other watches' gains as a tie-breaker in the ranking (recommended), or leave the ranking per watch?
 - What's new still says watches "mark only conflicts that cost students something"; the lines are now the best moves: reword?
@@ -108,7 +110,6 @@ notices go); the design revision and all its wording approved by Greg the same d
 - "10 sections stranded, 10 of them trace back to MECH220 101": say "all of them" when it is every one?
 - When the second suggestion is the other end of the first's conflict (MECH-Y2, CPEN-Y3, ENVE-Y4): keep it, or show a different conflict?
 - Loose tags (a "4th year" tag where students take some courses, not all): do watches need a "take some of these" kind judged by course pairs instead of full slates?
-- Mark all conflicts with a watch open adds only that watch's extra conflicts: should it also cover watches whose tags are in the filter?
 - When a watch gains a full slate, a few stranded sections can appear for the first time (axiom 4's one limit): acceptable if the moment is announced?
 - A course checked alone says "Students taking CIVL315 can't take …": approve the wording?
 - "Show sections with the same tags" in the section list too (it has no right-click menu yet)?

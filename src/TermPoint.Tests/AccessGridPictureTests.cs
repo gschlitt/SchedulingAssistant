@@ -422,7 +422,7 @@ public sealed class AccessGridPictureTests : IDisposable
     public void TheTooltip_DoesNotRepeatAMarkedConflict()
     {
         _picture.OpenWatch(_tag.Id);
-        _state.MarkAllConflicts = true; // A1 and B1 conflict harmlessly on Monday
+        _state.SetMarkAll(_tag.Id, true); // A1 and B1 conflict harmlessly on Monday
         var tiles = _grid.GridData.DayColumns.SelectMany(c => c.Tiles).ToList();
         var monday = tiles.First(t => t.Entries.Any(e => e.SectionId == Get("A1").Id));
         var tuesday = tiles.First(t => t.Entries.Any(e => e.SectionId == Get("A2").Id));

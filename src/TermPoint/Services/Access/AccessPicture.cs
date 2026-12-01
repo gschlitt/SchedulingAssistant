@@ -26,7 +26,7 @@ namespace TermPoint.Services.Access;
 ///
 /// <para>Runs on the UI thread; not thread-safe. Lives as long as the services of one database.</para>
 /// </summary>
-public sealed class AccessPicture
+public sealed class AccessPicture : IDisposable
 {
     private readonly AccessState _state;
 
@@ -45,13 +45,20 @@ public sealed class AccessPicture
     /// <summary>Raised when anything the picture holds changed: what is open, the ticks, the pins, stepping, Show other courses.</summary>
     public event Action? Changed;
 
-    /// <summary>Creates the picture and subscribes to the state (never unsubscribed: both live as long as one database's services).</summary>
+    /// <summary>
+    /// Creates the picture and subscribes to the state. The registered one (the watch shown on the grid) lives as long
+    /// as one database's services; a private one (a watch expanded in the Access tab but not on the grid) is disposed
+    /// when its row closes.
+    /// </summary>
     /// <param name="state">The access results.</param>
     public AccessPicture(AccessState state)
     {
         _state = state;
         _state.Changed += OnStateChanged;
     }
+
+    /// <summary>Stops listening to the state (a private picture whose row closed).</summary>
+    public void Dispose() => _state.Changed -= OnStateChanged;
 
     // ── What is open ─────────────────────────────────────────────────────────────────────────────────
 

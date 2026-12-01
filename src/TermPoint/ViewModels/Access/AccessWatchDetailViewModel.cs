@@ -213,7 +213,7 @@ public sealed partial class AccessCourseRowViewModel : ObservableObject
 /// <para>Redrawn whenever the picture or the access state changes (the picture subscribed to the state first, so its
 /// cache is fresh), and when the write lock changes.</para>
 /// </summary>
-public sealed partial class AccessWatchDetailViewModel : ViewModelBase
+public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposable
 {
     private readonly AccessPicture _picture;
     private readonly AccessState _state;
@@ -224,6 +224,13 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
     private readonly HashSet<string> _expanded = [];
     private string? _openKey;
     private bool _multiCampus;
+    private readonly Action<IReadOnlySet<string>> _onSelectionChanged;
+
+    /// <summary>
+    /// Whether this detail's watch is the one on the grid (the registered picture). A watch expanded in the list but not
+    /// on the grid has no slates to step through and nothing hidden from the grid, so those parts stay hidden.
+    /// </summary>
+    public bool ShowsOnGrid { get; }
 
     /// <summary>Raised when the user asks to go back (to the list, or to Check all courses in check mode).</summary>
     public event Action? BackRequested;
@@ -249,7 +256,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
     /// <summary>The bold title above the courses ("Sections Watched"; Greg, 2026-11-26).</summary>
     public string SectionsWatchedText => AccessText.SectionsWatchedText;
 
-    /// <summary>True for a watch, not a course checked alone: the title and Mark all conflicts show. (Stopping a watch is the eye on the list.)</summary>
+    /// <summary>True for a watch, not a course checked alone: the title shows. (Stopping a watch is the eye on the list.)</summary>
     [ObservableProperty] private bool _showWatching;
 
     /// <summary>True while this computer can save: the Watching button and the Multi-campus box work.</summary>
@@ -452,7 +459,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
     /// <param name="a">The analysis.</param>
     private void RebuildStepper(AccessInputs inputs, Analysis a)
     {
-        HasSlatesToStep = _picture.HasSlatesToStep;
+        HasSlatesToStep = ShowsOnGrid && _picture.HasSlatesToStep;
         OnPropertyChanged(nameof(StepThroughSlates));
         IsStepping = _picture.IsStepping;
         if (!IsStepping || _picture.CurrentSlate is not { } slate)
@@ -520,10 +527,12 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
     /// <param name="semesters">The loaded semesters (their names, for the switch).</param>
     /// <param name="campusRepo">Campus names for the sentences.</param>
     /// <param name="sectionStore">Selects a section when its name is clicked in the detail.</param>
+    /// <param name="showsOnGrid">False for a watch expanded in the list but not on the grid (a private picture).</param>
     public AccessWatchDetailViewModel(
         AccessPicture picture, AccessState state, AccessWatchToggler toggler, SemesterContext semesters, ICampusRepository campusRepo,
-        SectionStore sectionStore)
+        SectionStore sectionStore, bool showsOnGrid = true)
     {
+        ShowsOnGrid = showsOnGrid;
         _sectionStore = sectionStore;
         SelectSectionCommand = new RelayCommand<string?>(SelectSection);
         _picture = picture;
@@ -537,14 +546,24 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase
         NextCommand = new RelayCommand(() => _picture.Step(1));
         TickAllCommand = new RelayCommand(_picture.TickAll);
         ToggleFoldCommand = new RelayCommand(() => { IsFoldOpen = !IsFoldOpen; RefreshFold(); });
-        // Never unsubscribed: singletons that live as long as the services of one database.
+        // The registered detail lives as long as the services of one database; a row's own is disposed with the row.
         _picture.Changed += Refresh;
-        // Also never unsubscribed: the store lives as long as the services of one database.
-        _sectionStore.SelectionChanged += _ => ShowWhyOfSelection();
+        _onSelectionChanged = _ => ShowWhyOfSelection();
+        _sectionStore.SelectionChanged += _onSelectionChanged;
         _picture.HiddenSectionsChanged += RefreshHiddenSections;
         _state.Changed += Refresh;
         _toggler.CanToggleChanged += Refresh;
         Refresh();
+    }
+
+    /// <summary>Stops listening (a row's own detail, when the row closes or its watch goes onto the grid).</summary>
+    public void Dispose()
+    {
+        _picture.Changed -= Refresh;
+        _sectionStore.SelectionChanged -= _onSelectionChanged;
+        _picture.HiddenSectionsChanged -= RefreshHiddenSections;
+        _state.Changed -= Refresh;
+        _toggler.CanToggleChanged -= Refresh;
     }
 
     /// <summary>Selects the section a clicked section link names; ignores any other target.</summary>

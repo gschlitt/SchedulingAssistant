@@ -2073,6 +2073,7 @@ public partial class ScheduleGridView : UserControl
             drag.Lifted = true;
             drag.SourceOpacity = drag.SourceRow.Opacity;
             drag.SourceRow.Opacity = Resource<double>("MeetingDragSourceOpacity", 0.4);
+            SetTileHoversEnabled(drag, false);
             if (TopLevel.GetTopLevel(this) is { } top)
             {
                 _dragTopLevel = top;
@@ -2389,7 +2390,7 @@ public partial class ScheduleGridView : UserControl
 
     /// <summary>
     /// Rebuilds the drag line's box from the view model's lines (called when they change), or removes it when there
-    /// are none or nothing is lifted. Bad news gets the Access notices' attention border, good news the plain one.
+    /// are none or nothing is lifted. A loss for any watch gets the attention border, otherwise the plain one.
     /// </summary>
     private void UpdateDragAccessBox()
     {
@@ -2398,18 +2399,23 @@ public partial class ScheduleGridView : UserControl
         _dragAccessBox = null;
         if (_vm is null || _drag is not { Lifted: true } drag || _vm.DragAccessLines.Count == 0) return;
 
+        // One line per changed watch: its name bold, then the change ("MECH-Y2: would add access to 9 sections").
         var lines = new StackPanel();
         foreach (var line in _vm.DragAccessLines)
-            lines.Children.Add(new TextBlock
+        {
+            var text = new TextBlock
             {
-                Text       = line,
                 FontSize   = Resource<double>("FontSizeAccessText", 11),
                 Foreground = Res("TextPrimary"),
-            });
+            };
+            text.Inlines!.Add(new Avalonia.Controls.Documents.Run($"{line.Watch}:") { FontWeight = FontWeight.Bold });
+            text.Inlines.Add(new Avalonia.Controls.Documents.Run($" {line.Text}"));
+            lines.Children.Add(text);
+        }
         _dragAccessBox = new Border
         {
-            Background       = Res("AccessNoticeBackground"),
-            BorderBrush      = Res(_vm.DragAccessIsBad ? "AccessNoticeBadBorder" : "AccessNoticeGoodBorder"),
+            Background       = Res("AccessDragBoxBackground"),
+            BorderBrush      = Res(_vm.DragAccessIsBad ? "AccessDragBoxBadBorder" : "AccessDragBoxGoodBorder"),
             BorderThickness  = new Thickness(1),
             CornerRadius     = new CornerRadius(3),
             Padding          = Resource<Thickness>("MeetingDragLabelPadding", new Thickness(4, 1)),
@@ -2475,8 +2481,29 @@ public partial class ScheduleGridView : UserControl
         }
         if (drag is null) return;
 
-        if (drag.Lifted) drag.SourceRow.Opacity = drag.SourceOpacity;
+        if (drag.Lifted)
+        {
+            drag.SourceRow.Opacity = drag.SourceOpacity;
+            SetTileHoversEnabled(drag, true);
+        }
         if (ReferenceEquals(drag.Pointer.Captured, _canvas)) drag.Pointer.Capture(null);
+    }
+
+    /// <summary>
+    /// Turns the grid's hovers (tile details, access hovers) off while a meeting is dragged and back on after (Greg,
+    /// 2026-11-30: they distracted from the drag box and covered it). <see cref="ToolTip.ServiceEnabledProperty"/> is
+    /// inherited, so setting it on the canvas reaches every tile; a hover already open on the lifted tile, or on a
+    /// control around it, is closed as well, since disabling the service does not close it.
+    /// </summary>
+    /// <param name="drag">The drag (its lifted tile).</param>
+    /// <param name="enabled">False when the drag lifts, true when it ends.</param>
+    private void SetTileHoversEnabled(MeetingDragState drag, bool enabled)
+    {
+        if (_canvas is null) return;
+        ToolTip.SetServiceEnabled(_canvas, enabled);
+        if (enabled) return;
+        for (Visual? v = drag.SourceRow; v is not null && !ReferenceEquals(v, _canvas); v = v.GetVisualParent())
+            if (v is Control c && ToolTip.GetIsOpen(c)) ToolTip.SetIsOpen(c, false);
     }
 
     private static double TimeToY(int minutes, int firstRowMinutes) =>

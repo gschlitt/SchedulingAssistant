@@ -62,9 +62,8 @@ public sealed class GridAccessMarks
             foreach (var watch in semester.Watches)
                 foreach (var mark in watch.Marks)
                 {
-                    // Mark all conflicts, with a watch open, adds only that watch's extra marks (Greg, 2026-11-26)
-                    if (openWatchId is not null && watch.Tag.Id != openWatchId
-                        && mark.Kind is ConflictMarkKind.Harmless or ConflictMarkKind.Plain) continue;
+                    // Every mark is drawn: a watch's extra marks are there only when its own conflict switch is on
+                    // (Greg, 2026-12-01; this replaced "a watch on the grid hides the others' extra marks").
                     var wm = new WatchMark(watch.Tag.Id, watch.Tag.Name, mark);
                     sections[mark.A.Id] = mark.A;
                     sections[mark.B.Id] = mark.B;

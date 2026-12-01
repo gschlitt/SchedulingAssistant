@@ -81,6 +81,21 @@
         <DataTemplate x:Key="InlineEditFormTemplate" DataType="{x:Type vm:SectionEditViewModel}">
             <StackPanel Spacing="4">
 
+                <!--  "If applied:" (Access, reporting-by-change revision): what applying would change for each access watch,
+                      above Apply; nothing while the fields are incomplete or no watch would change.  -->
+                <StackPanel IsVisible="{Binding HasAccessLines}" Spacing="0">
+                    <TextBlock FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource TextLabel}" Text="{Binding IfAppliedHeading}" />
+                    <ItemsControl ItemsSource="{Binding AccessLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource AccessChanged}" TextWrapping="Wrap">
+                                    <Run FontWeight="Bold" Text="{Binding Watch}" /><Run FontWeight="Bold" Text=":" /><Run Text=" " /><Run Text="{Binding Text}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
                 <!--  Save / Cancel (top)  -->
                 <StackPanel
                     Margin="0,0,0,2"

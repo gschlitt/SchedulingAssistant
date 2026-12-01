@@ -471,7 +471,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// The Access lines for where a held meeting would land ("Access: Enviro Y2 would have no full slate."), shown
     /// in a box under the drag's time label, by the pointer; empty when the drop would change nothing for any watch.
     /// </summary>
-    [ObservableProperty] private IReadOnlyList<string> _dragAccessLines = [];
+    [ObservableProperty] private IReadOnlyList<WhatIfLine> _dragAccessLines = [];
 
     /// <summary>True when <see cref="DragAccessLines"/> holds bad news (the bar gets the attention border); false for good news only.</summary>
     [ObservableProperty] private bool _dragAccessIsBad;
@@ -537,13 +537,14 @@ public partial class ScheduleGridViewModel : ViewModelBase
         var token = cancel.Token;
         try
         {
-            var (lines, bad) = await Task.Run(() =>
+            // No token on Task.Run: a cancelled what-if returns null rather than throwing (AccessChanges.WhatIf says why).
+            var answer = await Task.Run(() =>
             {
-                var (view, changes) = AccessNotices.WhatIf(saved, new Proposal([moved], []), token);
+                if (AccessChanges.WhatIf(saved, new Proposal([moved], []), token) is not var (view, changes)) return null;
                 var names = saved.Watches.ToDictionary(w => w.Tag.Id, w => w.Tag.Name);
-                return (AccessText.WhatIfLines(view, changes, id => names[id]), changes.Any(c => c.IsBad));
-            }, token);
-            if (_dragAccessCancel == cancel) ShowDragAccess(lines, bad);
+                return new { Lines = AccessText.WhatIfLines(view, changes, id => names[id]), Bad = changes.Any(c => c.HasLoss) };
+            });
+            if (answer is not null && _dragAccessCancel == cancel) ShowDragAccess(answer.Lines, answer.Bad);
         }
         catch (OperationCanceledException) { /* a newer spot, or the drag ended */ }
         catch (Exception ex) { App.Logger.LogError(ex, "ScheduleGridViewModel.RunDragAccessAsync"); }
@@ -568,7 +569,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// <summary>Sets the lines and their kind.</summary>
     /// <param name="lines">The lines; empty to hide the bar.</param>
     /// <param name="bad">True when any line is bad news.</param>
-    private void ShowDragAccess(IReadOnlyList<string> lines, bool bad)
+    private void ShowDragAccess(IReadOnlyList<WhatIfLine> lines, bool bad)
     {
         DragAccessIsBad = bad;
         if (lines.Count != 0 || DragAccessLines.Count != 0) DragAccessLines = lines;

@@ -209,7 +209,7 @@ public static partial class AccessText
                 Say($"{id} conflicts with {ByCourse(inputs, hl)}. Other sections still let students in {w} get around "
                     + $"{(hl.Count == 1 ? "this conflict" : "these conflicts")}.");
 
-            // Plain (no full slate, Mark all conflicts): the conflict alone, no claim about its cost.
+            // Plain (no full slate, conflict switch on): the conflict alone, no claim about its cost.
             // approved wording (Greg, 2026-11-26)
             var plain = ks.Where(m => m.Mark.Kind == ConflictMarkKind.Plain).Select(m => OtherEnd(m.Mark)).ToList();
             if (plain.Count > 0) Say($"{id} conflicts with {ByCourse(inputs, plain)}.");

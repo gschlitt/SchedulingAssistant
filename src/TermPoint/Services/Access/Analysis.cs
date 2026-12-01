@@ -93,7 +93,7 @@ public sealed class Analysis
     /// <summary>In the single-section case, the pairs that conflict in time; empty otherwise.</summary>
     public IReadOnlyList<SectionPair> SingleSectionConflicts { get; internal init; } = [];
 
-    /// <summary>How many pairs of sections from different groups conflict (what Mark all conflicts would mark).</summary>
+    /// <summary>How many pairs of sections from different groups conflict (what a watch's conflict switch would mark).</summary>
     public int ConflictCount { get; internal init; }
 
     /// <summary>Whether the groups' in-person sections are on more than one campus (the Multi-campus box shows only then).</summary>

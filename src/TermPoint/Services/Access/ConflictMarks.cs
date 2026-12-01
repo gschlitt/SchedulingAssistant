@@ -13,11 +13,11 @@ public enum ConflictMarkKind
     /// </summary>
     Suggestion,
     /// <summary>
-    /// Mark all conflicts only: both sections are in some full slate, so other sections let students get around it.
+    /// Conflict switch on only: both sections are in some full slate, so other sections let students get around it.
     /// </summary>
     Harmless,
     /// <summary>
-    /// Mark all conflicts only, nothing claimed about its cost (Greg, 2026-11-26): there is no full slate, or one of
+    /// Conflict switch on only, nothing claimed about its cost (Greg, 2026-11-26): there is no full slate, or one of
     /// the pair is stranded, so "students can get around it" would be false.
     /// </summary>
     Plain,
@@ -38,7 +38,7 @@ public sealed record ConflictMark(
 
 /// <summary>
 /// The conflicts to mark on the grid for one watch, always on the whole watch with no subset and no pins: the lines
-/// of its suggested moves (<see cref="Analysis.Suggestions"/>) and, with Mark all conflicts on, every other conflict
+/// of its suggested moves (<see cref="Analysis.Suggestions"/>) and, with the watch's conflict switch on, every other conflict
 /// between two of its components. Pure and static.
 /// </summary>
 public static class ConflictMarks
@@ -48,7 +48,7 @@ public static class ConflictMarks
     /// </summary>
     /// <param name="inputs">The semester view.</param>
     /// <param name="watch">The watch.</param>
-    /// <param name="markAll">Whether Mark all conflicts is on.</param>
+    /// <param name="markAll">Whether the watch's conflict switch is on (mark all its conflicts).</param>
     /// <param name="keptInPlace">Ids of sections the user has said can't move (never suggested to move); null for none.</param>
     /// <returns>The marks, in group-pair order.</returns>
     public static IReadOnlyList<ConflictMark> For(AccessInputs inputs, AccessWatch watch, bool markAll,
@@ -61,7 +61,7 @@ public static class ConflictMarks
     /// <param name="inputs">The semester view.</param>
     /// <param name="covered">The sections under analysis.</param>
     /// <param name="multiCampus">Whether Multi-campus is on.</param>
-    /// <param name="markAll">Whether Mark all conflicts is on.</param>
+    /// <param name="markAll">Whether the watch's conflict switch is on (mark all its conflicts).</param>
     /// <param name="keptInPlace">Ids of sections the user has said can't move; null for none.</param>
     /// <returns>The marks, in group-pair order.</returns>
     public static IReadOnlyList<ConflictMark> For(
@@ -77,7 +77,7 @@ public static class ConflictMarks
     /// slate, else <see cref="ConflictMarkKind.Plain"/>).
     /// </summary>
     /// <param name="analysis">The watch's analysis, with no subset and no pins, made with the sections kept in place.</param>
-    /// <param name="markAll">Whether Mark all conflicts is on.</param>
+    /// <param name="markAll">Whether the watch's conflict switch is on (mark all its conflicts).</param>
     /// <returns>The marks, in group-pair order; none for a watch that is too large.</returns>
     public static IReadOnlyList<ConflictMark> For(Analysis analysis, bool markAll)
     {

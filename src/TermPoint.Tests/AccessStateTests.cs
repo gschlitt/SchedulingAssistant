@@ -131,7 +131,7 @@ public sealed class AccessStateTests : IDisposable
     [Fact]
     public void ASaveThatChangesATime_ShowsInTheNextSnapshot()
     {
-        _state.MarkAllConflicts = true;
+        MarkAll(true);
         Assert.Single(_state.Current.Semesters[_fall].Watches.Single().Marks);
 
         var a1 = _sectionRepo.GetAll(_fall).Single(s => s.CourseId == "c-A" && s.SectionCode == "1");
@@ -145,7 +145,7 @@ public sealed class AccessStateTests : IDisposable
     [Fact]
     public void TwoSemesters_AreAnalysedSeparately()
     {
-        _state.MarkAllConflicts = true;
+        MarkAll(true);
         // Winter's B 1 moves to Thursday: no conflict in Winter. A conflict across semesters must never be marked.
         var b1 = _sectionRepo.GetAll(_winter).Single(s => s.CourseId == "c-B" && s.SectionCode == "1");
         b1.Schedule = [new SectionDaySchedule { Day = 4, StartMinutes = 540, DurationMinutes = 60 }];
@@ -165,24 +165,40 @@ public sealed class AccessStateTests : IDisposable
         Assert.True(snap.Semesters[_fall].Watches.Single().Analysis.HasSlate);
     }
 
+    /// <summary>Turns the conflict switch of the one watch on or off.</summary>
+    /// <param name="on">True to mark all its conflicts.</param>
+    private void MarkAll(bool on) => _state.SetMarkAll(_state.Current.Semesters[_fall].Watches.Single().Tag.Id, on);
+
     [Fact]
-    public void MarkAll_AddsHarmlessMarks_PersistsAndRedrawsTheGrid()
+    public void AWatchsConflictSwitch_AddsHarmlessMarks_PersistsAndRedrawsTheGrid()
     {
-        Assert.False(_state.MarkAllConflicts);
+        string tagId = _state.Current.Semesters[_fall].Watches.Single().Tag.Id;
+        Assert.False(_state.IsMarkingAll(tagId));
         Assert.Empty(_state.Current.Semesters[_fall].Watches.Single().Marks);
 
         int redraws = 0;
         _notifier.GridContentChanged += () => redraws++;
-        _state.MarkAllConflicts = true;
+        _state.SetMarkAll(tagId, true);
 
         Assert.True(redraws >= 1);
+        Assert.True(_state.IsMarkingAll(tagId));
         var mark = Assert.Single(_state.Current.Semesters[_fall].Watches.Single().Marks);
         Assert.Equal(ConflictMarkKind.Harmless, mark.Kind);
-        Assert.True(AppSettings.Load().MarkAllAccessConflicts);
+        Assert.Equal([tagId], AppSettings.Load().MarkAllConflictsWatchIds);
 
-        _state.MarkAllConflicts = false;
+        _state.SetMarkAll(tagId, true); // already on: stays one entry
+        Assert.Single(AppSettings.Load().MarkAllConflictsWatchIds);
+
+        _state.SetMarkAll(tagId, false);
         Assert.Empty(_state.Current.Semesters[_fall].Watches.Single().Marks);
-        Assert.False(AppSettings.Load().MarkAllAccessConflicts);
+        Assert.Empty(AppSettings.Load().MarkAllConflictsWatchIds);
+    }
+
+    [Fact]
+    public void AnotherWatchsSwitch_DoesNotMarkAllForThisOne()
+    {
+        _state.SetMarkAll("some-other-tag", true);
+        Assert.Empty(_state.Current.Semesters[_fall].Watches.Single().Marks);
     }
 
     [Fact]

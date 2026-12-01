@@ -69,13 +69,14 @@ public static class AppAnnouncements
             ),
 
         // One bulleted entry, like 1.2.4's (Greg, 2026-11-26). approved wording: the save-behaviour bullet
-        // (HistoryText.WhatsNew, Greg 2026-11-26) and the access-watch bullet (Greg, 2026-11-24).
+        // (HistoryText.WhatsNew, Greg 2026-11-26) and the access-watch bullet (Greg, 2026-11-24; its last sentence
+        // 2026-12-01, when one Mark all conflicts box became a switch per watch).
         new VersionedAnnouncement(
             SinceVersion: new Version(1,2,5),
             Message     : "New in TermPoint 1.2.5:\n" +
             "  •  " + HistoryText.WhatsNew + "\n" +
             "  •  Access watches now mark only conflicts that cost students something: " +
                           "a section no one taking the watch's courses can use, or no way to take every course. " +
-                          "To see every conflict as before, tick Mark all conflicts in the Access tab.")
+                          "To see every conflict of a watch, turn on its conflict switch (→←) in the Access tab.")
     ];
 }

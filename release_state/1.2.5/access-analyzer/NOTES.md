@@ -1006,6 +1006,58 @@ classes stay.
   row; the card's lines go above Apply. Next: build it (Opus plans, Sonnet codes; `AccessTabView.axaml` and the card's
   view need Greg to close them in VS).
 
+**Reporting by change: build, part 1 (2026-11-30; engine, session state, view models; no AXAML yet).**
+- Engine: `Services/Access/AccessChanges.cs` (`WatchChange`, `AccessChanges.Compare` per watch and per semester,
+  `WhatIf`). `Notices.cs`, `AccessTextNotices.cs` and the notice tests are gone; `CompactSections` moved to
+  `AccessTextChanges.cs` (`ChangeLine`, `WhatIfLines`, collapse past 4 named sections).
+- Choices made while building (check with Greg if they matter): lost access also lists a deleted section that a slate
+  could use; "no longer all use X" only when X is now usable but not essential (not when it became its component's
+  only section); "closer/further" compares the count of courses that can't fit; sections row puts Added before Lost
+  (as the revision's collapsed example). The "would" forms beyond "would add access to" are derived, not approved.
+- Session state (`AccessState`): starting point per semester and watch; `ChangesSinceStart(semesterId)`. Restarts:
+  first results (open/switch/takeover build new services), `ISaveSignals.SaveCompleted` (now registered in DI from
+  `App.Checkout`; restarts from the results in hand when not stale), `ISectionChangeLog.Reset` then the next section
+  reload (refresh, demotion), a semester newly loaded, a watch newly watched or with its Multi-campus box changed, and
+  `InvalidateAfterComponentsChange` for watches of those courses (empty list: all). Results stay lazy: the starting
+  point is the first results computed, which the grid and the tab ask for on every `Changed` (tests read `Current`
+  after each reload for that reason).
+- Not covered: "ticking or unticking a course" resets nothing, because the change lines compare whole watches (ticks
+  live in `AccessPicture`). An edit made while a save runs counts as saved.
+- View models: each `AccessWatchRowViewModel` has `Changes` (`AccessChangeLineViewModel`: text, ▸ list); the tab's
+  notices are gone; the drag box shows "W: would ..." lines for every changed watch (plain text: the bold name needs
+  `ScheduleGridView.axaml`). The list still sorts attention first, which moves rows as edits change health; the
+  revision says "the same order as now", the outline said "stable order": ask Greg.
+**Reporting by change: build, part 2 (2026-11-30; the panel, eye, shares, drag box, card).**
+- List: rows are kept by tag and updated in place (`AccessWatchRowViewModel.Update`), so an expanded detail survives
+  edits. Clicking a row expands it; several can be open. The detail markup moved to `Views/AccessWatchDetailView.axaml`
+  (styles come from `AccessTabView`, which reach descendants); the course-alone page uses it too.
+- Grid eye ("Show on grid", `EyeIcon` at the row's right; the green unwatch eye stays at the left: ask Greg). The
+  registered `AccessPicture` is the grid's watch; its expanded row shows the registered detail (ticks, pins, stepping
+  act on the grid). Other expanded rows get a private picture and detail (`showsOnGrid: false`: no stepper), disposed
+  when the row collapses or goes, or when its watch goes onto the grid (ticks and pins of a private picture are not
+  carried over). Opening a watch no longer shows a detail page; only a course checked alone does.
+- Shares line: other watches of the row's semester with overlapping `AccessChanges.UsableSectionIds` (usable with a
+  full slate; every group section without one, since nothing has a role then). Names are links that expand and scroll
+  (`ScrollIntoViewBehavior`). Brushes: `AccessChanged`, `AccessGridEyeOn`; the notice brushes became `AccessDragBox*`.
+- Drag box: `WhatIfLine(Watch, Text)`, name in bold. Card: `SectionEditViewModel.CheckAccess` (set by
+  `SectionListViewModel`, like `CheckConflicts`), newest wins and cancels; refreshed on meetings, course, section type,
+  campus and tags; nothing while course or meetings are invalid. The card's Apply is at its top, so "above Apply" puts
+  "If applied:" at the very top of the card: check with Greg.
+- Not checked in the app yet (Greg's step).
+
+**Greg's first look (2026-11-30/12-01).** Rows sort by name only (a watch that gained a slate jumped down the list).
+Hovers are off on the grid while a meeting is lifted (`ScheduleGridView.SetTileHoversEnabled`; they covered the drag
+box). A cancelled what-if returns null rather than throwing (VS broke on it under Just My Code). A light rule
+(`GridRuleLine`) and 7px separate watches.
+
+**Conflict switch per watch (Greg, 2026-12-01).** The one Mark all conflicts box (list foot and detail foot) is gone;
+each row has a switch (two arrows meeting, red on, faint off) under its "Show on grid" eye. On marks all that watch's
+conflicts whether or not it is on the grid; the old rule "a watch on the grid hides the others' extra marks" went.
+Per computer: `AppSettings.MarkAllConflictsWatchIds` (the box never shipped, so nothing migrates); no database write.
+A switch never restarts the change lines. A course checked alone has no switch (Greg approved the plan without one).
+Hover and What's new wording approved the same day.
+
+
 <details>
 <summary>Dead ends</summary>
 

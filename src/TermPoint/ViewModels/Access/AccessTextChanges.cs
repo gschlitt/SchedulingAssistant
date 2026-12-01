@@ -1,0 +1,207 @@
+using TermPoint.Models;
+using TermPoint.Services.Access;
+
+namespace TermPoint.ViewModels.Access;
+
+/// <summary>
+/// The words of one watch's change: the line, whether it was collapsed, and (when collapsed) the full list behind ▸.
+/// </summary>
+/// <param name="Line">The events joined with " · ", e.g. "Has a full slate again · CIVL315 joined the watch".</param>
+/// <param name="Details">When the line was collapsed: the full list of section changes, one course per line; empty otherwise.</param>
+public sealed record ChangeText(string Line, IReadOnlyList<string> Details)
+{
+    /// <summary>Whether the line was collapsed (more than <see cref="AccessText.MaxNamedSections"/> sections) and has a ▸ list.</summary>
+    public bool IsCollapsed => Details.Count > 0;
+}
+
+/// <summary>
+/// One watch's line in the drag box or the section card's "If applied:" area: the watch's name (shown bold) and its
+/// change in the "would" form.
+/// </summary>
+/// <param name="Watch">The watch's name.</param>
+/// <param name="Text">The change, e.g. "would add access to 9 sections".</param>
+public sealed record WhatIfLine(string Watch, string Text)
+{
+    /// <inheritdoc/>
+    public override string ToString() => $"{Watch}: {Text}";
+}
+
+/// <summary>
+/// The wording of the change lines (design revision "reporting by change", 2026-11-30): the blue line under a watch's
+/// name (the change since the starting point) and, with "would", the drag box and the section card's "If applied:"
+/// lines (the change one edit would make).
+/// </summary>
+public static partial class AccessText
+{
+    /// <summary>The start of a watch's shares line, before the other watches' names ("Shares sections with CPEN-Y3 and ELEC-Y2.").</summary>
+    // approved wording (reporting-by-change revision, "Shares line")
+    public const string SharesLead = "Shares sections with ";
+
+    /// <summary>The shares line's hover.</summary>
+    // approved wording (reporting-by-change revision, "Shares line")
+    public const string SharesTip = "Sections both watches can use.";
+
+    /// <summary>The hover of a watch's "Show on grid" eye.</summary>
+    // approved wording (reporting-by-change revision: the eye is named "Show on grid")
+    public const string ShowOnGridTip = "Show on grid";
+
+    /// <summary>The heading above the section card's change lines.</summary>
+    // approved wording (reporting-by-change revision, "Section card before Apply")
+    public const string IfAppliedHeading = "If applied:";
+
+    /// <summary>A change line naming more sections than this is collapsed to counts with a ▸ list (Greg's answer 3).</summary>
+    public const int MaxNamedSections = 4;
+
+    /// <summary>
+    /// Words one watch's change, events in the order of the revision's table (full slate, closer or further, courses,
+    /// depends on a section, campuses, sections), joined with " · ". The plain form ("No full slate now") speaks of the
+    /// change since the starting point; the <paramref name="would"/> form ("would have no full slate") of an edit not
+    /// yet made, and starts in lower case so it can follow the watch's name ("MECH-Y2: would add access to 9 sections").
+    /// </summary>
+    /// <param name="inputs">The semester view the later point was analysed on (for course codes).</param>
+    /// <param name="change">The change; not empty.</param>
+    /// <param name="would">True for the what-if form.</param>
+    /// <returns>The line and, when it was collapsed, its full list.</returns>
+    // approved wording (reporting-by-change table, Greg 2026-11-30); the "would" forms follow the table with "would"
+    // as the revision says (the drag box's "would add access to 9 sections" is approved; the rest are derived)
+    public static ChangeText ChangeLine(AccessInputs inputs, WatchChange change, bool would)
+    {
+        var events = new List<string>();
+        var c = change;
+
+        if (c.FullSlate is bool gained)
+        {
+            if (c.SingleSection)
+                events.Add(gained
+                    ? (would ? "its sections would fit together again" : "Its sections fit together again")
+                    : (would ? "its sections would no longer fit together" : "Its sections no longer fit together"));
+            else
+                events.Add(gained
+                    ? (would ? "would have a full slate again" : "Has a full slate again")
+                    : (would ? "would have no full slate" : "No full slate now"));
+        }
+
+        if (c.Partial != 0 && c.PartialNow is { } best)
+        {
+            string cantFit = CantFitNow(inputs, best, would);
+            events.Add(c.Partial > 0
+                ? (would ? $"would be closer to a full slate: {OnlyPrefix(cantFit)}" : $"Closer to a full slate: {OnlyPrefix(cantFit)} now")
+                : (would ? $"would be further from a full slate: {cantFit}" : $"Further from a full slate: {cantFit} now"));
+        }
+
+        if (c.CoursesLeft.Count > 0)
+        {
+            string codes = JoinAnd(c.CoursesLeft.Select(inputs.CourseCode).ToList());
+            events.Add(would ? $"{codes} would leave the watch" : $"{codes} left the watch");
+        }
+        if (c.CoursesJoined.Count > 0)
+        {
+            string codes = JoinAnd(c.CoursesJoined.Select(inputs.CourseCode).ToList());
+            events.Add(would ? $"{codes} would join the watch" : $"{codes} joined the watch");
+        }
+
+        if (c.NowEssential.Count > 0)
+        {
+            string names = CompactSections(inputs, c.NowEssential);
+            events.Add(would ? $"every slate would use {names}" : $"Every slate now uses {names}");
+        }
+        if (c.NoLongerEssential.Count > 0)
+        {
+            string names = CompactSections(inputs, c.NoLongerEssential);
+            events.Add(would ? $"slates would no longer all use {names}" : $"Slates no longer all use {names}");
+        }
+
+        if (c.Mixes is bool mixes)
+            events.Add(mixes
+                ? (would ? "every slate would mix campuses" : "Every slate now mixes campuses")
+                : (would ? "slates would no longer all mix campuses" : "Slates no longer all mix campuses"));
+
+        int named = c.AddedAccess.Count + c.LostAccess.Count + c.NowEssential.Count + c.NoLongerEssential.Count;
+        bool collapse = named > MaxNamedSections;
+        string addWord = would ? "would add access to" : "Added access to";
+        string loseWord = would ? "would lose access to" : "Lost access to";
+        var details = new List<string>();
+        if (collapse)
+        {
+            // "Added access to 9 sections in 3 courses · Lost access to 2" (the revision's "Big changes").
+            if (c.AddedAccess.Count > 0)
+                events.Add($"{addWord} {CountOfSections(c.AddedAccess)}");
+            if (c.LostAccess.Count > 0)
+                events.Add(c.AddedAccess.Count > 0
+                    ? $"{loseWord} {c.LostAccess.Count}"
+                    : $"{loseWord} {CountOfSections(c.LostAccess)}");
+            details.AddRange(ByCourse(c.AddedAccess).Select(g => $"Added access to {CompactSections(inputs, g)}"));
+            details.AddRange(ByCourse(c.LostAccess).Select(g => $"Lost access to {CompactSections(inputs, g)}"));
+        }
+        else
+        {
+            if (c.AddedAccess.Count > 0) events.Add($"{addWord} {CompactSections(inputs, c.AddedAccess)}");
+            if (c.LostAccess.Count > 0) events.Add($"{loseWord} {CompactSections(inputs, c.LostAccess)}");
+        }
+
+        return new ChangeText(string.Join(PhraseSeparator, events), details);
+    }
+
+    /// <summary>
+    /// Names sections by course, each course's section codes joined: "CHEM 213 A and PSYCH 101 A and B" (the mock's
+    /// <c>compactIds</c>). Courses come in order of first appearance.
+    /// </summary>
+    /// <param name="inputs">The semester view (for course codes).</param>
+    /// <param name="sections">The sections.</param>
+    /// <returns>The text; empty for none.</returns>
+    public static string CompactSections(AccessInputs inputs, IEnumerable<Section> sections)
+    {
+        var courses = new List<string>();
+        var codes = new Dictionary<string, List<string>>();
+        foreach (var s in sections)
+        {
+            var key = s.CourseId ?? string.Empty;
+            if (!codes.TryGetValue(key, out var list)) { codes[key] = list = []; courses.Add(key); }
+            list.Add(s.SectionCode);
+        }
+        return string.Join(" and ", courses.Select(c =>
+            (c.Length == 0 ? string.Empty : inputs.CourseCode(c) + " ") + JoinAnd(codes[c])));
+    }
+
+    /// <summary>
+    /// The drag box's lines and the section card's "If applied:" lines: one per changed watch, every watch in full
+    /// (trimming is to be decided once it is seen in use), each the watch's name and its change in the "would" form,
+    /// collapsed past <see cref="MaxNamedSections"/> sections (there is no ▸ list there).
+    /// </summary>
+    /// <param name="inputs">The semester view with the what-if laid over it.</param>
+    /// <param name="changes">The changed watches (<see cref="AccessChanges.WhatIf"/>).</param>
+    /// <param name="watchName">Gives a watch's name from its tag id.</param>
+    /// <returns>The lines, e.g. "**MECH-Y2:** would add access to 9 sections"; empty when no watch would change.</returns>
+    // approved wording (reporting-by-change revision, "While editing")
+    public static IReadOnlyList<WhatIfLine> WhatIfLines(AccessInputs inputs, IReadOnlyList<WatchChange> changes,
+        Func<string, string> watchName) =>
+        changes.Select(c => new WhatIfLine(watchName(c.WatchId), ChangeLine(inputs, c, would: true).Line)).ToList();
+
+    /// <summary>"9 sections" or "9 sections in 3 courses".</summary>
+    private static string CountOfSections(IReadOnlyList<Section> sections)
+    {
+        int courses = sections.Select(s => s.CourseId ?? string.Empty).Distinct().Count();
+        string n = Plural(sections.Count, "section", "sections");
+        return courses > 1 ? $"{n} in {courses} courses" : n;
+    }
+
+    /// <summary>Sections grouped by course, courses in order of first appearance.</summary>
+    private static IEnumerable<IReadOnlyList<Section>> ByCourse(IReadOnlyList<Section> sections) =>
+        sections.GroupBy(s => s.CourseId ?? string.Empty).Select(g => (IReadOnlyList<Section>)g.ToList());
+
+    /// <summary>
+    /// The courses that can't fit at the later point, as the health line words them ("CIVL315 and EOSC323 can't fit",
+    /// "A or B can't fit"); in the what-if form "can't" becomes "couldn't" and "fits" "would fit".
+    /// </summary>
+    private static string CantFitNow(AccessInputs inputs, BestPartial best, bool would)
+    {
+        string text = best.Alternatives.Count > 0
+            ? CantFitText(inputs, best).Text
+            : $"{JoinAnd(best.CantFit.Select(inputs.CourseCode).ToList())} can't fit";
+        return would ? text.Replace("can't fit", "couldn't fit").Replace(" fits", " would fit") : text;
+    }
+
+    /// <summary>"only CIVL315 can't fit", unless the phrase already starts with "only".</summary>
+    private static string OnlyPrefix(string cantFit) =>
+        cantFit.StartsWith("only ", StringComparison.Ordinal) ? cantFit : $"only {cantFit}";
+}
