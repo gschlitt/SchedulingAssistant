@@ -124,6 +124,32 @@ public sealed class AccessState
     }
 
     /// <summary>
+    /// The watch whose suggested moves are drawn on the grid (its "Show on grid" box under "Moves that might help"), or
+    /// null for none. Only the open watch can have it, and it starts off (Greg, 2026-12-01: suggestion lines for every
+    /// watch at once were too much). Session only, never saved; the Access tab clears it when the watch closes.
+    /// </summary>
+    public string? ShowMovesWatchId { get; private set; }
+
+    /// <summary>Whether a watch's suggested moves are drawn on the grid (<see cref="ShowMovesWatchId"/>).</summary>
+    /// <param name="tagId">The watched tag's id.</param>
+    /// <returns>True when they are.</returns>
+    public bool IsShowingMoves(string tagId) => ShowMovesWatchId == tagId;
+
+    /// <summary>
+    /// Draws one watch's suggested moves on the grid, or none. A change marks the state stale, raises
+    /// <see cref="Changed"/> and asks the grid to redraw (as <see cref="SetMarkAll"/> does); the change lines are not
+    /// restarted.
+    /// </summary>
+    /// <param name="tagId">The watched tag's id, or null for none.</param>
+    public void SetShowMoves(string? tagId)
+    {
+        if (ShowMovesWatchId == tagId) return;
+        ShowMovesWatchId = tagId;
+        Invalidate();
+        _changeNotifier.NotifyGridContentChanged();
+    }
+
+    /// <summary>
     /// Ids of the sections the user has said can't move (right-click on the grid): with no full slate, they are never
     /// suggested to move (<see cref="MoveRanking"/>). One set for every watch, since a section that can't move
     /// can't move for any of them. Session only, never saved; a database switch starts empty (a new instance).
@@ -333,7 +359,7 @@ public sealed class AccessState
                 var watch = AccessWatch.FromTag(tag);
                 // The marks need the analysis (its suggested moves), so it is made here once and shared.
                 var analysis = AccessAnalyzer.Analyze(inputs, watch, keptInPlace: kept);
-                watches.Add(new WatchAccess(tag, watch, ConflictMarks.For(analysis, markAll.Contains(tag.Id)), () => analysis));
+                watches.Add(new WatchAccess(tag, watch, ConflictMarks.For(analysis, markAll.Contains(tag.Id), showMoves: tag.Id == ShowMovesWatchId), () => analysis));
             }
             result[semesterId] = new SemesterAccess(semesterId, inputs, watches);
         }

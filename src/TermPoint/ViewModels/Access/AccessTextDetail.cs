@@ -78,7 +78,7 @@ public static partial class AccessText
     // approved wording (round 5)
     public const string AddWatchButtonText = "+ Add a watch";
 
-    /// <summary>A watch's conflict switch (→← under its "Show on grid" eye) while off: what turning it on does.</summary>
+    /// <summary>A watch's conflict switch (→← beside the open watch's name) while off: what turning it on does.</summary>
     // approved wording (Greg, 2026-12-01)
     public const string MarkAllOffTip =
         "Mark all this watch's conflicts, even those students can avoid by registering in different slates.";
@@ -291,17 +291,20 @@ public static partial class AccessText
 
     // ── A course's row: what a student takes ─────────────────────────────────────────────────────────
 
+    /// <summary>The most section codes a phrase of <see cref="CandidatePhrases"/> names on each side before it collapses.</summary>
+    private const int MaxNamed = 3;
+
     /// <summary>
-    /// The sections of a course that the watch's slates can use, one phrase per component, shortest that is exact (the
-    /// mock's <c>candText</c>, round 6c): "all 4 sections", "only A", "all but L2" (at most two left out, fewer than
-    /// are in), "LEC1, LEC2" (up to three), else "4 of 8 labs", which expands into a line naming them and the ones
-    /// left out. "All" counts the course's sections in the whole semester (rule 29), so grid filters never change it.
+    /// The sections of a course that the watch's slates can use, one phrase per component: "none", "L1A, the only lab",
+    /// "all 4 sections", "L1A, L1B · not in this watch: L2" (up to three on each side), else "4 of 8 labs", which
+    /// expands into a line naming them and the ones left out. "All" counts the course's sections in the whole semester
+    /// (rule 29), so grid filters never change it.
     /// </summary>
     /// <param name="inputs">The semester view.</param>
     /// <param name="courseId">The course.</param>
     /// <param name="coveredSectionIds">The ids of the sections the watch covers.</param>
     /// <returns>One phrase per component (one phrase for a course with fewer than two components).</returns>
-    // approved wording (round 6c)
+    // approved wording (round 6c; revised by Greg, 2026-12-02)
     public static IReadOnlyList<CandidatePhrase> CandidatePhrases(
         AccessInputs inputs, string courseId, IReadOnlySet<string> coveredSectionIds)
     {
@@ -321,16 +324,14 @@ public static partial class AccessText
             string key = $"{courseId}|{part}";
             string Codes(IEnumerable<Section> xs) => string.Join(", ", xs.Select(CodeOf));
 
+            // approved wording (Greg, 2026-12-02): a section left out of the watch is always named, and a lone section
+            // says it is the only one ("only L1A" read the same whether or not L1B existed).
             if (mine.Count == 0)
                 phrases.Add(new CandidatePhrase(key, label, part is null ? "no sections" : "none", false, null, true));
             else if (left.Count == 0)
-                phrases.Add(new CandidatePhrase(key, label, every.Count == 1 ? $"only {CodeOf(mine[0])}" : $"all {every.Count}{nouns}", false, null, false));
-            else if (mine.Count == 1)
-                phrases.Add(new CandidatePhrase(key, label, $"only {CodeOf(mine[0])}", false, null, false));
-            else if (left.Count <= 2 && left.Count < mine.Count)
-                phrases.Add(new CandidatePhrase(key, label, $"all but {Codes(left)}", false, null, false));
-            else if (mine.Count <= 3)
-                phrases.Add(new CandidatePhrase(key, label, Codes(mine), false, null, false));
+                phrases.Add(new CandidatePhrase(key, label, every.Count == 1 ? $"{CodeOf(mine[0])}, the only {noun}" : $"all {every.Count}{nouns}", false, null, false));
+            else if (mine.Count <= MaxNamed && left.Count <= MaxNamed)
+                phrases.Add(new CandidatePhrase(key, label, $"{Codes(mine)} · not in this watch: {Codes(left)}", false, null, false));
             else
                 phrases.Add(new CandidatePhrase(key, label, $"{mine.Count} of {every.Count}{nouns}", true,
                     $"{label}{Codes(mine)} · not in this watch: {Codes(left)}", false));

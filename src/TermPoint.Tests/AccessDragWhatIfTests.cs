@@ -117,7 +117,7 @@ public sealed class AccessDragWhatIfTests : IDisposable
 
         var change = Assert.Single(changes);
         Assert.False(change.HasLoss);
-        Assert.Equal([new WhatIfLine("Y2", "its sections would fit together again")], AccessText.WhatIfLines(view, changes, _ => "Y2"));
+        Assert.Equal([new WhatIfLine("Y2", "its sections would fit together")], AccessText.WhatIfLines(view, changes, _ => "Y2"));
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class AccessDragWhatIfTests : IDisposable
         var names = new Dictionary<string, string> { ["w1"] = "Enviro Y2", ["w2"] = "Bio Y1", ["w3"] = "Chem Y3" };
 
         Assert.Equal(
-            ["Enviro Y2: would have no full slate", "Bio Y1: would have a full slate again", "Chem Y3: would have no full slate"],
+            ["Enviro Y2: would have no full slate", "Bio Y1: would have a full slate", "Chem Y3: would have no full slate"],
             AccessText.WhatIfLines(inputs, changes, id => names[id]).Select(l => l.ToString()));
     }
 }

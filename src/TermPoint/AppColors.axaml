@@ -85,8 +85,9 @@
 	<SolidColorBrush x:Key="AccessWatchEyeOff" Color="#A0AEC0" />
 	<!--  The small dot on the Access tab while a watch needs a look and the tab is not showing.  -->
 	<SolidColorBrush x:Key="AccessTabDot" Color="{StaticResource ProgramConflictColor}" />
-	<!--  A watch's conflict switch (→← under its "Show on grid" eye) while on; off uses AccessWatchEyeOff.  -->
+	<!--  A watch's conflict switch (→← beside the open watch's name) while on; off uses AccessMarkAllOff (bold blue, no frame; Greg, 2026-12-02).  -->
 	<SolidColorBrush x:Key="AccessMarkAllOn" Color="{StaticResource ProgramConflictColor}" />
+	<SolidColorBrush x:Key="AccessMarkAllOff" Color="#1D4ED8" />
 	<!--  The box by the pointer while a meeting is dragged: a loss for some watch gives the attention border; otherwise a plain one.  -->
 	<SolidColorBrush x:Key="AccessDragBoxBackground" Color="#FFFBF5" />
 	<SolidColorBrush x:Key="AccessDragBoxBadBorder" Color="{StaticResource ProgramConflictColor}" />
@@ -96,7 +97,7 @@
 	<!--  The framed box that holds a watch's change since the last save (border: AccessChanged).  -->
 	<SolidColorBrush x:Key="AccessChangedBackground" Color="#EEF4FD" />
 	<FontWeight x:Key="AccessChangedFontWeight">SemiBold</FontWeight>
-	<!--  A watch's "Show on grid" eye while Schedule View follows it (off: AccessWatchEyeOff).  -->
+	<!--  The eye before the open watch's tag in Schedule View's "Filtered by:" header.  -->
 	<SolidColorBrush x:Key="AccessGridEyeOn" Color="#2B4C7E" />
 	<!--  The tinted banner while pins narrow the slates, and the bar above the grid while a watch is open.  -->
 	<SolidColorBrush x:Key="AccessPinBannerBackground" Color="#EEF4FC" />

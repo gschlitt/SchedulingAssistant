@@ -132,7 +132,7 @@ public sealed class AccessChangesTests : IDisposable
         Assert.Empty(_state.ChangesSinceStart(_fall));
 
         Move(_fall, "B", 2); // now mending it is the change
-        Assert.Equal("Its sections fit together again", LineOf(_fall));
+        Assert.Equal("Its sections fit together now", LineOf(_fall));
     }
 
     [Fact]
@@ -275,7 +275,11 @@ public sealed class AccessChangesTests : IDisposable
         string Line(WatchChange c) => AccessText.ChangeLine(inputs, c, would: false).Line;
 
         Assert.Equal("No full slate now", Line(Empty() with { FullSlate = false }));
-        Assert.Equal("Has a full slate again · C joined the watch", Line(Empty() with { FullSlate = true, CoursesJoined = ["c-C"] }));
+        Assert.Equal("Has a full slate now · C joined the watch", Line(Empty() with { FullSlate = true, CoursesJoined = ["c-C"] }));
+        // A gain says what it strands, so later moves show as the count changing (Greg, 2026-12-02)
+        Assert.Equal("Has a full slate now · 3 sections stranded", Line(Empty() with { FullSlate = true, StrandedNow = 3 }));
+        Assert.Equal("would have a full slate · 1 section stranded",
+            AccessText.ChangeLine(inputs, Empty() with { FullSlate = true, StrandedNow = 1 }, would: true).Line);
         Assert.Equal("Every slate now uses A 1", Line(Empty() with { NowEssential = [a] }));
         Assert.Equal("Every slate now mixes campuses", Line(Empty() with { Mixes = true }));
         Assert.Equal("Slates no longer all mix campuses", Line(Empty() with { Mixes = false }));

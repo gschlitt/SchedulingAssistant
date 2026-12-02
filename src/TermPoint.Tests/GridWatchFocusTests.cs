@@ -85,17 +85,20 @@ public sealed class GridWatchFocusTests : IDisposable
             subjectRepo, courseRepo, sectionRepo, semesterRepo, ayRepo, _semesterContext, _sectionStore, null);
 
         var notifier = new GridChangeNotifier();
+        var access = AccessStateTestSupport.For(db, _sectionStore, notifier);
         _grid = new ScheduleGridViewModel(
             sectionRepo, courseRepo, new InstructorRepository(db), new RoomRepository(db), subjectRepo, envRepo,
             new CampusRepository(db), _semesterContext, new AcademicUnitService(new AcademicUnitRepository(db)),
             _sectionStore, new MeetingStore(), new MeetingRepository(db), notifier, new InstructorCommitmentRepository(db),
             _fx.Lock, new SharedScheduleService(),
             _focus, FocusTestSupport.NoColours(courseRepo, subjectRepo, _sectionStore), new BlockPatternRepository(db), new FakeSectionCardState(), new LegalStartTimeRepository(db), new SectionMarks(),
-            AccessStateTestSupport.For(db, _sectionStore, notifier));
+            access);
 
         // Open the Fall semester and load its sections, as the section list does in the app.
         _semesterContext.Reload(ayRepo, semesterRepo, year.Id, new HashSet<string> { fall.Id });
         _sectionStore.Reload(sectionRepo, [fall.Id]);
+        // The watch's moves draw on the grid only while its "Show on grid" box is ticked (Greg, 2026-12-01).
+        access.SetShowMoves(tag.Id);
     }
 
     /// <summary>Releases the focus service, the database and the settings guard.</summary>
@@ -112,7 +115,7 @@ public sealed class GridWatchFocusTests : IDisposable
     {
         Assert.Single(_grid.GridData.ProgramConflicts);
         var lines = _grid.GridData.ConflictHoverLines[(_biolSection.Id, 1)];
-        Assert.Contains("BIOL101 A conflicts with CHEM101 A. Moving either to a free time gives **Pre-med** a full slate (1 slate).", lines);
+        Assert.Contains("BIOL101 A conflicts with CHEM101 A. Moving either out of the way gives **Pre-med** a full slate (1 slate).", lines);
         Assert.DoesNotContain(lines, l => l.Contains("hidden by the filters"));
     }
 

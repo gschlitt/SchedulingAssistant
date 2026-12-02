@@ -114,8 +114,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.Empty(_detail.SourceText);   // a watch's name is in the header only
         Assert.True(_detail.ShowWatching);
         Assert.True(_detail.CanChange);
-        Assert.Equal("3 slates · 1 conflict", _detail.HealthLine);
-        Assert.False(_detail.IsHealthAttention);
+        Assert.Equal("3 full slates · 1 conflict", _detail.HealthLine);
         Assert.Empty(_detail.Flags);
         Assert.False(_detail.ShowUntagged);
         Assert.True(_detail.HasSlatesToStep);   // three slates: the box shows, but stepping waits for the user
@@ -138,7 +137,7 @@ public sealed class AccessWatchDetailTests : IDisposable
 
         Assert.False(b.IsTicked);
         Assert.True(_detail.ShowTickAll);
-        Assert.StartsWith("1 of 2 courses · 2 slates", _detail.HealthLine);
+        Assert.StartsWith("1 of 2 courses · 2 full slates", _detail.HealthLine);
         var a = _detail.Courses.Single(r => r.Code == "A");
         Assert.False(a.IsTickEnabled);
         Assert.Equal("At least one course stays ticked.", a.TickTip);
@@ -150,7 +149,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         _detail.TickAllCommand.Execute(null);
         Assert.False(_detail.ShowTickAll);
         Assert.True(b.IsTicked);
-        Assert.Equal("3 slates · 1 conflict", _detail.HealthLine);
+        Assert.Equal("3 full slates · 1 conflict", _detail.HealthLine);
     }
 
     [Fact]
@@ -161,10 +160,10 @@ public sealed class AccessWatchDetailTests : IDisposable
 
         Assert.True(_detail.HasPins);
         Assert.Equal("A 1", _detail.PinChips.Single().Label);
-        Assert.StartsWith("1 section pinned · 1 slate", _detail.HealthLine);
+        Assert.StartsWith("1 section pinned · 1 full slate", _detail.HealthLine);
         _detail.PinChips[0].UnpinCommand.Execute(null);
         Assert.False(_detail.HasPins);
-        Assert.Equal("3 slates · 1 conflict", _detail.HealthLine);
+        Assert.Equal("3 full slates · 1 conflict", _detail.HealthLine);
     }
 
     [Fact]
@@ -175,7 +174,6 @@ public sealed class AccessWatchDetailTests : IDisposable
         _picture.TogglePin(Get(_fall, "B", "1").Id); // the two conflict: no slate with both
 
         Assert.StartsWith("2 sections pinned · No slate with these pins", _detail.HealthLine);
-        Assert.True(_detail.IsHealthAttention);
     }
 
     [Fact]
@@ -326,12 +324,12 @@ public sealed class AccessWatchDetailTests : IDisposable
         _picture.OpenWatch(_tag.Id);
         Assert.True(_detail.ShowMultiCampus);
         Assert.False(_detail.MultiCampus);
-        Assert.StartsWith("1 slate", _detail.HealthLine); // one campus rule: only A 2 with B 2
+        Assert.StartsWith("1 full slate", _detail.HealthLine); // one campus rule: only A 2 with B 2
 
         _detail.MultiCampus = true;
         Assert.True(_envRepo.GetById(_tag.Id)!.WatchMultiCampus);
         Assert.True(_detail.MultiCampus);
-        Assert.StartsWith("3 slates", _detail.HealthLine);
+        Assert.StartsWith("3 full slates", _detail.HealthLine);
         Assert.True(_detail.ShowMultiCampus);
 
         _detail.MultiCampus = false;
@@ -374,7 +372,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.Equal(["Fall", "Winter"], _detail.SemesterChoices.Select(c => c.Name).OrderBy(n => n).ToArray());
         Assert.Equal("Winter", _detail.SemesterChoices.Single(c => c.IsSelected).Name); // no full slate there
         _detail.SemesterChoices.Single(c => c.Name == "Fall").ChooseCommand.Execute(null);
-        Assert.Equal("3 slates · 1 conflict", _detail.HealthLine);
+        Assert.Equal("3 full slates · 1 conflict", _detail.HealthLine);
     }
 
     /// <summary>
@@ -391,7 +389,7 @@ public sealed class AccessWatchDetailTests : IDisposable
 
         Assert.True(_detail.HasSuggestions);   // Winter: A 1 and B 1 clash, no full slate
         var line = Assert.Single(_detail.Suggestions);
-        Assert.Contains("Move A 1 or B 1 to a free time", AccessText.Plain(line));
+        Assert.Contains("Try moving A 1 or B 1", AccessText.Plain(line));
         Assert.Contains("a full slate (1 slate)", AccessText.Plain(line));
         Assert.Equal("A 1 conflicts with B 1", _detail.HealthLine);   // one section per course: the one-section wording
         Assert.DoesNotContain("try moving", _detail.HealthLine);
@@ -506,14 +504,29 @@ public sealed class AccessWatchDetailTests : IDisposable
             AccessText.CandidatePhrases(inputs, "A", covered.Select(i => "A S" + i).ToHashSet()).Single().Text;
 
         Assert.Equal("all 8 sections", Say(1, 2, 3, 4, 5, 6, 7, 8));
-        Assert.Equal("only S3", Say(3));
-        Assert.Equal("all but S7, S8", Say(1, 2, 3, 4, 5, 6));
-        Assert.Equal("S1, S2, S3", Say(1, 2, 3));
+        // More than three on either side collapses (Greg, 2026-12-02: a left-out section is always named, here on expanding)
+        Assert.Equal("1 of 8 sections", Say(3));
+        Assert.Equal("6 of 8 sections", Say(1, 2, 3, 4, 5, 6));
+        Assert.Equal("3 of 8 sections", Say(1, 2, 3));
         var four = AccessText.CandidatePhrases(inputs, "A", new[] { 1, 2, 3, 4 }.Select(i => "A S" + i).ToHashSet()).Single();
         Assert.True(four.IsExpandable);
         Assert.Equal("4 of 8 sections", four.Text);
         Assert.Equal("S1, S2, S3, S4 · not in this watch: S5, S6, S7, S8", four.ExpandedLine);
         Assert.Equal("no sections", Say());
+    }
+
+    [Fact]
+    public void CandidatePhrases_NameTheSectionsLeftOut_UpToThreeEachSide()
+    {
+        var sections = Enumerable.Range(1, 5).Select(i => Sec("A", "S" + i, meetings: At(0, 9, 10))).ToList();
+        var inputs = Simple(sections);
+        string Say(params int[] covered) =>
+            AccessText.CandidatePhrases(inputs, "A", covered.Select(i => "A S" + i).ToHashSet()).Single().Text;
+
+        Assert.Equal("S1, S2, S3 · not in this watch: S4, S5", Say(1, 2, 3));
+        Assert.Equal("S1, S2 · not in this watch: S3, S4, S5", Say(1, 2));
+        Assert.Equal("1 of 5 sections", Say(1));
+        Assert.Equal("S1, the only section", AccessText.CandidatePhrases(Simple([sections[0]]), "A", new HashSet<string> { "A S1" }).Single().Text);
     }
 
     [Fact]
@@ -528,7 +541,8 @@ public sealed class AccessWatchDetailTests : IDisposable
         var phrases = AccessText.CandidatePhrases(inputs, "A", new HashSet<string> { "A L1", "A B1" });
 
         Assert.Equal(["Lecture: ", "Lab: "], phrases.Select(p => p.Label).ToArray());
-        Assert.Equal(["only L1", "only B1"], phrases.Select(p => p.Text).ToArray());
+        // approved wording (Greg, 2026-12-02): the lone lecture says so; the lab left out is named
+        Assert.Equal(["L1, the only lecture", "B1 · not in this watch: B2"], phrases.Select(p => p.Text).ToArray());
 
         var none = AccessText.CandidatePhrases(inputs, "A", new HashSet<string> { "A L1" });
         Assert.Equal("none", none[1].Text);

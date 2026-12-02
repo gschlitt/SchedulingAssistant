@@ -166,6 +166,21 @@ public partial class GridFilterViewModel : ViewModelBase
     [ObservableProperty] private string _activeSummary = string.Empty;
 
     /// <summary>
+    /// <see cref="ActiveSummary"/> in pieces, for the "Filtered by:" header: the tag of the open access watch is a
+    /// piece of its own that carries the eye, so the header shows which ticked tag is the watch (Greg, 2026-12-01).
+    /// Empty when no regular filter is active.
+    /// </summary>
+    [ObservableProperty] private IReadOnlyList<FilterSummaryPiece> _summaryPieces = [];
+
+    /// <summary>
+    /// The tag of the open access watch, or null. Set by <see cref="AccessWatchFilter"/>; only marks the tag in
+    /// <see cref="SummaryPieces"/>, it filters nothing.
+    /// </summary>
+    [ObservableProperty] private string? _watchedTagId;
+
+    partial void OnWatchedTagIdChanged(string? value) => RefreshDerived();
+
+    /// <summary>
     /// True when one or more non-overlay filter dimensions are active (i.e. at least one
     /// checkbox is checked in Instructors, Rooms, Subjects, etc.).  Distinct from
     /// <see cref="IsActive"/>, which is also true when only an overlay is active.
@@ -461,8 +476,10 @@ public partial class GridFilterViewModel : ViewModelBase
             id => sectionTypeLookup.TryGetValue(id, out var v) ? v.Name : null);
         RebuildList(DeliveryTypes, (deliveryTypeLookup ?? new Dictionary<string, SchedulingEnvironmentValue>()).Keys,
             id => deliveryTypeLookup is not null && deliveryTypeLookup.TryGetValue(id, out var v) ? v.Name : null);
+        // Tags follow the order set in the Tags list, as the section's right-click tag menu does (Greg, 2026-12-02).
         RebuildList(Tags,         tagLookup.Keys,
-            id => tagLookup.TryGetValue(id, out var v) ? v.Name : null);
+            id => tagLookup.TryGetValue(id, out var v) ? v.Name : null,
+            id => tagLookup.TryGetValue(id, out var v) ? v.SortOrder : int.MaxValue);
         foreach (var tag in Tags)
             tag.IsWatched = tagLookup.TryGetValue(tag.Id, out var tv) && tv.IsAccessWatch;
         CanEditWatches = WatchToggler?.CanToggle ?? false;
@@ -493,10 +510,15 @@ public partial class GridFilterViewModel : ViewModelBase
     /// <summary>
     /// Rebuilds one option list, preserving selected state for items that still exist.
     /// </summary>
+    /// <param name="list">The option list to rebuild.</param>
+    /// <param name="usedIds">The ids to list.</param>
+    /// <param name="nameResolver">An id's display name; null drops the id.</param>
+    /// <param name="sortOrder">An id's configured position, listed first and ties broken by name; null lists by name alone.</param>
     private void RebuildList(
         ObservableCollection<FilterItemViewModel> list,
         IEnumerable<string> usedIds,
-        Func<string, string?> nameResolver)
+        Func<string, string?> nameResolver,
+        Func<string, int>? sortOrder = null)
     {
         // Snapshot currently selected IDs so we can restore after rebuild
         var previouslySelected = list.Where(i => i.IsSelected).Select(i => i.Id).ToHashSet();
@@ -506,7 +528,10 @@ public partial class GridFilterViewModel : ViewModelBase
             item.PropertyChanged -= OnItemPropertyChanged;
         list.Clear();
 
-        foreach (var id in usedIds.OrderBy(id => nameResolver(id) ?? id))
+        var ordered = sortOrder is null
+            ? usedIds.OrderBy(id => nameResolver(id) ?? id)
+            : usedIds.OrderBy(sortOrder).ThenBy(id => nameResolver(id) ?? id, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in ordered)
         {
             var name = nameResolver(id);
             if (name is null) continue;
@@ -842,33 +867,63 @@ public partial class GridFilterViewModel : ViewModelBase
 
     private void RefreshDerived()
     {
-        var parts = new List<string>();
-        AppendSummaryPart(parts, "Instructor",    Instructors);
-        AppendSummaryPart(parts, "Room",          Rooms);
-        AppendSummaryPart(parts, "Subject",       Subjects);
-        AppendSummaryPart(parts, "Campus",        Campuses);
-        AppendSummaryPart(parts, "Type",          SectionTypes);
-        AppendSummaryPart(parts, "Delivery",      DeliveryTypes);
-        AppendSummaryPart(parts, _tagsMatchAny ? "Tags (any)" : "Tags", Tags);
-        AppendSummaryPart(parts, "Meeting Type",  MeetingTypes);
-        AppendSummaryPart(parts, "Level",         Levels);
-        AppendSummaryPart(parts, "Course",        Courses);
+        var pieces = new List<FilterSummaryPiece>();
+        int parts = 0;
+        AppendSummaryPart(pieces, ref parts, "Instructor",    Instructors);
+        AppendSummaryPart(pieces, ref parts, "Room",          Rooms);
+        AppendSummaryPart(pieces, ref parts, "Subject",       Subjects);
+        AppendSummaryPart(pieces, ref parts, "Campus",        Campuses);
+        AppendSummaryPart(pieces, ref parts, "Type",          SectionTypes);
+        AppendSummaryPart(pieces, ref parts, "Delivery",      DeliveryTypes);
+        AppendSummaryPart(pieces, ref parts, _tagsMatchAny ? "Tags (any)" : "Tags", Tags, WatchedTagId);
+        AppendSummaryPart(pieces, ref parts, "Meeting Type",  MeetingTypes);
+        AppendSummaryPart(pieces, ref parts, "Level",         Levels);
+        AppendSummaryPart(pieces, ref parts, "Course",        Courses);
 
-        HasRegularFilter = parts.Count > 0;
+        HasRegularFilter = parts > 0;
         IsActive = HasRegularFilter || HasOverlay;
-        ActiveSummary = parts.Count > 0
-            ? string.Join("  ·  ", parts)
+        SummaryPieces = pieces;
+        ActiveSummary = parts > 0
+            ? string.Concat(pieces.Select(p => p.Text))
             : "No filters active";
     }
 
+    /// <summary>
+    /// Adds one dimension's part ("Tags: A, B") to the summary pieces, after a "  ·  " separator when it is not the
+    /// first. Plain text joins the previous piece; the item whose id is <paramref name="eyeId"/> gets a piece of its own
+    /// with the eye.
+    /// </summary>
+    /// <param name="pieces">The pieces so far.</param>
+    /// <param name="parts">How many parts were added so far; incremented when this one is.</param>
+    /// <param name="label">The dimension's label.</param>
+    /// <param name="items">The dimension's items; only the ticked ones are named.</param>
+    /// <param name="eyeId">The id of the item to mark with the eye (the open access watch's tag), or null.</param>
     private static void AppendSummaryPart(
-        List<string> parts,
+        List<FilterSummaryPiece> pieces,
+        ref int parts,
         string label,
-        IEnumerable<FilterItemViewModel> items)
+        IEnumerable<FilterItemViewModel> items,
+        string? eyeId = null)
     {
-        var selected = items.Where(i => i.IsSelected).Select(i => i.Name).ToList();
-        if (selected.Count > 0)
-            parts.Add($"{label}: {string.Join(", ", selected)}");
+        var selected = items.Where(i => i.IsSelected).ToList();
+        if (selected.Count == 0) return;
+        AddText(pieces, parts > 0 ? $"  ·  {label}: " : $"{label}: ");
+        for (int i = 0; i < selected.Count; i++)
+        {
+            if (i > 0) AddText(pieces, ", ");
+            if (eyeId is not null && selected[i].Id == eyeId) pieces.Add(new FilterSummaryPiece(selected[i].Name, HasEye: true));
+            else AddText(pieces, selected[i].Name);
+        }
+        parts++;
+    }
+
+    /// <summary>Adds plain text to the summary pieces, joining the last piece unless that one carries the eye.</summary>
+    /// <param name="pieces">The pieces so far.</param>
+    /// <param name="text">The text.</param>
+    private static void AddText(List<FilterSummaryPiece> pieces, string text)
+    {
+        if (pieces.Count > 0 && !pieces[^1].HasEye) pieces[^1] = pieces[^1] with { Text = pieces[^1].Text + text };
+        else pieces.Add(new FilterSummaryPiece(text));
     }
 
     // ── Saving and setting the whole selection (an open access watch) ─────────────
@@ -947,3 +1002,8 @@ public partial class GridFilterViewModel : ViewModelBase
         yield return Courses;
     }
 }
+
+/// <summary>A piece of the "Filtered by:" summary (<see cref="GridFilterViewModel.SummaryPieces"/>).</summary>
+/// <param name="Text">The piece's text.</param>
+/// <param name="HasEye">True for the open access watch's tag, drawn with the eye before it.</param>
+public sealed record FilterSummaryPiece(string Text, bool HasEye = false);

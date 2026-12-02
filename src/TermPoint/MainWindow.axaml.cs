@@ -1861,19 +1861,15 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
         filteredByLabel.Bind(IsVisibleProperty, new Binding("Filter.IsActive") { Source = Vm.ScheduleGridVm });
         stack.Children.Add(filteredByLabel);
 
-        // Filter summary
-        var filterTextBlock = new TextBlock
+        // Filter summary: the same view as the main window's header (the open access watch's tag has the eye)
+        var filterSummary = new FilterSummaryView
         {
-            FontSize = (double)(this.FindResource("FontSizeLarge") ?? 14d),
-            FontWeight = FontWeight.Bold,
-            Foreground = (IBrush)(this.FindResource("TextPrimary") ?? Brushes.Black),
             VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = 400
         };
-        filterTextBlock.Bind(TextBlock.TextProperty, new Binding("Filter.ActiveSummary") { Source = Vm.ScheduleGridVm });
-        filterTextBlock.Bind(IsVisibleProperty, new Binding("Filter.IsActive") { Source = Vm.ScheduleGridVm });
-        stack.Children.Add(filterTextBlock);
+        filterSummary.Bind(DataContextProperty, new Binding("Filter") { Source = Vm.ScheduleGridVm });
+        filterSummary.Bind(IsVisibleProperty, new Binding("Filter.IsActive") { Source = Vm.ScheduleGridVm });
+        stack.Children.Add(filterSummary);
 
         // Overlay
         var overlaySeparator = new Border

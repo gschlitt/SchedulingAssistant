@@ -40,7 +40,7 @@ public sealed class AccessTextTests
             Sec("B", "1", Lecture, At(0, 9, 10)), Sec("B", "2", Lecture, At(1, 9, 10)),
         };
         var marks = WatchMarks("Y2", Engine(sections));
-        var expected = "A 1 conflicts with B 1. Moving A 1 to a free time frees 1 stranded section in **Y2** (1 → 2 slates).";
+        var expected = "A 1 conflicts with B 1. Moving A 1 out of the way frees 1 stranded section in **Y2** (1 → 2 slates).";
         Assert.Equal([expected], Tips(sections, "B 1", marks));
         Assert.Equal([expected], Tips(sections, "A 1", marks));
         Assert.Empty(Tips(sections, "B 2", marks));
@@ -57,7 +57,7 @@ public sealed class AccessTextTests
             Sec("B", "1", Lecture, At(0, 9, 10)),
         };
         var marks = WatchMarks("Y2", Engine(sections));
-        Assert.Equal(["B 1 conflicts with A 1 and 2. Moving B 1 to a free time frees 2 stranded sections in **Y2** (1 → 3 slates)."],
+        Assert.Equal(["B 1 conflicts with A 1 and 2. Moving B 1 out of the way frees 2 stranded sections in **Y2** (1 → 3 slates)."],
             Tips(sections, "B 1", marks));
     }
 
@@ -67,7 +67,7 @@ public sealed class AccessTextTests
     {
         var sections = new[] { Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)) };
         var marks = WatchMarks("Y2", Engine(sections));
-        Assert.Equal(["A 1 conflicts with B 1. Moving either to a free time gives **Y2** a full slate (1 slate)."],
+        Assert.Equal(["A 1 conflicts with B 1. Moving either out of the way gives **Y2** a full slate (1 slate)."],
             Tips(sections, "A 1", marks));
     }
 
@@ -81,7 +81,7 @@ public sealed class AccessTextTests
             Sec("C", "1", Lecture, At([0, 1], 9, 10)),
         };
         var marks = WatchMarks("Y2", Engine(sections));
-        var tip = "C 1 conflicts with A 1 and B 1. Moving C 1 to a free time gives **Y2** a full slate (1 slate).";
+        var tip = "C 1 conflicts with A 1 and B 1. Moving C 1 out of the way gives **Y2** a full slate (1 slate).";
         Assert.Equal([tip], Tips(sections, "A 1", marks));
         Assert.Equal([tip], Tips(sections, "C 1", marks));
         Assert.Equal([tip], Tips(sections, "C 1", marks, day: 2));
@@ -179,8 +179,8 @@ public sealed class AccessTextTests
         var mark = Engine(sections).Single();
         var both = WatchMarks("Y2", [mark]).Concat(WatchMarks("Y3", [mark])).ToList();
         Assert.Equal(
-            ["A 1 conflicts with B 1. Moving either to a free time gives **Y2** a full slate (1 slate).",
-             "A 1 conflicts with B 1. Moving either to a free time gives **Y3** a full slate (1 slate)."],
+            ["A 1 conflicts with B 1. Moving either out of the way gives **Y2** a full slate (1 slate).",
+             "A 1 conflicts with B 1. Moving either out of the way gives **Y3** a full slate (1 slate)."],
             Tips(sections, "A 1", both));
 
         var harmless = Hand(ConflictMarkKind.Harmless, sections[0], sections[1]);
@@ -199,7 +199,7 @@ public sealed class AccessTextTests
         var other = new SchedulingEnvironmentValue { Id = "t", Name = "Y3" };
         var lines = AccessText.ConflictTips(Simple(sections), sections[0], 1, marks, null,
             (_, _) => [(other, new MoveEffect(false, 2))]);
-        Assert.Equal(["A 1 conflicts with B 1. Moving either to a free time gives **Y2** a full slate (1 slate). It also frees 2 in **Y3**."], lines);
+        Assert.Equal(["A 1 conflicts with B 1. Moving either out of the way gives **Y2** a full slate (1 slate). It also frees 2 in **Y3**."], lines);
     }
 
     [Fact]
@@ -208,8 +208,8 @@ public sealed class AccessTextTests
         var sections = new[] { Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)) };
         var marks = WatchMarks("Y2", Engine(sections));
         var lines = Tips(sections, "A 1", marks, hidden: id => id == "B 1" ? HiddenReason.Filters : null);
-        Assert.Equal(["A 1 conflicts with B 1. Moving either to a free time gives **Y2** a full slate (1 slate).", "B 1 is hidden by the filters."], lines);
-        Assert.Equal(["A 1 conflicts with B 1. Moving either to a free time gives **Y2** a full slate (1 slate)."], Tips(sections, "A 1", marks, hidden: _ => null));
+        Assert.Equal(["A 1 conflicts with B 1. Moving either out of the way gives **Y2** a full slate (1 slate).", "B 1 is hidden by the filters."], lines);
+        Assert.Equal(["A 1 conflicts with B 1. Moving either out of the way gives **Y2** a full slate (1 slate)."], Tips(sections, "A 1", marks, hidden: _ => null));
     }
 
     /// <summary>A partner left out by the chosen subjects (not the filters) says so (Greg, 2026-11-24).</summary>
@@ -219,7 +219,7 @@ public sealed class AccessTextTests
         var sections = new[] { Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)) };
         var marks = WatchMarks("Y2", Engine(sections));
         var lines = Tips(sections, "A 1", marks, hidden: id => id == "B 1" ? HiddenReason.Subjects : null);
-        Assert.Equal(["A 1 conflicts with B 1. Moving either to a free time gives **Y2** a full slate (1 slate).",
+        Assert.Equal(["A 1 conflicts with B 1. Moving either out of the way gives **Y2** a full slate (1 slate).",
                       "B 1 isn't shown: its subject isn't one of your chosen Subjects."], lines);
     }
 

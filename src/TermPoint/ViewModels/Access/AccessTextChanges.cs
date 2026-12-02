@@ -37,6 +37,10 @@ public static partial class AccessText
     // approved wording (reporting-by-change revision, "Shares line")
     public const string SharesLead = "Shares sections with ";
 
+    /// <summary>The shares line's link: adds the other watches' tags to the grid's tag filter.</summary>
+    // approved wording (Greg, 2026-12-02)
+    public const string AddToViewText = "Add to view";
+
     /// <summary>The shares line's hover.</summary>
     // approved wording (reporting-by-change revision, "Shares line")
     public const string SharesTip = "Sections both watches can use.";
@@ -47,10 +51,6 @@ public static partial class AccessText
         "Changes since your last save: what your edits have done for this watch's students, compared with the schedule " +
         "as it was last saved (or opened, or refreshed). Undo and redo update it, and an edit that puts something back " +
         "cancels out. Saving starts afresh and clears it.";
-
-    /// <summary>The hover of a watch's "Show on grid" eye.</summary>
-    // approved wording (reporting-by-change revision: the eye is named "Show on grid")
-    public const string ShowOnGridTip = "Show on grid";
 
     /// <summary>The heading above the section card's change lines.</summary>
     // approved wording (reporting-by-change revision, "Section card before Apply")
@@ -76,16 +76,20 @@ public static partial class AccessText
         var events = new List<string>();
         var c = change;
 
+        // approved wording (Greg, 2026-12-02): "now", not "again" (the watch may never have had one), and a gain says
+        // what it strands, so later moves show as that count changing.
         if (c.FullSlate is bool gained)
         {
             if (c.SingleSection)
                 events.Add(gained
-                    ? (would ? "its sections would fit together again" : "Its sections fit together again")
+                    ? (would ? "its sections would fit together" : "Its sections fit together now")
                     : (would ? "its sections would no longer fit together" : "Its sections no longer fit together"));
             else
                 events.Add(gained
-                    ? (would ? "would have a full slate again" : "Has a full slate again")
+                    ? (would ? "would have a full slate" : "Has a full slate now")
                     : (would ? "would have no full slate" : "No full slate now"));
+            if (gained && c.StrandedNow > 0)
+                events.Add(Plural(c.StrandedNow, "section stranded", "sections stranded"));
         }
 
         if (c.Partial != 0 && c.PartialNow is { } best)

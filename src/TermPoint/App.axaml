@@ -233,6 +233,29 @@
 			<Setter Property="Background" Value="{StaticResource UserInteractionBrush}" />
 		</Style>
 
+		<!--  A compact CheckBox whose box is about the height of its text (Greg, 2026-12-02: the Fluent box is too big
+		      beside small panel text). Use Classes="small" and set FontSize as usual.  -->
+		<Style Selector="CheckBox.small">
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="Padding" Value="4,0,0,0" />
+			<Setter Property="Template">
+				<ControlTemplate>
+					<StackPanel Background="Transparent" Orientation="Horizontal">
+						<Border Name="SmallBox" Width="{StaticResource SmallCheckBoxSize}" Height="{StaticResource SmallCheckBoxSize}" VerticalAlignment="Center" Background="{StaticResource UserInteractionBrush}" BorderBrush="{StaticResource TextFaint}" BorderThickness="1" CornerRadius="2">
+							<Path Name="SmallCheck" Margin="1" Data="{StaticResource SmallCheckIcon}" IsVisible="False" Stretch="Uniform" Stroke="{StaticResource TextPrimary}" StrokeThickness="1.5" />
+						</Border>
+						<ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+					</StackPanel>
+				</ControlTemplate>
+			</Setter>
+		</Style>
+		<Style Selector="CheckBox.small:checked /template/ Path#SmallCheck">
+			<Setter Property="IsVisible" Value="True" />
+		</Style>
+		<Style Selector="CheckBox.small:pointerover /template/ Border#SmallBox">
+			<Setter Property="BorderBrush" Value="{StaticResource TextPrimary}" />
+		</Style>
+
 		<!--
 			Meeting-row dropdown with nothing chosen (it shows "—"). Each dropdown binds Classes.unset
 			to its row's IsXxxUnset property. Grey like a text placeholder, with a tooltip saying the

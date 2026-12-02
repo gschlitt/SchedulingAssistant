@@ -1109,7 +1109,163 @@ whose lines go only to conflicts named in the freed sections' Why chains. None w
 courses, or the section is kept in place. Pins and unticked courses don't affect the grid; marks cover the whole
 semester, not just what the filters show. "A free time" is checked against the watch's own sections only.
 
-**Suggestions behind a checkbox (Greg, 2026-12-01; discussed, set aside, not built).** Greg proposed hiding
+**One open watch, shown on the grid (Greg, 2026-12-01; built, checked by Greg in the app, not committed).** Back to the earlier model: only
+one watch is open (expanded) at a time, and the open watch is the one on the grid. The row's right-hand "Show on grid"
+eye is gone (the conflict switch stays there alone), and so are the private pictures of expanded rows that weren't on
+the grid. Clicking a row opens its watch (closing any other); clicking again, the legend bar's close, or Back closes
+it; a watch opened from elsewhere expands its row (`AccessTabViewModel.SyncDetails`). The "Filtered by:" header shows
+a large eye (`AccessGridEyeOn`, `FilterSummaryEye*` in AppLayout) before the open watch's tag, even among several
+ticked tags: `GridFilterViewModel.SummaryPieces` / `WatchedTagId` (set by `AccessWatchFilter`), drawn by the new
+`Views/GridView/FilterSummaryView` in the main header and the detached one. `ActiveSummary` text is unchanged.
+Tests: `AccessCheckAndTabPagesTests` (open, second watch closes the first, legend close, opened elsewhere),
+`AccessGridPictureTests` (the eye piece).
+
+**Closed and open rows; moves behind a "Show on grid" box (Greg, 2026-12-01; built, not seen in the app, not
+committed).** Closed row: eye, mark, name, status line, chevron; then the change box and shares line. The status line
+no longer says "try moving X" (the help part): `HealthPhrases` lost its `brief` flag and `TryMovingText` went, so the
+row and the detail say the same (the detail adds cautions and pins). Open row: eye, mark, name, conflict switch (→←,
+now shown only on the open row), chevron; the row's status line hides and the detail's comes first, bold in the
+standard colour (no attention red; `IsHealthAttention`, `HealthPhraseItem.Attention` and the `hattn` style went).
+Heading now "Moves that might help:" (Greg's word) with a "Show on grid" box beside it: only the open watch's moves
+are drawn, and only while ticked (`AccessState.ShowMovesWatchId`, session only, off by default; `ConflictMarks.For`
+takes `showMoves`; the tab clears it when the watch closes or another opens). Before, every watched watch's top two
+moves were drawn. Order below is unchanged: moves, explanations, step through slates, Sections watched, More about
+this watch. Tests: `AccessConflictMarksTests.ShowMovesOff_DrawsNoSuggestionLines`,
+`AccessCheckAndTabPagesTests.TheMovesShowOnGridBox_…`, health-line tests re-pinned.
+
+**Landing map (discussed 2026-12-01, not decided).** Greg: "a free time" rarely exists (CHBE370 T1A for ENVE-Y3), and
+users want to move sections nothing flags. Idea: when any meeting of a watched section is lifted, shade every drop spot
+by its access effect, the open watch first and the others second. Opus proposal: an ordered ladder per watch, no
+numeric weights (gains full slate > frees sections > no longer fragile > none > becomes fragile > strands sections >
+loses full slate; counts rank within a step); the open watch and the others shown in separate channels, never blended
+(two thin strips down each day's left edge, since tiles are opaque and packed); others: harm wins; baseline is leaving
+it where it is; slate counts ignored except through fragility. Cost: the drag what-if is ~0.6 ms a spot (median), so
+a week of spots is usually 0.1-0.3 s, but some sections run 100+ ms a spot: compute off the UI thread, fill in, cancel
+on drop. The moves list could name the best spots ("Tue 2:30 or Thu 4:00 cost nothing"). Next if Greg agrees: a
+design revision and a wireframe round.
+
+**Enough seats, not just a slate (Greg, 2026-12-01; future work, in the backlog).** Greg: no slate is bad, and 100
+vs 140 slates makes no difference, but one slate may not seat the cohort: a 90-student lecture with three 30-seat labs
+must route students through all three labs, so the watch needs at least 3 slates, more when those labs are shared with
+other watches. Opus: the slate count is the wrong yardstick; reachable seats are the right one. Per component (lecture,
+lab, tutorial), add the capacities of the sections that are in some full slate; the smallest total bounds how many
+students can get a full timetable. It is an upper bound (pairings can lower it: two labs that both fit only one 30-seat
+tutorial), exact for two components as a max flow. No slate = 0 seats, so on the landing-map ladder this one number
+could replace "gains a full slate" and "frees sections", weighted by seats instead of section count. Needs: section
+capacities (Section and Course Capacity exist, nullable; the Access code reads none today); a cohort size per watch, or
+a stand-in such as the lecture's capacity (a saved size raises `MinimumVersionToWrite`); seats of shared sections
+split between watches (a joint check, later).
+Greg: counting sections would do only if every lecture (and every lab) were the same size; they aren't, so real
+capacities are required. A blank one falls back to the course's capacity, then the default section capacity setting;
+still blank: say so, never guess. A room smaller than the section caps its seats.
+Greg: requiring capacities is one more barrier to adoption. Opus (proposed, not decided): capacities stay optional and
+only sharpen the answer. With none, the analyzer works as today on section counts, assuming the sections of one
+component of one course are about the same size (a far weaker assumption than all labs everywhere); "stranded
+sections" already flags 1 of 3 labs reachable. Where every section of a component has a capacity, seats replace
+counts for that component; never a prompt to enter them.
+
+**Program size per watch (Greg, 2026-12-01; proposed, not decided).** Bad news: without capacities the analyzer can
+mislead badly: 4 watches sharing a course with one tutorial can each show dozens of slates, all through that one
+tutorial (today each shows only fragile). Greg's fix: the user gives each watch a program size; for each course, each
+component's sections are assumed equal, sharing the sizes of the watches that take the course (BMEG-Y3 100 + CHEML-Y3
+40, CHEM 300 with 2 lectures: 70 each; with 4 labs: 35 each, shown in the Access panel so the user sees labs may be
+short). Programs need not split evenly across sections. A capacity set on a section overrides. Then check whether all
+watches can reach their size together. Opus points: (1) assumed sizes add up to exactly the demand, so every section
+must fill exactly and any imbalance shows; (2) watches sharing sections are checked together. Greg: "why a linear
+program, we're not optimizing"; right, no LP: counting proves "no" (per component, the demand of each group of watches
+taking it vs. the seats they can reach), and placing students greedily into slates proves "yes" when it succeeds;
+only when counting passes and placing fails is the answer unsure ("may be short"). Counting alone misses pairings: a
+60-seat tutorial that fits only the 40-seat lab, and the reverse, seat at most 80 of 100. The landing map uses counting;
+Gap: with assumed sizes, a course's only tutorial is assumed to hold every watched student (4 watches of 30: one
+tutorial of 120), so the checks pass; only the panel's "1 tutorial for 120 students" or a real capacity shows it.
+Greg: counting first (are there even enough seats), then a simulation that places students. When placing is wrong:
+only ever a false "short" (a seating it finds is real), because it never takes back an early choice (BMEG spread over
+L1 and L2 leaves CHEML, which can use only L2 or L3, short, though BMEG all in L1 would fit). Likely exactly where we
+look: watches competing for shared sections, and assumed sizes leave no slack. Fix: when a student can't be seated,
+move already-seated students to other slates to make room (as matching does); exact for one component, rare misses
+across several. Inputs can mislead both ways (students in no watch, assumed sizes, programs whose students don't all
+take every course).
+The abstraction (asked by Greg): integer feasibility of a capacitated packing. Slates are sets of sections; choose a
+number of each program's students per slate so every program is seated and no section is over capacity. Timetabling
+name: student sectioning (UniTime, open source, has a solver; PATAT literature). It contains 3-dimensional matching
+(lectures, labs, tutorials of one seat each), so no fast exact algorithm is known in general; with two components it
+is a max flow, exact and fast. Exact in general: integer programming or a backtracking search, slow only in the worst
+case, likely fast at our size (students of a program are interchangeable: count per slate, not per student). Plan:
+count, place and repair, then a time-limited search for what's left; WASM rules out native solvers.
+Greg's summary of the direction (2026-12-01): with a program size per watch, the app says whether all watches can be
+seated at once (the global problem, better than "a slate exists" one watch at a time); the landing map shades each
+spot by whether every watch can still be seated; enrolments within one component of a course kept as even as possible.
+Opus refinements (proposed): watches sharing no sections are checked apart; a watch without a size keeps the slate
+check (the same check with one student); a shortfall belongs to the group of watches sharing a section, not to one
+watch, so the map's two strips become one, with the hover naming the section and the watches competing for it;
+"as even as possible" as a measure: the smallest overfill at which everyone fits ("Everyone fits if CHEM 300 labs
+take up to 38; even share 35"), found by rerunning the yes/no check, not by optimizing; it gives the map its scale
+(fits at even share / needs some overfill / needs a lot or can't fit); real capacities stay hard limits.
+Greg agreed (2026-12-01): "as even as we can" means the smallest overfill at which everyone fits. Opus recommends the
+seat check for the release after 1.2.5 (a rework of the analyzer's core).
+
+**Decision: ship the slate analyzer, narrowed (Greg, 2026-12-02).** Greg doubted the slate analyzer was good enough to
+ship: it could disappoint or confuse and undermine interest in later work. Agreed split: what it says is certain
+whatever the capacities (no full slate, stranded, fragile, which conflicts cost access); what overclaims is ○ (reads as
+"fine"), slate counts ("140 slates" suggests strength) and "move to a free time" (often none exists). So 1.2.5 ships it
+saying only what is certain; seats (program sizes) and the landing map go to a later release, as a natural upgrade
+rather than a correction. Fallback if it still feels thin: hide Access in 1.2.5.
+Approved wording (Greg, 2026-12-02): a watch with a full slate leads "34 full slates" (not "accessible": suggests
+seats; not "fit together"); slate counts stay; stranded comes before "depends on".
+Built 2026-12-02 (not seen in the app, not committed; Access tests pass, both compile checks): "34 full slates" lead
+(`AccessText.FullSlatesText`), stranded first, B "the other courses: 214 full slates", the ○ hover (`OkMarkTip`, on
+the mark's panel), the shares line "Shares sections with X and Y" + "Add to view" (adds the tags as "any" through
+`GridFilterViewModel.ShowSectionsWithTags`; names no longer open the other watch; the row's ScrollRequest removed;
+adding tags makes the filters the user's own, so closing the watch leaves them), and the conflict switch framed, off
+in TextFaint. Free-time check (F) not built: bigger than thought (the free time must be checked against every watch
+the section is in, which the per-watch suggestion code doesn't see; the top fix also sets how stranded sections are
+counted, axiom 4; candidate times need allowed start times and the meeting pattern).
+Greg's answer (2026-12-02): no free-time check; the moves say "Try moving BMEG 330: …" and never promise a free time.
+Built: the grid hover says "Moving X out of the way gives …"; the panel hover says what the move gives if the section no
+longer clashes, "There may be no such time" (both approved by Greg). Five GridWatchFocusTests had failed since the
+"Show on grid" box (no move lines unless ticked); their setup now ticks it. Access + grid tests pass.
+Greg's app check (2026-12-02), built: the conflict switch has no frame, bold blue when off (`AccessMarkAllOff`),
+and shows only on an open watch with conflicts (`ShowsMarkAll`); a compact `CheckBox.small` style in App.axaml (box
+about the text's height) for Step through slates and Show on grid; the stepped slate's grid frame is 3 px
+(`AccessSlateBorderThickness`, was 2, shared with the essential outline); the move hover is on the "Moves that might
+help" heading, not on each move. Access + grid tests pass, both compile checks.
+Sections watched (approved wording, Greg 2026-12-02): "L1A, the only lab" (was "only L1A", which read the same as one
+of several); with sections left out, "L1A, L1B · not in this watch: L2" when each side has at most 3, else "4 of 8 ▸"
+as before; no font change for the left-out part. "all but" is gone.
+
+**Stranded = a section no slate can reach (Greg, 2026-12-02; replaces the 2026-11-27 partial-slate rule).** Greg found
+the old definition (judged against partial slates when there is no full slate, the top fix's group left out for axiom
+4) too hard to explain. Now roles are judged against the full slates only (`AccessAnalyzer`: skip sets `[[]]` or none);
+with no full slate nothing is stranded, depends on anything, carries a caution or fades, and no "frees" move is
+suggested (only full-slate fixes, each stating what it would strand). `StrandedReasons` still gives a no-slate fix its
+move reason (an instance with no steps). `SlateSearch.FewestSkipSets` and the partial tally removed. Change box: a
+gain says "Has a full slate now · 3 sections stranded" (`WatchChange.StrandedNow`), so later moves after gaining show as
+that count changing (Greg had made a move that gave ENVE-Y3 a full slate, then one that freed sections, and the second
+showed nothing); "again" became "now" (the watch may never have had one). Tests rewritten to pin the new rule.
+
+**"Can't fit" says what is in the way; "three or more moves" (Greg, 2026-12-02; built).** On MANU-Y3 (UBC copy,
+Winter Term 1) the line said "MECH368 can't fit" with the hover "No MECH368 section fits with the other courses",
+which Greg found misleading, and no moves showed. Cause: every MECH368 component is blocked separately (its only
+lecture by MANU380's only lecture, its only discussion by MANU380's only discussion, every lab by MTRL455's only
+lecture or discussion), so three moves are needed and `FewestMoves` stops at two. Built: when one course alone can't
+fit, the hover names each component whose every section clashes with another course's only section of a component
+(`AccessReasons.CantFitBlocks`, `AccessText.CantFitWhy`): "MECH368's lecture clashes with MANU380 102, its discussion
+with MANU380 T1A, and every lab with MTRL455." (a blocker by section when it is its course's only one, else by
+course); with none, "No mix of MECH368's sections fits around the other courses." The detail shows "It would take
+three or more moves to give a full slate." when `Analysis.NeedsThreeOrMoreMoves` (moves searched, none in two, no
+sections kept in place). Not covered: `FewestMoves` can find that two moves work only together (not two separate
+problems); then nothing is suggested or said (open question).
+
+**Small fixes (Greg, 2026-12-02; built).** The filter bar lists tags in the Tags list's order (as the section's
+right-click tag menu does; other filter lists stay alphabetical) and the Tags button reads "Tags and Watches". The
+change box's hover wraps (`AccessTipMaxWidth`). Sections watched: course codes share one column and each course's
+first detail line sits on its code's line (they were centred and drifted).
+(3) students in no watch are not counted; (4) a new section copies the course's or the default capacity, so a filled-in
+capacity may be a seed nobody chose; (5) program size is new saved data: raises `MinimumVersionToWrite`. Open: do the
+unset sections share what an override leaves (Opus) or keep the even split; treat seeded capacities as real?; which
+release.
+
+**Suggestions behind a checkbox (Greg, 2026-12-01; discussed, set aside, not built; superseded by the entry above).** Greg proposed hiding
 suggestions (panel list and grid lines) behind a "Suggestions" checkbox on an open watch, under the summary and
 shares lines, off by default and not saved, and dropping the open watch's repeated summary line. Then he paused
 ("roll back on my thoughts"). Points found: suggestions appear in three places (the detail's "Moves that would help",

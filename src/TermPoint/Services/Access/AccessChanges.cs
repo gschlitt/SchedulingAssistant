@@ -26,6 +26,7 @@ namespace TermPoint.Services.Access;
 /// <param name="Mixes">With a full slate at both points: true when every slate now mixes campuses, false when they no longer all do; null when unchanged.</param>
 /// <param name="LostAccess">With a full slate at both points: sections a slate could use before and can't now (stranded, or deleted), excluding courses that left.</param>
 /// <param name="AddedAccess">With a full slate at both points: sections a slate can use now and couldn't before (or that are new), excluding courses that joined.</param>
+/// <param name="StrandedNow">When the watch gains a full slate: how many sections it strands now (Greg, 2026-12-02: later moves then show as this count changing); 0 otherwise.</param>
 public sealed record WatchChange(
     string WatchId,
     bool? FullSlate,
@@ -38,7 +39,8 @@ public sealed record WatchChange(
     IReadOnlyList<Section> NoLongerEssential,
     bool? Mixes,
     IReadOnlyList<Section> LostAccess,
-    IReadOnlyList<Section> AddedAccess)
+    IReadOnlyList<Section> AddedAccess,
+    int StrandedNow = 0)
 {
     /// <summary>Whether nothing changed (no event at all).</summary>
     public bool IsEmpty =>
@@ -128,7 +130,7 @@ public static class AccessChanges
         }
 
         return new WatchChange(watchId, full, single, partial, partialNow, left, joined,
-            nowEssential, noLongerEssential, mixes, lost, added);
+            nowEssential, noLongerEssential, mixes, lost, added, full == true ? now.StrandedSections.Count : 0);
     }
 
     /// <summary>

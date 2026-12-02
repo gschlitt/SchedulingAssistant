@@ -92,10 +92,9 @@ internal sealed record FixOutcome(MoveOption Option, int Group, int Slates, bool
 /// <see cref="AccessSuggestions.MaxShown"/> are kept. A watch needing two moves that split into two separate one-move
 /// problems shows one suggestion per problem instead.</para>
 ///
-/// <para><b>Axiom 4 (no surprises):</b> with no full slate, <see cref="AccessAnalyzer"/> judges the roles against
-/// the top suggestion's fix (the partial slates that leave its group out), so following it never uncovers a stranded
-/// section the panel didn't count; a lower-ranked fix states its own outcome. "Frees" is measured against the same
-/// slates that count, and a move to a free time only removes conflicts, so freeing never strands anything new.</para>
+/// <para><b>Stranded:</b> a section no full slate can reach, so with no full slate nothing is stranded (Greg,
+/// 2026-12-02) and each fix states what it would leave stranded. "Frees" needs a full slate and is measured against
+/// the full slates; a move out of the way only removes conflicts, so freeing never strands anything new.</para>
 ///
 /// <para><b>Pruning:</b> a stranded section's narrative (<see cref="StrandedReasons"/>) is a proof built from the
 /// sections it names, so only those sections can free it; when some stranded section has no narrative every section

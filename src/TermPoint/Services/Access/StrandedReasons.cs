@@ -73,8 +73,9 @@ public sealed record MoveReason(int Group, IReadOnlyList<Section> Against, bool 
 /// by combining groups cap at <see cref="MaxCombinations"/> combinations; a cluster over the cap is skipped (never
 /// guessed at: an unexplained section keeps the older wording, from <see cref="Analysis.StrandedReasonFor"/>).</para>
 ///
-/// <para>Empty (nothing explained) when no slate is judged, when pins narrow the groups, and for the single-section
-/// and too-large cases. Pure; built lazily by <see cref="Analysis.Reasons"/>.</para>
+/// <para>Empty (nothing explained) when pins narrow the groups, and for the single-section and too-large cases.
+/// With no full slate nothing is stranded, so there are no steps, only the suggested moves' reasons
+/// (<see cref="MoveReasonFor"/>). Pure; built lazily by <see cref="Analysis.Reasons"/>.</para>
 /// </summary>
 public sealed class StrandedReasons
 {
@@ -215,9 +216,11 @@ public sealed class StrandedReasons
     /// <returns>The narrative; <see cref="Empty"/> when there is none to give.</returns>
     public static StrandedReasons Build(Analysis analysis)
     {
-        if (analysis.CountingSkipSets.Count == 0 || analysis.PinnedSectionIds.Count > 0
-            || analysis.Health == AccessHealth.TooLarge || analysis.IsSingleSectionCase)
+        if (analysis.PinnedSectionIds.Count > 0 || analysis.Health == AccessHealth.TooLarge || analysis.IsSingleSectionCase)
             return Empty;
+        // No full slate: nothing is stranded (Greg, 2026-12-02), but a suggested move still says why it can't stay.
+        if (analysis.CountingSkipSets.Count == 0)
+            return analysis.FixRanking.Count > 0 ? new StrandedReasons(analysis, [], false) : Empty;
         var skip = analysis.CountingSkipSets.SelectMany(s => s).Distinct().ToList();
         var run = Propagate(analysis, skip);
         return new StrandedReasons(analysis, run.Steps, run.Contradiction);

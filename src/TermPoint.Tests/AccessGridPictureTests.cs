@@ -200,13 +200,13 @@ public sealed class AccessGridPictureTests : IDisposable
         var mark = Assert.Single(ConflictMarks.For(analysis, markAll: false));
         Assert.Equal(ConflictMarkKind.Suggestion, mark.Kind);
         var tip = AccessText.SuggestionTip(inputs, mark.Suggestion!, "**W**", []);
-        Assert.Equal("A A1 conflicts with B B1. Moving either to a free time gives **W** a full slate (1 slate).", tip);
+        Assert.Equal("A A1 conflicts with B B1. Moving either out of the way gives **W** a full slate (1 slate).", tip);
     }
 
     /// <summary>
     /// The CHBE-Y3 case (Greg, 2026-11-25): two courses whose only discussions clash. Since 2026-11-27 no section gets
     /// the ▲ for it: the discussions are the suggestion's line, and the lectures fit fine (their hover says they are
-    /// their course's only lecture, as with a full slate).
+    /// their course's only lecture only once there is a full slate).
     /// </summary>
     [Fact]
     public void WithNoFullSlate_TheDiscussionsInTheClashAreTheSuggestion_NoTriangles()
@@ -226,15 +226,16 @@ public sealed class AccessGridPictureTests : IDisposable
         Assert.False(looks["C346 101"].CantFit);
         Assert.False(looks["C352 101"].CantFit);
         Assert.Equal(string.Empty, looks["C346 101"].Mark);
-        Assert.StartsWith("C346 101 is the only C346 lecture", looks["C346 101"].Hover);
+        // With no full slate no section has a role, so the lectures have no hover (Greg, 2026-12-02).
+        Assert.True(string.IsNullOrEmpty(looks["C346 101"].Hover));
     }
 
     /// <summary>
-    /// The CIVL-Y3 case (Greg, 2026-11-27): with no full slate the stranded, essential and only sections still say so,
-    /// in the approved "even with the suggested move … would use" wording.
+    /// The CIVL-Y3 case: with no full slate nothing is stranded, essential or only (Greg, 2026-12-02: a stranded
+    /// section is one no slate can reach), so D 1 doesn't fade and no tile has a role hover.
     /// </summary>
     [Fact]
-    public void WithNoFullSlate_TheRolesSayWhatTheSuggestedMoveWouldLeave()
+    public void WithNoFullSlate_NoSectionHasARole()
     {
         var inputs = Simple([
             Sec("A", "1", meetings: At(0, 9, 10)), Sec("B", "1", meetings: At(0, 9, 10)),
@@ -244,12 +245,10 @@ public sealed class AccessGridPictureTests : IDisposable
         var analysis = AnalyzeAll(inputs);
         var looks = Looks(inputs, analysis);
 
-        Assert.True(looks["D 1"].Stranded);
-        Assert.Equal("Students in **W** can't take D 1: it conflicts with C 1, C's only section.", looks["D 1"].Hover);
-        Assert.Equal("Every slate for **W** would use D 2, even with the suggested move: D's other sections can't fit.", looks["D 2"].Hover);
-        Assert.Equal("C 1 is the only C section, so every slate would use it.", looks["C 1"].Hover);
-        Assert.Equal("D 1 is stranded: it conflicts with C 1, C's only section. No student taking all of W can use it.",
-            AccessText.StrandedFlagText(inputs, analysis, analysis.StrandedSections[0], "W", false, id => id ?? "none"));
+        Assert.False(looks["D 1"].Stranded);
+        Assert.True(string.IsNullOrEmpty(looks["D 2"].Hover));
+        Assert.True(string.IsNullOrEmpty(looks["C 1"].Hover));
+        Assert.Empty(analysis.StrandedSections);
     }
 
     [Fact]
@@ -298,6 +297,22 @@ public sealed class AccessGridPictureTests : IDisposable
         Assert.Equal([_tag.Id], _grid.Filter.SelectedTagIds);
         Assert.True(_grid.Filter.IsActive);
         Assert.Contains("W", _grid.Filter.ActiveSummary);
+    }
+
+    [Fact]
+    public void OpeningAWatch_PutsTheEyeBeforeItsTag_InTheHeader_AndClosingTakesItAway()
+    {
+        _picture.OpenWatch(_tag.Id);
+
+        Assert.Equal(_tag.Id, _grid.Filter.WatchedTagId);
+        Assert.Equal(
+            [new FilterSummaryPiece("Tags: "), new FilterSummaryPiece("W", HasEye: true)],
+            _grid.Filter.SummaryPieces);
+        Assert.Equal("Tags: W", _grid.Filter.ActiveSummary); // the pieces join into the same text as before
+
+        _picture.Close();
+        Assert.Null(_grid.Filter.WatchedTagId);
+        Assert.DoesNotContain(_grid.Filter.SummaryPieces, p => p.HasEye);
     }
 
     [Fact]

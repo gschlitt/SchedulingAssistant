@@ -48,14 +48,15 @@ public sealed partial class AccessChangeLineViewModel : CommunityToolkit.Mvvm.Co
 }
 
 /// <summary>
-/// One piece of a watch's shares line: plain text, or another watch's name as a link that expands that watch and
-/// scrolls to it ("Shares sections with " · CPEN-Y3 · " and " · ELEC-Y2 · ".").
+/// One piece of a watch's shares line: plain text, or the "Add to view" link that adds the other watches' tags to the
+/// grid's tag filter ("Shares sections with CPEN-Y3 and ELEC-Y2" · "Add to view"; Greg, 2026-12-02: opening the other
+/// watch instead closed the one being worked on).
 /// </summary>
 /// <param name="Text">The text.</param>
-/// <param name="Open">For a watch's name: expands that watch and scrolls to it; null for plain text.</param>
+/// <param name="Open">For the link: what clicking it does; null for plain text.</param>
 public sealed record AccessSharePiece(string Text, IRelayCommand? Open)
 {
-    /// <summary>Whether the piece is a watch's name (a link).</summary>
+    /// <summary>Whether the piece is a link.</summary>
     public bool IsLink => Open is not null;
 }
 
@@ -72,7 +73,7 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
     /// <summary>The watch's name (its tag's name).</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string _name = string.Empty;
 
-    /// <summary>The semester the row speaks of (the watch's worst one), which the grid eye and the detail look at first.</summary>
+    /// <summary>The semester the row speaks of (the watch's worst one), which opening the watch and the detail look at first.</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string _semesterId = string.Empty;
 
     /// <summary>The one-line health, e.g. "3 slates · 1 section stranded · 2 conflicts" (see <see cref="AccessText.HealthLine"/>).</summary>
@@ -99,11 +100,18 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
     [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(HasShares))]
     private IReadOnlyList<AccessSharePiece> _shares = [];
 
-    /// <summary>Whether the row is expanded (its detail shows under it).</summary>
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private bool _isExpanded;
+    /// <summary>Whether the row is expanded: its watch is the open one, shown on the grid, and its detail shows under it.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(ShowsMarkAll))]
+    private bool _isExpanded;
 
-    /// <summary>Whether this watch is the one Schedule View follows (its "Show on grid" eye is on).</summary>
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private bool _isOnGrid;
+    /// <summary>Whether the watch has any conflict between its components (harmless or not).</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(ShowsMarkAll))]
+    private bool _hasConflicts;
+
+    /// <summary>The conflict switch shows on the open watch only, and only when it has conflicts to mark (Greg, 2026-12-02).</summary>
+    public bool ShowsMarkAll => IsExpanded && HasConflicts;
 
     /// <summary>
     /// Whether the watch's conflict switch is on: the grid marks all its conflicts, not only those that cost students
@@ -116,8 +124,8 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
     /// <summary>The expanded detail; null while collapsed.</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private AccessWatchDetailViewModel? _detail;
 
-    /// <summary>Changes each time the row asks to be scrolled into view (a shares link to it was clicked).</summary>
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private int _scrollRequest;
+    /// <summary>The ○ mark's hover: the full slates, and that seats aren't checked (<see cref="AccessText.OkMarkTip"/>).</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string? _markTip;
 
     /// <summary>True when the watch needs a look: no full slate, a missing component, or too big to check.</summary>
     public bool IsAttention => Health is AccessHealth.Attention or AccessHealth.TooLarge;
@@ -142,9 +150,6 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
 
     /// <summary>The change box's hover: how the change since the last save works.</summary>
     public string ChangesTip => AccessText.ChangesTip;
-
-    /// <summary>The grid eye's hover.</summary>
-    public string ShowOnGridTip => AccessText.ShowOnGridTip;
 
     /// <summary>The conflict switch's hover: what it does now.</summary>
     public string MarkAllTip => IsMarkingAll ? AccessText.MarkAllOnTip : AccessText.MarkAllOffTip;

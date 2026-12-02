@@ -66,11 +66,8 @@
 			<Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
 			<Setter Property="TextWrapping" Value="Wrap" />
 		</Style>
-		<!--  The detail's health line, phrase by phrase (the mock's segsHtml): the attention colour for the whole line,
-		      the warning colour for a warning phrase, a dotted underline and help cursor for a phrase with a hover  -->
-		<Style Selector="TextBlock.hattn">
-			<Setter Property="Foreground" Value="{StaticResource AccessMarkAttention}" />
-		</Style>
+		<!--  The detail's health line, phrase by phrase (the mock's segsHtml): the warning colour for a warning phrase,
+		      a dotted underline and help cursor for a phrase with a hover  -->
 		<Style Selector="TextBlock.hwarn">
 			<Setter Property="Foreground" Value="{StaticResource AccessMarkFragile}" />
 		</Style>
@@ -146,14 +143,16 @@
 			<ScrollViewer VerticalScrollBarVisibility="Auto">
 				<StackPanel>
 					<!--  One row per watch (reporting-by-change revision): every watch that is on stays in view. The summary line
-					      (eye, mark, name, health, chevron) expands the row in place; several can be open. Under it: the change
-					      since the last save in the "changed" colour, the shares line, then the detail when expanded.  -->
+					      expands the row in place, one at a time; the open row is the watch on the grid. Closed: eye, mark, name,
+					      status line, chevron. Open (Greg, 2026-12-01): eye, mark, name, conflict switch, chevron; the status line
+					      moves into the detail. Under it: the change since the last save in the "changed" colour, the shares
+					      line, then the detail when open.  -->
 					<ItemsControl Classes="watches" IsVisible="{Binding HasRows}" ItemsSource="{Binding Rows}">
 						<ItemsControl.ItemTemplate>
 							<DataTemplate>
-								<Grid b:ScrollIntoViewBehavior.Request="{Binding ScrollRequest}" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+								<Grid RowDefinitions="Auto,Auto">
 									<StackPanel>
-										<!--  The green eye at the far left stops watching (the tag stays); the eye at the right is "Show on grid"  -->
+										<!--  The green eye at the far left stops watching (the tag stays)  -->
 										<Grid ColumnDefinitions="Auto,*">
 											<Button
 												Classes="alink"
@@ -173,7 +172,8 @@
 												Command="{Binding $parent[ItemsControl].DataContext.ToggleExpandCommand}"
 												CommandParameter="{Binding}">
 												<Grid Margin="0,1" ColumnDefinitions="14,Auto,*,Auto">
-													<Panel Grid.Column="0" VerticalAlignment="Center">
+													<!--  The ○ mark says nothing about seats, and its hover says so (Greg, 2026-12-02); other marks have none  -->
+													<Panel Grid.Column="0" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding MarkTip}">
 														<Path Width="9" Height="9" Data="{StaticResource AccessMarkAttentionIcon}" Fill="{StaticResource AccessMarkAttention}" IsVisible="{Binding IsAttention}" Stretch="Uniform" />
 														<Path Width="8" Height="8" Data="{StaticResource AccessMarkFragileIcon}" Fill="{StaticResource AccessMarkFragile}" IsVisible="{Binding IsFragile}" Stretch="Uniform" />
 														<Path Width="8" Height="8" Data="{StaticResource AccessMarkOkIcon}" Stroke="{StaticResource AccessMarkOk}" StrokeThickness="1.2" IsVisible="{Binding IsOk}" Stretch="Uniform" />
@@ -191,9 +191,27 @@
 														VerticalAlignment="Center"
 														FontSize="{StaticResource FontSizeAccessText}"
 														Foreground="{StaticResource TextPrimary}"
+														IsVisible="{Binding !IsExpanded}"
 														Text="{Binding HealthLine}"
 														ToolTip.Tip="{Binding HealthTip}"
 														TextWrapping="Wrap" />
+													<!--  The conflict switch, on the open watch when it has conflicts: on (red) marks all its conflicts, off (bold
+														      blue, so it isn't missed) only those that cost students something (Greg, 2026-12-02)  -->
+														<Button
+															Grid.Column="2"
+															Classes="alink"
+															Padding="2,2"
+															HorizontalAlignment="Left"
+															VerticalAlignment="Center"
+															Command="{Binding $parent[ItemsControl].DataContext.ToggleMarkAllCommand}"
+															CommandParameter="{Binding}"
+															IsVisible="{Binding ShowsMarkAll}"
+															ToolTip.Tip="{Binding MarkAllTip}">
+															<Panel>
+																<Path Width="16" Height="8" Data="{StaticResource AccessMarkAllIcon}" Stroke="{StaticResource AccessMarkAllOn}" StrokeThickness="2" IsVisible="{Binding IsMarkingAll}" Stretch="Uniform" />
+																<Path Width="16" Height="8" Data="{StaticResource AccessMarkAllIcon}" Stroke="{StaticResource AccessMarkAllOff}" StrokeThickness="2" IsVisible="{Binding !IsMarkingAll}" Stretch="Uniform" />
+															</Panel>
+														</Button>
 													<Panel Grid.Column="3" Margin="6,0,2,0" VerticalAlignment="Center">
 														<Path Width="6" Height="6" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource TextFaint}" IsVisible="{Binding !IsExpanded}" Stretch="Uniform" />
 														<Path Width="6" Height="6" Data="{StaticResource ChevronDownIcon}" Fill="{StaticResource TextFaint}" IsVisible="{Binding IsExpanded}" Stretch="Uniform" />
@@ -212,8 +230,10 @@
 											BorderBrush="{StaticResource AccessChanged}"
 											BorderThickness="1"
 											CornerRadius="3"
-											IsVisible="{Binding HasChanges}"
-											ToolTip.Tip="{Binding ChangesTip}">
+											IsVisible="{Binding HasChanges}">
+										<ToolTip.Tip>
+											<TextBlock MaxWidth="{StaticResource AccessTipMaxWidth}" Text="{Binding ChangesTip}" TextWrapping="Wrap" />
+										</ToolTip.Tip>
 										<ItemsControl ItemsSource="{Binding Changes}">
 											<ItemsControl.ItemTemplate>
 												<DataTemplate>
@@ -239,7 +259,8 @@
 										</ItemsControl>
 										</Border>
 
-										<!--  "Shares sections with CPEN-Y3 and ELEC-Y2.": each name expands that watch and scrolls to it  -->
+										<!--  "Shares sections with CPEN-Y3 and ELEC-Y2   Add to view": the link adds their tags to the grid's
+										      tag filter (Greg, 2026-12-02; opening the other watch closed this one)  -->
 										<ItemsControl Margin="19,0,0,0" IsVisible="{Binding HasShares}" ItemsSource="{Binding Shares}" ToolTip.Tip="{Binding SharesTip}">
 											<ItemsControl.ItemsPanel>
 												<ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -248,7 +269,7 @@
 												<DataTemplate>
 													<Panel>
 														<TextBlock Classes="quiet" IsVisible="{Binding !IsLink}" Text="{Binding Text}" />
-														<Button Classes="alink" FontSize="{StaticResource FontSizePanelList}" Command="{Binding Open}" IsVisible="{Binding IsLink}">
+														<Button Classes="alink" Margin="10,0,0,0" FontSize="{StaticResource FontSizePanelList}" Command="{Binding Open}" IsVisible="{Binding IsLink}">
 															<TextBlock Text="{Binding Text}" TextDecorations="Underline" />
 														</Button>
 													</Panel>
@@ -257,35 +278,8 @@
 										</ItemsControl>
 									</StackPanel>
 
-									<!--  Show on grid (one watch at a time; on draws the eye filled, off faint), and under it the conflict
-									      switch: on (red) marks all this watch's conflicts, off (faint) only those that cost students something  -->
-									<StackPanel Grid.Column="1" Margin="4,0,0,0" VerticalAlignment="Top">
-										<Button
-											Classes="alink"
-											Padding="2,2"
-											Command="{Binding $parent[ItemsControl].DataContext.ShowOnGridCommand}"
-											CommandParameter="{Binding}"
-											ToolTip.Tip="{Binding ShowOnGridTip}">
-											<Panel>
-												<Path Width="13" Height="9" Data="{StaticResource EyeIcon}" Fill="{StaticResource AccessGridEyeOn}" IsVisible="{Binding IsOnGrid}" Stretch="Uniform" />
-												<Path Width="13" Height="9" Data="{StaticResource EyeIcon}" Fill="{StaticResource AccessWatchEyeOff}" IsVisible="{Binding !IsOnGrid}" Stretch="Uniform" />
-											</Panel>
-										</Button>
-										<Button
-											Classes="alink"
-											Padding="2,2"
-											Command="{Binding $parent[ItemsControl].DataContext.ToggleMarkAllCommand}"
-											CommandParameter="{Binding}"
-											ToolTip.Tip="{Binding MarkAllTip}">
-											<Panel>
-												<Path Width="13" Height="7" Data="{StaticResource AccessMarkAllIcon}" Stroke="{StaticResource AccessMarkAllOn}" StrokeThickness="1.3" IsVisible="{Binding IsMarkingAll}" Stretch="Uniform" />
-												<Path Width="13" Height="7" Data="{StaticResource AccessMarkAllIcon}" Stroke="{StaticResource AccessWatchEyeOff}" StrokeThickness="1.3" IsVisible="{Binding !IsMarkingAll}" Stretch="Uniform" />
-											</Panel>
-										</Button>
-									</StackPanel>
-
 									<!--  The detail in place  -->
-									<Border Grid.Row="1" Grid.ColumnSpan="2" Margin="19,2,0,4" IsVisible="{Binding IsExpanded}">
+									<Border Grid.Row="1" Margin="19,2,0,4" IsVisible="{Binding IsExpanded}">
 										<v:AccessWatchDetailView DataContext="{Binding Detail}" />
 									</Border>
 								</Grid>

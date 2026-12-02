@@ -56,7 +56,7 @@ public static class ConflictMarks
         For(AccessAnalyzer.Analyze(inputs, watch, keptInPlace: keptInPlace), markAll);
 
     /// <summary>
-    /// Marks for a set of covered sections (see <see cref="For(Analysis, bool)"/>).
+    /// Marks for a set of covered sections (see <see cref="For(Analysis, bool, bool)"/>).
     /// </summary>
     /// <param name="inputs">The semester view.</param>
     /// <param name="covered">The sections under analysis.</param>
@@ -78,15 +78,20 @@ public static class ConflictMarks
     /// </summary>
     /// <param name="analysis">The watch's analysis, with no subset and no pins, made with the sections kept in place.</param>
     /// <param name="markAll">Whether the watch's conflict switch is on (mark all its conflicts).</param>
+    /// <param name="showMoves">
+    /// Whether the suggested moves are drawn (the open watch's "Show on grid" box, <see cref="AccessState.ShowMovesWatchId"/>).
+    /// When false no conflict is a <see cref="ConflictMarkKind.Suggestion"/>; with Mark all on, those pairs are marked
+    /// like any other conflict.
+    /// </param>
     /// <returns>The marks, in group-pair order; none for a watch that is too large.</returns>
-    public static IReadOnlyList<ConflictMark> For(Analysis analysis, bool markAll)
+    public static IReadOnlyList<ConflictMark> For(Analysis analysis, bool markAll, bool showMoves = true)
     {
         if (analysis.Health == AccessHealth.TooLarge) return [];
         var groups = analysis.Groups;
         var marks = new List<ConflictMark>();
 
         var lines = new Dictionary<(string, string), Suggestion>();
-        foreach (var suggestion in analysis.Suggestions.Moves)
+        foreach (var suggestion in showMoves ? analysis.Suggestions.Moves : [])
             foreach (var line in suggestion.Lines)
                 lines.TryAdd(PairKey(line.A, line.B), suggestion);
 

@@ -120,6 +120,12 @@
     <x:Double x:Key="AccessStrandedOpacity">0.55</x:Double>
     <!--  Outline of a line every slate uses (essential by timing)  -->
     <x:Double x:Key="AccessEssentialBorderThickness">2</x:Double>
+    <!--  Outline of a line in the slate being stepped to: half again as thick, so it isn't lost (Greg, 2026-12-02)  -->
+    <x:Double x:Key="AccessSlateBorderThickness">3</x:Double>
+    <!--  Width a long Access hover wraps at, so it doesn't run off the screen  -->
+    <x:Double x:Key="AccessTipMaxWidth">320</x:Double>
+    <!--  The box of a CheckBox.small: about the height of the text beside it  -->
+    <x:Double x:Key="SmallCheckBoxSize">11</x:Double>
     <!--  The ▲ ◆ ● mark and the pin after a line's label  -->
     <x:Double x:Key="AccessTileMarkSize">8</x:Double>
     <Thickness x:Key="AccessTileMarkMargin">3,0,0,0</Thickness>
@@ -137,5 +143,9 @@
     <x:Double x:Key="MeetingDragAutoScrollBand">32</x:Double>
     <!--  Auto-scroll speed at and past the grid's edge, in pixels per second  -->
     <x:Double x:Key="MeetingDragAutoScrollSpeed">1200</x:Double>
+
+    <!--  The large eye before the open access watch's tag in Schedule View's "Filtered by:" header  -->
+    <x:Double x:Key="FilterSummaryEyeWidth">22</x:Double>
+    <x:Double x:Key="FilterSummaryEyeHeight">14</x:Double>
 
 </ResourceDictionary>

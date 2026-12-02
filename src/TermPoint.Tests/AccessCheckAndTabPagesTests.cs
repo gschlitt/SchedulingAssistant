@@ -290,7 +290,7 @@ public sealed class AccessCheckAndTabPagesTests : IDisposable
     // ── The tab's pages and notices ──────────────────────────────────────────────────────────────
 
     [Fact]
-    public void ClickingARow_ExpandsItInPlace_WithoutTouchingTheGrid()
+    public void ClickingARow_OpensItsWatchInPlace_AndOnTheGrid()
     {
         Assert.True(_tab.IsListPage);
         var row = Assert.Single(_tab.Rows);
@@ -300,44 +300,78 @@ public sealed class AccessCheckAndTabPagesTests : IDisposable
         _tab.ToggleExpandCommand.Execute(row);
         Assert.True(_tab.IsListPage); // the list stays
         Assert.True(row.IsExpanded);
-        Assert.False(_picture.IsOpen); // expanding never changes the grid
-        var detail = Assert.IsType<AccessWatchDetailViewModel>(row.Detail);
-        Assert.NotSame(_tab.Detail, detail); // its own detail, not the grid's
-        Assert.False(detail.ShowsOnGrid);
-        Assert.Equal("W", detail.Name);
+        Assert.True(_picture.IsOpen); // the open watch is the one on the grid
+        Assert.Equal(_tag.Id, _picture.TagId);
+        Assert.Same(_tab.Detail, row.Detail);
+        Assert.Equal("W", row.Detail!.Name);
 
         _tab.ToggleExpandCommand.Execute(row);
         Assert.False(row.IsExpanded);
+        Assert.False(_picture.IsOpen);
         Assert.Null(row.Detail);
     }
 
     [Fact]
-    public void TheGridEye_ShowsOneWatch_AndTheExpandedRowUsesTheGridsDetail()
+    public void OpeningASecondWatch_ClosesTheFirst()
     {
-        var row = _tab.Rows[0];
-        _tab.ToggleExpandCommand.Execute(row);
-        _tab.ShowOnGridCommand.Execute(row);
-        Assert.True(_picture.IsOpen);
-        Assert.Equal(_tag.Id, _picture.TagId);
-        Assert.True(row.IsOnGrid);
-        Assert.Same(_tab.Detail, row.Detail);
-        Assert.True(_tab.IsListPage);
+        var other = new SchedulingEnvironmentValue { Name = "X", IsAccessWatch = true };
+        _envRepo.Insert(SchedulingEnvironmentTypes.Tag, other);
+        var s1 = Get("S1");
+        s1.TagIds = [_tag.Id, other.Id];
+        _sectionRepo.Update(s1);
+        _store.Reload(_sectionRepo, [_fall]);
+        _state.Invalidate();
+        Assert.Equal(2, _tab.Rows.Count);
+        var w = _tab.Rows.Single(r => r.TagId == _tag.Id);
+        var x = _tab.Rows.Single(r => r.TagId == other.Id);
 
-        _tab.ShowOnGridCommand.Execute(row); // off again
-        Assert.False(_picture.IsOpen);
-        Assert.False(row.IsOnGrid);
-        Assert.NotSame(_tab.Detail, row.Detail);
-        Assert.True(row.IsExpanded);
+        _tab.ToggleExpandCommand.Execute(w);
+        _tab.ToggleExpandCommand.Execute(x);
+
+        Assert.False(w.IsExpanded);
+        Assert.Null(w.Detail);
+        Assert.True(x.IsExpanded);
+        Assert.Same(_tab.Detail, x.Detail);
+        Assert.Equal(other.Id, _picture.TagId);
     }
 
     [Fact]
-    public void TheLegendBarsClose_TurnsTheEyeOff()
+    public void TheLegendBarsClose_CollapsesTheRow()
     {
         var row = _tab.Rows[0];
-        _tab.ShowOnGridCommand.Execute(row);
+        _tab.ToggleExpandCommand.Execute(row);
         _picture.Close();
-        Assert.False(row.IsOnGrid);
+        Assert.False(row.IsExpanded);
+        Assert.Null(row.Detail);
         Assert.True(_tab.IsListPage);
+    }
+
+    [Fact]
+    public void TheMovesShowOnGridBox_DrawsTheOpenWatchsMoves_AndClosingTurnsItOff()
+    {
+        DoSetup();
+        bool AnySuggestion() => _state.Current.Semesters[_fall].Watches.Single().Marks.Any(m => m.Kind == ConflictMarkKind.Suggestion);
+        Assert.False(AnySuggestion()); // off by default
+
+        var row = _tab.Rows[0];
+        _tab.ToggleExpandCommand.Execute(row);
+        Assert.False(row.Detail!.ShowMovesOnGrid);
+        row.Detail.ShowMovesOnGrid = true;
+        Assert.Equal(_tag.Id, _state.ShowMovesWatchId);
+        Assert.True(AnySuggestion());
+
+        _tab.ToggleExpandCommand.Execute(row); // closing the watch turns the box off
+        Assert.Null(_state.ShowMovesWatchId);
+        Assert.False(AnySuggestion());
+    }
+
+    [Fact]
+    public void AWatchOpenedElsewhere_ExpandsItsRow()
+    {
+        var row = _tab.Rows[0];
+        _picture.OpenWatch(_tag.Id);
+        Assert.True(row.IsExpanded);
+        Assert.Same(_tab.Detail, row.Detail);
     }
 
     [Fact]

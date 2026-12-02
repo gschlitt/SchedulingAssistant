@@ -63,7 +63,7 @@ public sealed class AccessMoveRankingTests
         Assert.False(search.Exists());
     }
 
-    /// <summary>Moving a section to a free time sets its time conflicts aside, never its campus: the one-campus rule still applies.</summary>
+    /// <summary>Moving a section out of the way sets its time conflicts aside, never its campus: the one-campus rule still applies.</summary>
     [Fact]
     public void WithFree_TheCampusRuleStillApplies()
     {
@@ -159,47 +159,36 @@ public sealed class AccessMoveRankingTests
         Assert.Equal(["A 1", "B 1"], new[] { line.A.Id, line.B.Id }.Order().ToArray());
     }
 
-    // ── Axiom 4: the roles are judged against the top fix ────────────────────────────────────────
+    // ── With no full slate nothing is stranded (Greg, 2026-12-02) ─────────────────────────────────
 
     /// <summary>
-    /// The BMEG-Y2 shape: two fixes in different groups, the top one leaves nothing stranded, the lower one strands C 1.
-    /// The stranded sections and roles follow the top fix alone, so following the top suggestion uncovers nothing new.
+    /// The BMEG-Y2 shape: two fixes in different groups, the lower one would strand C 1. With no full slate nothing is
+    /// stranded now; each fix states what it would leave stranded.
     /// </summary>
     [Fact]
-    public void Axiom4_StrandedFollowsTheTopFixAlone_NotTheLowerRankedOne()
+    public void NoFullSlate_NothingStranded_EachFixStatesItsOwnOutcome()
     {
         var a = Run(TwoFixes());
         Assert.Equal(["B 1"], Ids(a.Suggestions.Top!.Sections));
-        var set = Assert.Single(a.CountingSkipSets);
-        Assert.Equal([GroupOf(a, "B 1")], set.ToArray());
+        Assert.Empty(a.CountingSkipSets);
         Assert.Empty(a.StrandedSections);
-        Assert.NotEqual(SectionRole.Stranded, a.Roles["C 1"]);
-        Assert.Equal(SectionRole.None, a.Roles["B 1"]);
+        Assert.Equal(SectionRole.None, a.Roles["C 1"]);
     }
 
-    /// <summary>The same shape where the top fix does strand a section: exactly the sections stranded after moving it, its own group excluded.</summary>
+    /// <summary>A top fix that strands a section says so, and moving it for real strands exactly that section.</summary>
     [Fact]
-    public void Axiom4_StrandedSectionsAreExactlyThoseStrandedAfterTheTopMove()
+    public void NoFullSlate_TheTopFixStatesWhatItStrands()
     {
         var a = Run(EqualStrandedDifferentSlates());
         Assert.Equal(["X 1"], Ids(a.Suggestions.Top!.Sections));
-        Assert.Equal(["W 1"], Ids(a.StrandedSections));
-        Assert.Equal(SectionRole.None, a.Roles["X 1"]);
+        Assert.Empty(a.StrandedSections);
         Assert.Equal(1, a.Suggestions.Top!.StrandedAfter);
-        // moving X 1 for real (a free time) leaves exactly W 1 unused
+        // moving X 1 for real (out of the way) leaves exactly W 1 unused
         var moved = EqualStrandedDifferentSlates();
         moved[0] = Sec("X", "1", Lecture, At(4, 20, 21));
         var after = Run(moved);
         Assert.True(after.HasSlate);
         Assert.Equal(["W 1"], Ids(after.StrandedSections));
-    }
-
-    /// <summary>Two sections one conflict apart with identical outcomes judge both ends' groups against their own skip set.</summary>
-    [Fact]
-    public void Axiom4_AMergedPairHasOneCountingSkipSetPerEnd()
-    {
-        var a = Run([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10))]);
-        Assert.Equal(2, a.CountingSkipSets.Count);
     }
 
     // ── Frees suggestions ────────────────────────────────────────────────────────────────────────
@@ -276,9 +265,9 @@ public sealed class AccessMoveRankingTests
         Assert.Equal(["C 1"], Ids(moves[1].Sections));
     }
 
-    /// <summary>A full-slate fix comes before a "frees" move, and a "frees" move fills the second place.</summary>
+    /// <summary>With no full slate only full-slate fixes are suggested: "frees" needs a full slate (Greg, 2026-12-02).</summary>
     [Fact]
-    public void FullSlateFixesComeBeforeFreesMoves()
+    public void NoFullSlate_OnlyFullSlateFixes()
     {
         var a = Run([
             Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)),
@@ -286,11 +275,8 @@ public sealed class AccessMoveRankingTests
             Sec("D", "1", Lecture, At(1, 9, 10)), Sec("D", "2", Lecture, At(2, 9, 10)),
         ]);
         var moves = a.Suggestions.Moves;
-        Assert.Equal([SuggestionKind.FullSlate, SuggestionKind.Frees], moves.Select(m => m.Kind).ToArray());
-        Assert.Equal(["C 1"], Ids(moves[1].Sections));
-        Assert.Equal(["D 1"], Ids(moves[1].Freed));
-        Assert.Equal(0, moves[1].SlatesBefore);
-        Assert.Equal(0, moves[1].SlatesAfter);
+        Assert.All(moves, m => Assert.Equal(SuggestionKind.FullSlate, m.Kind));
+        Assert.DoesNotContain(moves, m => m.Sections.Any(s => s.Id == "C 1"));
     }
 
     // ── Two separate problems, pins, size ────────────────────────────────────────────────────────

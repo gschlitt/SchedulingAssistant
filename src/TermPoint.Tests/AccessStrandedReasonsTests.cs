@@ -273,7 +273,7 @@ public sealed class AccessStrandedReasonsTests
         var inputs = Simple(sections);
         var marks = ConflictMarks.For(inputs, inputs.Sections, false, false)
             .Select(m => new WatchMark("w", "Y2", m)).ToList();
-        const string expected = "A 1 conflicts with B 1 and 2. Moving A 1 to a free time frees 2 stranded sections in **Y2** (1 → 3 slates).";
+        const string expected = "A 1 conflicts with B 1 and 2. Moving A 1 out of the way frees 2 stranded sections in **Y2** (1 → 3 slates).";
         Assert.Equal(expected, Assert.Single(AccessText.ConflictTips(inputs, sections[0], 1, marks)));
         Assert.Equal(expected, Assert.Single(AccessText.ConflictTips(inputs, sections[1], 1, marks)));
     }
@@ -351,7 +351,7 @@ public sealed class AccessStrandedReasonsTests
         Assert.NotNull(reason);
         Assert.Equal(["B 1"], Ids(reason!.Against));
         Assert.False(reason.Narrowed);
-        Assert.Equal("A 1 conflicts with B 1, B's only section. Moving A 1 to a free time gives **W** a full slate (2 slates).",
+        Assert.Equal("A 1 conflicts with B 1, B's only section. Moving A 1 out of the way gives **W** a full slate (2 slates).",
             AccessText.SuggestionTip(inputs, OneSectionFix(a1, reason.Against, reason, 2), "**W**", []));
     }
 
@@ -368,7 +368,7 @@ public sealed class AccessStrandedReasonsTests
         var reason = a.Reasons.MoveReasonFor(p1);
         Assert.True(reason!.Narrowed);
         Assert.Equal(["R 2"], Ids(reason.Against));
-        Assert.StartsWith("P 1 conflicts with R 2, the only R section students can take. Moving P 1 to a free time ",
+        Assert.StartsWith("P 1 conflicts with R 2, the only R section students can take. Moving P 1 out of the way ",
             AccessText.SuggestionTip(inputs, OneSectionFix(p1, reason.Against, reason, 1), "**W**", []));
     }
 
@@ -403,7 +403,7 @@ public sealed class AccessStrandedReasonsTests
     {
         var a1 = Sec("A", "1", Lecture, At(0, 9, 10)); var b1 = Sec("B", "1", Lecture, At(0, 9, 10));
         var inputs = Simple([a1, b1]);
-        Assert.Equal("A 1 conflicts with B 1. Moving A 1 to a free time gives **W** a full slate (1 slate).",
+        Assert.Equal("A 1 conflicts with B 1. Moving A 1 out of the way gives **W** a full slate (1 slate).",
             AccessText.SuggestionTip(inputs, OneSectionFix(a1, [b1], null, 1), "**W**", []));
     }
 }

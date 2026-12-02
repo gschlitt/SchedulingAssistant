@@ -52,6 +52,14 @@ public enum SelfFailKind
 /// <param name="OtherGroup">For those kinds: the other component whose sections all fail against that section (one or many candidates).</param>
 public sealed record SelfFailReason(SelfFailKind Kind, ComponentGroup? OnlyGroup, ComponentGroup? OtherGroup);
 
+/// <summary>
+/// One component of a course that can't fit, every section of which clashes with a section the other courses can't do
+/// without (the only section of its component): "its lecture clashes with MANU380 102" (Greg, 2026-12-02).
+/// </summary>
+/// <param name="Group">The blocked component.</param>
+/// <param name="Blockers">The other courses' only sections its sections clash with, in the order first met.</param>
+public sealed record CantFitBlock(ComponentGroup Group, IReadOnlyList<Section> Blockers);
+
 /// <summary>A course that cannot be taken on its own, with the reason.</summary>
 /// <param name="CourseId">The course id.</param>
 /// <param name="Reason">Why.</param>

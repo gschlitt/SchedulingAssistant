@@ -379,12 +379,6 @@ public static partial class AccessText
     /// sections; <c>null</c> (the list's rows) leaves them out. A watch whose pins stop a full slate names the pins
     /// instead of a best partial.
     /// </param>
-    /// <param name="brief">
-    /// True for the list's rows, which name the top suggested move with no full slate ("try moving CPEN223 101"), and
-    /// then leave out a course that can't be taken even alone, since the suggestion names the same sections. False for
-    /// the watch's detail, which lists the suggestions under the line ("Moves that would help") and so doesn't name
-    /// them in it. Every kind of finding is still there, so the rows treat every watch alike (Greg, 2026-11-27).
-    /// </param>
     /// <param name="watchName">
     /// The watch's name, for the help hover of an Incomplete watch (<see cref="IncompleteTip"/>); <c>null</c> for no
     /// hover (the list's rows, whose line is plain text).
@@ -394,7 +388,7 @@ public static partial class AccessText
     /// <returns>The phrases, some with a hover or a warning (the mock's tips and <c>warn</c>); never empty.</returns>
     public static IReadOnlyList<HealthPhrase> HealthPhrases(
         AccessInputs inputs, Analysis a, Func<string?, string> campusName, IReadOnlyList<Caution>? cautions = null,
-        bool brief = false, string? watchName = null, bool courseAlone = false)
+        string? watchName = null, bool courseAlone = false)
     {
         var segs = new List<HealthPhrase>();
         // approved wording (Q53, Greg 2026-11-24)
@@ -408,13 +402,14 @@ public static partial class AccessText
         }
         // What the slates that count say about single sections: the same phrases whether the slates are full or
         // (with no full slate) the most complete partial ones, so every watch reports them (Greg, 2026-11-27).
+        // Stranded before "depends on" (Greg, 2026-12-02).
         void Findings()
         {
+            if (a.StrandedSections.Count > 0)
+                segs.Add(StrandedSummary(inputs, a));
             if (a.EssentialByTimingSections.Count > 0)
                 segs.Add(new($"depends on {NameList(a.EssentialByTimingSections.Select(s => SectionLabel(inputs, s)).ToList())}",
                     DependsOnTip(inputs, a)));
-            if (a.StrandedSections.Count > 0)
-                segs.Add(StrandedSummary(inputs, a));
             if (cautions is { Count: > 0 })
             {
                 int hard = cautions.Count(c => c.Kind == CautionKind.HardToReach), heavy = cautions.Count - hard;
@@ -422,10 +417,6 @@ public static partial class AccessText
                 if (heavy > 0) segs.Add($"{Plural(heavy, "section carries", "sections carry")} a heavy load");
             }
         }
-        string SlateCountText(bool lead) => a.SlateCountCapped
-            ? $"{(lead ? "More" : "more")} than {a.SlateCount.ToString("N0", CultureInfo.InvariantCulture)} slates"
-            : Plural(a.SlateCount, "slate", "slates");
-
         if (a.IsIncomplete && !courseAlone)
         {
             // approved wording (Greg, 2026-12-01): a watch missing a component is broken, and says only that. One
@@ -456,7 +447,8 @@ public static partial class AccessText
             if (a.HasSlate)
             {
                 var gone = JoinAnd(a.MissingComponents.Select(x => inputs.CourseCode(x.CourseId)).Distinct().ToList());
-                segs.Add(a.IsSingleSectionCase ? "the other sections fit together" : $"{SlateCountText(false)} without {gone}");
+                // approved wording (Greg, 2026-12-02): was "214 slates without CIVL315"
+                segs.Add(a.IsSingleSectionCase ? "the other sections fit together" : $"the other courses: {FullSlatesText(a, false)}");
                 Findings();
             }
             Tail();
@@ -494,7 +486,8 @@ public static partial class AccessText
 
         if (a.HasSlate)
         {
-            segs.Add(SlateCountText(true));
+            // approved wording (Greg, 2026-12-02): "34 full slates", not "accessible" (suggests seats) or "fit together"
+            segs.Add(FullSlatesText(a, true));
             // approved wording (round 6e)
             if (a.MixedCampusReason is { } mr)
             {
@@ -524,21 +517,18 @@ public static partial class AccessText
             segs.Add("No full slate");
             var suggestions = a.Suggestions;
             bool fix = suggestions.Top is { Kind: SuggestionKind.FullSlate };
-            bool named = brief && fix || suggestions.ProblemCount == 2;
-            if (!brief || !named)
-                foreach (var x in a.SelfFailCourses) segs.Add(SelfFailWhy(inputs, a, x, campusName));
-            if (a.CampusReason is { } cr) segs.Add(new(CampusWhy(inputs, cr, false, campusName), CampusTip(cr, false)));
-            // The list's rows name the top suggested move, the same as the grid's first line (Greg, 2026-11-27); the
-            // detail lists the suggestions under the line instead. With nothing suggested, the best partial.
+            foreach (var x in a.SelfFailCourses) segs.Add(SelfFailWhy(inputs, a, x, campusName));
+            // The line says what is, never what to do: the list's rows no longer name the top move ("try moving X";
+            // Greg, 2026-12-01), and the open watch lists the moves under "Moves that would help". With nothing
+            // suggested, the best partial.
             // approved wording (Greg, 2026-11-26 and 2026-11-27)
-            else if (brief && fix)
-                segs.Add(TryMovingText(inputs, suggestions.Top!));
+            if (a.CampusReason is { } cr) segs.Add(new(CampusWhy(inputs, cr, false, campusName), CampusTip(cr, false)));
             else if (suggestions.ProblemCount == 2)
                 segs.Add("2 separate problems");
             else if (!fix && a.BestPartial is { Alternatives.Count: > 0 } best)
             {
                 segs.Add($"best partial covers {(best.Complete ? "" : "at least ")}{best.Covers} of {best.Of}");
-                segs.Add(CantFitText(inputs, best));
+                segs.Add(CantFitText(inputs, best, a));
             }
             Findings();
         }
@@ -549,11 +539,72 @@ public static partial class AccessText
     }
 
     /// <summary>
-    /// "A and B can't fit", "A or B can't fit", "only one of A, B and C fits" or "2 of A, B and C can't fit" (round 6d,
-    /// gap 3), with the hover "Students can take all but A, or all but B." ("No A section fits with the other
-    /// courses." when one course alone can't fit).
+    /// "34 full slates", "1 full slate", or "More than 10,000 full slates" when the count was capped. The count is a
+    /// detail, not a verdict: it says nothing about seats (Greg, 2026-12-02).
     /// </summary>
-    private static HealthPhrase CantFitText(AccessInputs inputs, BestPartial best)
+    /// <param name="a">The analysis.</param>
+    /// <param name="lead">True when the text starts the line (capital "More").</param>
+    /// <returns>The text.</returns>
+    public static string FullSlatesText(Analysis a, bool lead) => a.SlateCountCapped
+        ? $"{(lead ? "More" : "more")} than {a.SlateCount.ToString("N0", CultureInfo.InvariantCulture)} full slates"
+        : Plural(a.SlateCount, "full slate", "full slates");
+
+    /// <summary>
+    /// The hover of a row's ○ mark: the full slates, and that seats aren't checked (Greg, 2026-12-02), so ○ never
+    /// reads as "every student has room". Null for any other mark.
+    /// </summary>
+    /// <param name="a">The watch's analysis.</param>
+    /// <returns>"34 full slates. Seats aren't checked, …", or null.</returns>
+    // approved wording (Greg, 2026-12-02)
+    public static string? OkMarkTip(Analysis a) => a.Health != AccessHealth.Ok ? null
+        : $"{FullSlatesText(a, true)}. Seats aren't checked, so TermPoint can't tell whether there's room for every student.";
+
+    /// <summary>
+    /// What shuts a course out, one blocked component at a time: "MECH368's lecture clashes with MANU380 102, its
+    /// discussion with MANU380 T1A, and every lab with MTRL455." A blocker is named by section when it is the only one
+    /// from its course, else by course. With no single section to blame: "No mix of MECH368's sections fits around
+    /// the other courses."
+    /// </summary>
+    /// <param name="inputs">The semester view.</param>
+    /// <param name="a">The watch's analysis.</param>
+    /// <param name="courseId">The course that can't fit.</param>
+    /// <returns>The hover.</returns>
+    // approved wording (Greg, 2026-12-02)
+    internal static string CantFitWhy(AccessInputs inputs, Analysis a, string courseId)
+    {
+        string code = inputs.CourseCode(courseId);
+        var blocks = AccessReasons.CantFitBlocks(courseId, a.Groups);
+        if (blocks.Count == 0) return $"No mix of {code}'s sections fits around the other courses.";
+        var clauses = new List<string>();
+        foreach (var block in blocks)
+        {
+            string noun = PartWord(inputs, block.Group.ComponentTypeId);
+            bool one = block.Group.Candidates.Count == 1;
+            string by = JoinAnd(block.Blockers.GroupBy(s => s.CourseId ?? string.Empty)
+                .Select(g => g.Count() == 1 ? SectionLabel(inputs, g.First()) : inputs.CourseCode(g.Key)).ToList());
+            clauses.Add(clauses.Count == 0
+                ? (one ? $"{code}'s {noun} clashes with {by}" : $"every {code} {noun} clashes with {by}")
+                : (one ? $"its {noun} with {by}" : $"every {noun} with {by}"));
+        }
+        string joined = clauses.Count switch
+        {
+            1 => clauses[0],
+            2 => $"{clauses[0]} and {clauses[1]}",
+            _ => $"{string.Join(", ", clauses.Take(clauses.Count - 1))}, and {clauses[^1]}",
+        };
+        return $"{char.ToUpperInvariant(joined[0])}{joined[1..]}.";
+    }
+
+    /// <summary>
+    /// "A and B can't fit", "A or B can't fit", "only one of A, B and C fits" or "2 of A, B and C can't fit" (round 6d,
+    /// gap 3), with the hover "Students can take all but A, or all but B." When one course alone can't fit, the hover
+    /// says what shuts it out (<see cref="CantFitWhy"/>).
+    /// </summary>
+    /// <param name="inputs">The semester view.</param>
+    /// <param name="best">The best partial slate.</param>
+    /// <param name="a">The watch's analysis (for its groups); null when only the text is wanted.</param>
+    /// <returns>The phrase and its hover.</returns>
+    private static HealthPhrase CantFitText(AccessInputs inputs, BestPartial best, Analysis? a = null)
     {
         var alts = best.Alternatives.Select(alt => (IReadOnlyList<string>)alt.Select(inputs.CourseCode).ToList()).ToList();
         int k = alts[0].Count;
@@ -562,7 +613,7 @@ public static partial class AccessText
         // approved wording (round 6d)
         string tip = $"Students can take all but {string.Join(", or all but ", alts.Select(JoinAnd).Order(StringComparer.OrdinalIgnoreCase))}.";
         if (alts.Count == 1)
-            return new($"{JoinAnd(alts[0])} can't fit", k == 1 ? $"No {alts[0][0]} section fits with the other courses." : tip);
+            return new($"{JoinAnd(alts[0])} can't fit", k == 1 && a is not null ? CantFitWhy(inputs, a, best.Alternatives[0][0]) : tip);
         if (k == 1) return new($"{string.Join(" or ", union)} can't fit", tip);
         if (union.Count - k == 1) return new($"only one of {JoinAnd(union)} fits", tip);
         return new($"{k} of {JoinAnd(union)} can't fit", tip);
@@ -609,7 +660,7 @@ public static partial class AccessText
     /// <param name="campusName">Gives a campus's name from its id (for the campus reasons).</param>
     /// <returns>The line.</returns>
     public static string HealthLine(AccessInputs inputs, Analysis analysis, Func<string?, string> campusName) =>
-        string.Join(PhraseSeparator, HealthPhrases(inputs, analysis, campusName, brief: true).Select(p => p.Text));
+        string.Join(PhraseSeparator, HealthPhrases(inputs, analysis, campusName).Select(p => p.Text));
 
     /// <summary>
     /// The stranded phrase of a health line: "13 sections stranded", or with one section behind at least half of them

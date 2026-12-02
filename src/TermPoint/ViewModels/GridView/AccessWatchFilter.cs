@@ -38,8 +38,20 @@ public sealed class AccessWatchFilter
         _picture.Changed += OnPictureChanged;
     }
 
-    /// <summary>Sets or restores the filters when what is open changed.</summary>
+    /// <summary>
+    /// What is open changed (or ticks, pins, stepping): sets or restores the filters, and tells the filter bar which
+    /// tag is the open watch's, for the eye in the "Filtered by:" header.
+    /// </summary>
     private void OnPictureChanged()
+    {
+        // The header's eye marks the open watch's tag (set after the selection below, so it is set either way).
+        string? watched = _picture.IsOpen && !_picture.IsCourseOnly ? _picture.TagId : null;
+        try { Update(); }
+        finally { _filter.WatchedTagId = watched; }
+    }
+
+    /// <summary>Sets or restores the filters when what is open changed (the body of <see cref="OnPictureChanged"/>).</summary>
+    private void Update()
     {
         string? key = !_picture.IsOpen ? null
             : _picture.IsCourseOnly ? $"course:{_picture.CourseId}"

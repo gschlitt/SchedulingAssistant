@@ -9,7 +9,7 @@ namespace TermPoint.Tests;
 /// <summary>
 /// The approved wording of suggested moves (Greg, 2026-11-27): the grid hover <see cref="AccessText.SuggestionTip"/>,
 /// the panel line <see cref="AccessText.SuggestionLine"/>, <see cref="AccessText.TryMovingText"/>, and the health
-/// line's "try moving" (list rows) and stranded summary.
+/// line's stranded summary.
 /// </summary>
 public sealed class AccessSuggestionTextTests
 {
@@ -53,9 +53,9 @@ public sealed class AccessSuggestionTextTests
     public void Tip_OneSectionToMove_NamesTheReasonAndTheOutcome()
     {
         var (inputs, a) = Run(TwoFixes());
-        Assert.Equal("B 1 conflicts with A 1, A's only section. Moving B 1 to a free time gives **W** a full slate (2 slates).",
+        Assert.Equal("B 1 conflicts with A 1, A's only section. Moving B 1 out of the way gives **W** a full slate (2 slates).",
             AccessText.SuggestionTip(inputs, a.Suggestions.Moves[0], W, []));
-        Assert.Equal("A 1 conflicts with B 1, B's only section. Moving A 1 to a free time gives **W** a full slate (1 slate, 1 section stranded).",
+        Assert.Equal("A 1 conflicts with B 1, B's only section. Moving A 1 out of the way gives **W** a full slate (1 slate, 1 section stranded).",
             AccessText.SuggestionTip(inputs, a.Suggestions.Moves[1], W, []));
     }
 
@@ -64,7 +64,7 @@ public sealed class AccessSuggestionTextTests
     public void Tip_AMergedPair_SaysEither()
     {
         var (inputs, a) = Run([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10))]);
-        Assert.Equal("A 1 conflicts with B 1. Moving either to a free time gives **W** a full slate (1 slate).",
+        Assert.Equal("A 1 conflicts with B 1. Moving either out of the way gives **W** a full slate (1 slate).",
             AccessText.SuggestionTip(inputs, Assert.Single(a.Suggestions.Moves), W, []));
     }
 
@@ -73,7 +73,7 @@ public sealed class AccessSuggestionTextTests
     public void Tip_Frees_NamesTheConflictsAndTheGain()
     {
         var (inputs, a) = Run(FullSlateWithStranded());
-        Assert.Equal($"A 1 conflicts with B 1 and 2. Moving A 1 to a free time frees 2 stranded sections in **W** (1 {Arrow} 3 slates).",
+        Assert.Equal($"A 1 conflicts with B 1 and 2. Moving A 1 out of the way frees 2 stranded sections in **W** (1 {Arrow} 3 slates).",
             AccessText.SuggestionTip(inputs, Assert.Single(a.Suggestions.Moves), W, []));
     }
 
@@ -84,15 +84,15 @@ public sealed class AccessSuggestionTextTests
         var (inputs, _) = Run([Sec("A", "1", Lecture), Sec("B", "1", Lecture), Sec("B", "2", Lecture)]);
         var a1 = Sec("A", "1", Lecture);
         var b = new[] { Sec("B", "1", Lecture), Sec("B", "2", Lecture) };
-        Assert.Equal("Moving A 1 to a free time frees 2 stranded sections in **W**.",
+        Assert.Equal("Moving A 1 out of the way frees 2 stranded sections in **W**.",
             AccessText.SuggestionTip(inputs, Hand(SuggestionKind.Frees, [a1], before: 0, after: 0, freed: b), W, []));
-        Assert.Equal("Moving A 1 to a free time frees 2 stranded sections in **W**.",
+        Assert.Equal("Moving A 1 out of the way frees 2 stranded sections in **W**.",
             AccessText.SuggestionTip(inputs, Hand(SuggestionKind.Frees, [a1], before: 10000, beforeCapped: true, after: 10000, afterCapped: true, freed: b), W, []));
-        Assert.Equal($"Moving A 1 to a free time frees 1 stranded section in **W** (4 {Arrow} 112 slates).",
+        Assert.Equal($"Moving A 1 out of the way frees 1 stranded section in **W** (4 {Arrow} 112 slates).",
             AccessText.SuggestionTip(inputs, Hand(SuggestionKind.Frees, [a1], before: 4, after: 112, freed: [b[0]]), W, []));
-        Assert.Equal("Moving A 1 to a free time gives **W** a full slate (more than 10,000 slates, 2 sections stranded).",
+        Assert.Equal("Moving A 1 out of the way gives **W** a full slate (more than 10,000 slates, 2 sections stranded).",
             AccessText.SuggestionTip(inputs, Hand(SuggestionKind.FullSlate, [a1], after: 10000, afterCapped: true, stranded: 2), W, []));
-        Assert.Equal("Moving A 1 to a free time gives **W** a full slate (68 slates).",
+        Assert.Equal("Moving A 1 out of the way gives **W** a full slate (68 slates).",
             AccessText.SuggestionTip(inputs, Hand(SuggestionKind.FullSlate, [a1], after: 68, stranded: 0), W, []));
     }
 
@@ -103,10 +103,10 @@ public sealed class AccessSuggestionTextTests
         var (inputs, a) = Run([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10))]);
         var s = Assert.Single(a.Suggestions.Moves);
         var other = Elsewhere(("CIVL-Y3", new MoveEffect(false, 2)), ("ENVE-Y3", new MoveEffect(true, 0)));
-        Assert.Equal("A 1 conflicts with B 1. Moving either to a free time gives **W** a full slate (1 slate)."
+        Assert.Equal("A 1 conflicts with B 1. Moving either out of the way gives **W** a full slate (1 slate)."
                      + " It also frees 2 in **CIVL-Y3**. It also gives **ENVE-Y3** a full slate.",
             AccessText.SuggestionTip(inputs, s, W, other));
-        Assert.Equal("Move A 1 or B 1 to a free time: **W** gets a full slate (1 slate)."
+        Assert.Equal("Try moving A 1 or B 1: **W** gets a full slate (1 slate)."
                      + " It also frees 2 in **CIVL-Y3**. It also gives **ENVE-Y3** a full slate.",
             AccessText.SuggestionLine(inputs, s, W, other));
     }
@@ -118,64 +118,57 @@ public sealed class AccessSuggestionTextTests
     public void Line_EachKind()
     {
         var (inputs, a) = Run(TwoFixes());
-        Assert.Equal("Move B 1 to a free time: **W** gets a full slate (2 slates).",
+        Assert.Equal("Try moving B 1: **W** gets a full slate (2 slates).",
             AccessText.SuggestionLine(inputs, a.Suggestions.Moves[0], W, []));
-        Assert.Equal("Move A 1 to a free time: **W** gets a full slate (1 slate, 1 section stranded).",
+        Assert.Equal("Try moving A 1: **W** gets a full slate (1 slate, 1 section stranded).",
             AccessText.SuggestionLine(inputs, a.Suggestions.Moves[1], W, []));
 
         var (inputs2, frees) = Run(FullSlateWithStranded());
-        Assert.Equal($"Move A 1 to a free time: frees 2 stranded sections (1 {Arrow} 3 slates).",
+        Assert.Equal($"Try moving A 1: frees 2 stranded sections (1 {Arrow} 3 slates).",
             AccessText.SuggestionLine(inputs2, Assert.Single(frees.Suggestions.Moves), W, []));
 
         var (inputs3, two) = Run([
             Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)),
             Sec("C", "1", Lecture, At(1, 9, 10)), Sec("D", "1", Lecture, At(1, 9, 10)),
         ]);
-        Assert.Equal("Move A 1 or B 1 to a free time: fixes one of 2 separate problems keeping **W** from a full slate.",
+        Assert.Equal("Try moving A 1 or B 1: fixes one of 2 separate problems keeping **W** from a full slate.",
             AccessText.SuggestionLine(inputs3, two.Suggestions.Moves[0], W, []));
-    }
-
-    /// <summary>The list rows name the top suggestion: one section, or either of a merged pair.</summary>
-    [Fact]
-    public void TryMovingText_NamesTheTopSuggestion()
-    {
-        var (inputs, a) = Run(TwoFixes());
-        Assert.Equal("try moving B 1", AccessText.TryMovingText(inputs, a.Suggestions.Top!));
-        var (inputs2, pair) = Run([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10))]);
-        Assert.Equal("try moving A 1 or B 1", AccessText.TryMovingText(inputs2, pair.Suggestions.Top!));
     }
 
     /// <summary>The approved fixed texts.</summary>
     [Fact]
     public void FixedTexts_AreTheApprovedWording()
     {
-        Assert.Equal("Moves that would help:", AccessText.MovesHeadingText);
-        Assert.Equal("A time when it conflicts with no other section of the watches it's in. Instructors, rooms and other courses aren't checked.",
+        Assert.Equal("Moves that might help:", AccessText.MovesHeadingText);
+        Assert.Equal("Show on grid", AccessText.ShowMovesOnGridText);
+        Assert.Equal("What the move gives if the section no longer clashes with other sections of the watches it's in. There may be no such time. Instructors, rooms and other courses aren't checked.",
             AccessText.FreeTimeTip);
     }
 
     // ── The health line ──────────────────────────────────────────────────────────────────────────
 
-    private static string Brief(AccessInputs inputs, Analysis a) =>
-        string.Join(" · ", AccessText.HealthPhrases(inputs, a, Campus, brief: true).Select(p => p.Text));
+    /// <summary>The list row's line (<see cref="AccessText.HealthLine"/>).</summary>
+    private static string Brief(AccessInputs inputs, Analysis a) => AccessText.HealthLine(inputs, a, Campus);
 
     private static string Detail(AccessInputs inputs, Analysis a) =>
-        string.Join(" · ", AccessText.HealthPhrases(inputs, a, Campus, brief: false).Select(p => p.Text));
+        string.Join(" · ", AccessText.HealthPhrases(inputs, a, Campus).Select(p => p.Text));
 
-    /// <summary>List rows say "try moving X" for the top full-slate suggestion; the detail leaves it to the panel's list.</summary>
+    /// <summary>
+    /// Neither the list's rows nor the detail name a move in the line (Greg, 2026-12-01: the rows' "try moving X" went;
+    /// the open watch lists the moves).
+    /// </summary>
     [Fact]
-    public void HealthLine_Brief_NamesTheTopMove_Detail_DoesNot()
+    public void HealthLine_NamesNoMove_InTheRowsOrTheDetail()
     {
         var (inputs, a) = Run(TwoFixes());
-        Assert.Equal("No full slate · try moving B 1 · 2 conflicts", Brief(inputs, a));
+        Assert.Equal("No full slate · 2 conflicts", Brief(inputs, a));
         Assert.Equal("No full slate · 2 conflicts", Detail(inputs, a));
-        Assert.Equal(Brief(inputs, a), AccessText.HealthLine(inputs, a, Campus));
 
         var (inputs2, pair) = Run([
             Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)),
             Sec("C", "1", Lecture, At(1, 9, 10)), Sec("C", "2", Lecture, At(2, 9, 10)),
         ]);
-        Assert.Equal("No full slate · try moving A 1 or B 1 · 1 conflict", Brief(inputs2, pair));
+        Assert.Equal("No full slate · 1 conflict", Brief(inputs2, pair));
         Assert.Equal("No full slate · 1 conflict", Detail(inputs2, pair));
     }
 

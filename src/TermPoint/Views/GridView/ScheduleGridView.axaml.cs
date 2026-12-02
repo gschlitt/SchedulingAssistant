@@ -2671,7 +2671,7 @@ public partial class ScheduleGridView : UserControl
     /// <returns>The brush and thickness, or null for no frame.</returns>
     private static (IBrush Brush, double Thickness)? AccessFrame(AccessTileLook? look) =>
         look is null ? null
-        : look.InSlate ? (GhostOutlineBrush, Resource<double>("AccessEssentialBorderThickness", 2))
+        : look.InSlate ? (GhostOutlineBrush, Resource<double>("AccessSlateBorderThickness", 3))
         : look.Essential ? (Res("AccessEssentialOutline"), Resource<double>("AccessEssentialBorderThickness", 2))
         : null;
 

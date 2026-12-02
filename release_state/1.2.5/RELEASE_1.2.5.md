@@ -2,7 +2,7 @@
 
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
 **MinimumVersionToWrite:** not asked yet.
-**Updated:** 2026-11-30
+**Updated:** 2026-12-02
 
 ## Work
 
@@ -85,25 +85,25 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** On branch 1.2.5. Reporting by change committed (2026-12-01), then "Incomplete" watches (a missing component
-stops all other analysis) and a framed change box with a hover, both committed, not yet checked in the app. A
-Suggestions checkbox per open watch was discussed and set aside by Greg (notes). Full suite passes.
+**State:** On branch 1.2.5. Greg, 2026-12-02: ship the slate analyzer saying only what is certain ("34 full slates",
+○ claims nothing about seats, "Try moving X"); seats and the landing map wait for a later release (backlog).
+Narrowing, app-check fixes, the simple stranded rule, the "can't fit" hover and the three-moves line: built and committed 2026-12-02.
 
 <details>
-<summary>Steps (5 left)</summary>
+<summary>Steps (6 left)</summary>
 
-1. Greg finishes checking the reporting-by-change build in the app: expanding rows, the grid eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
-2. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
-3. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
-4. Greg checks in the app (restart: colours changed): IGEN-Y3's "Incomplete" row and hover, no move naming it elsewhere, and the framed change box and its hover.
-5. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
+1. Greg checks in the app (restart: layout changed): the narrowing, Sections watched alignment, the "can't fit" hover on MANU-Y3, "three or more moves", tag order and "Tags and Watches" in the filter bar, the change box hover wrapping.
+2. Greg finishes checking the reporting-by-change build in the app: one open watch at a time on the grid, the header's eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
+3. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
+4. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
+5. Greg checks in the app (restart: colours changed): IGEN-Y3's "Incomplete" row and hover, no move naming it elsewhere, and the framed change box and its hover.
+6. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
 
 </details>
 
 **Open questions:**
+- Two moves that only work together (not two separate problems) suggest nothing and say nothing: add a line for that case?
 - What's new: draft for the change lines and a reworded conflict bullet is in the notes; approve?
-- Suggestions behind a per-watch checkbox (off by default, not saved), with no repeated summary line in the open watch: pick it up again? Plan and draft hover in the notes.
-- Two eyes on a row: green Unwatch at the left (as before), "Show on grid" at the right. Right icons and places?
 - The card's Apply is at its top, so "If applied:" sits at the very top of the card: right, or near the bottom?
 - A watch with no full slate never gets a notice or drag line: compare its best partial slate instead? Draft wording in the notes.
 - Use other watches' gains as a tie-breaker in the ranking (recommended), or leave the ranking per watch?

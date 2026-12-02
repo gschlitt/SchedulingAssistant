@@ -165,16 +165,11 @@ public static class AccessAnalyzer
             ? MoveRanking.RankFixes(groups, search, moves.Problems[0].Options, cap)
             : [];
 
-        // Roles (rules 20, 21), against the slates that count: the full slates, or with none (and neither pins nor the
-        // campus rule to blame) partial slates (Greg, 2026-11-27: otherwise a watch with no full slate hid its stranded
-        // sections, which then seemed to appear when an unrelated conflict was fixed). With a one-move fix, the partial
-        // slates that leave out the top fix's group (axiom 4, Greg 2026-11-27: following the top suggestion must never
-        // uncover a stranded section); otherwise the most complete partial slates.
-        IReadOnlyList<int[]> skipSets = hasSlate ? [[]]
-            : !movesApply ? []
-            : fixes.Count > 0 ? fixes[0].Select(f => new[] { f.Group }).ToArray()
-            : search.FewestSkipSets(2);
-        var counting = Counting(search, groups, counted, cap, skipSets);
+        // Roles (rules 20, 21), against the full slates only (Greg, 2026-12-02): a stranded section is one no slate can
+        // reach, and with no full slate nothing is stranded, depends on anything or carries a caution. (From 2026-11-27
+        // such a watch was judged against partial slates; the definition was too hard to explain.)
+        IReadOnlyList<int[]> skipSets = hasSlate ? [[]] : [];
+        var counting = Counting(groups, counted, skipSets);
         var roles = new Dictionary<string, SectionRole>();
         var essential = new List<Section>();
         var only = new List<Section>();
@@ -255,38 +250,19 @@ public static class AccessAnalyzer
         IReadOnlyDictionary<string, int> PerSection, IReadOnlyList<int> FillingGroup, bool Capped);
 
     /// <summary>
-    /// Tallies the slates that count. With a full slate (one empty skip set) that is the full count already made.
-    /// Otherwise each skip set's partial slates are counted, the cap shared between the sets (so a crowded watch costs
-    /// no more than one full count), and a section is used when some partial slate holds it.
+    /// Tallies the slates that count: with a full slate (one empty skip set) the full count already made; with none
+    /// (no skip set) nothing.
     /// </summary>
-    /// <param name="search">The search over the groups.</param>
     /// <param name="groups">The groups.</param>
     /// <param name="full">The count of full slates.</param>
-    /// <param name="cap">The slate-count cap.</param>
     /// <param name="skipSets">The groups each kind of counting slate leaves out; empty to judge nothing.</param>
     /// <returns>The tallies.</returns>
     private static CountingSlates Counting(
-        SlateSearch search, IReadOnlyList<ComponentGroup> groups, SlateCountResult full, int cap, IReadOnlyList<int[]> skipSets)
+        IReadOnlyList<ComponentGroup> groups, SlateCountResult full, IReadOnlyList<int[]> skipSets)
     {
         if (skipSets.Count == 0)
             return new CountingSlates([], NoIds, new Dictionary<string, int>(), new int[groups.Count], false);
-        if (skipSets.Count == 1 && skipSets[0].Length == 0)
-            return new CountingSlates([skipSets[0]], full.UsedSectionIds, full.SlatesPerSection,
-                Enumerable.Repeat(full.Count, groups.Count).ToArray(), full.Capped);
-        var used = new HashSet<string>();
-        var per = new Dictionary<string, int>();
-        var filling = new int[groups.Count];
-        bool capped = false;
-        int share = Math.Max(1, cap / skipSets.Count);
-        foreach (var set in skipSets)
-        {
-            var kept = search.Without(set);
-            var r = search.Count(share, kept);
-            capped |= r.Capped;
-            used.UnionWith(r.UsedSectionIds);
-            foreach (var (id, n) in r.SlatesPerSection) per[id] = per.GetValueOrDefault(id) + n;
-            foreach (int g in kept) filling[g] += r.Count;
-        }
-        return new CountingSlates(skipSets, used, per, filling, capped);
+        return new CountingSlates([skipSets[0]], full.UsedSectionIds, full.SlatesPerSection,
+            Enumerable.Repeat(full.Count, groups.Count).ToArray(), full.Capped);
     }
 }

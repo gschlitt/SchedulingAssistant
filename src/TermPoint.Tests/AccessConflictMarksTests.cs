@@ -18,6 +18,20 @@ public sealed class AccessConflictMarksTests
     private static ConflictMark Between(IReadOnlyList<ConflictMark> marks, string idA, string idB) =>
         marks.Single(m => (m.A.Id == idA && m.B.Id == idB) || (m.A.Id == idB && m.B.Id == idA));
 
+    /// <summary>
+    /// With the watch's "Show on grid" box off, no conflict is a suggestion line: nothing is marked, or with Mark all
+    /// on the same pair is marked like any other conflict.
+    /// </summary>
+    [Fact]
+    public void ShowMovesOff_DrawsNoSuggestionLines()
+    {
+        var sections = new[] { Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)) };
+        var analysis = AccessAnalyzer.Analyze(Simple(sections), Simple(sections).Sections, false, null, null);
+        Assert.Empty(ConflictMarks.For(analysis, markAll: false, showMoves: false));
+        Assert.Equal(ConflictMarkKind.Plain, Assert.Single(ConflictMarks.For(analysis, markAll: true, showMoves: false)).Kind);
+        Assert.Equal(ConflictMarkKind.Suggestion, Assert.Single(ConflictMarks.For(analysis, markAll: false, showMoves: true)).Kind);
+    }
+
     /// <summary>With no full slate, the one conflict between two single-section courses is a suggestion line; either end can move.</summary>
     [Fact]
     public void Suggestion_WithNoSlate_TheOneConflictIsALine_EitherSectionCanMove()
@@ -80,12 +94,12 @@ public sealed class AccessConflictMarksTests
     }
 
     /// <summary>
-    /// The CIVL-Y3 shape: with no full slate the move that brings one is the first suggestion; C's only section strands
-    /// D 1 (a fact, on D 1's tile), and the move that would free it is the second suggestion, a "frees" line. Nothing
-    /// else is drawn until Mark all conflicts is on (A 1 / B 1 and C 1 / D 1 are the only conflicts here, so nothing is added).
+    /// The CIVL-Y3 shape: with no full slate the move that brings one is the only suggestion. C's only section cuts off
+    /// D 1, but with no full slate nothing is stranded (Greg, 2026-12-02), so no "frees" move follows; Mark all
+    /// conflicts adds the C 1 / D 1 conflict.
     /// </summary>
     [Fact]
-    public void WithNoFullSlate_TheFullSlateMoveComesFirst_ThenTheMoveThatFreesTheStrandedSection()
+    public void WithNoFullSlate_OnlyTheFullSlateMoveIsSuggested()
     {
         var sections = new[]
         {
@@ -93,14 +107,9 @@ public sealed class AccessConflictMarksTests
             Sec("C", "1", Lecture, At(1, 9, 10)),
             Sec("D", "1", Lecture, At(1, 9, 10)), Sec("D", "2", Lecture, At(2, 9, 10)),
         };
-        var marks = Marks(sections);
-        Assert.Equal(2, marks.Count);
-        Assert.All(marks, m => Assert.Equal(ConflictMarkKind.Suggestion, m.Kind));
-        Assert.Equal(SuggestionKind.FullSlate, Between(marks, "A 1", "B 1").Suggestion!.Kind);
-        var frees = Between(marks, "C 1", "D 1").Suggestion!;
-        Assert.Equal(SuggestionKind.Frees, frees.Kind);
-        Assert.Equal(["C 1"], Ids(frees.Sections));
-        Assert.Equal(["D 1"], Ids(frees.Freed));
+        var mark = Assert.Single(Marks(sections));
+        Assert.Equal(ConflictMarkKind.Suggestion, mark.Kind);
+        Assert.Equal(SuggestionKind.FullSlate, Between([mark], "A 1", "B 1").Suggestion!.Kind);
         Assert.Equal(2, Marks(sections, markAll: true).Count);
     }
 

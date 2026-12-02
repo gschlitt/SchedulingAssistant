@@ -226,12 +226,6 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
     private bool _multiCampus;
     private readonly Action<IReadOnlySet<string>> _onSelectionChanged;
 
-    /// <summary>
-    /// Whether this detail's watch is the one on the grid (the registered picture). A watch expanded in the list but not
-    /// on the grid has no slates to step through and nothing hidden from the grid, so those parts stay hidden.
-    /// </summary>
-    public bool ShowsOnGrid { get; }
-
     /// <summary>Raised when the user asks to go back (to the list, or to Check all courses in check mode).</summary>
     public event Action? BackRequested;
 
@@ -277,9 +271,6 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
     /// <summary>The health line as one text.</summary>
     [ObservableProperty] private string _healthLine = string.Empty;
 
-    /// <summary>True when the health line is drawn as needing attention: no full slate, or a component missing.</summary>
-    [ObservableProperty] private bool _isHealthAttention;
-
     /// <summary>True when some section is pinned: the pin banner shows.</summary>
     [ObservableProperty] private bool _hasPins;
 
@@ -312,6 +303,28 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
 
     /// <summary>The heading of the suggested moves.</summary>
     public string MovesHeadingText => AccessText.MovesHeadingText;
+
+    /// <summary>
+    /// "It would take three or more moves…" in place of the moves, so an empty moves area isn't taken for a fault;
+    /// null when it doesn't apply (<see cref="Analysis.NeedsThreeOrMoreMoves"/>).
+    /// </summary>
+    [ObservableProperty] private string? _noSmallFixText;
+
+    /// <summary>The label of the box that draws the suggested moves on the grid.</summary>
+    public string ShowMovesOnGridText => AccessText.ShowMovesOnGridText;
+
+    /// <summary>True when the "Show on grid" box shows: a watch (not a course checked alone) with moves to suggest.</summary>
+    public bool CanShowMovesOnGrid => HasSuggestions && !IsCheckMode;
+
+    /// <summary>
+    /// The "Show on grid" box beside "Moves that might help": draws this watch's suggested moves as lines on the
+    /// grid (<see cref="AccessState.SetShowMoves"/>). Off by default and never saved; closing the watch turns it off.
+    /// </summary>
+    public bool ShowMovesOnGrid
+    {
+        get => !_picture.IsCourseOnly && _picture.TagId is { } t && _state.IsShowingMoves(t);
+        set => _state.SetShowMoves(value && !_picture.IsCourseOnly ? _picture.TagId : null);
+    }
 
     /// <summary>The hover of a suggested move: what "a free time" means.</summary>
     public string FreeTimeTip => AccessText.FreeTimeTip;
@@ -459,7 +472,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
     /// <param name="a">The analysis.</param>
     private void RebuildStepper(AccessInputs inputs, Analysis a)
     {
-        HasSlatesToStep = ShowsOnGrid && _picture.HasSlatesToStep;
+        HasSlatesToStep = _picture.HasSlatesToStep;
         OnPropertyChanged(nameof(StepThroughSlates));
         IsStepping = _picture.IsStepping;
         if (!IsStepping || _picture.CurrentSlate is not { } slate)
@@ -527,12 +540,10 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
     /// <param name="semesters">The loaded semesters (their names, for the switch).</param>
     /// <param name="campusRepo">Campus names for the sentences.</param>
     /// <param name="sectionStore">Selects a section when its name is clicked in the detail.</param>
-    /// <param name="showsOnGrid">False for a watch expanded in the list but not on the grid (a private picture).</param>
     public AccessWatchDetailViewModel(
         AccessPicture picture, AccessState state, AccessWatchToggler toggler, SemesterContext semesters, ICampusRepository campusRepo,
-        SectionStore sectionStore, bool showsOnGrid = true)
+        SectionStore sectionStore)
     {
-        ShowsOnGrid = showsOnGrid;
         _sectionStore = sectionStore;
         SelectSectionCommand = new RelayCommand<string?>(SelectSection);
         _picture = picture;
@@ -636,8 +647,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         if (a.PinnedSectionIds.Count > 0)
             phrases.Add($"{AccessText.Plural(a.PinnedSectionIds.Count, "section", "sections")} pinned");
         phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions, watchName: check ? null : name, courseAlone: check));
-        IsHealthAttention = tooLarge || !a.HasSlate || a.MissingComponents.Count > 0;
-        HealthPhrases = phrases.Select((p, i) => new HealthPhraseItem(p.Text, AccessText.Plain(p.Tip), p.Warn, IsHealthAttention,
+        HealthPhrases = phrases.Select((p, i) => new HealthPhraseItem(p.Text, AccessText.Plain(p.Tip), p.Warn,
             i < phrases.Count - 1 ? " · " : string.Empty)).ToList();
         HealthLine = AccessText.Plain(string.Join(" · ", phrases.Select(p => p.Text)));
 
@@ -647,6 +657,9 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         Suggestions = tooLarge ? [] : a.Suggestions.Moves.Select(m => AccessText.SuggestionLine(inputs, m, watchName,
             !check && semester is not null && _picture.TagId is { } tagId ? semester.EffectsElsewhere(tagId, m) : [])).ToList();
         HasSuggestions = Suggestions.Count > 0;
+        NoSmallFixText = !tooLarge && !HasSuggestions && a.NeedsThreeOrMoreMoves ? AccessText.ThreeOrMoreMovesText : null;
+        OnPropertyChanged(nameof(CanShowMovesOnGrid));
+        OnPropertyChanged(nameof(ShowMovesOnGrid));
 
         RebuildPins(inputs);
         RebuildFlags(inputs, a, cautions, name, check, CampusName, tooLarge);
@@ -677,6 +690,8 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         HealthLine = string.Empty;
         Suggestions = [];
         HasSuggestions = false;
+        OnPropertyChanged(nameof(CanShowMovesOnGrid));
+        OnPropertyChanged(nameof(ShowMovesOnGrid));
         PinChips.Clear();
         HasPins = false;
         Flags.Clear();
@@ -801,15 +816,14 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
 
 /// <summary>
 /// One phrase of the watch detail's health line as the view draws it (the mock's <c>segsHtml</c>): a phrase with a
-/// hover gets a dotted underline, a warning phrase the warning colour, and every phrase the attention colour when
-/// the whole line needs attention. The " · " rides on the phrase before it, so a wrapped line never starts with one.
+/// hover gets a dotted underline and a warning phrase the warning colour; the whole line is bold in the standard
+/// colour (Greg, 2026-12-01). The " · " rides on the phrase before it, so a wrapped line never starts with one.
 /// </summary>
 /// <param name="Text">The phrase.</param>
 /// <param name="Tip">Its hover; null for none.</param>
 /// <param name="Warn">Whether it is drawn in the warning colour.</param>
-/// <param name="Attention">Whether the whole line is drawn in the attention colour.</param>
 /// <param name="Trail">" · " after every phrase but the last; empty for the last.</param>
-public sealed record HealthPhraseItem(string Text, string? Tip, bool Warn, bool Attention, string Trail)
+public sealed record HealthPhraseItem(string Text, string? Tip, bool Warn, string Trail)
 {
     /// <summary>True when the phrase has a hover (the view underlines it).</summary>
     public bool HasTip => !string.IsNullOrEmpty(Tip);

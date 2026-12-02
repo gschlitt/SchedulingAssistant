@@ -70,13 +70,22 @@ public static partial class AccessText
     // ── Suggested moves (Greg, 2026-11-27: tiles show what is, lines show what you could do) ─────────
 
     /// <summary>The heading of the Access panel's list of suggested moves.</summary>
-    // approved wording (suggestions, Greg 2026-11-27)
-    public const string MovesHeadingText = "Moves that would help:";
+    // approved wording (Greg, 2026-12-01: "might", was "would")
+    public const string MovesHeadingText = "Moves that might help:";
+
+    /// <summary>In place of the moves when no one or two moves would give a full slate (moves stop at two).</summary>
+    // approved wording (Greg, 2026-12-02)
+    public const string ThreeOrMoreMovesText = "It would take three or more moves to give a full slate.";
+
+    /// <summary>The box beside <see cref="MovesHeadingText"/> that draws the moves on the grid.</summary>
+    // approved wording (Greg, 2026-12-01)
+    public const string ShowMovesOnGridText = "Show on grid";
 
     /// <summary>The hover of a suggestion in the Access panel: what "a free time" means.</summary>
-    // approved wording (suggestions, Greg 2026-11-27)
+    // approved wording (Greg, 2026-12-02)
     public const string FreeTimeTip =
-        "A time when it conflicts with no other section of the watches it's in. Instructors, rooms and other courses aren't checked.";
+        "What the move gives if the section no longer clashes with other sections of the watches it's in. There may be no "
+        + "such time. Instructors, rooms and other courses aren't checked.";
 
     /// <summary>
     /// The hover of a suggestion's line on the grid (on both its sections' tiles): the conflict the move clears, and
@@ -116,7 +125,8 @@ public static partial class AccessText
         string gain = s.Kind == SuggestionKind.FullSlate
             ? $"gives {watchName} a full slate ({FixOutcomeText(s)})"
             : $"frees {Plural(s.Freed.Count, "stranded section", "stranded sections")} in {watchName}{SlatesGainText(s)}";
-        return $"{conflict}Moving {mover} to a free time {gain}.{ElsewhereText(elsewhere)}";
+        // approved wording (Greg, 2026-12-02): "out of the way", not "to a free time"; there rarely is one.
+        return $"{conflict}Moving {mover} out of the way {gain}.{ElsewhereText(elsewhere)}";
     }
 
     /// <summary>
@@ -136,7 +146,8 @@ public static partial class AccessText
     public static string SuggestionLine(AccessInputs inputs, Suggestion s, string watchName,
         IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)> elsewhere)
     {
-        string move = $"Move {ByCourseOr(inputs, s.Sections)} to a free time: ";
+        // approved wording (Greg, 2026-12-02): "Try moving X", never promising a free time, which rarely exists
+        string move = $"Try moving {ByCourseOr(inputs, s.Sections)}: ";
         return s.Kind switch
         {
             SuggestionKind.FullSlate => $"{move}{watchName} gets a full slate ({FixOutcomeText(s)}).{ElsewhereText(elsewhere)}",
@@ -145,16 +156,6 @@ public static partial class AccessText
             _ => $"{move}fixes one of 2 separate problems keeping {watchName} from a full slate.",
         };
     }
-
-    /// <summary>
-    /// The outer list's suggestion with no full slate (the top one only): "try moving CPEN223 101", or "try moving
-    /// CIVL303 T1A or CIVL315 101".
-    /// </summary>
-    /// <param name="inputs">The semester view.</param>
-    /// <param name="top">The top suggestion, a <see cref="SuggestionKind.FullSlate"/> one.</param>
-    /// <returns>The phrase.</returns>
-    // approved wording (suggestions, Greg 2026-11-27)
-    public static string TryMovingText(AccessInputs inputs, Suggestion top) => $"try moving {ByCourseOr(inputs, top.Sections)}";
 
     /// <summary>"214 slates, 2 sections stranded", "68 slates" (none stranded), "more than 10,000 slates, …" when capped.</summary>
     private static string FixOutcomeText(Suggestion s)

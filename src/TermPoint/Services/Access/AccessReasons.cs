@@ -10,6 +10,35 @@ namespace TermPoint.Services.Access;
 internal static class AccessReasons
 {
     /// <summary>
+    /// Why a course that can't fit with the others is shut out: each of its components whose every section clashes in
+    /// time with the only section of another course's component (a section every slate of the others uses). A
+    /// component with a section that clashes with none of those isn't listed; with none listed, it is the mix of the
+    /// other courses' sections that shuts the course out.
+    /// </summary>
+    /// <param name="courseId">The course that can't fit.</param>
+    /// <param name="groups">The analysis's groups.</param>
+    /// <returns>The blocked components, in group order; empty when no single section is to blame.</returns>
+    internal static IReadOnlyList<CantFitBlock> CantFitBlocks(string courseId, IReadOnlyList<ComponentGroup> groups)
+    {
+        var onlySections = groups.Where(g => g.CourseId != courseId && g.Candidates.Count == 1)
+            .Select(g => g.Candidates[0]).ToList();
+        var blocks = new List<CantFitBlock>();
+        foreach (var g in groups.Where(g => g.CourseId == courseId && g.Candidates.Count > 0))
+        {
+            var blockers = new List<Section>();
+            bool everyOneClashes = true;
+            foreach (var s in g.Candidates)
+            {
+                var hits = onlySections.Where(t => SectionOverlap.Conflicts(s, t)).ToList();
+                if (hits.Count == 0) { everyOneClashes = false; break; }
+                foreach (var t in hits.Where(t => !blockers.Contains(t))) blockers.Add(t);
+            }
+            if (everyOneClashes) blocks.Add(new CantFitBlock(g, blockers));
+        }
+        return blocks;
+    }
+
+    /// <summary>
     /// Why a course cannot be taken even on its own, from its own sections: a single-section component whose
     /// partner component's sections all conflict with it in time, or (one-campus rule) are all at another campus.
     /// </summary>

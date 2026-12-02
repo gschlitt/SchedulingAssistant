@@ -848,6 +848,8 @@ public partial class MainWindowViewModel : ViewModelBase
         setupService.SetupWizardRequested += then => OpenAccessSetupWizard(null, then);
         setupService.NewTypeWizardRequested += typeId => OpenAccessSetupWizard(typeId, null);
         accessTabVm.AddWatchRequested += () => _scheduleGridVm.Filter.OpenTagsForWatch();
+        // A shares line's "Add to view": the other watches' sections show beside the open watch's.
+        accessTabVm.ShowTagsRequested += ids => _scheduleGridVm.Filter.ShowSectionsWithTags(ids);
         // Check all courses: a quiet finding about a course opens the Courses flyout on that course.
         accessTabVm.OpenCoursesRequested += courseId =>
         {

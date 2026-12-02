@@ -65,7 +65,7 @@ public sealed class Analysis
     /// <summary>The only sections of their components, in group order; sections of pinned groups are left out.</summary>
     public IReadOnlyList<Section> OnlySections { get; internal init; } = [];
 
-    /// <summary>Stranded sections (in no slate that counts, of a group some counting slate fills), in group order.</summary>
+    /// <summary>Stranded sections: in no full slate (Greg, 2026-12-02: a section no slate can reach), in group order; empty with no full slate.</summary>
     public IReadOnlyList<Section> StrandedSections { get; internal init; } = [];
 
     /// <summary>
@@ -75,13 +75,9 @@ public sealed class Analysis
     public IReadOnlyDictionary<string, int> SlatesPerSection { get; internal init; } = new Dictionary<string, int>();
 
     /// <summary>
-    /// The slates the roles, cautions and stranded marks are judged against, as the groups each leaves out (Greg,
-    /// 2026-11-27: every watch reports stranded and depends on, full slate or not). With a full slate one empty set
-    /// (the full slates). With none and a one-move fix, the top fix's group (two sets when either end of one conflict
-    /// would do: <see cref="MoveRanking"/>), so following the top suggestion uncovers no stranded section (axiom 4).
-    /// With no fix, the most complete partial slates: every smallest set of one or two groups whose leaving out lets
-    /// the rest be filled (<see cref="SlateSearch.FewestSkipSets"/>). Empty when nothing is judged: no groups, pins or
-    /// the campus rule to blame, or more than two groups must be left out.
+    /// The slates the roles, cautions and stranded marks are judged against, as the groups each leaves out: one empty
+    /// set (the full slates) when there is a full slate; empty, so nothing is judged, when there is none (Greg,
+    /// 2026-12-02: a stranded section is one no slate can reach).
     /// </summary>
     public IReadOnlyList<IReadOnlyList<int>> CountingSkipSets { get; internal init; } = [];
 
@@ -165,6 +161,13 @@ public sealed class Analysis
     /// made with: never suggested, and with no full slate they decide which fix the roles are judged against.
     /// </summary>
     public IReadOnlySet<string> KeptInPlace { get; internal init; } = new HashSet<string>();
+
+    /// <summary>
+    /// True when there is no full slate and no one or two moves would give one, so nothing is suggested (moves are
+    /// looked for only up to two). False when moves weren't looked for (pins, campus, too large) or sections the user
+    /// keeps in place may be why none were found.
+    /// </summary>
+    public bool NeedsThreeOrMoreMoves => FewestMoves.MovesNeeded is null && KeptInPlace.Count == 0;
 
     /// <summary>The slate-count cap the analysis was made with.</summary>
     internal int Cap { get; init; } = AccessAnalyzer.DefaultCap;

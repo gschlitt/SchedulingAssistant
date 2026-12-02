@@ -18,6 +18,9 @@
 	<!-- Eye (access watch) — 16×16, an OUTLINE: draw it with Stroke (StrokeThickness 1.5) and no Fill -->
 	<StreamGeometry x:Key="AccessWatchEyeIcon">M1 8C1 8 3.6 3 8 3C12.4 3 15 8 15 8C15 8 12.4 13 8 13C3.6 13 1 8 1 8Z M10 8A2 2 0 1 1 6 8A2 2 0 1 1 10 8Z</StreamGeometry>
 
+	<!-- Tick of a CheckBox.small: 10x10, an OUTLINE: draw it with Stroke -->
+	<StreamGeometry x:Key="SmallCheckIcon">M1.5 5.2L4 7.8L8.5 2.2</StreamGeometry>
+
 	<!-- Access tab marks — 10×10. Attention ▲ and fragile ● are filled; ok ○ is an OUTLINE (Stroke, no Fill) -->
 	<StreamGeometry x:Key="AccessMarkAttentionIcon">M5 1L9.5 9H0.5Z</StreamGeometry>
 	<StreamGeometry x:Key="AccessMarkFragileIcon">M5 1.5A3.5 3.5 0 1 1 5 8.5A3.5 3.5 0 1 1 5 1.5Z</StreamGeometry>

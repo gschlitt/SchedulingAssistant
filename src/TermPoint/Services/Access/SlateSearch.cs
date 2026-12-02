@@ -212,28 +212,6 @@ public sealed class SlateSearch
     internal bool ExistsWithout(IReadOnlyCollection<int> skipGroups) =>
         Exists(Without(skipGroups), -1, -1, -1);
 
-    /// <summary>
-    /// The smallest sets of groups whose leaving out lets the rest be filled: the most complete partial slates (Greg,
-    /// 2026-11-27: with no full slate, stranded, depends on and the cautions are judged against these, so every watch
-    /// reports them). Sets of one group first; if none works, every working pair. The same test
-    /// <see cref="FewestMoves"/> runs, without the sections kept in place: the analysis describes the schedule,
-    /// not the session.
-    /// </summary>
-    /// <param name="maxSize">The largest set to try (1 or 2).</param>
-    /// <returns>The sets, each ascending; empty when the full set fills (no set is needed), or no set of at most <paramref name="maxSize"/> groups works.</returns>
-    internal IReadOnlyList<int[]> FewestSkipSets(int maxSize)
-    {
-        int n = _groups.Count;
-        var sets = new List<int[]>();
-        for (int a = 0; a < n; a++)
-            if (ExistsWithout([a])) sets.Add([a]);
-        if (sets.Count > 0 || maxSize < 2) return sets;
-        for (int a = 0; a < n; a++)
-            for (int b = a + 1; b < n; b++)
-                if (ExistsWithout([a, b])) sets.Add([a, b]);
-        return sets;
-    }
-
     /// <summary>Every group index except those in <paramref name="skipGroups"/>, ascending.</summary>
     internal int[] Without(IReadOnlyCollection<int> skipGroups) =>
         AllGroups().Where(g => !skipGroups.Contains(g)).ToArray();

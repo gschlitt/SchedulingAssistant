@@ -9,7 +9,7 @@
 		A watch's detail (or a course checked alone). DataContext: AccessWatchDetailViewModel. Used in two places in the
 		Access tab: under an expanded row of the list (each expanded row has its own detail; the row on the grid uses the
 		registered one), and on the page of a course checked alone. It has no styles of its own: the classes it uses
-		(alink, abtn, body, hattn, hwarn, htip, quiet) come from AccessTabView, whose styles reach every descendant.
+		(alink, abtn, body, hwarn, htip, quiet) come from AccessTabView, whose styles reach every descendant.
 	-->
 	<StackPanel x:Name="DetailRoot" Spacing="3">
 		<!--  A course checked on its own: what it covers (nothing for a watch)  -->
@@ -27,8 +27,9 @@
 			</ItemsControl.ItemTemplate>
 		</ItemsControl>
 
-		<!--  Health line, one phrase per item so each can carry its own hover (attention colour when there is
-		      no full slate or something is missing; warning colour for a phrase like "every slate mixes campuses").
+		<!--  Health line, one phrase per item so each can carry its own hover; bold in the standard colour (Greg,
+		      2026-12-01: the same status as the closed row, not in red), warning colour for a phrase like "every slate
+		      mixes campuses").
 		      WrapPanel measures each phrase at the full width, so a long phrase still wraps on its own. The " · " is its
 		      own TextBlock so the warning colour and dotted underline stop at the phrase. Section names here, in the
 		      flags, course rows and facts are links that select the section (InlineFormatter.LinkCommand).  -->
@@ -39,14 +40,13 @@
 			<ItemsControl.ItemTemplate>
 				<DataTemplate>
 					<DockPanel>
-						<TextBlock Classes="body" Classes.hattn="{Binding Attention}" DockPanel.Dock="Right" FontSize="{StaticResource FontSizeAccessText}" FontWeight="SemiBold" Text="{Binding Trail}" />
+						<TextBlock Classes="body" DockPanel.Dock="Right" FontSize="{StaticResource FontSizeAccessText}" FontWeight="Bold" Text="{Binding Trail}" />
 						<TextBlock
 							Classes="body"
-							Classes.hattn="{Binding Attention}"
 							Classes.htip="{Binding HasTip}"
 							Classes.hwarn="{Binding Warn}"
 							FontSize="{StaticResource FontSizeAccessText}"
-							FontWeight="SemiBold"
+							FontWeight="Bold"
 							ToolTip.Tip="{Binding Tip}"
 							h:InlineFormatter.LinkCommand="{Binding #DetailRoot.DataContext.SelectSectionCommand}"
 							h:InlineFormatter.Text="{Binding Text}" />
@@ -57,9 +57,19 @@
 
 		<!--  Moves that would help (Greg, 2026-11-27: tiles show what is, lines show what you could do): the same
 		      moves as the grid's lines, best first; section names are links, and the hover says what "a free
-		      time" means  -->
+		      time" means. The "Show on grid" box beside the heading draws them on the grid (off by default; Greg,
+		      2026-12-01)  -->
 		<StackPanel Margin="0,2,0,0" IsVisible="{Binding HasSuggestions}" Spacing="1">
-			<TextBlock Classes="body" FontSize="{StaticResource FontSizeAccessText}" Foreground="{StaticResource TextSecondary}" Text="{Binding MovesHeadingText}" />
+			<StackPanel Orientation="Horizontal" Spacing="10">
+				<TextBlock Classes="body" VerticalAlignment="Center" FontSize="{StaticResource FontSizeAccessText}" Foreground="{StaticResource TextSecondary}" Text="{Binding MovesHeadingText}" ToolTip.Tip="{Binding FreeTimeTip}" />
+				<CheckBox
+					Classes="small"
+					VerticalAlignment="Center"
+					Content="{Binding ShowMovesOnGridText}"
+					FontSize="{StaticResource FontSizeAccessText}"
+					IsChecked="{Binding ShowMovesOnGrid}"
+					IsVisible="{Binding CanShowMovesOnGrid}" />
+			</StackPanel>
 			<ItemsControl Margin="8,0,0,0" ItemsSource="{Binding Suggestions}">
 				<ItemsControl.ItemTemplate>
 					<DataTemplate>
@@ -67,13 +77,19 @@
 							Classes="body"
 							FontSize="{StaticResource FontSizeAccessText}"
 							TextWrapping="Wrap"
-							ToolTip.Tip="{Binding #DetailRoot.DataContext.FreeTimeTip}"
 							h:InlineFormatter.LinkCommand="{Binding #DetailRoot.DataContext.SelectSectionCommand}"
 							h:InlineFormatter.Text="{Binding}" />
 					</DataTemplate>
 				</ItemsControl.ItemTemplate>
 			</ItemsControl>
 		</StackPanel>
+		<!--  No one or two moves would give a full slate: say so, so the missing moves aren't taken for a fault  -->
+		<TextBlock
+			Margin="0,2,0,0"
+			Classes="quiet"
+			IsVisible="{Binding NoSmallFixText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+			Text="{Binding NoSmallFixText}"
+			TextWrapping="Wrap" />
 
 		<!--  The selected section to move: why its partners can't be avoided (the hover gives the last step only; Greg 2026-11-27)  -->
 		<ItemsControl Margin="8,0,0,2" IsVisible="{Binding IsMoveWhyShown}" ItemsSource="{Binding MoveWhyLines}">
@@ -144,7 +160,7 @@
 		      "mixes campuses" when it does, then the pinning hint  -->
 		<!--  Stepping is off until the user ticks this (Greg, 2026-11-27: fading the rest by itself clashed with
 		      fading's other meaning, stranded)  -->
-		<CheckBox Margin="0,3,0,0" MinHeight="0" Content="{Binding StepThroughSlatesLabel}" FontSize="{StaticResource FontSizeAccessText}" IsChecked="{Binding StepThroughSlates}" IsVisible="{Binding HasSlatesToStep}" />
+		<CheckBox Classes="small" Margin="0,3,0,0" Content="{Binding StepThroughSlatesLabel}" FontSize="{StaticResource FontSizeAccessText}" IsChecked="{Binding StepThroughSlates}" IsVisible="{Binding HasSlatesToStep}" />
 		<StackPanel Margin="0,3,0,0" IsVisible="{Binding IsStepping}" Spacing="2">
 			<StackPanel Orientation="Horizontal" Spacing="6">
 				<Button Padding="6,1" MinHeight="0" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanGoPrevious}" ToolTip.Tip="{Binding PreviousSlateTip}">
@@ -173,17 +189,26 @@
 		<!--  What the ticks below are about (a watch, not a course checked alone)  -->
 		<TextBlock Classes="body" Margin="0,4,0,0" FontWeight="Bold" IsVisible="{Binding ShowWatching}" Text="{Binding SectionsWatchedText}" />
 
-		<!--  Courses: a tick box each (never saved; works read-only), the sections each offers the slates  -->
-		<ItemsControl Margin="0,3,0,0" ItemsSource="{Binding Courses}">
+		<!--
+			Courses: a tick box each (never saved; works read-only), the sections each offers the slates. The codes share
+			one column so every course's details start at the same place, and a course's first detail line sits on its
+			code's line (Greg, 2026-12-02: centred, a multi-line course's code drifted away from its details).
+		-->
+		<ItemsControl Margin="0,3,0,0" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Courses}">
 			<ItemsControl.ItemTemplate>
 				<DataTemplate>
 					<StackPanel>
-						<Grid ColumnDefinitions="Auto,Auto,*">
+						<Grid>
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="Auto" />
+								<ColumnDefinition Width="Auto" SharedSizeGroup="AccessCourseCode" />
+								<ColumnDefinition Width="*" />
+							</Grid.ColumnDefinitions>
 							<CheckBox
 								Grid.Column="0"
 								MinHeight="0"
 								Padding="2,0"
-								VerticalAlignment="Center"
+								VerticalAlignment="Top"
 								IsChecked="{Binding IsTicked}"
 								IsEnabled="{Binding IsTickEnabled}"
 								ToolTip.ShowOnDisabled="True"
@@ -191,13 +216,13 @@
 							<TextBlock
 								Grid.Column="1"
 								Margin="0,0,8,0"
-								VerticalAlignment="Center"
+								VerticalAlignment="Top"
 								FontSize="{StaticResource FontSizeAccessText}"
 								FontWeight="SemiBold"
 								Foreground="{StaticResource TextPrimary}"
 								Text="{Binding Code}" />
 							<!--  "Lab: all 3 · Lecture: only A", a long one expandable ("4 of 8 ▸")  -->
-							<ItemsControl Grid.Column="2" VerticalAlignment="Center" ItemsSource="{Binding Phrases}">
+							<ItemsControl Grid.Column="2" VerticalAlignment="Top" ItemsSource="{Binding Phrases}">
 								<ItemsControl.ItemsPanel>
 									<ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
 								</ItemsControl.ItemsPanel>

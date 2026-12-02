@@ -31,7 +31,7 @@ public sealed class AccessHealthLineTests
             Sec("A", "1", Lecture, At(0, 9, 10)), Sec("A", "2", Lecture, At(1, 9, 10)),
             Sec("B", "1", Lecture, At(2, 9, 10)),
         };
-        Assert.Equal("2 slates", Line(sections));
+        Assert.Equal("2 full slates", Line(sections));
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class AccessHealthLineTests
         var inputs = Four();
         var group = new ComponentGroup("A", null, [Sec("A", "1", Lecture), Sec("A", "2", Lecture)], new HashSet<string>());
         var a = new Analysis { Health = AccessHealth.Ok, Groups = [group, group], SlateCount = 10000, SlateCountCapped = true, OneCampusRule = true };
-        Assert.Equal("More than 10,000 slates", Line(inputs, a));
+        Assert.Equal("More than 10,000 full slates", Line(inputs, a));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class AccessHealthLineTests
             Sec("A", "1", Lecture, At(0, 9, 10)), Sec("A", "2", Lecture, At(1, 9, 10)),
             Sec("B", "1", Lecture, At(0, 9, 10)),
         };
-        Assert.Equal("1 slate · depends on A 2 · 1 section stranded · 1 conflict", Line(sections));
+        Assert.Equal("1 full slate · 1 section stranded · depends on A 2 · 1 conflict", Line(sections));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class AccessHealthLineTests
             Health = AccessHealth.Fragile, Groups = [group, group], SlateCount = 1, OneCampusRule = true,
             EssentialByTimingSections = [Sec("A", "1", Lecture), Sec("B", "1", Lecture), Sec("C", "1", Lecture)],
         };
-        Assert.Equal("1 slate · depends on A 1, B 1 +1 more", Line(inputs, a));
+        Assert.Equal("1 full slate · depends on A 1, B 1 +1 more", Line(inputs, a));
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class AccessHealthLineTests
             Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)),
             Sec("C", "1", Lecture, At(1, 9, 10)), Sec("C", "2", Lecture, At(2, 9, 10)),
         };
-        Assert.Equal("No full slate · try moving A 1 or B 1 · 1 conflict", Line(sections));
+        Assert.Equal("No full slate · 1 conflict", Line(sections)); // the moves are listed in the open watch, not the line
     }
 
     [Fact]
@@ -184,10 +184,8 @@ public sealed class AccessHealthLineTests
         var a = AnalyzeAll(inputs);
         var detail = string.Join(" · ", AccessText.HealthPhrases(inputs, a, Campus).Select(p => p.Text));
         Assert.StartsWith("No full slate · X's labs all conflict with its only lecture (101)", detail);
-        // The list's row leaves the sentence out when a move is suggested: the suggestion names the same sections.
-        var line = Line(inputs, a);
-        Assert.StartsWith("No full slate · try moving", line);
-        Assert.DoesNotContain("conflict with its only lecture", line);
+        // The list's row says the same (it no longer names a move instead; Greg, 2026-12-01).
+        Assert.Equal(detail, Line(inputs, a));
     }
 
     [Fact]
@@ -219,14 +217,14 @@ public sealed class AccessHealthLineTests
     {
         var group = new ComponentGroup("A", null, [Sec("A", "1", Lecture), Sec("A", "2", Lecture)], new HashSet<string>());
         var some = new Analysis { Health = AccessHealth.Ok, Groups = [group, group], SlateCount = 3, MixedSlateCount = 2 };
-        Assert.Equal("3 slates · 2 mix campuses", Line(Four(), some));
+        Assert.Equal("3 full slates · 2 mix campuses", Line(Four(), some));
 
         var all = new Analysis
         {
             Health = AccessHealth.Fragile, Groups = [group, group], SlateCount = 3, MixedSlateCount = 3,
             MixedCampusReason = new CampusReason(CampusReasonKind.NoSlateKeepsToOneCampus, null, [], null, []),
         };
-        Assert.Equal("3 slates · every slate mixes campuses · no slate keeps to one campus", Line(Four(), all));
+        Assert.Equal("3 full slates · every slate mixes campuses · no slate keeps to one campus", Line(Four(), all));
     }
 
     [Fact]
@@ -289,6 +287,48 @@ public sealed class AccessHealthLineTests
             SectionsWithoutTimes = [Sec("A", "1", Lecture), Sec("B", "1", Lecture)],
             ConflictCount = 1,
         };
-        Assert.Equal("2 slates · 1 section not counted · 2 sections without times · 1 conflict", Line(inputs, a));
+        Assert.Equal("2 full slates · 1 section not counted · 2 sections without times · 1 conflict", Line(inputs, a));
+    }
+    /// <summary>
+    /// The MANU-Y3 shape (Greg, 2026-12-02): M can't fit because its only lecture clashes with X's only section and
+    /// each lab clashes with one of Y's only sections. The hover names what is in the way, one component at a time;
+    /// two blockers from one course are named by the course. Everything is kept in place so the best partial shows.
+    /// </summary>
+    [Fact]
+    public void Tips_CantFit_NamesWhatIsInTheWayOfEachComponent()
+    {
+        var sections = new[]
+        {
+            Sec("M", "1", Lecture, At(0, 9, 10)), Sec("M", "L1", Lab, At(1, 9, 10)), Sec("M", "L2", Lab, At(2, 9, 10)),
+            Sec("X", "1", Lecture, At(0, 9, 10)),
+            Sec("Y", "1", Lecture, At(1, 9, 10)), Sec("Y", "L1", Lab, At(2, 9, 10)),
+        };
+        var inputs = Simple(sections, Crs("M", Lecture, Lab), Crs("Y", Lecture, Lab));
+        var a = AnalyzeAll(inputs, keptInPlace: sections.Select(s => s.Id).ToHashSet());
+        var p = Assert.Single(AccessText.HealthPhrases(inputs, a, Campus), x => x.Text == "M can't fit");
+        Assert.Equal("M's lecture clashes with X 1 and every lab with Y.", p.Tip);
+    }
+
+    /// <summary>
+    /// Three separate clashes need three moves; moves are looked for only up to two, so the analysis says so (the
+    /// panel then shows "It would take three or more moves…") and suggests nothing.
+    /// </summary>
+    [Fact]
+    public void ThreeSeparateClashes_NeedThreeOrMoreMoves()
+    {
+        var sections = new[]
+        {
+            Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)),
+            Sec("C", "1", Lecture, At(1, 9, 10)), Sec("D", "1", Lecture, At(1, 9, 10)),
+            Sec("E", "1", Lecture, At(2, 9, 10)), Sec("F", "1", Lecture, At(2, 9, 10)),
+        };
+        var inputs = Simple(sections);
+        var a = AnalyzeAll(inputs);
+        Assert.True(a.NeedsThreeOrMoreMoves);
+        Assert.Empty(a.Suggestions.Moves);
+
+        // one clash fewer: two separate problems, which are suggested
+        var two = Simple(sections.Take(4).ToArray());
+        Assert.False(AnalyzeAll(two).NeedsThreeOrMoreMoves);
     }
 }

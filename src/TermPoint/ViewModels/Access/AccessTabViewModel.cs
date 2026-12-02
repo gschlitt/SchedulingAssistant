@@ -9,8 +9,8 @@ namespace TermPoint.ViewModels.Access;
 
 /// <summary>
 /// The Access tab beside Workload: one row per access watch with its mark, health line, change line, shares line,
-/// "Show on grid" eye and conflict switch, and an "Add a watch" button. Singleton. Rows are updated whenever
-/// <see cref="AccessState.Changed"/> fires (every section reload, grid-content change and eye click, so a semester
+/// conflict switch, and an "Add a watch" button. Singleton. Rows are updated whenever
+/// <see cref="AccessState.Changed"/> fires (every section reload, grid-content change and switch click, so a semester
 /// switch is covered too); a row is kept across updates (by its tag), so its expanded detail stays.
 ///
 /// <para><b>Several semesters (Q43).</b> Each semester is analysed on its own. A watch has one row, taken from its
@@ -21,10 +21,9 @@ namespace TermPoint.ViewModels.Access;
 /// without the write lock; adding a watch does not (<see cref="CanAddWatch"/>).</para>
 ///
 /// <para><b>Reporting by change</b> (design revision, 2026-11-30). Every watch that is on stays in the list. Clicking
-/// a row expands it in place (several can be); expanding never changes the grid. Schedule View follows the one watch
-/// whose "Show on grid" eye is on (the registered <see cref="AccessPicture"/>); its expanded row shows the registered
-/// <see cref="Detail"/>, whose ticks, pins and stepping act on the grid. Any other expanded row has its own private
-/// picture and detail, disposed when the row collapses, goes, or its watch goes onto the grid. Each row carries its
+/// a row opens its watch in place, one at a time, and the open watch is the one Schedule View shows (the registered
+/// <see cref="AccessPicture"/>; Greg, 2026-12-01, replacing a per-row "Show on grid" eye). Its row shows the
+/// registered <see cref="Detail"/>, whose ticks, pins and stepping act on the grid. Each row carries its
 /// watch's change since the starting point (<see cref="AccessState.ChangesSinceStart"/>), one line per semester that
 /// changed, and the watches it shares usable sections with.</para>
 ///
@@ -41,8 +40,6 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     private readonly AccessSetupService _setup;
     private readonly AccessPicture _picture;
     private readonly SectionStore _sectionStore;
-    // A row's own picture and detail while it is expanded and not on the grid (the grid's row uses Detail).
-    private readonly Dictionary<string, (AccessPicture Picture, AccessWatchDetailViewModel Detail)> _private = [];
     private bool _isSetUp;
     private AccessTabPage _returnPage = AccessTabPage.List;
 
@@ -59,6 +56,13 @@ public sealed partial class AccessTabViewModel : ViewModelBase
 
     /// <summary>Raised when the user asks to open a course in Courses (from Check all courses); the main window opens the Courses flyout.</summary>
     public event Action<string>? OpenCoursesRequested;
+
+    /// <summary>
+    /// Raised by a shares line's "Add to view" with the other watches' tag ids; the main window adds them to the grid's
+    /// tag filter as "any" (<see cref="ViewModels.GridView.GridFilterViewModel.ShowSectionsWithTags"/>), so their
+    /// sections show beside the open watch's.
+    /// </summary>
+    public event Action<IReadOnlyList<string>>? ShowTagsRequested;
 
     /// <summary>The detail of the open watch or checked course: the tab's second page.</summary>
     public AccessWatchDetailViewModel Detail { get; }
@@ -88,14 +92,13 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// <summary>Runs Check all courses and shows its page (the setup wizard comes first when it is not done and this computer can save).</summary>
     public IRelayCommand CheckAllCoursesCommand { get; }
 
-    /// <summary>Expands a row in place, or collapses it (clicking the row). Several rows can be expanded at once.</summary>
-    public IRelayCommand<AccessWatchRowViewModel> ToggleExpandCommand { get; }
-
     /// <summary>
-    /// The row's "Show on grid" eye: Schedule View follows that watch (its worst semester first), or no watch when the
-    /// eye was already on. One at a time; expanding a row never changes the grid.
+    /// Opens a row's watch in place, or closes it (clicking the row). One watch is open at a time, and the open watch
+    /// is the one Schedule View shows (Greg, 2026-12-01, going back to the earlier model): opening another closes the
+    /// first. Replaced a separate "Show on grid" eye per row, which let several rows be expanded with only one of them
+    /// on the grid and needed a private picture per expanded row.
     /// </summary>
-    public IRelayCommand<AccessWatchRowViewModel> ShowOnGridCommand { get; }
+    public IRelayCommand<AccessWatchRowViewModel> ToggleExpandCommand { get; }
 
     /// <summary>Goes back to the list, closing the open watch when there is one.</summary>
     public IRelayCommand BackToListCommand { get; }
@@ -119,7 +122,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     [ObservableProperty] private bool _needsALook;
 
     /// <summary>
-    /// A row's conflict switch (→← under its "Show on grid" eye): turns marking all of that watch's conflicts on or
+    /// A row's conflict switch (→← beside the open watch's name): turns marking all of that watch's conflicts on or
     /// off (<see cref="AccessState.SetMarkAll"/>). A per-computer view setting, so it works read-only too.
     /// </summary>
     public IRelayCommand<AccessWatchRowViewModel> ToggleMarkAllCommand { get; }
@@ -210,7 +213,6 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         CheckAllCoursesCommand = new RelayCommand(Check.Run);
         UnwatchCommand = new RelayCommand<AccessWatchRowViewModel>(Unwatch, _ => CanAddWatch);
         ToggleExpandCommand = new RelayCommand<AccessWatchRowViewModel>(ToggleExpand);
-        ShowOnGridCommand = new RelayCommand<AccessWatchRowViewModel>(ToggleOnGrid);
         ToggleMarkAllCommand = new RelayCommand<AccessWatchRowViewModel>(row =>
         {
             if (row is not null) _state.SetMarkAll(row.TagId, !_state.IsMarkingAll(row.TagId));
@@ -316,6 +318,8 @@ public sealed partial class AccessTabViewModel : ViewModelBase
             if (!old.TryGetValue(watch.Tag.Id, out var row))
                 row = new AccessWatchRowViewModel(watch.Tag.Name, line, analysis.Health, watch.Tag.Id, semester.SemesterId);
             row.HealthTip = AccessText.RowTip(semester.Inputs, analysis, watch.Tag.Name);
+            row.MarkTip = AccessText.OkMarkTip(analysis);
+            row.HasConflicts = analysis.ConflictCount > 0;
             row.Update(watch.Tag.Name, line, analysis.Health, semester.SemesterId,
                 ChangeLinesOf(snapshot, watch.Tag.Id, several, semesterNames, row.Changes),
                 SharesOf(semester, watch.Tag.Id, usable[semester.SemesterId]));
@@ -326,8 +330,8 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         // By name only, so a row never moves when its watch's health changes (Greg, 2026-11-30: a watch that gained a
         // full slate jumped down the list).
         var sorted = rows.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        // Rows that went (unwatched) let go of their own detail.
-        foreach (var gone in old.Values.Where(r => !sorted.Contains(r))) Collapse(gone);
+        // Rows that went (unwatched) let go of the detail.
+        foreach (var gone in old.Values.Where(r => !sorted.Contains(r))) { gone.IsExpanded = false; gone.Detail = null; }
         SyncRows(sorted);
         SyncDetails();
         _anyRowNeedsALook = sorted.Any(r => r.IsAttention);
@@ -352,7 +356,8 @@ public sealed partial class AccessTabViewModel : ViewModelBase
 
     /// <summary>
     /// The shares line of one watch in pieces: the other watches of the semester whose students can use some of the
-    /// same sections, by name, each a link. Empty when none.
+    /// same sections, by name, then "Add to view", which adds all their tags to the grid's tag filter beside the open
+    /// watch's (<see cref="ShowTagsRequested"/>). Empty when none.
     /// </summary>
     /// <param name="semester">The semester the row speaks of.</param>
     /// <param name="tagId">The watch's tag id.</param>
@@ -367,99 +372,40 @@ public sealed partial class AccessTabViewModel : ViewModelBase
             .ToList();
         var pieces = new List<AccessSharePiece>();
         if (others.Count == 0) return pieces;
-        pieces.Add(new AccessSharePiece(AccessText.SharesLead, null));
-        for (int i = 0; i < others.Count; i++)
-        {
-            if (i > 0) pieces.Add(new AccessSharePiece(i == others.Count - 1 ? " and " : ", ", null));
-            var otherId = others[i].Tag.Id;
-            pieces.Add(new AccessSharePiece(others[i].Tag.Name, new RelayCommand(() => ExpandAndScrollTo(otherId))));
-        }
-        pieces.Add(new AccessSharePiece(".", null));
+        var names = AccessText.JoinAnd(others.Select(w => w.Tag.Name).ToList());
+        pieces.Add(new AccessSharePiece(AccessText.SharesLead + names, null));
+        var ids = others.Select(w => w.Tag.Id).ToList();
+        pieces.Add(new AccessSharePiece(AccessText.AddToViewText, new RelayCommand(() => ShowTagsRequested?.Invoke(ids))));
         return pieces;
     }
 
-    /// <summary>A shares link: expands that watch's row and scrolls to it.</summary>
-    /// <param name="tagId">The watch's tag id.</param>
-    private void ExpandAndScrollTo(string tagId)
-    {
-        var row = Rows.FirstOrDefault(r => r.TagId == tagId);
-        if (row is null) return;
-        if (!row.IsExpanded) ToggleExpand(row);
-        row.ScrollRequest++;
-    }
-
-    /// <summary>Expands a row in place, or collapses it.</summary>
+    /// <summary>
+    /// Opens the row's watch (its worst semester first), which closes any other and puts it on the grid, or closes it
+    /// when it is already open. Ticks, pins and stepping start afresh for the watch that opens.
+    /// </summary>
     /// <param name="row">The row clicked.</param>
     private void ToggleExpand(AccessWatchRowViewModel? row)
-    {
-        if (row is null) return;
-        if (row.IsExpanded) Collapse(row);
-        else
-        {
-            row.IsExpanded = true;
-            SyncDetails();
-        }
-    }
-
-    /// <summary>Collapses a row and lets go of its own detail.</summary>
-    /// <param name="row">The row.</param>
-    private void Collapse(AccessWatchRowViewModel row)
-    {
-        row.IsExpanded = false;
-        row.Detail = null;
-        DropPrivate(row.TagId);
-    }
-
-    /// <summary>Disposes a row's own picture and detail, if it has them.</summary>
-    /// <param name="tagId">The row's tag id.</param>
-    private void DropPrivate(string tagId)
-    {
-        if (!_private.Remove(tagId, out var own)) return;
-        own.Detail.Dispose();
-        own.Picture.Dispose();
-    }
-
-    /// <summary>
-    /// The grid eye: shows the row's watch on the grid, or none when it already was. Ticks, pins and stepping start
-    /// afresh for the watch that goes onto the grid (a private picture's are not carried over).
-    /// </summary>
-    /// <param name="row">The row whose eye was clicked.</param>
-    private void ToggleOnGrid(AccessWatchRowViewModel? row)
     {
         if (row is null) return;
         if (GridTagId == row.TagId) _picture.Close();
         else _picture.OpenWatch(row.TagId, row.SemesterId.Length == 0 ? null : row.SemesterId);
     }
 
-    /// <summary>The watch Schedule View follows, or null (none, or a course checked alone).</summary>
+    /// <summary>The watch that is open (and on the grid), or null (none, or a course checked alone).</summary>
     private string? GridTagId => _picture.IsOpen && !_picture.IsCourseOnly ? _picture.TagId : null;
 
     /// <summary>
-    /// Gives every row its grid eye state and every expanded row its detail: the registered <see cref="Detail"/> for
-    /// the watch on the grid, its own picture and detail for any other (made when first needed, dropped when the
-    /// watch goes onto the grid).
+    /// Expands the row of the open watch, with the registered <see cref="Detail"/>, and collapses every other. Runs
+    /// whenever the picture or the rows change, so a watch opened from elsewhere (a notice, the legend bar's close)
+    /// is followed too.
     /// </summary>
     private void SyncDetails()
     {
-        string? grid = GridTagId;
+        string? open = GridTagId;
         foreach (var row in Rows)
         {
-            row.IsOnGrid = row.TagId == grid;
-            if (!row.IsExpanded) continue;
-            if (row.IsOnGrid)
-            {
-                DropPrivate(row.TagId);
-                row.Detail = Detail;
-                continue;
-            }
-            if (!_private.TryGetValue(row.TagId, out var own))
-            {
-                var picture = new AccessPicture(_state);
-                picture.OpenWatch(row.TagId, row.SemesterId.Length == 0 ? null : row.SemesterId);
-                own = (picture, new AccessWatchDetailViewModel(picture, _state, _toggler, _semesters, _campusRepo, _sectionStore, showsOnGrid: false));
-                _private[row.TagId] = own;
-            }
-            row.Detail = own.Detail;
+            row.IsExpanded = row.TagId == open;
+            row.Detail = row.IsExpanded ? Detail : null;
         }
     }
 
@@ -496,11 +442,13 @@ public sealed partial class AccessTabViewModel : ViewModelBase
 
     /// <summary>
     /// The registered picture changed. A course checked alone makes the detail the page (remembering where to go back
-    /// to) and closing it returns there. A watch opening or closing is the grid eye: the list stays, and the rows'
-    /// eyes and details follow (<see cref="SyncDetails"/>).
+    /// to) and closing it returns there. A watch opening or closing keeps the list, and the rows' expansion follows
+    /// (<see cref="SyncDetails"/>).
     /// </summary>
     private void OnPictureChanged()
     {
+        // A watch's moves are drawn only while it is open: closing it, or opening another, turns its box off.
+        if (_state.ShowMovesWatchId is { } shown && shown != GridTagId) _state.SetShowMoves(null);
         if (_picture.IsCourseOnly)
         {
             if (Page != AccessTabPage.Detail)

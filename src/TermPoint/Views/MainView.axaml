@@ -847,15 +847,12 @@
 								Foreground="{StaticResource TextPrimary}"
 								IsVisible="{Binding ScheduleGridVm.Filter.IsActive}"
 								Text="Filtered by:" />
-							<TextBlock
+							<!--  The summary in pieces: the open access watch's tag has a large eye before it  -->
+							<gridViews:FilterSummaryView
 								Margin="0,0,6,0"
 								VerticalAlignment="Center"
-								FontSize="{StaticResource FontSizeLarge}"
-								FontWeight="Bold"
-								Foreground="{StaticResource TextPrimary}"
-								IsVisible="{Binding ScheduleGridVm.Filter.IsActive}"
-								Text="{Binding ScheduleGridVm.Filter.ActiveSummary}"
-								TextWrapping="Wrap" />
+								DataContext="{Binding ScheduleGridVm.Filter}"
+								IsVisible="{Binding IsActive}" />
 
 							<Border
 								Width="1"
