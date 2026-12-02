@@ -1260,6 +1260,10 @@ problems); then nothing is suggested or said (open question).
 right-click tag menu does; other filter lists stay alphabetical) and the Tags button reads "Tags and Watches". The
 change box's hover wraps (`AccessTipMaxWidth`). Sections watched: course codes share one column and each course's
 first detail line sits on its code's line (they were centred and drifted).
+
+**Conflict switch on closed watches too (Greg, 2026-12-02; built).** A closed watch whose conflicts are all marked
+still draws red lines on the grid, so its switch now shows on every watch with conflicts, open or closed, in its own
+column between the name and the health line (it had shared the health line's column and overlapped it).
 (3) students in no watch are not counted; (4) a new section copies the course's or the default capacity, so a filled-in
 capacity may be a seed nobody chose; (5) program size is new saved data: raises `MinimumVersionToWrite`. Open: do the
 unset sections share what an override leaves (Opus) or keep the even split; treat seeded capacities as real?; which

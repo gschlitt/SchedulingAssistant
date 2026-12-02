@@ -102,7 +102,6 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
 
     /// <summary>Whether the row is expanded: its watch is the open one, shown on the grid, and its detail shows under it.</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
-    [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(ShowsMarkAll))]
     private bool _isExpanded;
 
     /// <summary>Whether the watch has any conflict between its components (harmless or not).</summary>
@@ -110,8 +109,11 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
     [CommunityToolkit.Mvvm.ComponentModel.NotifyPropertyChangedFor(nameof(ShowsMarkAll))]
     private bool _hasConflicts;
 
-    /// <summary>The conflict switch shows on the open watch only, and only when it has conflicts to mark (Greg, 2026-12-02).</summary>
-    public bool ShowsMarkAll => IsExpanded && HasConflicts;
+    /// <summary>
+    /// The conflict switch shows whenever the watch has conflicts to mark, open or closed (Greg, 2026-12-02: a closed
+    /// watch's marked conflicts still draw red lines, so its switch must show where they come from).
+    /// </summary>
+    public bool ShowsMarkAll => HasConflicts;
 
     /// <summary>
     /// Whether the watch's conflict switch is on: the grid marks all its conflicts, not only those that cost students

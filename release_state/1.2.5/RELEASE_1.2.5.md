@@ -92,7 +92,7 @@ Narrowing, app-check fixes, the simple stranded rule, the "can't fit" hover and 
 <details>
 <summary>Steps (6 left)</summary>
 
-1. Greg checks in the app (restart: layout changed): the narrowing, Sections watched alignment, the "can't fit" hover on MANU-Y3, "three or more moves", tag order and "Tags and Watches" in the filter bar, the change box hover wrapping.
+1. Greg checks in the app (restart: layout changed): the narrowing, Sections watched alignment, the "can't fit" hover on MANU-Y3, "three or more moves", tag order and "Tags and Watches" in the filter bar, the change box hover wrapping, the conflict switch on closed watches.
 2. Greg finishes checking the reporting-by-change build in the app: one open watch at a time on the grid, the header's eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
 3. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
 4. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.

@@ -171,7 +171,7 @@
 												Classes="arow"
 												Command="{Binding $parent[ItemsControl].DataContext.ToggleExpandCommand}"
 												CommandParameter="{Binding}">
-												<Grid Margin="0,1" ColumnDefinitions="14,Auto,*,Auto">
+												<Grid Margin="0,1" ColumnDefinitions="14,Auto,Auto,*,Auto">
 													<!--  The ○ mark says nothing about seats, and its hover says so (Greg, 2026-12-02); other marks have none  -->
 													<Panel Grid.Column="0" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding MarkTip}">
 														<Path Width="9" Height="9" Data="{StaticResource AccessMarkAttentionIcon}" Fill="{StaticResource AccessMarkAttention}" IsVisible="{Binding IsAttention}" Stretch="Uniform" />
@@ -187,7 +187,7 @@
 														Foreground="{StaticResource TextPrimary}"
 														Text="{Binding Name}" />
 													<TextBlock
-														Grid.Column="2"
+														Grid.Column="3"
 														VerticalAlignment="Center"
 														FontSize="{StaticResource FontSizeAccessText}"
 														Foreground="{StaticResource TextPrimary}"
@@ -195,10 +195,12 @@
 														Text="{Binding HealthLine}"
 														ToolTip.Tip="{Binding HealthTip}"
 														TextWrapping="Wrap" />
-													<!--  The conflict switch, on the open watch when it has conflicts: on (red) marks all its conflicts, off (bold
-														      blue, so it isn't missed) only those that cost students something (Greg, 2026-12-02)  -->
+													<!--  The conflict switch, on any watch with conflicts (open or closed, so red lines on the grid can be traced to
+														      their watch): on (red) marks all its conflicts, off (bold blue, so it isn't missed) only those that cost
+														      students something (Greg, 2026-12-02). Its own column, between the name and the health line.  -->
 														<Button
 															Grid.Column="2"
+															Margin="0,0,6,0"
 															Classes="alink"
 															Padding="2,2"
 															HorizontalAlignment="Left"
@@ -212,7 +214,7 @@
 																<Path Width="16" Height="8" Data="{StaticResource AccessMarkAllIcon}" Stroke="{StaticResource AccessMarkAllOff}" StrokeThickness="2" IsVisible="{Binding !IsMarkingAll}" Stretch="Uniform" />
 															</Panel>
 														</Button>
-													<Panel Grid.Column="3" Margin="6,0,2,0" VerticalAlignment="Center">
+													<Panel Grid.Column="4" Margin="6,0,2,0" VerticalAlignment="Center">
 														<Path Width="6" Height="6" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource TextFaint}" IsVisible="{Binding !IsExpanded}" Stretch="Uniform" />
 														<Path Width="6" Height="6" Data="{StaticResource ChevronDownIcon}" Fill="{StaticResource TextFaint}" IsVisible="{Binding IsExpanded}" Stretch="Uniform" />
 													</Panel>
