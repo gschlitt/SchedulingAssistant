@@ -384,6 +384,18 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design: [designs/1.2.5/access-a
     `MinimumVersionToWrite` raised to 1.2.5. Tests: `PermittedOverlapTests.cs`, a step test in `SectionWritePathTests`.
   - Approved (Greg, 2026-12-02): the undo labels ("Permit overlap of X and Y" / "Remove permitted overlap of X and Y")
     and leaving parallel labs out of the list. Greg checked it in the app: "looking very good".
+  - After the app check (Greg, 2026-12-02): the panel's count moved into the open watch's status line, bold with its
+    own hover (added in the detail view model, not in `AccessText.HealthPhrases`, so closed rows stay as they were);
+    the "Overlaps with..." menu stays open after a tick (closing it was irritating; the popup hangs off the grid, not a
+    tile, so the reload leaves it alone). Commit db8c257.
+  - **Teaching the feature (Greg asked how users would learn it, 2026-12-02).** Agreed plan, cheapest first: (1) hovers
+    explain the panel already; the one gap was finding permits, closed by `AccessText.PermitHintTip` ("If students can
+    take these at the same time, right-click either section and choose Overlaps with…", approved), the last conflict
+    line before hidden-partner lines, writers only, open watch's marks only (`GridAccessMarks.Build(canPermit)`;
+    commit da05f69; not yet seen in the app). (2) A 5–7 step first-time tour on demo data (tour skill): open a watch,
+    read the status line, step slates, a conflict mark and its move, permit an overlap; offered on first opening Access,
+    replayable from Help. (3) The "What's an access watch?" page with a 2–3 minute recording, best on the WASM demo.
+    Build (2) and (3) together at release; "full slate" is the idea to teach first. All wording to Greg first.
 
 </details>
 

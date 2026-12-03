@@ -88,7 +88,7 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 **State:** On branch 1.2.5. Greg, 2026-12-02: ship the slate analyzer saying only what is certain ("34 full slates",
 ○ claims nothing about seats, "Try moving X"); seats and the landing map wait for a later release (backlog).
 Narrowing, app-check fixes, the simple stranded rule, the "can't fit" hover and the three-moves line: built and committed 2026-12-02.
-Permitted overlaps built, checked by Greg and committed 2026-12-02.
+Permitted overlaps built, checked by Greg and committed 2026-12-02, with a hint on conflict-mark hovers (not yet seen in the app).
 
 <details>
 <summary>Steps (6 left)</summary>
@@ -98,11 +98,12 @@ Permitted overlaps built, checked by Greg and committed 2026-12-02.
 3. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
 4. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
 5. Greg checks in the app (restart: colours changed): IGEN-Y3's "Incomplete" row and hover, no move naming it elsewhere, and the framed change box and its hover.
-6. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
+6. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link plus a first-time Access tour, field test).
 
 </details>
 
 **Open questions:**
+- Teaching the feature (notes): a short guided tour plus the help page, built together at release; wording to Greg first.
 - What's new: draft for the change lines and a reworded conflict bullet is in the notes (held by Greg 2026-12-01 until the other changes land).
 - The help text drafted in chat for the no-full-slate marks: right length and tone for the help page?
 - F's draft wording (in the notes): notice causes, Check all courses' read-only comment, the legend's hidden-sections line, the missing-component hover, three failure lines.
