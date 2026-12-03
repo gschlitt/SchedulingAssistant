@@ -435,6 +435,22 @@
 							Command="{Binding ContextMenu.ToggleKeepInPlaceCommand}"
 							Content="{Binding ContextMenu.KeepItemText}"
 							IsVisible="{Binding ContextMenu.HasKeepItem}" />
+						<!--  While a watch is open, for a writer: which overlapping sections students may take with this one
+						      (permitted overlaps). Each tick saves at once; approved wording (Greg, 2026-12-02).  -->
+						<Button
+							Classes="CtxMenuItem"
+							Command="{Binding ContextMenu.ShowOverlapsCommand}"
+							IsVisible="{Binding ContextMenu.HasOverlapsItem}">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<TextBlock VerticalAlignment="Center" Text="{Binding ContextMenu.OverlapsWithItemText}" />
+								<TextBlock
+									Margin="0,1,0,0"
+									VerticalAlignment="Center"
+									FontSize="9"
+									Foreground="{StaticResource TextPrimary}"
+									Text="▶" />
+							</StackPanel>
+						</Button>
 					</StackPanel>
 
 					<!--  Sub-panel: appears when a menu item is chosen  -->
@@ -446,11 +462,12 @@
 						IsVisible="{Binding ContextMenu.HasSubPanel}">
 						<DockPanel>
 
-							<!--  OK / Cancel  -->
+							<!--  OK / Cancel (not for the overlaps checklist, whose ticks save at once)  -->
 							<StackPanel
 								Margin="6,4"
 								HorizontalAlignment="Right"
 								DockPanel.Dock="Bottom"
+								IsVisible="{Binding ContextMenu.HasConfirmButtons}"
 								Orientation="Horizontal"
 								Spacing="4">
 								<Button
@@ -563,6 +580,30 @@
 											</DataTemplate>
 										</ListBox.ItemTemplate>
 									</ListBox>
+
+									<!--  Overlaps: ticked = students may take them together; a tick saves both sections at once  -->
+									<StackPanel IsVisible="{Binding ContextMenu.IsOverlapsPanelVisible}">
+										<TextBlock
+											Padding="4,4,4,2"
+											FontSize="{StaticResource FontSizeSmall}"
+											Foreground="{StaticResource TextDimLabel}"
+											Text="{Binding ContextMenu.OverlapsChecklistHeading}" />
+										<ListBox
+											Classes="CtxList"
+											ItemsSource="{Binding ContextMenu.Overlaps}"
+											SelectionMode="Multiple">
+											<ListBox.ItemTemplate>
+												<DataTemplate>
+													<CheckBox
+														Classes="CtxCheck"
+														Command="{Binding $parent[ListBox].DataContext.ContextMenu.ToggleOverlapCommand}"
+														CommandParameter="{Binding}"
+														Content="{Binding Label}"
+														IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+												</DataTemplate>
+											</ListBox.ItemTemplate>
+										</ListBox>
+									</StackPanel>
 
 								</Panel>
 							</ScrollViewer>

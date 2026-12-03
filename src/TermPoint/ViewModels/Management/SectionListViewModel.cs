@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
 using TermPoint.ViewModels.GridView;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -677,7 +679,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         // Flag sections that share a room+day+time or instructor+day+time with another section.
         ApplyRoomConflicts(lk.Courses, lk.Rooms);
         ApplyInstructorConflicts(lk.Courses, lk.Instructors);
-
+        ApplyPermittedOverlaps(lk.Courses);
         if (selectSectionId is not null)
             SelectedItem = SectionItems.OfType<SectionListItemViewModel>()
                 .FirstOrDefault(i => i.Section.Id == selectSectionId);
@@ -791,7 +793,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
             ApplyRoomConflicts(lk.Courses, lk.Rooms);
             ApplyInstructorConflicts(lk.Courses, lk.Instructors);
-            RefreshFocusEmptyState();
+            ApplyPermittedOverlaps(lk.Courses);            RefreshFocusEmptyState();
             return true;
         }
 
@@ -812,7 +814,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         ApplyFilterHighlights();
         ApplyRoomConflicts(lk.Courses, lk.Rooms);
         ApplyInstructorConflicts(lk.Courses, lk.Instructors);
-        RefreshFocusEmptyState();
+        ApplyPermittedOverlaps(lk.Courses);        RefreshFocusEmptyState();
         return true;
     }
 
@@ -990,6 +992,40 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
             item.InstructorConflictWarning = allConflicts.TryGetValue(item.Section.Id, out var lines)
                 ? string.Join("\n", lines)
                 : null;
+        }
+    }
+
+    /// <summary>
+    /// Sets each card's <see cref="SectionListItemViewModel.PermittedOverlapLine"/>: the sections of its semester that
+    /// it is permitted to overlap (<see cref="OverlapPermits.Allows"/>: both list each other) and still overlaps in
+    /// time. A permit whose sections no longer overlap stays stored but is not shown (it matters again only if they
+    /// overlap again); one naming a deleted section is ignored. A partner of the same course is named by its section
+    /// code alone, any other by its full heading (<see cref="AccessText.PermitPartnerName"/>). Called with the conflict
+    /// warnings after the list is rebuilt or a card is swapped. Cheap: only sections with permits do any work.
+    /// </summary>
+    /// <param name="courseLookup">Courses keyed by ID, already built by the caller.</param>
+    internal void ApplyPermittedOverlaps(Dictionary<string, Course> courseLookup)
+    {
+        var courseCodeById = BuildCourseCodeLabels(courseLookup);
+        string? Code(string? courseId) => courseId is not null && courseCodeById.TryGetValue(courseId, out var c) ? c : null;
+
+        var byId = new Dictionary<string, Section>();
+        foreach (var sections in _sectionStore.SectionsBySemester.Values)
+            foreach (var t in sections.Where(t => t.PermittedOverlaps.Count > 0))
+                byId[t.Id] = t;
+
+        foreach (var item in SectionItems.OfType<SectionListItemViewModel>())
+        {
+            var me = item.Section;
+            var names = me.PermittedOverlaps
+                .Select(p => byId.GetValueOrDefault(p.SectionId))
+                .OfType<Section>()
+                .Where(t => t.SemesterId == me.SemesterId && OverlapPermits.Allows(me, t) && SectionOverlap.Overlaps(me, t))
+                .Distinct()
+                .Select(t => AccessText.PermitPartnerName(me, t, Code))
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            item.PermittedOverlapLine = names.Count == 0 ? null : AccessText.PermittedOverlapCardLine(names);
         }
     }
 
@@ -1669,6 +1705,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// If no pattern matches, or the sequence is exhausted, the code is left blank. The editor opens
     /// under the usual step-gate; when course and code are both pre-filled, the editor validates
     /// them at construction, so all fields are editable at once.
+    /// The copy starts with no permitted overlaps (<see cref="Section.PermittedOverlaps"/>): a permit names two
+    /// particular sections, and the other section does not list the copy.
     /// Does nothing if the editor is busy, nothing is selected, or the source has no semester.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanWrite))]
@@ -1874,5 +1912,9 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         ResourceIds     = new List<string>(s.ResourceIds),
         Reserves        = s.Reserves.Select(r => new SectionReserve
             { ReserveId = r.ReserveId, Code = r.Code }.WithExtensionDataFrom(r)).ToList(),
+        // Kept, unlike the Copy command: the editor's Save and the grid's meeting moves write this clone back, and a
+        // moved section keeps its permits (they name the same two sections).
+        PermittedOverlaps = s.PermittedOverlaps.Select(p => new PermittedOverlap
+            { SectionId = p.SectionId }.WithExtensionDataFrom(p)).ToList(),
     }.WithExtensionDataFrom(s);
 }

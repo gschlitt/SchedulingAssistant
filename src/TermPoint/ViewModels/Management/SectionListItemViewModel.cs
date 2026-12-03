@@ -170,8 +170,19 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
     private string? _instructorConflictWarning;
 
     /// <summary>
+    /// The quiet "Overlaps with L1A, L1B" line: the sections students may take together with this one although they
+    /// overlap (<see cref="Section.PermittedOverlaps"/>); null when there are none. Set externally by
+    /// <see cref="SectionListViewModel.ApplyPermittedOverlaps"/>; feeds <see cref="PropertyLines"/> like the conflict
+    /// warnings.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PropertyLines))]
+    [NotifyPropertyChangedFor(nameof(HasPropertyLines))]
+    private string? _permittedOverlapLine;
+
+    /// <summary>
     /// The present "property lines" of the card, in display order: room conflict, instructor
-    /// conflict, tags, reserves, resources. A source whose text is null, empty or whitespace
+    /// conflict, permitted overlaps, tags, reserves, resources. A source whose text is null, empty or whitespace
     /// contributes no entry, so a card with nothing to show returns an empty list.
     ///
     /// The view model states only <em>what</em> each line is (<see cref="CardPropertyKind"/>)
@@ -199,6 +210,9 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
                 AddPropertyLine(lines, CardPropertyKind.RoomConflict,       RoomConflictWarning);
                 AddPropertyLine(lines, CardPropertyKind.InstructorConflict, InstructorConflictWarning);
             }
+            if (!string.IsNullOrWhiteSpace(PermittedOverlapLine))
+                lines.Add(new CardPropertyLine(CardPropertyKind.PermittedOverlaps, PermittedOverlapLine,
+                    TermPoint.ViewModels.Access.AccessText.PermittedOverlapCardTip));
             AddPropertyLine(lines, CardPropertyKind.Tags,               TagLine);
             AddPropertyLine(lines, CardPropertyKind.Reserves,           ReserveLine);
             AddPropertyLine(lines, CardPropertyKind.Resources,          ResourceLine);

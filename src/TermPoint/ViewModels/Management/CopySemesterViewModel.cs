@@ -138,6 +138,21 @@ public partial class CopySemesterViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private bool _includeMeetingTypeAssignments;
     [ObservableProperty] private bool _includeAllReserves;
 
+    /// <summary>
+    /// Whether each copied section keeps its permitted overlaps (<see cref="Section.PermittedOverlaps"/>), each now
+    /// naming the other section's copy. A sub-option of "Include all section meeting times" (a permit is about
+    /// meetings), so it applies only when <see cref="AreMeetingSubOptionsEnabled"/>. Ticked by default, unlike its
+    /// neighbours (Greg, 2026-12-02), because many permits are permanent: a lecture and the labs that always run with it.
+    /// </summary>
+    [ObservableProperty] private bool _includePermittedOverlaps = true;
+
+    /// <summary>The checkbox's text. Approved wording (Greg, 2026-12-02).</summary>
+    // approved wording (Greg, 2026-12-02)
+    public const string IncludePermittedOverlapsText = "Include any permitted overlaps";
+
+    /// <summary><see cref="IncludePermittedOverlapsText"/>, for binding.</summary>
+    public string IncludePermittedOverlapsLabel => IncludePermittedOverlapsText;
+
     partial void OnCopyDesignationsOnlyChanged(bool value) { if (value) CopyAndMore = false; }
     partial void OnCopyAndMoreChanged(bool value) { if (value) CopyDesignationsOnly = false; RaiseAccessLinesChanged(); }
     partial void OnIncludeSectionTypeChanged(bool value) => RaiseAccessLinesChanged();
@@ -284,10 +299,17 @@ public partial class CopySemesterViewModel : ViewModelBase, IDisposable
         using var tx = _db.BeginWriteTransaction();
         try
         {
-            foreach (var source in _sourceSections!)
+            // Every copy is built first, so its new ID is known when the permits that name it are translated.
+            var copies = _sourceSections!.Select(source => (source, copy: BuildNewSection(source))).ToList();
+            if (AreMeetingSubOptionsEnabled && IncludePermittedOverlaps)
             {
-                var newSection = BuildNewSection(source);
-                _sectionRepo.Insert(newSection, tx);
+                var newIdByOldId = copies.ToDictionary(c => c.source.Id, c => c.copy.Id);
+                foreach (var (source, copy) in copies)
+                    copy.PermittedOverlaps = OverlapPermits.Remap(source, newIdByOldId);
+            }
+            foreach (var (_, copy) in copies)
+            {
+                _sectionRepo.Insert(copy, tx);
                 count++;
             }
             tx?.Commit();

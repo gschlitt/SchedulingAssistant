@@ -3,7 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
 using TermPoint.Services;
+using TermPoint.Models;
 using TermPoint.Services.Access;
+using TermPoint.ViewModels.Management;
 
 namespace TermPoint.ViewModels.Access;
 
@@ -467,6 +469,31 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         HiddenSectionsText = !_picture.IsOpen || _picture.HiddenSectionCount == 0 ? string.Empty
             : AccessText.HiddenWatchSectionsText(_picture.HiddenSectionCount, _picture.Name, _picture.HiddenByFocus);
 
+    /// <summary>
+    /// The status line's "2 permitted overlaps" phrase (Greg, 2026-12-02: it belongs in the status line, bold, with its
+    /// own hover): every pair of sections the open watch covers that is permitted (<see cref="OverlapPermits.Allows"/>)
+    /// and still overlaps in time (<see cref="SectionOverlap.Overlaps"/>), each pair named once, ordered by the first
+    /// section's heading. Only sections with permits are compared, so a watch without any costs one pass over its
+    /// sections. Added here rather than in <see cref="AccessText.HealthPhrases"/> so the closed watch's row stays as it
+    /// was. Approved wording (Greg, 2026-12-02).
+    /// </summary>
+    /// <param name="inputs">The semester view (course codes).</param>
+    /// <returns>The phrase with its hover (one sentence per pair), or null when there are no permitted pairs.</returns>
+    private HealthPhrase? PermittedOverlapsPhrase(AccessInputs inputs)
+    {
+        string? Code(string? courseId) => courseId is null ? null : inputs.CourseCode(courseId);
+        string Heading(Section x) => SectionListItemViewModel.BuildHeading(Code(x.CourseId), x.SectionCode);
+        var withPermits = _picture.CoveredSections.Where(x => x.PermittedOverlaps.Count > 0)
+            .OrderBy(Heading, StringComparer.OrdinalIgnoreCase).ToList();
+        var pairs = new List<(Section A, Section B)>();
+        for (int i = 0; i < withPermits.Count; i++)
+            for (int j = i + 1; j < withPermits.Count; j++)
+                if (OverlapPermits.Allows(withPermits[i], withPermits[j]) && SectionOverlap.Overlaps(withPermits[i], withPermits[j]))
+                    pairs.Add((withPermits[i], withPermits[j]));
+        return pairs.Count == 0 ? null
+            : new HealthPhrase(AccessText.PermittedOverlapsPanelLine(pairs.Count), AccessText.PermittedOverlapsPanelTip(pairs, Code));
+    }
+
     /// <summary>Fills the stepper from the picture: the position, the slate's lines and whether it mixes campuses.</summary>
     /// <param name="inputs">The semester view.</param>
     /// <param name="a">The analysis.</param>
@@ -647,6 +674,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         if (a.PinnedSectionIds.Count > 0)
             phrases.Add($"{AccessText.Plural(a.PinnedSectionIds.Count, "section", "sections")} pinned");
         phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions, watchName: check ? null : name, courseAlone: check));
+        if (PermittedOverlapsPhrase(inputs) is { } permits) phrases.Add(permits);
         HealthPhrases = phrases.Select((p, i) => new HealthPhraseItem(p.Text, AccessText.Plain(p.Tip), p.Warn,
             i < phrases.Count - 1 ? " · " : string.Empty)).ToList();
         HealthLine = AccessText.Plain(string.Join(" · ", phrases.Select(p => p.Text)));

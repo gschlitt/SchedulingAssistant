@@ -85,7 +85,9 @@ public static class MinimumVersionToWrite
     ///
     /// <para>A test pins this to its current value; if you set it deliberately, update that test.</para>
     /// </summary>
-    public const string? ThisReleaseRequires = null;
+    // 1.2.5 (Greg, 2026-12-02): sections can store permitted overlaps (Section.PermittedOverlaps), an edit 1.2.4 can't
+    // make and whose field 1.2.4 would drop on its next write.
+    public const string? ThisReleaseRequires = "1.2.5";
 
     /// <summary>
     /// One-line, plain-English reason stored beside the stamp when it is raised (see
@@ -93,7 +95,7 @@ public static class MinimumVersionToWrite
     /// <see cref="ThisReleaseRequires"/> it is changed only when a release raises the stamp again,
     /// never cleared. Null until a release first raises it.
     /// </summary>
-    public const string? ThisReleaseReason = null;
+    public const string? ThisReleaseReason = "Sections can now record overlaps that students may take together.";
 
     // ── Store deep link ───────────────────────────────────────────────────────
 

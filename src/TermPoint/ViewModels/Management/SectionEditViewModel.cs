@@ -1314,6 +1314,8 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
             SectionCode = SectionCode.Trim(),
             Schedule = BuildScheduleFromRows(),
             InstructorAssignments = BuildAssignmentsFromRows(_section.InstructorAssignments),
+            // The "If applied:" lines judge access with this draft, so a permitted overlap must stay permitted in it.
+            PermittedOverlaps = _section.PermittedOverlaps,
         };
 
         var lines = _checkConflicts(draft);

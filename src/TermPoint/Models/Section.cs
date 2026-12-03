@@ -49,4 +49,13 @@ public class Section : SchedulableBase
     /// Stored in the JSON data column; pre-existing sections without the field deserialize to None.
     /// </summary>
     public SectionFlag Flag { get; set; } = SectionFlag.None;
+
+    /// <summary>
+    /// Sections of the same semester that overlap this one but that students may take together with it, so the pair
+    /// is no conflict in access watches (see <see cref="PermittedOverlap"/>). Always written on both sections, and set
+    /// only from the schedule grid's section menu while an access watch is open. Kept by editing copies
+    /// (<c>CloneSection</c>), dropped by the Copy command, carried (IDs translated) by Copy Semester when its box is
+    /// ticked. Stored in JSON; older records deserialize to an empty list.
+    /// </summary>
+    public List<PermittedOverlap> PermittedOverlaps { get; set; } = new();
 }

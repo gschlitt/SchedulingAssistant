@@ -41,7 +41,14 @@ public enum CardPropertyKind
     /// <see cref="InstructorConflict"/> when conflicts are shown as flags. Rendered like
     /// <see cref="RoomConflictFlag"/>, with the instructor icon.
     /// </summary>
-    InstructorConflictFlag
+    InstructorConflictFlag,
+
+    /// <summary>
+    /// A quiet line naming the sections students may take together with this one although they overlap
+    /// (<see cref="TermPoint.Models.Section.PermittedOverlaps"/>), e.g. "Overlaps with L1A, L1B". Rendered as plain text
+    /// with <see cref="CardPropertyLine.Detail"/> (where the permit is set) on hover.
+    /// </summary>
+    PermittedOverlaps
 }
 
 /// <summary>
@@ -60,6 +67,6 @@ public enum CardPropertyKind
 /// <param name="Text">The display text for the line. Never null or whitespace when produced by
 /// <see cref="SectionListItemViewModel.PropertyLines"/>, which omits blank lines.</param>
 /// <param name="Detail">Text shown when the pointer rests on the line: the full conflict list of a flag kind
-/// (<see cref="CardPropertyKind.RoomConflictFlag"/>, <see cref="CardPropertyKind.InstructorConflictFlag"/>).
-/// Null for every other kind.</param>
+/// (<see cref="CardPropertyKind.RoomConflictFlag"/>, <see cref="CardPropertyKind.InstructorConflictFlag"/>), or what a
+/// <see cref="CardPropertyKind.PermittedOverlaps"/> line means and where it is changed. Null for every other kind.</param>
 public sealed record CardPropertyLine(CardPropertyKind Kind, string Text, string? Detail = null);

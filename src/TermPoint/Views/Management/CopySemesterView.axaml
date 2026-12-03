@@ -106,6 +106,9 @@
                               IsChecked="{Binding IncludeRoomAssignments}" />
                     <CheckBox Content="Include any meeting type assignments"
                               IsChecked="{Binding IncludeMeetingTypeAssignments}" />
+                    <!-- Permitted overlaps (Access Analyzer): ticked by default; approved wording (Greg, 2026-12-02) -->
+                    <CheckBox Content="{Binding IncludePermittedOverlapsLabel}"
+                              IsChecked="{Binding IncludePermittedOverlaps}" />
                 </StackPanel>
 
                 <CheckBox Content="Include all reserves"

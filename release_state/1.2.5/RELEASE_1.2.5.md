@@ -1,7 +1,7 @@
 # TermPoint 1.2.5: release ledger
 
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
-**MinimumVersionToWrite:** likely Yes: permitted overlaps (Access entry) store a new section field. Not confirmed.
+**MinimumVersionToWrite:** Yes: permitted overlaps store a new section field; raised to 1.2.5 in code (2026-12-02). Mark the Store submission mandatory.
 **Updated:** 2026-12-02
 
 ## Work
@@ -88,18 +88,17 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 **State:** On branch 1.2.5. Greg, 2026-12-02: ship the slate analyzer saying only what is certain ("34 full slates",
 ○ claims nothing about seats, "Try moving X"); seats and the landing map wait for a later release (backlog).
 Narrowing, app-check fixes, the simple stranded rule, the "can't fit" hover and the three-moves line: built and committed 2026-12-02.
-Greg answered most open questions 2026-12-02; those changes are built and checked in the app (all good), not committed.
+Permitted overlaps built, checked by Greg and committed 2026-12-02.
 
 <details>
-<summary>Steps (7 left)</summary>
+<summary>Steps (6 left)</summary>
 
-1. Permitted overlaps (Greg, 2026-12-02: users mark two sections students may take together; stored on both, carried by Copy Semester): UI and wording approved (notes); build: section field, engine, grid menu, panel and card lines, Copy Semester box; a writer-only edit, one undo step each. Raises MinimumVersionToWrite.
-2. Greg checks in the app (restart: layout changed): the narrowing, Sections watched alignment, the "can't fit" hover on MANU-Y3, "three or more moves", tag order and "Tags and Watches" in the filter bar, the change box hover wrapping, the conflict switch on closed watches.
-3. Greg finishes checking the reporting-by-change build in the app: one open watch at a time on the grid, the header's eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
-4. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
-5. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
-6. Greg checks in the app (restart: colours changed): IGEN-Y3's "Incomplete" row and hover, no move naming it elsewhere, and the framed change box and its hover.
-7. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
+1. Greg checks in the app (restart: layout changed): the narrowing, Sections watched alignment, the "can't fit" hover on MANU-Y3, "three or more moves", tag order and "Tags and Watches" in the filter bar, the change box hover wrapping, the conflict switch on closed watches.
+2. Greg finishes checking the reporting-by-change build in the app: one open watch at a time on the grid, the header's eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
+3. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
+4. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
+5. Greg checks in the app (restart: colours changed): IGEN-Y3's "Incomplete" row and hover, no move naming it elsewhere, and the framed change box and its hover.
+6. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
 
 </details>
 

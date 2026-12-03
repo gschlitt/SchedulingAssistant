@@ -5,11 +5,12 @@ using TermPoint.Models;
 using TermPoint.Services;
 using TermPoint.Services.Access;
 using TermPoint.ViewModels.Access;
+using TermPoint.ViewModels.Management;
 using System.Collections.ObjectModel;
 
 namespace TermPoint.ViewModels.GridView;
 
-public enum TileSubPanel { None, Instructors, Room, Tags, Flag }
+public enum TileSubPanel { None, Instructors, Room, Tags, Flag, Overlaps }
 
 public partial class SectionContextMenuViewModel : ObservableObject
 {
@@ -41,6 +42,7 @@ public partial class SectionContextMenuViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ShowRoomCommand))]
     [NotifyCanExecuteChangedFor(nameof(ShowTagsCommand))]
     [NotifyCanExecuteChangedFor(nameof(ShowFlagCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowOverlapsCommand))]
     private string? _refusalMessage;
 
     /// <summary>
@@ -55,6 +57,8 @@ public partial class SectionContextMenuViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsRoomPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsTagPanelVisible))]
     [NotifyPropertyChangedFor(nameof(IsFlagPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(IsOverlapsPanelVisible))]
+    [NotifyPropertyChangedFor(nameof(HasConfirmButtons))]
     private TileSubPanel _activeSubPanel;
 
     public bool HasSubPanel          => ActiveSubPanel != TileSubPanel.None;
@@ -62,6 +66,13 @@ public partial class SectionContextMenuViewModel : ObservableObject
     public bool IsRoomPanelVisible   => ActiveSubPanel == TileSubPanel.Room;
     public bool IsTagPanelVisible    => ActiveSubPanel == TileSubPanel.Tags;
     public bool IsFlagPanelVisible   => ActiveSubPanel == TileSubPanel.Flag;
+    public bool IsOverlapsPanelVisible => ActiveSubPanel == TileSubPanel.Overlaps;
+
+    /// <summary>
+    /// Whether the open sub-panel has Confirm/Cancel buttons: every one except the overlaps checklist, whose ticks
+    /// save at once (<see cref="ToggleOverlap"/>).
+    /// </summary>
+    public bool HasConfirmButtons => HasSubPanel && ActiveSubPanel != TileSubPanel.Overlaps;
 
     public ObservableCollection<ContextMenuItemVm> Instructors { get; } = [];
     public ObservableCollection<ContextMenuItemVm> Rooms       { get; } = [];
@@ -222,10 +233,12 @@ public partial class SectionContextMenuViewModel : ObservableObject
         ShowRoomCommand.NotifyCanExecuteChanged();
         ShowTagsCommand.NotifyCanExecuteChanged();
         ShowFlagCommand.NotifyCanExecuteChanged();
+        ShowOverlapsCommand.NotifyCanExecuteChanged();
         ShowSameTagsCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowSameTagsTip));
         RefreshMarkState();
         RefreshPinState();
+        FillOverlaps(section);
         FillDetails(section, detailsHeading, instructorList, tagList, sectionTypes, deliveryTypes);
 
         // Instructors — multi-select: active instructors, plus any inactive instructor the section already has.
@@ -327,6 +340,109 @@ public partial class SectionContextMenuViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanShowSubPanel))]
     private void ShowFlag() => ActiveSubPanel = TileSubPanel.Flag;
+
+    [RelayCommand(CanExecute = nameof(CanShowSubPanel))]
+    private void ShowOverlaps() => ActiveSubPanel = TileSubPanel.Overlaps;
+
+    // ── Permitted overlaps ("Overlaps with...", Greg, 2026-12-02) ────────────────────────────
+
+    /// <summary>The item that opens the checklist. Approved wording.</summary>
+    public string OverlapsWithItemText => AccessText.OverlapsWithItemText;
+
+    /// <summary>The checklist's heading. Approved wording.</summary>
+    public string OverlapsChecklistHeading => AccessText.OverlapsChecklistHeading;
+
+    /// <summary>
+    /// The checklist: the sections of the open watch that overlap the right-clicked one (ticked = students may take
+    /// them together). Filled on <see cref="Load"/>.
+    /// </summary>
+    public ObservableCollection<ContextMenuItemVm> Overlaps { get; } = [];
+
+    /// <summary>
+    /// True when the menu offers "Overlaps with...": a writer, an access watch open that covers the section, and some
+    /// other section it covers overlapping it. Hidden for readers (a permit is a saved change). Set on <see cref="Load"/>.
+    /// </summary>
+    [ObservableProperty] private bool _hasOverlapsItem;
+
+    /// <summary>
+    /// Fills <see cref="Overlaps"/> and <see cref="HasOverlapsItem"/>: every other section the open watch covers whose
+    /// meetings overlap <paramref name="section"/>'s (<see cref="SectionOverlap.Overlaps"/>, which ignores permits),
+    /// except sections of the same course and section type: those are alternatives of one component (parallel labs),
+    /// which students never take together, and listing them would bury the pairs that matter. Rows are ordered by
+    /// heading and ticked when the pair is permitted (<see cref="OverlapPermits.Allows"/>).
+    /// </summary>
+    /// <param name="section">The right-clicked section.</param>
+    private void FillOverlaps(Section section)
+    {
+        Overlaps.Clear();
+        if (_picture is { IsOpen: true, Inputs: { } inputs } && _lockService.IsWriter && _picture.Covers(section.Id))
+        {
+            string? Code(string? courseId) => courseId is null ? null : inputs.CourseCode(courseId);
+            var rows = _picture.CoveredSections
+                .Where(t => t.Id != section.Id
+                            && !(t.CourseId == section.CourseId && t.SectionTypeId == section.SectionTypeId)
+                            && SectionOverlap.Overlaps(section, t))
+                .Select(t => (t, heading: SectionListItemViewModel.BuildHeading(Code(t.CourseId), t.SectionCode)))
+                .OrderBy(r => r.heading, StringComparer.OrdinalIgnoreCase);
+            foreach (var (t, heading) in rows)
+            {
+                var meetings = t.Schedule.Where(m => section.Schedule.Any(x => SectionOverlap.MeetingsOverlap(x, m)));
+                Overlaps.Add(new ContextMenuItemVm(
+                    t.Id, AccessText.OverlapChecklistRow(heading, meetings), OverlapPermits.Allows(section, t)));
+            }
+        }
+        HasOverlapsItem = Overlaps.Count > 0;
+    }
+
+    /// <summary>
+    /// Saves one tick or untick of the checklist at once: permits the pair (or takes the permit away) on both
+    /// sections, as one undo step (both writes inside one <see cref="SectionHistory.Record"/>), then reloads the
+    /// sections. The menu stays open on the checklist so several rows can be ticked in turn (Greg, 2026-12-02: closing
+    /// after each tick was irritating); the popup is anchored to the grid, not to a tile, so the reload does not move
+    /// or close it. Like the other edits it is refused in reader mode and while a section card is
+    /// open (<see cref="OpenCardMessages.WhyRefused"/>: the reload would discard the card). Both sections are read
+    /// afresh from the database, so the write never puts back an older copy of either.
+    /// </summary>
+    /// <param name="item">The row that was ticked or unticked; its <see cref="ContextMenuItemVm.IsChecked"/> is the new state.</param>
+    [RelayCommand]
+    private void ToggleOverlap(ContextMenuItemVm? item)
+    {
+        if (_section is null || item is null) return;
+        if (!_lockService.IsWriter)
+        {
+            item.IsChecked = !item.IsChecked;
+            return;
+        }
+
+        var refusal = OpenCardMessages.WhyRefused(_cardState);
+        if (refusal is not null)
+        {
+            item.IsChecked = !item.IsChecked;
+            RefusalMessage = refusal;
+            ActiveSubPanel = TileSubPanel.None;
+            return;
+        }
+
+        var me = _sectionRepo.GetById(_section.Id);
+        var other = _sectionRepo.GetById(item.Id);
+        if (me is null || other is null || me.SemesterId != other.SemesterId)
+        {
+            IsOpen = false;
+            return;
+        }
+
+        bool permitted = item.IsChecked;
+        OverlapPermits.Set(me, other, permitted);
+        string? Code(string? courseId) => courseId is null ? null : _picture?.Inputs?.CourseCode(courseId);
+        var otherHeading = SectionListItemViewModel.BuildHeading(Code(other.CourseId), other.SectionCode);
+        _history.RecordOrRun(HistoryText.PermitOverlap(DetailHeading, otherHeading, permitted), () =>
+        {
+            _sectionRepo.Update(me);
+            _sectionRepo.Update(other);
+        });
+        _section = me;
+        _onSaved(me.Id);
+    }
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private void Confirm()

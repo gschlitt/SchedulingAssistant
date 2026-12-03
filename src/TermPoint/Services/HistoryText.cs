@@ -111,6 +111,16 @@ public static class HistoryText
     /// <param name="heading">The section's heading.</param>
     public static string ChangeFlag(string heading) => $"Change flag of {heading}";
 
+    /// <summary>
+    /// A tick or untick in the grid menu's "Overlaps with..." list: "Permit overlap of BMEG230 T1A and BMEG230 L1A", or
+    /// "Remove permitted overlap of BMEG230 T1A and BMEG230 L1A". Approved wording (Greg, 2026-12-02).
+    /// </summary>
+    /// <param name="heading">The right-clicked section's heading.</param>
+    /// <param name="otherHeading">The other section's heading.</param>
+    /// <param name="permitted">Whether the pair is now permitted.</param>
+    public static string PermitOverlap(string heading, string otherHeading, bool permitted)
+        => $"{(permitted ? "Permit overlap" : "Remove permitted overlap")} of {heading} and {otherHeading}";
+
     /// <summary>"Edit HIST 101 A". approved wording (Greg, 2026-11-26).</summary>
     /// <param name="heading">The section's heading.</param>
     public static string Edit(string heading) => $"Edit {heading}";

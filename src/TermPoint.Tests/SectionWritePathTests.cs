@@ -133,6 +133,7 @@ public sealed class SectionWritePathTests : IDisposable
     [
         ("ScheduleGridViewModel.CommitMeetingDrag", "step", nameof(Drag_IsOneMoveStep)),
         ("SectionContextMenuViewModel.Confirm", "step", nameof(ContextMenu_IsOneStep_WithTheApprovedLabel)),
+        ("SectionContextMenuViewModel.ToggleOverlap", "step", nameof(ContextMenu_PermitOverlap_IsOneStep_ForBothSections)),
         ("SectionListViewModel.CreateEditVm", "step", nameof(SectionList_Edit_IsOneEditStep) + ", " + nameof(SectionList_Add_IsOneAddStep) + ", " + nameof(SectionList_Copy_IsOneCopyStep)),
         ("SectionListViewModel.Delete", "step", nameof(SectionList_Delete_IsOneDeleteStep)),
         ("CourseListViewModel.ApplyTagsToAllSections", "step", nameof(ApplyTags_IsOneStep_ForAllSections)),
@@ -233,6 +234,45 @@ public sealed class SectionWritePathTests : IDisposable
         menu.ConfirmCommand.Execute(null);
 
         AssertOneNewStep(label);
+    }
+
+    /// <summary>
+    /// Step 2b: a tick in the menu's "Overlaps with..." list writes both sections as one step. The setup (a watched tag
+    /// and a second, overlapping section) is written under a pause, so it is not a step and leaves the history uncut.
+    /// </summary>
+    [Fact]
+    public void ContextMenu_PermitOverlap_IsOneStep_ForBothSections()
+    {
+        string bId;
+        using (_history.PauseRecording())
+        {
+            _env.Insert(SchedulingEnvironmentTypes.Tag, new SchedulingEnvironmentValue { Id = "w1", Name = "W", IsAccessWatch = true });
+            _courses.Insert(new Course { Id = "c2", SubjectId = "s1", CalendarCode = "HIST102", Title = "Two" });
+            var a = _sections.GetById(_aId)!;
+            a.TagIds = ["w1"];
+            _sections.Update(a);
+            bId = Seed(new Section
+            {
+                SemesterId = "fall", CourseId = "c2", SectionCode = "B", TagIds = ["w1"],
+                Schedule = [new() { Day = 2, StartMinutes = 600, DurationMinutes = 90 }],
+            });
+        }
+        _sectionStore.Reload(_sections, ["fall"]);
+        using var picture = new TermPoint.Services.Access.AccessPicture(
+            AccessStateTestSupport.For(_fx.Db, _sectionStore, new GridChangeNotifier()));
+        Assert.True(picture.OpenWatch("w1"));
+
+        var menu = new SectionContextMenuViewModel(_sections, _ => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks(),
+            picture, history: _history);
+        var section = _sections.GetById(_aId)!;
+        menu.Load(section, 2, 600, [], [], [], detailsHeading: "HIST101 A");
+        var row = Assert.Single(menu.Overlaps);
+        row.IsChecked = true;
+        menu.ToggleOverlapCommand.Execute(row);
+
+        AssertOneNewStep(HistoryText.PermitOverlap("HIST101 A", "HIST102 B", true));
+        Assert.NotEmpty(_sections.GetById(_aId)!.PermittedOverlaps);
+        Assert.NotEmpty(_sections.GetById(bId)!.PermittedOverlaps);
     }
 
     /// <summary>Step 3: applying the section editor on an existing section is one step naming what changed ("Change notes of ...").</summary>

@@ -370,6 +370,20 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design: [designs/1.2.5/access-a
     access watch is open." Greg stressed: a permit is a real change (unsaved until Save, marks the database changed),
     writers only (hidden for readers), and one undo step per tick or untick (both sections in one `SectionHistory.Record`).
   - The "uncommitted wizard example wording" question is moot: the tree was clean on 2026-12-02.
+  - **Decided (Greg, 2026-12-02): a permit names the other section by ID, not course + code**, because renaming a
+    section code would silently break code-named permits; Copy Semester translates old IDs to the copies' IDs.
+  - **Built and committed 2026-12-02:** `Section.PermittedOverlaps` (list of `PermittedOverlap { SectionId }`,
+    each a `PersistedRecord`); `Services/Access/OverlapPermits.cs` (a pair counts only when BOTH list each other, so a
+    half-written pair never hides a conflict); `SectionOverlap.Conflicts`/`OverlappingMeetings` honour permits (one
+    hook covers slates, stranding, suggestions, reasons, marks), `SectionOverlap.Overlaps` is the raw test. Grid menu
+    "Overlaps with…" (`SectionContextMenuViewModel.FillOverlaps`/`ToggleOverlap`): lists covered sections that
+    overlap, minus same course + same section type (parallel labs); a tick saves both, one step; the menu stays open (Greg: closing it was irritating).
+    Card line via `SectionListViewModel.ApplyPermittedOverlaps` + `CardPropertyKind.PermittedOverlaps` (built in
+    `PropertyLinesBehavior`, no AXAML); card and panel show only permits that still overlap. Panel: the last phrase of the open watch's status line, bold with its own hover (Greg),
+    `AccessWatchDetailViewModel.PermittedOverlapsPhrase`; closed rows don't show it. Copy Semester box under the meeting sub-options.
+    `MinimumVersionToWrite` raised to 1.2.5. Tests: `PermittedOverlapTests.cs`, a step test in `SectionWritePathTests`.
+  - Approved (Greg, 2026-12-02): the undo labels ("Permit overlap of X and Y" / "Remove permitted overlap of X and Y")
+    and leaving parallel labs out of the list. Greg checked it in the app: "looking very good".
 
 </details>
 

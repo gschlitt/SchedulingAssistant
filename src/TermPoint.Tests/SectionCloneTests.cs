@@ -78,6 +78,10 @@ public class SectionCloneTests
             new SectionReserve { ReserveId = "rsv-1", Code = 7, ExtensionData = FutureFields.Make("reserve-rsv-1") },
             new SectionReserve { ReserveId = "rsv-2", Code = 9, ExtensionData = FutureFields.Make("reserve-rsv-2") },
         ],
+        PermittedOverlaps =
+        [
+            new PermittedOverlap { SectionId = "sec-other", ExtensionData = FutureFields.Make("permit-sec-other") },
+        ],
         Schedule =
         [
             new SectionDaySchedule
