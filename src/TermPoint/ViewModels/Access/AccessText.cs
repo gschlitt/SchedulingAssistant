@@ -170,10 +170,15 @@ public static partial class AccessText
     /// What a watch's suggested move would do for the other watches, by (watch id, suggestion)
     /// (<see cref="SemesterAccess.EffectsElsewhere"/>); null to say nothing about other watches.
     /// </param>
+    /// <param name="permitHintWatchId">
+    /// The open watch's tag id when the user may permit overlaps (a writer); a mark of that watch on this line adds
+    /// <see cref="PermitHintTip"/> after the conflict sentences. Null adds nothing.
+    /// </param>
     /// <returns>The lines, in order; empty when no mark involves the section on that day.</returns>
     public static IReadOnlyList<string> ConflictTips(
         AccessInputs inputs, Section section, int day, IReadOnlyList<WatchMark> marks, Func<string, HiddenReason?>? isHidden = null,
-        Func<string, Suggestion, IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)>>? elsewhere = null)
+        Func<string, Suggestion, IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)>>? elsewhere = null,
+        string? permitHintWatchId = null)
     {
         var mine = marks.Where(m => (m.Mark.A.Id == section.Id || m.Mark.B.Id == section.Id)
                                     && m.Mark.Meetings.Any(p => p.A.Day == day)).ToList();
@@ -214,6 +219,8 @@ public static partial class AccessText
             var plain = ks.Where(m => m.Mark.Kind == ConflictMarkKind.Plain).Select(m => OtherEnd(m.Mark)).ToList();
             if (plain.Count > 0) Say($"{id} conflicts with {ByCourse(inputs, plain)}.");
         }
+
+        if (permitHintWatchId is not null && mine.Any(m => m.WatchId == permitHintWatchId)) lines.Add(PermitHintTip);
 
         // Q41: a partner the grid is not showing, and why: the subjects chosen in the top banner (Greg, 2026-11-24:
         // "hidden by the filters" was wrong for those) or the grid's filters. both lines approved wording (Greg, 2026-11-24)

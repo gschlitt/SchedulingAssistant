@@ -18,6 +18,14 @@ public static partial class AccessText
     // approved wording (Greg, 2026-12-02)
     public const string OverlapsChecklistHeading = "Students may take this with:";
 
+    /// <summary>
+    /// The last line of a conflict mark's hover, so the permit can be found where it is needed: shown to writers on the
+    /// open watch's marks (the grid menu offers "Overlaps with..." only then), once per hover.
+    /// </summary>
+    // approved wording (Greg, 2026-12-02)
+    public const string PermitHintTip =
+        "If students can take these at the same time, right-click either section and choose Overlaps with….";
+
     /// <summary>The section card's hover on its "Overlaps with ..." line.</summary>
     // approved wording (Greg, 2026-12-02)
     public const string PermittedOverlapCardTip =

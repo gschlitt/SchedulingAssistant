@@ -46,4 +46,33 @@ public sealed class GridAccessMarksScopeTests
         var marks = GridAccessMarks.Build(TwoWatches(), new HashSet<string>(), openWatchId: "t2");
         Assert.Equal(new HashSet<string> { "t1", "t2" }, Seen(marks));
     }
+
+    /// <summary>
+    /// A writer with a watch open sees the permit hint once on that watch's marks, after the conflict sentences and
+    /// before the hidden-partner lines (nothing is on the grid here, so every partner gets one). Both watches mark the
+    /// same lines, so it shows once even though two watches speak.
+    /// </summary>
+    [Fact]
+    public void Writer_WithAWatchOpen_SeesThePermitHintOnceAtTheEnd()
+    {
+        var marks = GridAccessMarks.Build(TwoWatches(), new HashSet<string>(), openWatchId: "t2", canPermit: true);
+        Assert.NotEmpty(marks.HoverLines);
+        foreach (var lines in marks.HoverLines.Values)
+        {
+            Assert.Single(lines, l => l == AccessText.PermitHintTip);
+            int hint = lines.ToList().IndexOf(AccessText.PermitHintTip);
+            Assert.Contains("conflicts with", lines[hint - 1]);
+            Assert.All(lines.Skip(hint + 1), l => Assert.EndsWith("hidden by the filters.", l));
+        }
+    }
+
+    /// <summary>A reader, or no watch open, gets no permit hint: the grid menu would not offer "Overlaps with..." then.</summary>
+    [Theory]
+    [InlineData("t2", false)]
+    [InlineData(null, true)]
+    public void Reader_OrNoWatchOpen_GetsNoPermitHint(string? openWatchId, bool canPermit)
+    {
+        var marks = GridAccessMarks.Build(TwoWatches(), new HashSet<string>(), openWatchId: openWatchId, canPermit: canPermit);
+        Assert.DoesNotContain(marks.HoverLines.Values.SelectMany(l => l), l => l == AccessText.PermitHintTip);
+    }
 }

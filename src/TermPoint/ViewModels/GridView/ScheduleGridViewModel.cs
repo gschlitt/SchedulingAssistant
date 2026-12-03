@@ -1016,7 +1016,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
             foreach (var m in blocks.OfType<SectionMeetingBlock>())
                 if (m.Access is { } look) looks[m.SectionId] = look;
             return GridAccessMarks.Build(_accessState.Current, visibleSectionIds, _focus.Matches,
-                _picture?.TagId, id => looks.GetValueOrDefault(id));
+                _picture?.TagId, id => looks.GetValueOrDefault(id), _lockService.IsWriter);
         }
         catch (Exception ex)
         {

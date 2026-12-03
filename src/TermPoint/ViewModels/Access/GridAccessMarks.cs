@@ -46,10 +46,12 @@ public sealed class GridAccessMarks
     /// <param name="inSubjectFocus">Whether a section's subject is among the chosen subjects; null treats every section as in focus.</param>
     /// <param name="openWatchId">The tag id of the watch open in the picture; null when none (or a course checked alone).</param>
     /// <param name="lookOf">The open watch's look of a section, by id; null when none. Used with <paramref name="openWatchId"/> for <see cref="RepeatedLooks"/>.</param>
+    /// <param name="canPermit">True when the user may permit overlaps (a writer): the open watch's marks then end their hover with <see cref="AccessText.PermitHintTip"/>.</param>
     /// <returns>The drawing records and hover lines; <see cref="None"/> when no watched tag has a mark.</returns>
     public static GridAccessMarks Build(AccessSnapshot snapshot, IReadOnlySet<string> visibleSectionIds,
                                         Func<Section, bool>? inSubjectFocus = null,
-                                        string? openWatchId = null, Func<string, AccessTileLook?>? lookOf = null)
+                                        string? openWatchId = null, Func<string, AccessTileLook?>? lookOf = null,
+                                        bool canPermit = false)
     {
         var conflicts = new List<GridConflict>();
         var hover = new Dictionary<(string, int), IReadOnlyList<string>>();
@@ -85,7 +87,7 @@ public sealed class GridAccessMarks
                     id => visibleSectionIds.Contains(id) ? null
                         : inSubjectFocus is not null && sections.TryGetValue(id, out var hidden) && !inSubjectFocus(hidden)
                             ? HiddenReason.Subjects : HiddenReason.Filters,
-                    semester.EffectsElsewhere);
+                    semester.EffectsElsewhere, canPermit ? openWatchId : null);
                 if (lines.Count > 0) hover[(sectionId, day)] = lines;
                 if (openWatchId is not null && lookOf?.Invoke(sectionId) is { } look
                     && marks.Any(m => m.WatchId == openWatchId && look.IsRepeatedBy(m.Mark, sectionId)))
