@@ -1385,6 +1385,61 @@ first detail line sits on its code's line (they were centred and drifted).
 **Conflict switch on closed watches too (Greg, 2026-12-02; built).** A closed watch whose conflicts are all marked
 still draws red lines on the grid, so its switch now shows on every watch with conflicts, open or closed, in its own
 column between the name and the health line (it had shared the health line's column and overlapped it).
+
+**Checked in the app (Greg, 2026-12-02): "looks good".** The narrowing and every fix above (Sections watched, "can't fit"
+hover, three or more moves, tag order, "Tags and Watches", change box wrapping, conflict switch on closed watches).
+
+**What the drag box says and doesn't (Greg, 2026-12-02; decided, nothing to build).** Greg checked the drag line on a
+watch with full slates: speed and placement fine. Then MECH-Y3 (UBC copy; "best partial covers 6 of 8 · 2 of MECH328,
+MECH366, MECH368 and MECH375 can't fit") was silent for every MECH328 L1A spot. Cause: with no full slate the box only
+compares how many *courses* fit at best (`BestPartial.Covers`); some best sets of 6 leave MECH328 out, so no MECH328
+move can make it "further", and "closer" needs 7 of 8. Not the two-moves limit (that is only the suggestions list).
+Decision: keep closer/further (Greg finds it useful; getting a slate comes first) and explain it honestly. Help-page
+sentences agreed in chat (wording to confirm at release):
+- "On a watch with no full slate, the box speaks only when a drop changes how many of its courses can fit together."
+  (*courses*, not sections: Greg stressed it.)
+- "If no box appears, the drop doesn't cost any watch all of its full slates" plus a note that watches too big to check
+  (over 30 courses) or marked Incomplete aren't checked.
+Known silences, for the help page or later: fewer full slates with no section losing its place (34 to 3 says nothing);
+a different set of courses fitting, same count; a bounded search; a refused drop; conflicts that cost no access. The box
+compares with the schedule as it is now (unsaved edits included), not the last save.
+
+**The drag box always answers (Greg, 2026-12-02; built, see below; supersedes the help sentences above).**
+Silence was too hard to explain (MECH-Y3; and slates can drop 34 to 31 silently when only pairings are lost; going to
+1 slate always shows a lost section). New rule: every drag of a watched section shows one line per watch covering it;
+each line leads with the count, then the access events joined with " · ". Agreed forms (watch name once, bold):
+- "still 34 full slates" (Greg chose this over "no change to the number of full slates (34)")
+- "still 34 full slates · would lose access to CIVL 312 L1" (same count, access changed)
+- "34 → 12 full slates · would lose access to MECH 328 L1B · every slate would use MECH 328 L1A"
+- "34 → 31 full slates" (pairings lost only)
+- "would have no full slate · …" / "would have 4 full slates · 3 sections stranded"
+- "still no full slate · 6 of 8 courses fit" / "still no full slate · 7 of 8 courses would fit"
+- "too big to check"
+Counts are capped at 10,000 ("more than 10,000"). Greg, same day: yes to all three: a count drop alone stays neutral
+(not red); the card's "If applied:" always answers too; the blue lines lead with the count only when it changed.
+**Built 2026-12-02 (not seen in the app, not committed; both compile checks; Access + grid tests pass):**
+`WatchChange` carries `SlatesWas/SlatesNow/CappedWas/CappedNow`, `BestNow` (the level with no full slate),
+`TooLarge`/`Incomplete`; `SlateCountChanged` counts as an event (so `IsEmpty` is false for 34 → 31), `HasLoss`
+unchanged. `AccessChanges.WhatIf` returns every touched watch, empty or not. `AccessText.ChangeLine` leads the would
+form with the level, the plain form with "34 → 12 full slates" only when changed. Pinned in
+`AccessChangesTests.TheNumberOfFullSlates_LeadsEveryWhatIf_AndAChangedCountLeadsTheBlueLine`.
+Derived wording for Greg to confirm: "would have 4 full slates" (was "would have a full slate"), "closer: 7 of 8
+courses would fit · only MECH328 couldn't fit" / "further: 5 of 8 … · … couldn't fit" (names restored, Greg 2026-12-03; not on the unchanged level, Greg's choice: the panel already names them),
+"its sections still fit together" / "still don't fit together", "incomplete: not checked". Greg, 2026-12-03: an opened card shows
+no "If applied:" until an edit: `SectionEditViewModel.SameForAccess` (course, type, campus, tags, meetings incl.
+frequency); a new section always checks. No test drives the card's check; if "still 34" shows on an unedited card, a
+field's round trip differs (suspect frequency or an empty-string id).
+
+**Moves needed in the drag box: measured (2026-12-03; dropped, see the end).** Greg asked what fixing the first of
+two separate problems changes if no more courses fit: the watch goes from two moves to one (both problems can run
+through one course, so the best partial count stays). `FewestMoves.Find` already runs in every what-if analysis of a
+watch with no full slate (`AccessAnalyzer`), so reporting it costs no search time. `AccessDragWhatIfMeasurementTests`
+now also counts it; UBC copy, Winter Term 1, 561 sections, 11 watches, 23,857 spots: what-if median 0.45 ms, p90 1.2,
+p99 2.1, max 22 ms (faster than 2026-11-29); fewest-moves alone median 0.28 ms, max 6.3 ms. Of 6,347 no-full-slate
+watch analyses, moves needed changed in 576, and in 340 of those the courses that fit did not change (today's box
+reads them as "still … 6 of 8 courses fit"). **Dropped (Greg, 2026-12-03):** the drag box stays as it is;
+"would be one move from a full slate" says little without naming the move. Kept: `AccessSuggestions.MaxShown` = 3
+(was 2; Greg, 2026-12-03), not yet seen in the app; it does not affect MECH-Y3 (no suggestions: three or more moves).
 (3) students in no watch are not counted; (4) a new section copies the course's or the default capacity, so a filled-in
 capacity may be a seed nobody chose; (5) program size is new saved data: raises `MinimumVersionToWrite`. Open: do the
 unset sections share what an override leaves (Opus) or keep the even split; treat seeded capacities as real?; which

@@ -65,6 +65,10 @@ public sealed class AccessDragWhatIfMeasurementTests(ITestOutputHelper output)
             var watched = inputs.Sections.Where(s => s.Schedule.Count > 0 && watches.Any(w => s.TagIds.Contains(w.Tag.Id))).ToList();
             var times = new List<(double Ms, string Where, int Watches, int Changes)>();
             int spots = 0, speaking = 0;
+            // Moves needed (2026-12-03): with no full slate before and after, how often the fewest moves change while
+            // the courses that fit do not, and what the fewest-moves search costs on its own.
+            int noSlatePairs = 0, movesChanged = 0, movesOnly = 0;
+            var movesMs = new List<double>();
             // Warm-up so the JIT does not count.
             for (int i = 0; i < Math.Min(5, watched.Count); i++) WhatIf(watched[i], 0, 1, 600);
 
@@ -84,6 +88,10 @@ public sealed class AccessDragWhatIfMeasurementTests(ITestOutputHelper output)
             double P(double q) => sorted[(int)Math.Min(sorted.Length - 1, Math.Floor(q * sorted.Length))];
             Say($"{spots} spots over {watched.Count} watched sections; {speaking} would show a line");
             Say($"what-if ms: median {P(0.5):F2}, p90 {P(0.9):F2}, p99 {P(0.99):F2}, max {sorted[^1]:F2}");
+            var mm = movesMs.OrderBy(x => x).ToArray();
+            Say($"no-full-slate watch analyses: {noSlatePairs}; moves needed changed in {movesChanged}, of which the courses that fit did not in {movesOnly}");
+            if (mm.Length > 0)
+                Say($"fewest-moves search alone, ms: median {mm[mm.Length / 2]:F2}, p90 {mm[(int)(0.9 * mm.Length)]:F2}, p99 {mm[(int)Math.Min(mm.Length - 1, 0.99 * mm.Length)]:F2}, max {mm[^1]:F2}");
             Say("");
             Say("slowest 10: ms | section, meeting -> day start | watches re-analysed | lines");
             foreach (var t in times.OrderByDescending(t => t.Ms).Take(10))
@@ -112,6 +120,21 @@ public sealed class AccessDragWhatIfMeasurementTests(ITestOutputHelper output)
                     Semester(inputs, covering, id => saved[id]),
                     Semester(view, covering, id => after[id]));
                 double ms = sw.Elapsed.TotalMilliseconds;
+                foreach (var w in covering)
+                {
+                    Analysis was = saved[w.Tag.Id], now = after[w.Tag.Id];
+                    if (AccessChanges.HasFullSlate(was) || AccessChanges.HasFullSlate(now) || was.IsIncomplete || now.IsIncomplete
+                        || was.Health == AccessHealth.TooLarge || now.Health == AccessHealth.TooLarge) continue;
+                    noSlatePairs++;
+                    if (was.FewestMoves.MovesNeeded != now.FewestMoves.MovesNeeded)
+                    {
+                        movesChanged++;
+                        if (AccessChanges.Compare(w.Tag.Id, was, now).Partial == 0) movesOnly++;
+                    }
+                    var fm = Stopwatch.StartNew();
+                    _ = FewestMoves.Find(now.Groups, now.Search, null);
+                    movesMs.Add(fm.Elapsed.TotalMilliseconds);
+                }
                 return (ms, $"{section.SectionCode} {section.CourseId?[..Math.Min(8, section.CourseId.Length)]} m{meeting} -> d{day} {start / 60}:{start % 60:D2}",
                     covering.Count, changes.Count);
             }

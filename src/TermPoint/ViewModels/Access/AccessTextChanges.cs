@@ -64,9 +64,12 @@ public static partial class AccessText
     /// depends on a section, campuses, sections), joined with " · ". The plain form ("No full slate now") speaks of the
     /// change since the starting point; the <paramref name="would"/> form ("would have no full slate") of an edit not
     /// yet made, and starts in lower case so it can follow the watch's name ("MECH-Y2: would add access to 9 sections").
+    /// <para>The number of full slates leads (Greg, 2026-12-02): the plain form only when it changed ("34 → 12 full
+    /// slates"); the would form always, so the drag box and the card answer for every watch they touch, changed or not
+    /// ("still 34 full slates", "still no full slate · 6 of 8 courses fit", "too big to check").</para>
     /// </summary>
     /// <param name="inputs">The semester view the later point was analysed on (for course codes).</param>
-    /// <param name="change">The change; not empty.</param>
+    /// <param name="change">The change; may be empty only in the would form.</param>
     /// <param name="would">True for the what-if form.</param>
     /// <returns>The line and, when it was collapsed, its full list.</returns>
     // approved wording (reporting-by-change table, Greg 2026-11-30); the "would" forms follow the table with "would"
@@ -75,6 +78,10 @@ public static partial class AccessText
     {
         var events = new List<string>();
         var c = change;
+
+        // Draft wording (Greg's table, 2026-12-02; "incomplete: not checked" not yet approved).
+        if (c.TooLarge || c.Incomplete)
+            return new ChangeText(!would ? string.Empty : c.TooLarge ? "too big to check" : "incomplete: not checked", []);
 
         // approved wording (Greg, 2026-12-02): "now", not "again" (the watch may never have had one), and a gain says
         // what it strands, so later moves show as that count changing.
@@ -86,13 +93,40 @@ public static partial class AccessText
                     : (would ? "its sections would no longer fit together" : "Its sections no longer fit together"));
             else
                 events.Add(gained
-                    ? (would ? "would have a full slate" : "Has a full slate now")
+                    ? (would ? $"would have {SlateCountText(c.SlatesNow, c.CappedNow)}" : "Has a full slate now")
                     : (would ? "would have no full slate" : "No full slate now"));
             if (gained && c.StrandedNow > 0)
                 events.Add(Plural(c.StrandedNow, "section stranded", "sections stranded"));
         }
 
-        if (c.Partial != 0 && c.PartialNow is { } best)
+        else if (would)
+        {
+            // approved wording (Greg, 2026-12-02): the level leads every what-if line, changed or not.
+            if (c.SlatesNow > 0)
+                events.Add(c.SingleSection ? "its sections still fit together"
+                    : c.SlateCountChanged ? SlateCountChangeText(c, lead: false)
+                    : $"still {SlateCountText(c.SlatesNow, c.CappedNow)}");
+            else
+            {
+                events.Add(c.SingleSection ? "its sections still don't fit together" : "still no full slate");
+                if (c.BestNow is { Complete: true } level)
+                {
+                    events.Add(c.Partial > 0 ? $"closer: {level.Covers} of {level.Of} courses would fit"
+                        : c.Partial < 0 ? $"further: {level.Covers} of {level.Of} courses would fit"
+                        : $"{level.Covers} of {level.Of} courses fit");
+                    // Greg, 2026-12-03: a move closer or further names who is now out of reach, as the old line did.
+                    if (c.Partial != 0 && level.CantFit.Count > 0)
+                    {
+                        string cantFit = CantFitNow(inputs, level, would: true);
+                        events.Add(c.Partial > 0 ? OnlyPrefix(cantFit) : cantFit);
+                    }
+                }
+            }
+        }
+        else if (c.SlateCountChanged && !c.SingleSection)
+            events.Add(SlateCountChangeText(c, lead: true));
+
+        if (!would && c.Partial != 0 && c.PartialNow is { } best)
         {
             string cantFit = CantFitNow(inputs, best, would);
             events.Add(c.Partial > 0
@@ -175,14 +209,15 @@ public static partial class AccessText
     }
 
     /// <summary>
-    /// The drag box's lines and the section card's "If applied:" lines: one per changed watch, every watch in full
+    /// The drag box's lines and the section card's "If applied:" lines: one per watch the edit touches, changed or not
+    /// ("still 34 full slates" when nothing changed), every watch in full
     /// (trimming is to be decided once it is seen in use), each the watch's name and its change in the "would" form,
     /// collapsed past <see cref="MaxNamedSections"/> sections (there is no ▸ list there).
     /// </summary>
     /// <param name="inputs">The semester view with the what-if laid over it.</param>
-    /// <param name="changes">The changed watches (<see cref="AccessChanges.WhatIf"/>).</param>
+    /// <param name="changes">The touched watches' changes (<see cref="AccessChanges.WhatIf"/>).</param>
     /// <param name="watchName">Gives a watch's name from its tag id.</param>
-    /// <returns>The lines, e.g. "**MECH-Y2:** would add access to 9 sections"; empty when no watch would change.</returns>
+    /// <returns>The lines, e.g. "**MECH-Y2:** still 34 full slates · would add access to 9 sections"; empty when no watch covers the section.</returns>
     // approved wording (reporting-by-change revision, "While editing")
     public static IReadOnlyList<WhatIfLine> WhatIfLines(AccessInputs inputs, IReadOnlyList<WatchChange> changes,
         Func<string, string> watchName) =>
@@ -210,6 +245,20 @@ public static partial class AccessText
             ? CantFitText(inputs, best).Text
             : $"{JoinAnd(best.CantFit.Select(inputs.CourseCode).ToList())} can't fit";
         return would ? text.Replace("can't fit", "couldn't fit").Replace(" fits", " would fit") : text;
+    }
+
+    /// <summary>"34 full slates", "1 full slate", or "more than 10,000 full slates" when capped (lower case).</summary>
+    private static string SlateCountText(int n, bool capped) => capped
+        ? $"more than {n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} full slates"
+        : Plural(n, "full slate", "full slates");
+
+    /// <summary>"34 → 12 full slates" (or "More than 10,000 → 9,500 full slates"): a watch with a full slate at both points.</summary>
+    private static string SlateCountChangeText(WatchChange c, bool lead)
+    {
+        static string N(int n) => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        string was = c.CappedWas ? $"{(lead ? "More" : "more")} than {N(c.SlatesWas)}" : N(c.SlatesWas);
+        string now = c.CappedNow ? $"more than {N(c.SlatesNow)}" : N(c.SlatesNow);
+        return $"{was} → {now} {(c.SlatesNow == 1 && !c.CappedNow ? "full slate" : "full slates")}";
     }
 
     /// <summary>"only CIVL315 can't fit", unless the phrase already starts with "only".</summary>

@@ -27,6 +27,16 @@ namespace TermPoint.Services.Access;
 /// <param name="LostAccess">With a full slate at both points: sections a slate could use before and can't now (stranded, or deleted), excluding courses that left.</param>
 /// <param name="AddedAccess">With a full slate at both points: sections a slate can use now and couldn't before (or that are new), excluding courses that joined.</param>
 /// <param name="StrandedNow">When the watch gains a full slate: how many sections it strands now (Greg, 2026-12-02: later moves then show as this count changing); 0 otherwise.</param>
+/// <param name="SlatesWas">Full slates at the earlier point (0 with none; the cap when capped).</param>
+/// <param name="SlatesNow">Full slates at the later point.</param>
+/// <param name="CappedWas">Whether <paramref name="SlatesWas"/> stopped at the cap ("more than 10,000").</param>
+/// <param name="CappedNow">Whether <paramref name="SlatesNow"/> stopped at the cap.</param>
+/// <param name="BestNow">
+/// With no full slate at either point: the best partial slate now, so the drag box can state the level when nothing
+/// changed ("still no full slate · 6 of 8 courses fit"); null otherwise.
+/// </param>
+/// <param name="TooLarge">The watch is too large to analyse at either point: nothing is compared.</param>
+/// <param name="Incomplete">The watch is Incomplete at the later point (a course is missing a component): nothing is compared.</param>
 public sealed record WatchChange(
     string WatchId,
     bool? FullSlate,
@@ -40,15 +50,31 @@ public sealed record WatchChange(
     bool? Mixes,
     IReadOnlyList<Section> LostAccess,
     IReadOnlyList<Section> AddedAccess,
-    int StrandedNow = 0)
+    int StrandedNow = 0,
+    int SlatesWas = 0,
+    int SlatesNow = 0,
+    bool CappedWas = false,
+    bool CappedNow = false,
+    BestPartial? BestNow = null,
+    bool TooLarge = false,
+    bool Incomplete = false)
 {
-    /// <summary>Whether nothing changed (no event at all).</summary>
+    /// <summary>
+    /// Whether nothing changed (no event at all; the number of full slates counts as an event, Greg 2026-12-02). The
+    /// blue lines show only non-empty changes; the drag box and the card show every watch, empty or not.
+    /// </summary>
     public bool IsEmpty =>
         FullSlate is null && Partial == 0 && CoursesLeft.Count == 0 && CoursesJoined.Count == 0
         && NowEssential.Count == 0 && NoLongerEssential.Count == 0 && Mixes is null
-        && LostAccess.Count == 0 && AddedAccess.Count == 0;
+        && LostAccess.Count == 0 && AddedAccess.Count == 0 && !SlateCountChanged;
 
-    /// <summary>Whether any event is a loss (used to colour the drag box).</summary>
+    /// <summary>Whether the watch has a full slate at both points and their number differs (shown as "34 → 12 full slates").</summary>
+    public bool SlateCountChanged => FullSlate is null && SlatesNow > 0 && (SlatesWas != SlatesNow || CappedWas != CappedNow);
+
+    /// <summary>
+    /// Whether any event is a loss (used to colour the drag box). Fewer full slates alone is not: most drops on a
+    /// busy watch change some pairings, and a red box on every drop would mean nothing (Greg, 2026-12-02).
+    /// </summary>
     public bool HasLoss =>
         FullSlate == false || Partial < 0 || CoursesLeft.Count > 0 || NowEssential.Count > 0 || Mixes == true
         || LostAccess.Count > 0;
@@ -81,7 +107,9 @@ public static class AccessChanges
         // An Incomplete watch shows no change while it is broken; once restored it speaks only of gaining (or not)
         // a full slate against the broken state (Greg, 2026-12-01).
         if (was.Health == AccessHealth.TooLarge || now.Health == AccessHealth.TooLarge || now.IsIncomplete)
-            return new WatchChange(watchId, null, false, 0, null, [], [], [], [], null, [], []);
+            return new WatchChange(watchId, null, false, 0, null, [], [], [], [], null, [], [],
+                TooLarge: was.Health == AccessHealth.TooLarge || now.Health == AccessHealth.TooLarge,
+                Incomplete: now.IsIncomplete);
 
         var left = was.IsIncomplete ? [] : was.OfferedCourseIds.Where(c => !now.OfferedCourseIds.Contains(c)).ToList();
         var joined = was.IsIncomplete ? [] : now.OfferedCourseIds.Where(c => !was.OfferedCourseIds.Contains(c)).ToList();
@@ -129,8 +157,11 @@ public static class AccessChanges
                 .ToList();
         }
 
+        int slatesWas = hadFull ? was.SlateCount : 0, slatesNow = hasFull ? now.SlateCount : 0;
         return new WatchChange(watchId, full, single, partial, partialNow, left, joined,
-            nowEssential, noLongerEssential, mixes, lost, added, full == true ? now.StrandedSections.Count : 0);
+            nowEssential, noLongerEssential, mixes, lost, added, full == true ? now.StrandedSections.Count : 0,
+            slatesWas, slatesNow, hadFull && was.SlateCountCapped, hasFull && now.SlateCountCapped,
+            !hadFull && !hasFull ? now.BestPartial : null);
     }
 
     /// <summary>
@@ -155,7 +186,8 @@ public static class AccessChanges
 
     /// <summary>
     /// What a proposal would do to the watches of a semester (the drag box and the section card's "If applied:"
-    /// lines): the watches that cover a section the proposal adds, replaces or removes, before or after the edit (so a
+    /// lines). Every watch it touches is answered, changed or not, so the box is never silent and its silence never
+    /// needs explaining (Greg, 2026-12-02: "there shouldn't be any silence"): the watches that cover a section the proposal adds, replaces or removes, before or after the edit (so a
     /// change of tags is covered both ways), are analysed again on the what-if and compared with their current
     /// analyses. The current state is only read, so this may run off the UI thread while the UI keeps using
     /// <paramref name="current"/> (its analyses are immutable; their lazy parts are thread-safe).
@@ -164,7 +196,8 @@ public static class AccessChanges
     /// <param name="proposal">The what-if.</param>
     /// <param name="cancel">Stops between watches once the answer is no longer wanted.</param>
     /// <returns>
-    /// The what-if view (for naming sections) and the changed watches, in the watches' order; null when
+    /// The what-if view (for naming sections) and one change per touched watch (possibly empty), in the watches'
+    /// order; null when
     /// <paramref name="cancel"/> was cancelled. Cancelling returns rather than throws: a newer drag spot or card edit
     /// cancels many of these, and an exception leaving this code inside <c>Task.Run</c> makes Visual Studio break on
     /// it as "user-unhandled" (Just My Code) although the caller catches it.
@@ -183,8 +216,7 @@ public static class AccessChanges
             if (!covers) continue;
             if (cancel.IsCancellationRequested) return null;
             var now = AccessAnalyzer.Analyze(view, w.Watch, keptInPlace: w.Analysis.KeptInPlace);
-            var change = Compare(w.Tag.Id, w.Analysis, now);
-            if (!change.IsEmpty) found.Add(change);
+            found.Add(Compare(w.Tag.Id, w.Analysis, now));
         }
         return cancel.IsCancellationRequested ? null : (view, found);
     }

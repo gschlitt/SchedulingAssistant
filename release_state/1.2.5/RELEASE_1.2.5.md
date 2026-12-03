@@ -85,25 +85,19 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** On branch 1.2.5. Greg, 2026-12-02: ship the slate analyzer saying only what is certain ("34 full slates",
-○ claims nothing about seats, "Try moving X"); seats and the landing map wait for a later release (backlog).
-Narrowing, app-check fixes, the simple stranded rule, the "can't fit" hover and the three-moves line: built and committed 2026-12-02.
-Permitted overlaps built, checked by Greg and committed 2026-12-02, with a hint on conflict-mark hovers (not yet seen in the app).
+**State:** On branch 1.2.5. Ships saying only what is certain (Greg, 2026-12-02); seats and the landing map wait (backlog).
+Everything built is checked by Greg in the app (2026-12-03), including permitted overlaps and the always-answering drag box.
+The 2026-12-03 changes (drag box and card, three suggestions) are not committed yet. Next: the release work.
 
 <details>
-<summary>Steps (6 left)</summary>
+<summary>Steps (1 left)</summary>
 
-1. Greg checks in the app (restart: layout changed): the narrowing, Sections watched alignment, the "can't fit" hover on MANU-Y3, "three or more moves", tag order and "Tags and Watches" in the filter bar, the change box hover wrapping, the conflict switch on closed watches.
-2. Greg finishes checking the reporting-by-change build in the app: one open watch at a time on the grid, the header's eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
-3. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
-4. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
-5. Greg checks in the app (restart: colours changed): IGEN-Y3's "Incomplete" row and hover, no move naming it elsewhere, and the framed change box and its hover.
-6. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link plus a first-time Access tour, field test).
+1. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link plus a first-time Access tour, field test).
 
 </details>
 
 **Open questions:**
-- Teaching the feature (notes): a short guided tour plus the help page, built together at release; wording to Greg first.
+- Teaching the feature (notes): a short guided tour plus the help page, built together at release; wording to Greg first. The drag box's help sentences were agreed in chat 2026-12-02 (notes).
 - What's new: draft for the change lines and a reworded conflict bullet is in the notes (held by Greg 2026-12-01 until the other changes land).
 - The help text drafted in chat for the no-full-slate marks: right length and tone for the help page?
 - F's draft wording (in the notes): notice causes, Check all courses' read-only comment, the legend's hidden-sections line, the missing-component hover, three failure lines.

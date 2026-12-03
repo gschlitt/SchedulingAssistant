@@ -1346,8 +1346,10 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
 
     /// <summary>
     /// The watches applying the card would change, one line each ("MECH-Y2: would add access to 9 sections"), shown
-    /// above Apply under <see cref="IfAppliedHeading"/>. Empty while the card's fields are incomplete or invalid, and
-    /// when no watch would change.
+    /// above Apply under <see cref="IfAppliedHeading"/>: every watch the draft touches, changed or not ("still 34 full
+    /// slates"). Empty while the card's fields are incomplete or invalid, when no watch covers the section, and while
+    /// an existing section's draft matches it in everything access reads (Greg, 2026-12-03: an opened card with no edit
+    /// shows no "If applied:").
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAccessLines))]
@@ -1384,10 +1386,32 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         draft.SectionTypeId = string.IsNullOrEmpty(SelectedSectionTypeId) ? null : SelectedSectionTypeId;
         draft.CampusId = string.IsNullOrEmpty(SelectedCampusId) ? null : SelectedCampusId;
         draft.TagIds = TagSelections?.Where(t => t.IsSelected).Select(t => t.Value.Id).ToList() ?? draft.TagIds;
+        if (!IsNew && SameForAccess(draft, _section))
+        {
+            AccessLines = [];
+            return;
+        }
         var cancel = new CancellationTokenSource();
         _accessCancel = cancel;
         _ = RunAccessCheckAsync(draft, cancel);
     }
+
+    /// <summary>
+    /// Whether a draft matches the section in everything the access engine reads: course, section type, campus, tags
+    /// (as a set) and meetings (day, start, duration, frequency, in order).
+    /// </summary>
+    /// <param name="draft">The card's draft.</param>
+    /// <param name="original">The section as it was when the card opened.</param>
+    /// <returns><c>true</c> when applying the draft could not change any watch.</returns>
+    private static bool SameForAccess(Section draft, Section original) =>
+        draft.CourseId == original.CourseId
+        && draft.SectionTypeId == original.SectionTypeId
+        && draft.CampusId == original.CampusId
+        && draft.TagIds.ToHashSet().SetEquals(original.TagIds)
+        && draft.Schedule.Count == original.Schedule.Count
+        && draft.Schedule.Zip(original.Schedule).All(p =>
+            p.First.Day == p.Second.Day && p.First.StartMinutes == p.Second.StartMinutes
+            && p.First.DurationMinutes == p.Second.DurationMinutes && p.First.Frequency == p.Second.Frequency);
 
     /// <summary>Runs one check and shows its lines if it is still the newest. Never throws: a failure is logged and clears the lines.</summary>
     /// <param name="draft">The draft section.</param>

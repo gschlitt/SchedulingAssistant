@@ -121,8 +121,9 @@ public sealed class AccessDragWhatIfTests : IDisposable
     }
 
     [Fact]
-    public void ADropThatChangesNothingForAccess_SaysNothing() =>
-        Assert.Empty(Lines(_fall, MoveTo(_fall, "C", 5)));
+    public void ADropThatChangesNothingForAccess_StillAnswers() =>
+        // The box is never silent for a watched section (Greg, 2026-12-02).
+        Assert.Equal([new WhatIfLine("Y2", "its sections still fit together")], Lines(_fall, MoveTo(_fall, "C", 5)));
 
     [Fact]
     public void AnUntaggedSection_AnalysesNoWatch() =>
@@ -140,12 +141,13 @@ public sealed class AccessDragWhatIfTests : IDisposable
     public void EveryChangedWatch_GetsALine()
     {
         var inputs = _state.Current.Semesters[_fall].Inputs;
-        WatchChange Change(string id, bool? full) => new(id, full, false, 0, null, [], [], [], [], null, [], []);
+        WatchChange Change(string id, bool? full) =>
+            new(id, full, false, 0, null, [], [], [], [], null, [], [], SlatesNow: full == true ? 1 : 0);
         var changes = new[] { Change("w1", false), Change("w2", true), Change("w3", false) };
         var names = new Dictionary<string, string> { ["w1"] = "Enviro Y2", ["w2"] = "Bio Y1", ["w3"] = "Chem Y3" };
 
         Assert.Equal(
-            ["Enviro Y2: would have no full slate", "Bio Y1: would have a full slate", "Chem Y3: would have no full slate"],
+            ["Enviro Y2: would have no full slate", "Bio Y1: would have 1 full slate", "Chem Y3: would have no full slate"],
             AccessText.WhatIfLines(inputs, changes, id => names[id]).Select(l => l.ToString()));
     }
 }

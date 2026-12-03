@@ -59,10 +59,10 @@ public sealed record MoveEffect(bool GivesFullSlate, int Freed);
 public sealed record AccessSuggestions(IReadOnlyList<Suggestion> Moves, int ProblemCount)
 {
     /// <summary>
-    /// The most suggestions shown (Greg, 2026-11-27: "at most two shown, can add later"): enough to offer a choice,
+    /// The most suggestions shown (Greg, 2026-11-27: two; raised to three 2026-12-03): enough to offer a choice,
     /// few enough not to overwhelm (user axiom 8). The grid's lines and the panel show the same ones.
     /// </summary>
-    public const int MaxShown = 2;
+    public const int MaxShown = 3;
 
     /// <summary>Nothing to suggest.</summary>
     public static AccessSuggestions None { get; } = new([], 0);

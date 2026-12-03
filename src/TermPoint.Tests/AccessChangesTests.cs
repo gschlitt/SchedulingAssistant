@@ -219,7 +219,7 @@ public sealed class AccessChangesTests : IDisposable
         Move(_fall, "A", 4, code: "2"); // Thursday: A 2 fits now
         var change = Assert.Single(_state.ChangesSinceStart(_fall));
         Assert.Null(change.FullSlate);
-        Assert.Equal("Slates no longer all use A 1 · Added access to A 2", LineOf(_fall));
+        Assert.Equal("1 → 2 full slates · Slates no longer all use A 1 · Added access to A 2", LineOf(_fall));
 
         Move(_fall, "A", 2, code: "2"); // back on Tuesday: net nothing
         Assert.Empty(_state.ChangesSinceStart(_fall));
@@ -249,14 +249,14 @@ public sealed class AccessChangesTests : IDisposable
         Section S(string course, string code) => new() { CourseId = "c-" + course, SectionCode = code };
         var added = new[] { S("A", "1"), S("A", "2"), S("A", "3"), S("B", "1"), S("B", "2"), S("B", "3"), S("C", "1"), S("C", "2"), S("C", "3") };
         var lost = new[] { S("C", "7"), S("C", "8") };
-        var change = new WatchChange("w", null, false, 0, null, [], [], [], [], null, lost, added);
+        var change = new WatchChange("w", null, false, 0, null, [], [], [], [], null, lost, added, SlatesWas: 34, SlatesNow: 34);
 
         var text = AccessText.ChangeLine(inputs, change, would: false);
         Assert.Equal("Added access to 9 sections in 3 courses · Lost access to 2", text.Line);
         Assert.Equal(
             ["Added access to A 1, 2 and 3", "Added access to B 1, 2 and 3", "Added access to C 1, 2 and 3", "Lost access to C 7 and 8"],
             text.Details);
-        Assert.Equal("would add access to 9 sections in 3 courses · would lose access to 2",
+        Assert.Equal("still 34 full slates · would add access to 9 sections in 3 courses · would lose access to 2",
             AccessText.ChangeLine(inputs, change, would: true).Line);
 
         // Four named sections or fewer are named in the line.
@@ -278,14 +278,56 @@ public sealed class AccessChangesTests : IDisposable
         Assert.Equal("Has a full slate now · C joined the watch", Line(Empty() with { FullSlate = true, CoursesJoined = ["c-C"] }));
         // A gain says what it strands, so later moves show as the count changing (Greg, 2026-12-02)
         Assert.Equal("Has a full slate now · 3 sections stranded", Line(Empty() with { FullSlate = true, StrandedNow = 3 }));
-        Assert.Equal("would have a full slate · 1 section stranded",
-            AccessText.ChangeLine(inputs, Empty() with { FullSlate = true, StrandedNow = 1 }, would: true).Line);
+        Assert.Equal("would have 4 full slates · 1 section stranded",
+            AccessText.ChangeLine(inputs, Empty() with { FullSlate = true, StrandedNow = 1, SlatesNow = 4 }, would: true).Line);
         Assert.Equal("Every slate now uses A 1", Line(Empty() with { NowEssential = [a] }));
         Assert.Equal("Every slate now mixes campuses", Line(Empty() with { Mixes = true }));
         Assert.Equal("Slates no longer all mix campuses", Line(Empty() with { Mixes = false }));
         Assert.Equal("Lost access to A 1", Line(Empty() with { LostAccess = [a] }));
         Assert.Equal("B left the watch · Every slate now uses A 1",
             Line(Empty() with { NowEssential = [a], CoursesLeft = ["c-B"] }));
+    }
+
+    [Fact]
+    public void TheNumberOfFullSlates_LeadsEveryWhatIf_AndAChangedCountLeadsTheBlueLine()
+    {
+        // Greg, 2026-12-02: the drag box and the card always answer, leading with the count; the blue line names the
+        // count only when it changed; fewer slates alone is not bad news.
+        var inputs = _state.Current.Semesters[_fall].Inputs;
+        var a = new Section { CourseId = "c-A", SectionCode = "1" };
+        WatchChange Full(int was, int now) => new("w", null, false, 0, null, [], [], [], [], null, [], [], SlatesWas: was, SlatesNow: now);
+        string Would(WatchChange c) => AccessText.ChangeLine(inputs, c, would: true).Line;
+        string Line(WatchChange c) => AccessText.ChangeLine(inputs, c, would: false).Line;
+
+        Assert.True(Full(34, 34).IsEmpty);
+        Assert.Equal("still 34 full slates", Would(Full(34, 34)));
+        Assert.Equal("still 34 full slates · would lose access to A 1", Would(Full(34, 34) with { LostAccess = [a] }));
+        Assert.Equal("34 → 12 full slates · would lose access to A 1", Would(Full(34, 12) with { LostAccess = [a] }));
+        Assert.Equal("34 → 31 full slates", Would(Full(34, 31)));
+        Assert.Equal("2 → 1 full slate", Would(Full(2, 1)));
+        Assert.Equal("34 → 31 full slates", Line(Full(34, 31)));
+        Assert.False(Full(34, 31).HasLoss);
+        Assert.Equal("still more than 10,000 full slates", Would(Full(10000, 10000) with { CappedWas = true, CappedNow = true }));
+        Assert.Equal("More than 10,000 → 9,500 full slates", Line(Full(10000, 9500) with { CappedWas = true }));
+        Assert.Equal("its sections still fit together", Would(Full(1, 1) with { SingleSection = true }));
+
+        WatchChange None(int covers, int partial) => new("w", null, false, partial, null, [], [], [], [], null, [], [],
+            BestNow: new BestPartial(covers, 8, [], []));
+        Assert.Equal("still no full slate · 6 of 8 courses fit", Would(None(6, 0)));
+        Assert.Equal("still no full slate · closer: 7 of 8 courses would fit", Would(None(7, 1)));
+        Assert.Equal("still no full slate · further: 5 of 8 courses would fit", Would(None(5, -1)));
+        // Closer or further names who is out of reach (Greg, 2026-12-03).
+        Assert.Equal("still no full slate · closer: 7 of 8 courses would fit · only B couldn't fit",
+            Would(None(7, 1) with { BestNow = new BestPartial(7, 8, [["c-B"]], ["c-B"]) }));
+        Assert.Equal("still no full slate · further: 6 of 8 courses would fit · B and C couldn't fit",
+            Would(None(6, -1) with { BestNow = new BestPartial(6, 8, [["c-B", "c-C"]], ["c-B", "c-C"]) }));
+        Assert.Equal("still no full slate · 6 of 8 courses fit",
+            Would(None(6, 0) with { BestNow = new BestPartial(6, 8, [["c-B", "c-C"]], ["c-B", "c-C"]) }));
+        Assert.Equal("still no full slate", Would(None(6, 0) with { BestNow = new BestPartial(6, 8, [], [], Complete: false) }));
+
+        WatchChange Unchecked() => new("w", null, false, 0, null, [], [], [], [], null, [], []);
+        Assert.Equal("too big to check", Would(Unchecked() with { TooLarge = true }));
+        Assert.Equal("incomplete: not checked", Would(Unchecked() with { Incomplete = true }));
     }
 }
 

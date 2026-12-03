@@ -469,7 +469,8 @@ public partial class ScheduleGridViewModel : ViewModelBase
 
     /// <summary>
     /// The Access lines for where a held meeting would land ("Access: Enviro Y2 would have no full slate."), shown
-    /// in a box under the drag's time label, by the pointer; empty when the drop would change nothing for any watch.
+    /// in a box under the drag's time label, by the pointer: one line for every watch covering the section, changed or
+    /// not ("still 34 full slates"), so the box is never silent for a watched section; empty when no watch covers it.
     /// </summary>
     [ObservableProperty] private IReadOnlyList<WhatIfLine> _dragAccessLines = [];
 
