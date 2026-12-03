@@ -856,6 +856,15 @@ public partial class ScheduleGridViewModel : ViewModelBase
         if (_lastSemesterKey != semesterKey)
         {
             Filter.FilterChanged -= Reload;
+            // A semester switch closes an open access watch too (Greg, 2026-12-02: watch open = its tag ticked, and
+            // the switch clears the tags). Closed here, before the filters clear, with this reload's own redraw
+            // suppressed, so the close never reloads the grid from inside this reload.
+            if (_picture is { IsOpen: true })
+            {
+                _picture.Changed -= Reload;
+                try { _picture.Close(); }
+                finally { _picture.Changed += Reload; }
+            }
             Filter.ClearAll();
             Filter.FilterChanged += Reload;
             _lastSemesterKey = semesterKey;

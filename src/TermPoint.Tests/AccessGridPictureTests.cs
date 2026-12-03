@@ -94,7 +94,7 @@ public sealed class AccessGridPictureTests : IDisposable
 
     private static IReadOnlyDictionary<string, AccessTileLook> Looks(
         AccessInputs inputs, Analysis analysis, IReadOnlyList<Section>? slate = null) =>
-        GridAccessPicture.Build(inputs, analysis, "W", inputs.Sections, slate, Cautions.For(analysis), false, id => id ?? "none");
+        GridAccessPicture.Build(inputs, analysis, "W", inputs.Sections, slate, slate is null ? null : "Slate 1 of 1", Cautions.For(analysis), false, id => id ?? "none");
 
     [Fact]
     public void Stranded_Essential_AndUsableSections_SayWhy()
@@ -179,6 +179,37 @@ public sealed class AccessGridPictureTests : IDisposable
         Assert.Equal("A A1 is in this slate.", looks["A A1"].Hover);
         Assert.True(looks["B B1"].InSlate);
         Assert.True(looks["A A2"].Faded);
+    }
+
+    /// <summary>
+    /// While stepping, faded means only "not in the slate shown" (Greg, 2026-12-02): every faded tile's hover says so
+    /// first, then any further reason (stranded, unticked, pinned out). Approved wording.
+    /// </summary>
+    [Fact]
+    public void WhileStepping_FadedTilesSayTheyAreNotInTheSlateShown()
+    {
+        var inputs = Simple([
+            Sec("A", "A1", meetings: At(0, 9, 10)), Sec("A", "A2", meetings: At(1, 9, 10)),
+            Sec("A", "A3", meetings: At(2, 9, 10)), Sec("B", "B1", meetings: At(2, 9, 10)),
+            Sec("C", "C1", meetings: At(3, 9, 10)),
+        ]);
+        var analysis = AnalyzeAll(inputs);
+        var slate = new SlateSearch(analysis.Groups, analysis.OneCampusRule).List(10).First(x => x.Any(s => s.SectionCode == "A1"));
+        var looks = Build(inputs, analysis, slate, "Slate 1 of 2");
+        Assert.Equal("Not in slate 1 of 2.", looks["A A2"].Hover);
+        Assert.True(looks["A A3"].Faded);
+        Assert.Equal("Not in slate 1 of 2, and in no full slate.", looks["A A3"].Hover);
+
+        var unticked = AnalyzeAll(inputs, subset: new HashSet<string> { "A", "B" });
+        var slate2 = new SlateSearch(unticked.Groups, unticked.OneCampusRule).List(10)[0];
+        Assert.Equal("Not in slate 1 of 2: C is unticked.", Build(inputs, unticked, slate2, "Slate 1 of 2")["C C1"].Hover);
+
+        var pinned = AnalyzeAll(inputs, pins: new HashSet<string> { "A A1" });
+        var slate3 = new SlateSearch(pinned.Groups, pinned.OneCampusRule).List(10)[0];
+        Assert.Equal("Not in slate 1 of 1: A A1 is pinned.", Build(inputs, pinned, slate3, "Slate 1 of 1")["A A2"].Hover);
+
+        static IReadOnlyDictionary<string, AccessTileLook> Build(AccessInputs i, Analysis a, IReadOnlyList<Section> s, string pos) =>
+            GridAccessPicture.Build(i, a, "W", i.Sections, s, pos, Cautions.For(a), false, id => id ?? "none");
     }
 
     /// <summary>
@@ -315,18 +346,76 @@ public sealed class AccessGridPictureTests : IDisposable
         Assert.DoesNotContain(_grid.Filter.SummaryPieces, p => p.HasEye);
     }
 
+    /// <summary>
+    /// Watch open = its tag ticked (Greg, 2026-12-02): the overall Clear closes the watch, the grid shows everything
+    /// as usual, and the filters stay cleared (the user's own choice, not put back).
+    /// </summary>
     [Fact]
-    public void RemovingTheTagFilter_ShowsTheRest_AsUsual_AndCloseThenLeavesTheFilters()
+    public void ClearingTheFilters_ClosesTheWatch_AndLeavesTheFiltersCleared()
     {
         _picture.OpenWatch(_tag.Id);
         _grid.Filter.ClearFilters();
 
+        Assert.False(_picture.IsOpen);
+        Assert.Null(_grid.Filter.WatchedTagId);
+        Assert.Empty(_grid.Filter.SelectedTagIds);
         Assert.Equal(5, Entries.Select(e => e.SectionId).Distinct().Count());
-        Assert.Null(EntryOf("X1").Access);   // outside the watch: drawn as usual, not faded
-        Assert.False(EntryOf("A1").Access!.Faded);   // A1 is in the slate being shown (stepping starts by itself)
+        Assert.All(Entries, e => Assert.Null(e.Access));
+    }
 
-        // The user changed the filters while the watch was open: they are theirs now, so Close leaves them.
-        _picture.Close();
+    /// <summary>"Clear all tags" in the Tags popup closes the open watch too.</summary>
+    [Fact]
+    public void ClearingTheTags_ClosesTheWatch()
+    {
+        _picture.OpenWatch(_tag.Id);
+        _grid.Filter.ClearTags();
+
+        Assert.False(_picture.IsOpen);
+        Assert.All(Entries, e => Assert.Null(e.Access));
+    }
+
+    /// <summary>Unticking the watch's own tag closes it; adding another filter on top leaves it open.</summary>
+    [Fact]
+    public void UntickingTheWatchsTag_ClosesIt_ButAnotherFilterLeavesItOpen()
+    {
+        _picture.OpenWatch(_tag.Id);
+        _grid.Filter.Courses.Single(c => c.Id == "c-A").IsSelected = true;
+        Assert.True(_picture.IsOpen);
+
+        _grid.Filter.Tags.Single(t => t.Id == _tag.Id).IsSelected = false;
+        Assert.False(_picture.IsOpen);
+        Assert.Equal(["c-A"], _grid.Filter.SelectedCourseIds);   // the user's own filter stays
+    }
+
+    /// <summary>"Show sections with the same tags" keeps the watch's tag ticked, so the watch stays open.</summary>
+    [Fact]
+    public void ShowingSectionsWithTheSameTags_LeavesTheWatchOpen()
+    {
+        _picture.OpenWatch(_tag.Id);
+        _grid.Filter.ShowSectionsWithTags([_tag.Id]);
+
+        Assert.True(_picture.IsOpen);
+    }
+
+    /// <summary>
+    /// A semester switch clears the filters, so it closes the open watch too (Greg, 2026-12-02), without reloading
+    /// the grid from inside its own reload.
+    /// </summary>
+    [Fact]
+    public void SwitchingSemesters_ClosesTheWatch()
+    {
+        var ayRepo = new AcademicYearRepository(_fx.Db);
+        var semesterRepo = new SemesterRepository(_fx.Db);
+        var yearId = semesterRepo.GetById(_fall)!.AcademicYearId;
+        var winter = new Semester { AcademicYearId = yearId, Name = "Winter", SortOrder = 1 };
+        semesterRepo.Insert(winter);
+
+        _picture.OpenWatch(_tag.Id);
+        _semesterContext.Reload(ayRepo, semesterRepo, yearId, new HashSet<string> { _fall, winter.Id });
+        _grid.Reload();
+
+        Assert.False(_picture.IsOpen);
+        Assert.Null(_grid.Filter.WatchedTagId);
         Assert.Empty(_grid.Filter.SelectedTagIds);
         Assert.All(Entries, e => Assert.Null(e.Access));
     }

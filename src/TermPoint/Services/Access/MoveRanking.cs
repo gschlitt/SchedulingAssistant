@@ -87,7 +87,9 @@ internal sealed record FixOutcome(MoveOption Option, int Group, int Slates, bool
 ///
 /// <para><b>Ranking:</b> moves that bring a full slate back first, by fewest sections stranded afterwards, then most
 /// slates; then moves that free stranded sections, by most freed, then most slates (ties: a move with a line to draw,
-/// then the root of more of the freed sections' narratives, then list order). Either end of one conflict with
+/// then the root of more of the freed sections' narratives, then list order). Ties among suggested moves, in either
+/// group, go first to the move that does most for the other watches that are on (<see cref="EffectOn"/>: full slates
+/// given, then stranded sections freed; Greg, 2026-12-02). Either end of one conflict with
 /// exactly the same outcome is one suggestion ("Move CIVL303 T1A or CIVL315 101"). At most
 /// <see cref="AccessSuggestions.MaxShown"/> are kept. A watch needing two moves that split into two separate one-move
 /// problems shows one suggestion per problem instead.</para>
@@ -125,11 +127,7 @@ public static class MoveRanking
                 allIds.Where(id => !r.UsedSectionIds.Contains(id)).ToHashSet()));
         }
         // Stable: ties keep group order, then section order (the options' order).
-        var ranked = outcomes
-            .OrderBy(o => o.StrandedIds.Count)
-            .ThenByDescending(o => o.Capped)
-            .ThenByDescending(o => o.Slates)
-            .ToList();
+        var ranked = ByOutcome(outcomes, o => o).ToList();
         var result = new List<IReadOnlyList<FixOutcome>>();
         var used = new HashSet<FixOutcome>();
         foreach (var o in ranked)
@@ -146,6 +144,52 @@ public static class MoveRanking
     }
 
     /// <summary>
+    /// Orders one-move fixes by what each gives its own watch: fewest sections stranded afterwards, then capped counts
+    /// (more than the cap), then most slates. A stable sort, so equal outcomes keep their order.
+    /// </summary>
+    /// <typeparam name="T">The thing ordered (an outcome, or a merged group of outcomes).</typeparam>
+    /// <param name="items">The items.</param>
+    /// <param name="outcome">Gives an item's outcome (a merged group: its first, the twins being equal).</param>
+    /// <returns>The items in order; chain <c>ThenBy</c> to break ties.</returns>
+    private static IOrderedEnumerable<T> ByOutcome<T>(IEnumerable<T> items, Func<T, FixOutcome> outcome) =>
+        items.OrderBy(i => outcome(i).StrandedIds.Count)
+            .ThenByDescending(i => outcome(i).Capped)
+            .ThenByDescending(i => outcome(i).Slates);
+
+    /// <summary>
+    /// What moving a section (or either of two, when both would do the same) to a free time would do for the other
+    /// watches that are on (Greg, 2026-12-02: ranking ties are broken by this gain): how many would get a full slate and
+    /// how many stranded sections the rest would be freed of. A watch counts only when every section would do the same
+    /// for it, as <see cref="SemesterAccess.EffectsElsewhere"/> says. Compares lexicographically: full slates first.
+    /// </summary>
+    /// <param name="a">The analysis the move belongs to; its <see cref="Analysis.OtherWatches"/> are asked.</param>
+    /// <param name="sections">The section to move, or the two ends of one conflict.</param>
+    /// <returns>(0, 0) when there are no other watches or nothing changes for them.</returns>
+    private static (int FullSlates, int Freed) GainElsewhere(Analysis a, IReadOnlyList<Section> sections)
+    {
+        int full = 0, freed = 0;
+        foreach (var other in a.OtherWatches)
+            if (EffectOnAll(other, sections) is { } effect)
+            {
+                if (effect.GivesFullSlate) full++; else freed += effect.Freed;
+            }
+        return (full, freed);
+    }
+
+    /// <summary>
+    /// The effect on one other watch of moving any of the given sections: the shared effect, or null when the first
+    /// has none or the sections differ (so "either end" is claimed only when both ends would give it).
+    /// </summary>
+    /// <param name="other">The other watch's analysis.</param>
+    /// <param name="sections">The section to move, or the two ends of one conflict; not empty.</param>
+    /// <returns>The effect; null for none.</returns>
+    internal static MoveEffect? EffectOnAll(Analysis other, IReadOnlyList<Section> sections)
+    {
+        var effects = sections.Select(x => EffectOn(other, x)).ToList();
+        return effects[0] is { } first && effects.All(e => e == first) ? first : null;
+    }
+
+    /// <summary>
     /// The suggestions for an analysis (see the class remarks). Built lazily by <see cref="Analysis.Suggestions"/>.
     /// </summary>
     /// <param name="a">The analysis, made with the sections kept in place.</param>
@@ -157,7 +201,12 @@ public static class MoveRanking
         if (!a.HasSlate)
         {
             if (a.FixRanking.Count > 0)
-                moves.AddRange(a.FixRanking.Take(AccessSuggestions.MaxShown).Select(f => FixSuggestion(a, f)));
+            {
+                // Ties on the watch's own outcome go to the move that does most for the other watches that are on.
+                var ranked = ByOutcome(a.FixRanking, f => f[0])
+                    .ThenByDescending(f => GainElsewhere(a, f.Select(o => o.Option.Section).ToList()));
+                moves.AddRange(ranked.Take(AccessSuggestions.MaxShown).Select(f => FixSuggestion(a, f)));
+            }
             else if (a.FewestMoves.Problems.Count == 2)
                 return new AccessSuggestions(a.FewestMoves.Problems.Select(p => new Suggestion(SuggestionKind.OneOfTwoProblems,
                     p.Options.Select(o => o.Section).ToList(), ProblemLines(p), null, 0, false, 0, false, 0, [], p)).ToList(), 2);
@@ -264,13 +313,15 @@ public static class MoveRanking
             found.Add((new Suggestion(SuggestionKind.Frees, [c], FreesLines(reasons, c, freed), null,
                 a.SlateCount, a.SlateCountCapped, after?.Count ?? 0, after?.Capped ?? false, 0, freed, null), order));
         }
-        // Ties: a move whose line can be drawn and named before one that can't, then the section more freed sections'
+        // Ties: the move that does most for the other watches that are on (Greg, 2026-12-02), then a move whose line
+        // can be drawn and named before one that can't, then the section more freed sections'
         // narratives start from (GEOE-Y3: EOSC323 101, which the health line names, not one of CIVL311's six equal
         // discussions, which freed as many through a footprint and has no line), so the pick is never list order alone.
         return found
             .OrderByDescending(f => f.S.Freed.Count)
             .ThenByDescending(f => f.S.SlatesAfterCapped)
             .ThenByDescending(f => f.S.SlatesAfter)
+            .ThenByDescending(f => GainElsewhere(a, f.S.Sections))
             .ThenByDescending(f => f.S.Lines.Count > 0)
             .ThenByDescending(f => RootOf(reasons, f.S.Sections[0], f.S.Freed))
             .ThenBy(f => f.Order)

@@ -274,6 +274,36 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     public event Action? OpenCardChanged;
 
     /// <summary>
+    /// Raised by <see cref="ShowSameTagsCommand"/> with the right-clicked card's tag ids; the main window adds them to the
+    /// grid's Tags filter (<see cref="GridFilterViewModel.ShowSectionsWithTags"/>).
+    /// </summary>
+    public event Action<IReadOnlyList<string>>? ShowTagsRequested;
+
+    /// <summary>The card menu's item text: the grid menu's approved wording.</summary>
+    public string ShowSameTagsText => SectionContextMenuViewModel.ShowSameTagsText;
+
+    /// <summary>The card menu item's hover while the section has no tags: the grid menu's approved wording.</summary>
+    public string ShowSameTagsDisabledTip => SectionContextMenuViewModel.NoTagsTip;
+
+    /// <summary>
+    /// "Show sections with the same tags" from a section card's right-click menu (Greg, 2026-12-02), as on the grid's
+    /// section menu: adds the card's tags to the Tags filter, keeping those already ticked. Only filters, so it works
+    /// read-only and with a card open.
+    /// </summary>
+    /// <param name="item">The right-clicked card.</param>
+    [RelayCommand(CanExecute = nameof(CanShowSameTags))]
+    private void ShowSameTags(SectionListItemViewModel? item)
+    {
+        if (item is null) return;
+        ShowTagsRequested?.Invoke(item.Section.TagIds.ToList());
+    }
+
+    /// <summary>Whether the card's section carries any tag.</summary>
+    /// <param name="item">The right-clicked card.</param>
+    /// <returns>True when it has a tag.</returns>
+    private static bool CanShowSameTags(SectionListItemViewModel? item) => item is { Section.TagIds.Count: > 0 };
+
+    /// <summary>
     /// True when the section list is empty because of the focus, not because the semester is empty: at least one
     /// semester is selected and either the focus is None, or sections were loaded and none of them is in focus.
     /// The view shows a message with [Choose focus] / [All subjects] instead of an empty panel (rule 4). Never true

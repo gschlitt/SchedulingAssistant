@@ -850,6 +850,8 @@ public partial class MainWindowViewModel : ViewModelBase
         accessTabVm.AddWatchRequested += () => _scheduleGridVm.Filter.OpenTagsForWatch();
         // A shares line's "Add to view": the other watches' sections show beside the open watch's.
         accessTabVm.ShowTagsRequested += ids => _scheduleGridVm.Filter.ShowSectionsWithTags(ids);
+        // A section card's right-click "Show sections with the same tags", as on the grid's section menu.
+        sectionListVm.ShowTagsRequested += ids => _scheduleGridVm.Filter.ShowSectionsWithTags(ids);
         // Check all courses: a quiet finding about a course opens the Courses flyout on that course.
         accessTabVm.OpenCoursesRequested += courseId =>
         {

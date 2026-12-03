@@ -108,7 +108,7 @@
 					Content="{Binding AddWatchButtonText}"
 					DockPanel.Dock="Right"
 					IsEnabled="{Binding CanAddWatch}"
-					IsVisible="{Binding IsSetUp}"
+					IsVisible="{Binding ShowAddWatch}"
 					ToolTip.ShowOnDisabled="True"
 					ToolTip.Tip="{Binding AddWatchTip}" />
 			</DockPanel>
@@ -139,6 +139,15 @@
 				DockPanel.Dock="Top"
 				IsVisible="{Binding ShowSetupReadOnlyLine}"
 				Text="{Binding SetupReadOnlyText}" />
+
+			<!--  Set up but no watches yet (Greg, 2026-12-02: the tab was blank)  -->
+			<TextBlock
+				Classes="quiet"
+				Margin="0,0,0,6"
+				DockPanel.Dock="Top"
+				IsVisible="{Binding ShowNoWatchesLine}"
+				Text="{Binding NoWatchesText}"
+				TextWrapping="Wrap" />
 
 			<ScrollViewer VerticalScrollBarVisibility="Auto">
 				<StackPanel>

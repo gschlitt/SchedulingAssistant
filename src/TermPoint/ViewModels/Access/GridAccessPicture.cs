@@ -70,7 +70,10 @@ public static class GridAccessPicture
         var analysis = picture.Analysis;
         if (!picture.IsOpen || inputs is null || analysis is null) return new Dictionary<string, AccessTileLook>();
         var cautions = Cautions.For(analysis);
-        return Build(inputs, analysis, picture.Name, picture.CoveredSections, picture.CurrentSlate, cautions,
+        var slate = picture.CurrentSlate;
+        string? position = slate is null ? null
+            : AccessText.SlatePosition(picture.SlateIndex, picture.Slates.Count, analysis.SlateCountCapped);
+        return Build(inputs, analysis, picture.Name, picture.CoveredSections, slate, position, cautions,
             picture.IsCourseOnly, campusName);
     }
 
@@ -82,13 +85,16 @@ public static class GridAccessPicture
     /// <param name="name">The watch's name, or the checked course's code.</param>
     /// <param name="covered">The sections the watch covers.</param>
     /// <param name="slate">The slate being stepped to; null when not stepping.</param>
+    /// <param name="slatePosition">Its position ("Slate 3 of 34", <see cref="AccessText.SlatePosition"/>) for the faded
+    /// tiles' hovers; null when not stepping.</param>
     /// <param name="cautions">The analysis's cautions.</param>
     /// <param name="isCourseOnly">True when one course is checked alone (no "Multi-campus is off" in reasons).</param>
     /// <param name="campusName">Gives a campus's name from its id.</param>
     /// <returns>The looks by section id.</returns>
     public static IReadOnlyDictionary<string, AccessTileLook> Build(
         AccessInputs inputs, Analysis analysis, string name, IReadOnlyList<Section> covered,
-        IReadOnlyList<Section>? slate, IReadOnlyList<Caution> cautions, bool isCourseOnly, Func<string?, string> campusName)
+        IReadOnlyList<Section>? slate, string? slatePosition, IReadOnlyList<Caution> cautions, bool isCourseOnly,
+        Func<string?, string> campusName)
     {
         var looks = new Dictionary<string, AccessTileLook>();
         var chosen = analysis.ChosenCourseIds.ToHashSet();
@@ -100,7 +106,8 @@ public static class GridAccessPicture
         string? move = AccessText.SuggestedMove(analysis);
         foreach (var s in covered)
         {
-            var look = LookOf(inputs, analysis, name, s, chosen, inSlate, cautionBySection, withWhy, move, isCourseOnly, campusName);
+            var look = LookOf(inputs, analysis, name, s, chosen, inSlate, slatePosition ?? string.Empty, cautionBySection,
+                withWhy, move, isCourseOnly, campusName);
             looks[s.Id] = pins.Contains(s.Id) ? look with { Pinned = true } : look;
         }
         return looks;
@@ -120,9 +127,12 @@ public static class GridAccessPicture
             .Select(s => s.Id).ToHashSet();
 
     /// <summary>One covered section's look (the body of the mock's <c>entry</c>); <paramref name="move"/> is
-    /// <see cref="AccessText.SuggestedMove"/>, null with a full slate.</summary>
+    /// <see cref="AccessText.SuggestedMove"/>, null with a full slate. While stepping (<paramref name="inSlate"/> set) a
+    /// faded tile's hover says first that it is not in the slate shown (<paramref name="position"/>), then any further
+    /// reason (Greg, 2026-12-02: while stepping, faded means only that).</summary>
     private static AccessTileLook LookOf(
         AccessInputs inputs, Analysis a, string name, Section s, IReadOnlySet<string> chosen, IReadOnlySet<string>? inSlate,
+        string position,
         IReadOnlyDictionary<string, Caution> cautions, IReadOnlySet<string> withWhy,
         string? move, bool isCourseOnly, Func<string?, string> campusName)
     {
@@ -135,7 +145,8 @@ public static class GridAccessPicture
         var role = a.Roles.GetValueOrDefault(s.Id, SectionRole.None);
 
         if (s.CourseId is null || !chosen.Contains(s.CourseId))
-            return new AccessTileLook(Faded: true, Hover: AccessText.UntickedTip(code));
+            return new AccessTileLook(Faded: true, Hover: inSlate is null
+                ? AccessText.UntickedTip(code) : AccessText.NotInSlateUntickedTip(position, code));
         // Not in any component group: checked before the slates, since it holds whether or not there is a slate (Greg,
         // 2026-11-25: with no full slate these sections were drawn plainly, with no hover).
         if (group is null)
@@ -148,11 +159,15 @@ public static class GridAccessPicture
                 : AccessText.NotCountedTip(label));
         }
         if (group is not null && !group.Candidates.Any(c => c.Id == s.Id))
-            return new AccessTileLook(Faded: true, Hover: AccessText.NotUsedPinnedTip(AccessText.SectionLabel(inputs, group.Candidates[0])));
+        {
+            string pinned = AccessText.SectionLabel(inputs, group.Candidates[0]);
+            return new AccessTileLook(Faded: true, Hover: inSlate is null
+                ? AccessText.NotUsedPinnedTip(pinned) : AccessText.NotInSlatePinnedTip(position, pinned));
+        }
         if (inSlate is not null)
             return inSlate.Contains(s.Id)
                 ? new AccessTileLook(InSlate: true, Hover: AccessText.InThisSlateTip(label))
-                : new AccessTileLook(Faded: true);
+                : new AccessTileLook(Faded: true, Hover: AccessText.NotInSlateTip(position, role == SectionRole.Stranded));
 
         if (!a.HasSlate)
         {

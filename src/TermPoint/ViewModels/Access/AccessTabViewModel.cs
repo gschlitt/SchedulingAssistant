@@ -118,6 +118,15 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// <summary>True when there are no watches.</summary>
     public bool IsEmpty => Rows.Count == 0;
 
+    /// <summary>
+    /// The quiet line of an empty list once access watches are set up (Greg, 2026-12-02: the tab was blank). Before
+    /// setup the invitation says what to do instead.
+    /// </summary>
+    public bool ShowNoWatchesLine => _isSetUp && Rows.Count == 0;
+
+    /// <summary>The empty list's line.</summary>
+    public string NoWatchesText => AccessText.NoWatchesText;
+
     /// <summary>True when any watch needs a look (drives the dot on the tab).</summary>
     [ObservableProperty] private bool _needsALook;
 
@@ -145,7 +154,11 @@ public sealed partial class AccessTabViewModel : ViewModelBase
 
     public string AddWatchButtonText => AccessText.AddWatchButtonText;
 
-    /// <summary>The Add a watch command; raises <see cref="AddWatchRequested"/>. Disabled while this computer cannot save.</summary>
+    /// <summary>
+    /// The Add a watch command; raises <see cref="AddWatchRequested"/>. Disabled while this computer cannot save. Before
+    /// setup (watches converted from an older version) the setup wizard opens first, and the Tags popup opens only when
+    /// it has saved (Greg, 2026-12-02), as ticking a first watch in the filter bar does.
+    /// </summary>
     public IRelayCommand AddWatchCommand { get; }
 
     /// <summary>True only while the write lock is ours.</summary>
@@ -157,11 +170,15 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// <summary>The Set up command: asks the main window to open the setup wizard (the invitation's button).</summary>
     public IRelayCommand SetUpCommand { get; }
 
-    /// <summary>
-    /// True once access watches are set up. Until then Add a watch is hidden (Greg,
-    /// 2026-11-25): watches start from the setup.
-    /// </summary>
+    /// <summary>True once access watches are set up.</summary>
     public bool IsSetUp => _isSetUp;
+
+    /// <summary>
+    /// Whether Add a watch shows: once set up, or before setup when there already are watches (converted from an older
+    /// version; Greg, 2026-12-02). With neither, the invitation is the way in (Greg, 2026-11-25: watches start from the
+    /// setup).
+    /// </summary>
+    public bool ShowAddWatch => _isSetUp || Rows.Count > 0;
 
     /// <summary>True when the invitation shows: access watches are not set up and this computer can save.</summary>
     public bool ShowSetupInvite => !_isSetUp && _setup.CanSave;
@@ -208,7 +225,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         _semesters = semesters;
         _campusRepo = campusRepo;
         _toggler = toggler;
-        AddWatchCommand = new RelayCommand(() => AddWatchRequested?.Invoke(), () => CanAddWatch);
+        AddWatchCommand = new RelayCommand(AddWatch, () => CanAddWatch);
         SetUpCommand = new RelayCommand(() => _setup.RequestSetupWizard(), () => _setup.CanSave);
         CheckAllCoursesCommand = new RelayCommand(Check.Run);
         UnwatchCommand = new RelayCommand<AccessWatchRowViewModel>(Unwatch, _ => CanAddWatch);
@@ -288,6 +305,13 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         OnCanToggleChanged();
     }
 
+    /// <summary>Asks for the Tags popup, opening the setup wizard first when watches are not set up yet.</summary>
+    private void AddWatch()
+    {
+        if (!_setup.IsSetUp && _setup.CanSave) _setup.RequestSetupWizard(() => AddWatchRequested?.Invoke());
+        else AddWatchRequested?.Invoke();
+    }
+
     /// <summary>Builds one row per watch from its worst semester and replaces <see cref="Rows"/>' contents.</summary>
     private void RebuildRows()
     {
@@ -337,6 +361,8 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         _anyRowNeedsALook = sorted.Any(r => r.IsAttention);
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ShowNoWatchesLine));
+        OnPropertyChanged(nameof(ShowAddWatch));
         NeedsALook = _anyRowNeedsALook;
     }
 

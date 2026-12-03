@@ -200,6 +200,35 @@ public sealed class AccessPictureTests : IDisposable
 
     }
 
+    /// <summary>
+    /// Opening another watch turns stepping off, and it stays off on coming back, so the slate fading ("not in the
+    /// slate shown") never lingers where fading means stranded (Greg, 2026-12-02).
+    /// </summary>
+    [Fact]
+    public void OpeningAnotherWatch_TurnsSteppingOff()
+    {
+        var other = new SchedulingEnvironmentValue { Name = "V", IsAccessWatch = true };
+        _envRepo.Insert(SchedulingEnvironmentTypes.Tag, other);
+        foreach (var (course, code) in new[] { ("A", "1"), ("B", "1") })
+        {
+            var s = Get(_fall, course, code);
+            s.TagIds = [_tag.Id, other.Id];
+            _sectionRepo.Update(s);
+        }
+        _store.Reload(_sectionRepo, [_fall]);
+
+        _picture.OpenWatch(_tag.Id);
+        _picture.SetStepping(true);
+        Assert.True(_picture.IsStepping);
+
+        Assert.True(_picture.OpenWatch(other.Id));
+        Assert.False(_picture.IsStepping);
+        Assert.Null(_picture.CurrentSlate);
+
+        Assert.True(_picture.OpenWatch(_tag.Id));
+        Assert.False(_picture.IsStepping);
+    }
+
     [Fact]
     public void ASave_KeepsTicksAndPins_AndStartsSteppingAtTheFirstSlate()
     {

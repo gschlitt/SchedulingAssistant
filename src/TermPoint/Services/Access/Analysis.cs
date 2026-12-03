@@ -190,6 +190,23 @@ public sealed class Analysis
         init => _search = value;
     }
 
+    private IReadOnlyList<Analysis> _otherWatches = [];
+
+    /// <summary>
+    /// The analyses of the other watches that are on in this watch's semester (Greg, 2026-12-02): what
+    /// <see cref="MoveRanking"/> reads to break ties among suggested moves by their gain to those watches. Empty for an
+    /// analysis made on its own (a what-if, a course checked alone, a picture).
+    /// </summary>
+    internal IReadOnlyList<Analysis> OtherWatches => _otherWatches;
+
+    /// <summary>
+    /// Tells this analysis which other watches are on. Called once by <see cref="AccessState"/> after every watch of a
+    /// semester is analysed and before anything asks for <see cref="Suggestions"/>, which reads them lazily (so an
+    /// analysis never waits on another being built: no cycle).
+    /// </summary>
+    /// <param name="others">The other watches' analyses; this one is left out if present.</param>
+    internal void SetOtherWatches(IEnumerable<Analysis> others) => _otherWatches = others.Where(o => !ReferenceEquals(o, this)).ToList();
+
     private AccessSuggestions? _suggestions;
 
     /// <summary>

@@ -62,8 +62,7 @@ public sealed record SemesterAccess(string SemesterId, AccessInputs Inputs, IRea
             foreach (var other in Watches)
             {
                 if (other.Tag.Id == watchTagId) continue;
-                var effects = s.Sections.Select(x => MoveRanking.EffectOn(other.Analysis, x)).ToList();
-                if (effects[0] is { } first && effects.All(e => e == first)) result.Add((other.Tag, first));
+                if (MoveRanking.EffectOnAll(other.Analysis, s.Sections) is { } effect) result.Add((other.Tag, effect));
             }
             return result;
         });

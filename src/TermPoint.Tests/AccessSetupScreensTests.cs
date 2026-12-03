@@ -56,7 +56,9 @@ public sealed class AccessSetupScreensTests : IDisposable
         Assert.Equal("Two quick questions before using access watches", tab.SetupInviteTitle);
         Assert.Equal("Set up", tab.SetupInviteButton);
         Assert.Equal("What's an access watch?", tab.WhatIsAWatchLink);
-        Assert.False(tab.IsSetUp);   // hides Add a watch and Mark all conflicts
+        Assert.False(tab.IsSetUp);
+        Assert.True(tab.ShowAddWatch);   // the rig's watch is there before setup, as after converting (Greg, 2026-12-02)
+        Assert.False(tab.ShowNoWatchesLine);
 
         _rig.CanWrite = false;
         service.CanSaveChanged += () => { };
@@ -71,6 +73,56 @@ public sealed class AccessSetupScreensTests : IDisposable
         Assert.True(tab.IsSetUp);
         Assert.False(tab.ShowSetupInvite);
         Assert.False(tab.ShowSetupReadOnlyLine);
+        Assert.False(tab.ShowNoWatchesLine);   // it has a watch
+    }
+
+    /// <summary>
+    /// Set up with no watches: Add a watch and the empty list's line show (Greg, 2026-12-02: the tab was blank); not set
+    /// up with no watches: only the invitation.
+    /// </summary>
+    [Fact]
+    public void Tab_WithNoWatches_ShowsTheEmptyLineOnlyOnceSetUp()
+    {
+        var service = _rig.Service();
+        var toggler = new AccessWatchToggler(_rig.Env, _rig.State, _rig.Notifier, () => _rig.CanWrite);
+        var tab = NewTab(service);
+        toggler.SetWatched(_rig.WatchedTag.Id, false);
+        tab.Refresh();
+        Assert.Empty(tab.Rows);
+        Assert.False(tab.ShowAddWatch);
+        Assert.False(tab.ShowNoWatchesLine);
+
+        service.SaveNoComponents();
+        tab.Refresh();
+        Assert.True(tab.ShowAddWatch);
+        Assert.True(tab.ShowNoWatchesLine);
+        Assert.Equal("No watches yet. Add a watch to see whether students can take every course of a set.", tab.NoWatchesText);
+    }
+
+    /// <summary>
+    /// Add a watch before setup (watches converted from an older version) opens the wizard first; the Tags popup is
+    /// asked for only when the wizard has saved (Greg, 2026-12-02). After setup it asks at once.
+    /// </summary>
+    [Fact]
+    public void Tab_AddAWatch_BeforeSetup_OpensTheWizardFirst()
+    {
+        var service = _rig.Service();
+        var tab = NewTab(service);
+        int wizard = 0, popup = 0;
+        Action? then = null;
+        service.SetupWizardRequested += t => { wizard++; then = t; };
+        tab.AddWatchRequested += () => popup++;
+
+        tab.AddWatchCommand.Execute(null);
+        Assert.Equal(1, wizard);
+        Assert.Equal(0, popup);
+        then!();
+        Assert.Equal(1, popup);
+
+        service.SaveNoComponents();
+        tab.AddWatchCommand.Execute(null);
+        Assert.Equal(1, wizard);
+        Assert.Equal(2, popup);
     }
 
     /// <summary>Set up asks the main window to open the wizard (no continuation).</summary>

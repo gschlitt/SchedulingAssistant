@@ -374,6 +374,89 @@ public sealed class AccessMoveRankingTests
         Assert.Null(MoveRanking.EffectOn(large, Sec("C00", "1", Lecture, At(0, 9, 10))));
     }
 
+    // ── Ties broken by the gain to the other watches that are on (Greg, 2026-12-02) ──────────────
+
+    /// <summary>
+    /// X 1 (Monday, Tuesday) and Y 1 (Monday, Wednesday) clash. Moving X 1 leaves 2 slates and strands W 1; moving Y 1
+    /// leaves 2 and strands Z 1: the same outcome for the watch itself, so only list order separates them.
+    /// </summary>
+    private static List<Section> TiedFixes() =>
+    [
+        Sec("X", "1", Lecture, At([0, 1], 9, 10)),
+        Sec("Y", "1", Lecture, At([0, 2], 9, 10)),
+        Sec("Z", "1", Lecture, At(1, 9, 10)), Sec("Z", "2", Lecture, At(3, 9, 10)),
+        Sec("W", "1", Lecture, At(2, 9, 10)), Sec("W", "2", Lecture, At(4, 9, 10)),
+    ];
+
+    /// <summary>Alone, tied fixes keep list order; another watch that Y 1's move would give a full slate puts Y 1 first.</summary>
+    [Fact]
+    public void Ranking_TiedFixes_GoToTheMoveThatGivesAnotherWatchAFullSlate()
+    {
+        var alone = Run(TiedFixes());
+        Assert.Equal([["X 1"], ["Y 1"]], alone.Suggestions.Moves.Select(m => Ids(m.Sections)).ToArray());
+
+        var withOther = Run(TiedFixes());
+        var other = Run([Sec("Y", "1", Lecture, At([0, 2], 9, 10)), Sec("Q", "1", Lecture, At(2, 9, 10))]);
+        withOther.SetOtherWatches([withOther, other]);
+        Assert.Equal([["Y 1"], ["X 1"]], withOther.Suggestions.Moves.Select(m => Ids(m.Sections)).ToArray());
+    }
+
+    /// <summary>The gain only breaks ties: a fix that is better for its own watch stays first whatever it does elsewhere.</summary>
+    [Fact]
+    public void Ranking_TheGainDoesNotOutrankTheWatchesOwnOutcome()
+    {
+        var a = Run(TwoFixes());
+        var other = Run([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("Q", "1", Lecture, At(0, 9, 10))]);
+        Assert.Equal(new MoveEffect(true, 0), MoveRanking.EffectOn(other, other.Groups.SelectMany(g => g.Candidates).Single(s => s.Id == "A 1")));
+        a.SetOtherWatches([other]);
+        Assert.Equal(["B 1"], Ids(a.Suggestions.Moves[0].Sections));
+    }
+
+    /// <summary>Giving another watch a full slate counts for more than freeing sections in several.</summary>
+    [Fact]
+    public void Ranking_TiedFixes_AFullSlateElsewhereBeatsFreedSections()
+    {
+        var a = Run(TiedFixes());
+        // X 1's move frees two stranded sections of another watch; Y 1's gives a different watch a full slate.
+        var freesTwo = Run(FullSlateWithStranded().Select(s => s.Id == "A 1" ? Sec("X", "1", Lecture, At(0, 9, 10)) : s).ToList());
+        var gives = Run([Sec("Y", "1", Lecture, At([0, 2], 9, 10)), Sec("Q", "1", Lecture, At(2, 9, 10))]);
+        a.SetOtherWatches([freesTwo, gives]);
+        Assert.Equal(["Y 1"], Ids(a.Suggestions.Moves[0].Sections));
+    }
+
+    /// <summary>Freeing suggestions tie-break the same way: A 1 and C 1 each free one section; another watch C 1 would free more in goes first.</summary>
+    [Fact]
+    public void Frees_TiedMoves_GoToTheMoveThatHelpsAnotherWatchMore()
+    {
+        List<Section> Watch() =>
+        [
+            Sec("A", "1", Lecture, At(0, 9, 10)),
+            Sec("B", "1", Lecture, At(0, 9, 10)), Sec("B", "2", Lecture, At(1, 9, 10)),
+            Sec("C", "1", Lecture, At(2, 9, 10)),
+            Sec("D", "1", Lecture, At(2, 9, 10)), Sec("D", "2", Lecture, At(3, 9, 10)),
+        ];
+        var alone = Run(Watch());
+        Assert.Equal([["A 1"], ["C 1"]], alone.Suggestions.Moves.Select(m => Ids(m.Sections)).ToArray());
+
+        var other = Run([
+            Sec("C", "1", Lecture, At(2, 9, 10)),
+            Sec("E", "1", Lecture, At(2, 9, 10)), Sec("E", "2", Lecture, At(4, 9, 10)),
+        ]);
+        var withOther = Run(Watch());
+        withOther.SetOtherWatches([other]);
+        Assert.Equal([["C 1"], ["A 1"]], withOther.Suggestions.Moves.Select(m => Ids(m.Sections)).ToArray());
+    }
+
+    /// <summary>An analysis never counts itself among the other watches.</summary>
+    [Fact]
+    public void SetOtherWatches_LeavesItselfOut()
+    {
+        var a = Run(TiedFixes());
+        var b = Run(TiedFixes());
+        a.SetOtherWatches([a, b]);
+        Assert.Same(b, Assert.Single(a.OtherWatches));
+    }
+
     // ── StrandedReasons ──────────────────────────────────────────────────────────────────────────
 
     /// <summary>The main root is the forced section most of the stranded sections' narratives start from.</summary>

@@ -152,6 +152,7 @@ public sealed class AccessTabTests : IDisposable
     [Fact]
     public void AddWatch_IsOnlyForAWriter_AndRaisesTheRequest()
     {
+        NewSetup().SaveNoComponents();   // before setup it opens the wizard first (AccessSetupScreensTests)
         var tab = NewTab();
         int requests = 0;
         tab.AddWatchRequested += () => requests++;

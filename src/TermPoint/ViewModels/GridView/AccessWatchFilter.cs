@@ -16,6 +16,10 @@ namespace TermPoint.ViewModels.GridView;
 ///
 /// <para>Runs on <see cref="AccessPicture.Changed"/>; only a change of what is open (a watch, a course, nothing)
 /// acts. Ticks, pins, stepping and semester switches leave the filters alone.</para>
+///
+/// <para><b>The other way round</b> (Greg, 2026-12-02): an open watch is its tag, so unticking that tag in the filter
+/// bar (by hand, "Clear all tags" or the overall Clear) closes the watch. Runs on
+/// <see cref="GridFilterViewModel.FilterChanged"/>. A course checked alone is not closed this way.</para>
 /// </summary>
 public sealed class AccessWatchFilter
 {
@@ -36,6 +40,25 @@ public sealed class AccessWatchFilter
         _filter = filter;
         // Never unsubscribed: both live as long as the grid view model (the services of one database).
         _picture.Changed += OnPictureChanged;
+        _filter.FilterChanged += OnFilterChanged;
+    }
+
+    /// <summary>
+    /// The filters changed: closes the open watch when its tag is no longer ticked. Filters set by opening a watch
+    /// always include its tag, so this never closes what was just opened.
+    /// </summary>
+    private void OnFilterChanged()
+    {
+        try
+        {
+            if (_picture.IsOpen && !_picture.IsCourseOnly && _picture.TagId is { } tagId
+                && !_filter.SelectedTagIds.Contains(tagId))
+                _picture.Close();
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "AccessWatchFilter.OnFilterChanged");
+        }
     }
 
     /// <summary>

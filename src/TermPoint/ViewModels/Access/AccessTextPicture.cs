@@ -137,12 +137,14 @@ public static partial class AccessText
     /// <param name="watchName">The watch's name, already bold.</param>
     /// <param name="elsewhere">What the move would do for other watches.</param>
     /// <returns>
-    /// "Move CIVL303 T1A or CIVL315 101 to a free time: CIVL-Y3 gets a full slate (214 slates, 2 sections stranded).",
-    /// "Move MECH220 101 to a free time: frees 9 stranded sections (4 → 112 slates).", each other watch adding "It also
-    /// frees 2 in CIVL-Y3." For one of two separate problems: "Move X or Y to a free time: fixes one of 2 separate
-    /// problems keeping W from a full slate." (DRAFT wording, for Greg).
+    /// "Try moving CIVL303 T1A or CIVL315 101: CIVL-Y3 gets a full slate (214 slates, 2 sections stranded).",
+    /// "Try moving MECH220 101: frees 9 stranded sections (4 → 112 slates).", each other watch adding "It also
+    /// frees 2 in CIVL-Y3." For one of two separate problems: "Try moving X or Y: fixes one of 2 separate
+    /// problems keeping W from a full slate."
     /// </returns>
-    // approved wording (suggestions, Greg 2026-11-27), except the separate-problems line (DRAFT)
+    // approved wording (suggestions, Greg 2026-11-27; "Try moving", Greg 2026-12-02). The separate-problems line was
+    // approved as drafted on 2026-12-02 (with the "Try moving" lead the other lines have); the 2 is always 2 because
+    // that case exists only for exactly two problems (AccessSuggestions.ProblemCount).
     public static string SuggestionLine(AccessInputs inputs, Suggestion s, string watchName,
         IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)> elsewhere)
     {
@@ -220,6 +222,36 @@ public static partial class AccessText
     /// <returns>The sentence.</returns>
     // approved wording (round 3)
     public static string InThisSlateTip(string label) => $"{label} is in this slate.";
+
+    /// <summary>
+    /// The hover line of a section faded while stepping because it is not in the slate shown (Greg, 2026-12-02: while
+    /// stepping, faded means only "not in the slate shown", so the hover says that first, then any further reason).
+    /// </summary>
+    /// <param name="position">The slate's position as <see cref="SlatePosition"/> gives it ("Slate 3 of 34").</param>
+    /// <param name="inNoFullSlate">True for a stranded section: it is in no full slate at all.</param>
+    /// <returns>"Not in slate 3 of 34." or "Not in slate 3 of 34, and in no full slate."</returns>
+    // approved wording (Greg, 2026-12-02)
+    public static string NotInSlateTip(string position, bool inNoFullSlate) =>
+        $"Not in {Lower(position)}{(inNoFullSlate ? ", and in no full slate" : string.Empty)}.";
+
+    /// <summary>The hover line, while stepping, of a section of an unticked course.</summary>
+    /// <param name="position">The slate's position ("Slate 3 of 34").</param>
+    /// <param name="courseCode">The course's code.</param>
+    /// <returns>"Not in slate 3 of 34: CHEM 213 is unticked."</returns>
+    // approved wording (Greg, 2026-12-02)
+    public static string NotInSlateUntickedTip(string position, string courseCode) =>
+        $"Not in {Lower(position)}: {courseCode} is unticked.";
+
+    /// <summary>The hover line, while stepping, of a section left out because another of its component is pinned.</summary>
+    /// <param name="position">The slate's position ("Slate 3 of 34").</param>
+    /// <param name="pinnedLabel">The pinned section's name.</param>
+    /// <returns>"Not in slate 3 of 34: CHEM 213 A is pinned."</returns>
+    // approved wording (Greg, 2026-12-02)
+    public static string NotInSlatePinnedTip(string position, string pinnedLabel) =>
+        $"Not in {Lower(position)}: {pinnedLabel} is pinned.";
+
+    /// <summary>The text with its first letter in lower case ("Slate 3 of 34" → "slate 3 of 34").</summary>
+    private static string Lower(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
     /// <summary>The hover line of a section that cannot be part of any slate.</summary>
     /// <param name="label">The section's name.</param>

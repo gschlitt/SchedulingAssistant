@@ -275,6 +275,101 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design: [designs/1.2.5/access-a
 - Wording (Greg, 2026-11-19): "conflicts", never "clashes"; unconfirmed components are "inferred", never "guessed". In
   user-facing text, docs and code.
 - Greg (2026-11-16): add the feature to the 1.2.5 ledger. Earlier it was "release undecided, probably not 1.2.4".
+- **Open questions answered (Greg, 2026-12-02).** Agreed, not yet built unless marked:
+  - "If applied:" stays at the top of the card, by Apply (as built).
+  - A watch with no full slate (nothing missing) compares its best partial: change line "Access: fewer (more) of W's
+    courses would fit together."; notice "Moving X means fewer of W's courses fit together. Open W for more detail."
+    Only when both before and after are `Complete` (see "Reporting" above).
+  - Ranking ties are broken by the gain to the other watches that are on.
+  - Why list keeps the number when it is every one: "10 sections stranded, 10 of them trace back to …" (as built).
+  - Two moves that only work together get a line: "CIVL303 T1A conflicts with CIVL315 101, so **CIVL-Y3** has no full
+    slate. Fixing this alone isn't enough: CIVL332 T1A's conflict with CIVL320 101 must be fixed too."
+  - Two separate problems: panel line approved as drafted ("Move X or Y to a free time: fixes one of 2 separate
+    problems keeping W from a full slate.").
+  - The other end of the first suggestion's conflict stays as the second suggestion (as built).
+  - A course checked alone: "Students taking CIVL315 can't take …" approved (as built).
+  - "Show sections with the same tags" gets a right-click menu on section list cards, in 1.2.5.
+  - A watch gaining a full slate may show stranded sections for the first time: acceptable, announced by the change line.
+  - Loose tags ("take some of these" watches): later release (backlog). Round 6d's day widths: backlog.
+  - Wizard question 2 keeps ticking from the component-name list.
+  - Converted watches with no setup: show Add a watch and Mark all conflicts; clicking opens the setup wizard first.
+  - Empty Access tab after setup: "No watches yet. Add a watch to see whether students can take every course of a set."
+  - Greying: outside stepping, faded = stranded (unchanged). While stepping, faded means only "not in the slate shown";
+    its hover says "Not in slate 3 of 34" plus the reason ("…and in no full slate" / "course unticked" / "pinned
+    out"). Hover wording to show Greg before coding. Opening another watch turns stepping off, and it stays off on
+    coming back (Greg); already so (`AccessPicture.Begin`), now pinned by `OpeningAnotherWatch_TurnsSteppingOff`.
+  - **Watch open = its tag ticked, both ways (Greg, 2026-12-02; built).** Unticking the watch's tag,
+    "Clear all tags" or the overall Clear closes the watch (`AccessWatchFilter.OnFilterChanged`); a semester switch
+    closes it too (Greg chose closing over keeping it with its tag re-ticked), before the filters clear
+    (`ScheduleGridViewModel.ReloadCore`). A course checked alone is not closed by its course filter. Tests in
+    `AccessGridPictureTests`.
+- **Building the 2026-12-02 answers (Sonnet, reviewed by Opus).** Tie-break by gain to the other
+  watches BUILT (`MoveRanking.GainElsewhere`, `Analysis.SetOtherWatches`, set in `AccessState.Compute`; "on" = every
+  other watch of the semester; UBC copy: +4 ms for 15 watches). Two-problems line: already built as "Try moving X or
+  Y: fixes one of 2 separate problems …". No-full-slate comparison: already built as the design's "Closer/Further
+  from a full slate" lines; the "fewer of W's courses" wording and notice were the 11-30 draft (notices were removed
+  by reporting by change): asked Greg. Paired-moves line: only the tangled `FewestMoves([], 2)` case lacks a line,
+  and it can have many equal pairs (GEOE-Y3: 31): asked Greg which way. **Greg chose option 1** (line only when
+  exactly one pair works; tangled cases stay silent). That case IS the two-separate-problems case, whose line hover
+  (`AccessText.SeparateProblemTip`, approved 2026-11-26) already says it, so nothing more to build.
+  Stepping hovers BUILT (wording approved 2026-12-02): `AccessText.NotInSlateTip` / `NotInSlateUntickedTip` /
+  `NotInSlatePinnedTip`, from `GridAccessPicture.LookOf` (new `slatePosition` argument). Stepping already faded only
+  the sections not in the slate shown; only the hovers were missing. Test
+  `WhileStepping_FadedTilesSayTheyAreNotInTheSlateShown`.
+  UI items BUILT: (1) section cards' right-click "Show sections with the same tags" via new
+  `Behaviors/ItemContextMenuBehavior` on the ListBox (one menu built on right-click, none per card; a right-click
+  inside a TextBox is left alone; the press is handled so selection doesn't change), command
+  `SectionListViewModel.ShowSameTagsCommand` → `ShowTagsRequested` → `Filter.ShowSectionsWithTags`. (2) Add a watch
+  shows once set up or when watches already exist (`AccessTabViewModel.ShowAddWatch`); before setup it opens the
+  wizard first. Mark all conflicts needed nothing: it already shows whenever a watch has conflicts. (3) Empty list
+  line `ShowNoWatchesLine` / `AccessText.NoWatchesText`. Greg checked all of the above in the app (17-item list), 2026-12-02: all good.
+- **Hush idea: probe (2026-12-02).** Greg asked whether users could quiet conflicts students don't really have
+  (sections taught together; components that may overlap). Probe on the UBC copy, Winter Term 1, last saved state
+  ([probes/hush-ubc-2026-12-02.txt](probes/hush-ubc-2026-12-02.txt), code beside it): 280 conflicts inside watches;
+  221 are none of the hushable kinds; same course 26 (mostly matching-letter tutorial/lab pairs like BMEG230 T1A x
+  L1A, which look like alternate-week or linked sections); taught together 5 (CPEN481/ELEC481, ELEC491F/ELEC494,
+  MTRL466/467); identical times only 28. Of the 32 drawn without the conflict switch, 27 are "other".
+  BMEG230 T1A and L1A both meet every week, Tue 15:00–17:00 (Greg checked the public site): not alternate weeks.
+- **Decided (Greg, 2026-12-02): the user "permits" a conflict by hand, at least for this release.** No inference
+  (identical-times links were considered and set aside: too clever for now). A permitted pair counts as no conflict
+  for students: slates may hold both, stranding and suggestions treat them as compatible, and no conflict mark is
+  drawn. Goal, like the last few days' work: cut noise to what matters. The UI is still to be discussed. Stored, so it
+  raises `MinimumVersionToWrite`; storage can share Part B of `designs/1.2.5/conflict-muting.md` (a new Kind for
+  students, no resource), so muting and permitting cost one version raise between them.
+  - **Greg, 2026-12-02: permits live on the section and should survive copying semesters**, because many are
+    permanent ("in BIO 301 the lecture and labs always run together"). Lec-A lists Lab-1 and Lab-2; each lab lists
+    Lec-A; the labs don't list each other. Proposed: name the other section by course + section code (courses are not
+    per-semester, so that name survives a copy where an ID would not). Under discussion, not settled.
+  - **Greg, 2026-12-02:** always two-way (both sections list each other; permitting and undoing write both). Not in
+    the section editor (a picker would be hundreds long). Permitting and undoing both live in the Access panel and/or
+    on the grid, never permit-in-one-place, undo-in-another.
+  - **Settled (Greg, 2026-12-02):** a permit is a "schedule fact" about two sections, stored on both sections (named
+    by course + section code). **Copy Semester carries permits over; copying one section does not.** The section card
+    shows a quiet line stating it, with a hover saying where it is set (wording to Greg first). Proposed UI, not yet
+    confirmed: grid tile right-click "Students may also take ▸" (overlapping sections, ticked = permitted) and, in the
+    Access panel, Permit on each conflict line plus a "N permitted" line with Undo.
+  - Code paths (checked 2026-12-02): `SectionListViewModel.CloneSection` (editing copies, grid moves) must keep
+    permits; the Copy command (`SectionListViewModel` ~1655, `new Section`) must not; `CopySemesterViewModel` ~307
+    (`new Section`) must copy them. The card line is on every card: set values directly, no class-conditioned style.
+  - **Greg, 2026-12-02:** Copy Semester gets a checkbox for it, default on, like its other "Include …" options.
+    Card wording approved: line "Overlaps with Lab-1, Lab-2"; hover "These sections overlap this one, but students are
+    allowed to take them together, so they don't count as a conflict in access watches. Change this by right-clicking
+    the section on the schedule grid, or in an access watch's panel." Checkbox approved: "Include any permitted
+    overlaps", under "Include all section meeting times and:", ticked by default (its neighbours start unticked).
+  - **Controls, proposed 2026-12-02 (awaiting Greg):** the panel names conflicts in sentences and hovers, not a list
+    of lines, so there is nowhere natural for a Permit button there. Proposed: act only on the grid, read everywhere
+    else. Grid section menu, beside Pin/Keep, shown while a watch is open and something in it overlaps the section:
+    "Overlaps with…", expanding in place to a checklist of those sections (ticked = permitted); a tick saves at once,
+    both sections, one undo step; same gating as other grid edits (write lock; `OpenCardMessages.WhyRefused`; inside
+    `SectionHistory.Record`). Panel: a quiet "N permitted overlaps" line in the open watch, hover lists the pairs.
+    The approved card hover names the panel as a place to change it, so it needs rewording if this is accepted.
+  - **Approved (Greg, 2026-12-02): the grid-only controls and wording above.** Menu item "Overlaps with…"; checklist
+    heading "Students may take this with:", rows "BMEG230 L1A  Tue 15:00–17:00". Panel line "2 permitted overlaps",
+    hover "BMEG230 T1A overlaps with L1A. BMEG230 T1B overlaps with L1B. Change these by right-clicking a section on
+    the schedule grid." Card hover now ends "Change this by right-clicking the section on the schedule grid while an
+    access watch is open." Greg stressed: a permit is a real change (unsaved until Save, marks the database changed),
+    writers only (hidden for readers), and one undo step per tick or untick (both sections in one `SectionHistory.Record`).
+  - The "uncommitted wizard example wording" question is moot: the tree was clean on 2026-12-02.
 
 </details>
 

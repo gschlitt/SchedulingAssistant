@@ -246,11 +246,11 @@ public sealed class AccessStrandedReasonsTests
     public void W1_TheTileHoverAndTheFlag_SayTheSameClause_AndFallBackWithoutANarrative()
     {
         var (inputs, a) = Run(ForcedChain());
-        var looks = GridAccessPicture.Build(inputs, a, "W", inputs.Sections, null, Cautions.For(a), false, id => id ?? "none");
+        var looks = GridAccessPicture.Build(inputs, a, "W", inputs.Sections, null, null, Cautions.For(a), false, id => id ?? "none");
         Assert.Equal("Students in **W** can't take B b1: it conflicts with A 1, A's only section.", looks["B b1"].Hover);
         Assert.Equal("B b1 is stranded: it conflicts with A 1, A's only section. No student taking all of W can use it.",
             AccessText.StrandedFlagText(inputs, a, Sect(inputs, "B b1"), "W", false, id => id ?? "none"));
-        var courseOnly = GridAccessPicture.Build(inputs, a, "A", inputs.Sections, null, Cautions.For(a), true, id => id ?? "none");
+        var courseOnly = GridAccessPicture.Build(inputs, a, "A", inputs.Sections, null, null, Cautions.For(a), true, id => id ?? "none");
         Assert.StartsWith("Students taking A can't take B b1: ", courseOnly["B b1"].Hover);
 
         // pinned: no narrative, so today's wording

@@ -123,6 +123,10 @@ public static partial class AccessText
     // approved wording (Greg, 2026-11-25)
     public const string SetupInviteTitle = "Two quick questions before using access watches";
 
+    /// <summary>The Access tab's line when watches are set up but there are none yet.</summary>
+    // approved wording (Greg, 2026-12-02)
+    public const string NoWatchesText = "No watches yet. Add a watch to see whether students can take every course of a set.";
+
     /// <summary>The invitation's button.</summary>
     // approved wording (8f)
     public const string SetupInviteButton = "Set up";

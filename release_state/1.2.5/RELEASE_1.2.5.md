@@ -1,7 +1,7 @@
 # TermPoint 1.2.5: release ledger
 
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
-**MinimumVersionToWrite:** not asked yet.
+**MinimumVersionToWrite:** likely Yes: permitted overlaps (Access entry) store a new section field. Not confirmed.
 **Updated:** 2026-12-02
 
 ## Work
@@ -88,42 +88,27 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 **State:** On branch 1.2.5. Greg, 2026-12-02: ship the slate analyzer saying only what is certain ("34 full slates",
 ○ claims nothing about seats, "Try moving X"); seats and the landing map wait for a later release (backlog).
 Narrowing, app-check fixes, the simple stranded rule, the "can't fit" hover and the three-moves line: built and committed 2026-12-02.
+Greg answered most open questions 2026-12-02; those changes are built and checked in the app (all good), not committed.
 
 <details>
-<summary>Steps (6 left)</summary>
+<summary>Steps (7 left)</summary>
 
-1. Greg checks in the app (restart: layout changed): the narrowing, Sections watched alignment, the "can't fit" hover on MANU-Y3, "three or more moves", tag order and "Tags and Watches" in the filter bar, the change box hover wrapping, the conflict switch on closed watches.
-2. Greg finishes checking the reporting-by-change build in the app: one open watch at a time on the grid, the header's eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
-3. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
-4. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
-5. Greg checks in the app (restart: colours changed): IGEN-Y3's "Incomplete" row and hover, no move naming it elsewhere, and the framed change box and its hover.
-6. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
+1. Permitted overlaps (Greg, 2026-12-02: users mark two sections students may take together; stored on both, carried by Copy Semester): UI and wording approved (notes); build: section field, engine, grid menu, panel and card lines, Copy Semester box; a writer-only edit, one undo step each. Raises MinimumVersionToWrite.
+2. Greg checks in the app (restart: layout changed): the narrowing, Sections watched alignment, the "can't fit" hover on MANU-Y3, "three or more moves", tag order and "Tags and Watches" in the filter bar, the change box hover wrapping, the conflict switch on closed watches.
+3. Greg finishes checking the reporting-by-change build in the app: one open watch at a time on the grid, the header's eye, blue lines (save clears them, undo follows), shares links, drag box, the card's "If applied:" lines.
+4. Greg checks in the app: reason hovers and Why lists, "Show sections with the same tags", the stepping box, then the suggestions on GEOE-Y3, CIVL-Y3, BMEG-Y2 and MECH-Y2.
+5. Greg tries the drag line on a watch that has a full slate (GEOE-Y3 or CIVL-Y3 on the UBC copy): speed, and whether the box by the pointer gets in the way.
+6. Greg checks in the app (restart: colours changed): IGEN-Y3's "Incomplete" row and hover, no move naming it elsewhere, and the framed change box and its hover.
+7. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link, field test).
 
 </details>
 
 **Open questions:**
-- Two moves that only work together (not two separate problems) suggest nothing and say nothing: add a line for that case?
-- What's new: draft for the change lines and a reworded conflict bullet is in the notes; approve?
-- The card's Apply is at its top, so "If applied:" sits at the very top of the card: right, or near the bottom?
-- A watch with no full slate never gets a notice or drag line: compare its best partial slate instead? Draft wording in the notes.
-- Use other watches' gains as a tie-breaker in the ranking (recommended), or leave the ranking per watch?
-- DRAFT panel line for two separate problems: "Move X or Y to a free time: fixes one of 2 separate problems keeping W from a full slate."
-- "10 sections stranded, 10 of them trace back to MECH220 101": say "all of them" when it is every one?
-- When the second suggestion is the other end of the first's conflict (MECH-Y2, CPEN-Y3, ENVE-Y4): keep it, or show a different conflict?
-- Loose tags (a "4th year" tag where students take some courses, not all): do watches need a "take some of these" kind judged by course pairs instead of full slates?
-- When a watch gains a full slate, a few stranded sections can appear for the first time (axiom 4's one limit): acceptable if the moment is announced?
-- A course checked alone says "Students taking CIVL315 can't take …": approve the wording?
-- "Show sections with the same tags" in the section list too (it has no right-click menu yet)?
-- Stepper greying: the grid fades watch sections for several different reasons at once (not in the slate shown, stranded, unticked, pinned out), which confuses; Greg set it aside 2026-11-27 to come back to. Stepping no longer starts by itself (2026-11-27), so the slate fading only shows when asked for.
+- What's new: draft for the change lines and a reworded conflict bullet is in the notes (held by Greg 2026-12-01 until the other changes land).
 - The help text drafted in chat for the no-full-slate marks: right length and tone for the help page?
 - F's draft wording (in the notes): notice causes, Check all courses' read-only comment, the legend's hidden-sections line, the missing-component hover, three failure lines.
-- The uncommitted wizard example wording in the setup text: Greg's to keep? (left out of the commits)
-- Round 6d's day widths while a watch is open: build in F, or leave out?
 - The left-open Phase 2 items (Q18 extra component names, Q28).
 - The too-big-to-check line for a watch over 30 courses (Q53): wording to draft for Greg in F.
-- Should the wizard's question 2 start with every section type ticked (his new Section Type text says most are components)?
-- A database with converted watches but no setup hides Add a watch and Mark all conflicts: is that right?
-- After setup with no watches the Access tab is blank: does it need a line?
 
 Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.2.5/access-analyzer.md](../../designs/1.2.5/access-analyzer.md); revision [access-reporting-by-change.md](../../designs/1.2.5/access-reporting-by-change.md).
 

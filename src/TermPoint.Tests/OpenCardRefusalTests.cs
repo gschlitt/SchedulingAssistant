@@ -210,4 +210,49 @@ public sealed class OpenCardRefusalTests : IDisposable
         ISectionCardState state = list;
         Assert.Null(state.OpenCardHeading);
     }
+
+    /// <summary>
+    /// A section card's right-click "Show sections with the same tags" (Greg, 2026-12-02) passes the card's tags on, and
+    /// is disabled for a card with no tags. Wording shared with the grid's section menu.
+    /// </summary>
+    [Fact]
+    public void SectionList_ShowSameTags_PassesTheCardsTags()
+    {
+        var db = _fx.Db;
+        var courseRepo = new CourseRepository(db);
+        var subjectRepo = new SubjectRepository(db);
+        var semesterContext = new SemesterContext();
+        var sectionStore = new SectionStore();
+        var list = new SectionListViewModel(_sectionRepo, courseRepo, subjectRepo, new InstructorRepository(db),
+            new RoomRepository(db), new LegalStartTimeRepository(db), new SemesterRepository(db),
+            new BlockPatternRepository(db), new SectionCodePatternRepository(db), semesterContext, sectionStore,
+            new SchedulingEnvironmentRepository(db), new CampusRepository(db), new MeetingRepository(db),
+            new NullDialog(), _fx.Lock,
+            FocusTestSupport.AllFocus(semesterContext, sectionStore),
+            FocusTestSupport.NoColours(courseRepo, subjectRepo, sectionStore), new SectionMarks());
+        IReadOnlyList<string>? asked = null;
+        list.ShowTagsRequested += ids => asked = ids;
+
+        var tagged = Card(new Section { CourseId = "c-1", SectionCode = "A", TagIds = ["t-1", "t-2"] });
+        var plain = Card(new Section { CourseId = "c-1", SectionCode = "B" });
+
+        Assert.False(list.ShowSameTagsCommand.CanExecute(plain));
+        Assert.True(list.ShowSameTagsCommand.CanExecute(tagged));
+        list.ShowSameTagsCommand.Execute(tagged);
+        Assert.Equal(["t-1", "t-2"], asked);
+        Assert.Equal("Show sections with the same tags", list.ShowSameTagsText);
+        Assert.Equal("This section has no tags.", list.ShowSameTagsDisabledTip);
+
+        static SectionListItemViewModel Card(Section section) => new(
+            section,
+            courseLookup:       new Dictionary<string, Course>(),
+            instructorLookup:   new Dictionary<string, Instructor>(),
+            roomLookup:         new Dictionary<string, Room>(),
+            sectionTypeLookup:  new Dictionary<string, SchedulingEnvironmentValue>(),
+            campusLookup:       new Dictionary<string, Campus>(),
+            tagLookup:          new Dictionary<string, SchedulingEnvironmentValue>(),
+            resourceLookup:     new Dictionary<string, SchedulingEnvironmentValue>(),
+            reserveLookup:      new Dictionary<string, SchedulingEnvironmentValue>(),
+            meetingTypeLookup:  new Dictionary<string, SchedulingEnvironmentValue>());
+    }
 }

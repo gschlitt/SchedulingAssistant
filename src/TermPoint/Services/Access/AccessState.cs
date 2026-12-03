@@ -354,11 +354,17 @@ public sealed class AccessState
         {
             var inputs = new AccessInputs(sections, courses, types, setUp, suggestion);
             var watches = new List<WatchAccess>();
-            foreach (var tag in tags)
+            // Every watch is analysed first: a watch's suggested moves break ties by what they do for the other watches
+            // that are on (Analysis.SetOtherWatches), and the marks below draw those moves.
+            var analysed = tags.Select(tag =>
             {
                 var watch = AccessWatch.FromTag(tag);
+                return (Tag: tag, Watch: watch, Analysis: AccessAnalyzer.Analyze(inputs, watch, keptInPlace: kept));
+            }).ToList();
+            foreach (var w in analysed) w.Analysis.SetOtherWatches(analysed.Select(x => x.Analysis));
+            foreach (var (tag, watch, analysis) in analysed)
+            {
                 // The marks need the analysis (its suggested moves), so it is made here once and shared.
-                var analysis = AccessAnalyzer.Analyze(inputs, watch, keptInPlace: kept);
                 watches.Add(new WatchAccess(tag, watch, ConflictMarks.For(analysis, markAll.Contains(tag.Id), showMoves: tag.Id == ShowMovesWatchId), () => analysis));
             }
             result[semesterId] = new SemesterAccess(semesterId, inputs, watches);
