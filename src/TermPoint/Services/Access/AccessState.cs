@@ -37,9 +37,10 @@ namespace TermPoint.Services.Access;
 /// whose courses' components changed (<see cref="InvalidateAfterComponentsChange"/>), starts again. The comparison
 /// forces both points' analyses (the starting point's are already forced; about 25 ms for a large database).</para>
 ///
-/// <para>Runs on the UI thread; not thread-safe. Lives as long as the services of one database.</para>
+/// <para>Runs on the UI thread; not thread-safe. Lives as long as the services of one database: the container disposes
+/// it with them (<see cref="Dispose"/>), because the save signals outlive that container.</para>
 /// </summary>
-public sealed class AccessState
+public sealed class AccessState : IDisposable
 {
     private readonly SectionStore _sectionStore;
     private readonly GridChangeNotifier _changeNotifier;
@@ -47,6 +48,8 @@ public sealed class AccessState
     private readonly ICourseRepository _courseRepo;
     private readonly ISchedulingEnvironmentRepository _envRepo;
     private readonly IAccessChecksSetupRepository _setupRepo;
+    private readonly ISaveSignals? _saveSignals;
+    private readonly TermPoint.Data.ISectionChangeLog? _changeLog;
 
     private AccessSnapshot _snapshot = AccessSnapshot.Empty;
     private bool _stale = true;
@@ -91,11 +94,35 @@ public sealed class AccessState
         _courseRepo = courseRepo;
         _envRepo = envRepo;
         _setupRepo = setupRepo;
-        // Never unsubscribed: the instance lives as long as the services of one database.
+        _saveSignals = saveSignals;
+        _changeLog = changeLog;
+        // Unsubscribed in Dispose.
         _sectionStore.SectionsChanged += OnSectionsChanged;
         _changeNotifier.GridContentChanged += Invalidate;
         if (saveSignals is not null) saveSignals.SaveCompleted += OnSaveCompleted;
         if (changeLog is not null) changeLog.Reset += OnConnectionReset;
+    }
+
+    /// <summary>True once the state has been disposed (its database's services are closing).</summary>
+    public bool IsDisposed { get; private set; }
+
+    /// <summary>
+    /// Stops listening; called by the container when the services of this database are disposed (a database switch,
+    /// the startup wizard's finish, a demotion or promotion that rebuilds them). The save signals are the checkout
+    /// service's, which lives for the whole run: without this, the first save after the rebuild (whose
+    /// <c>SaveCompleted</c> the checkout service posts to the UI thread, and which runs after this) would reach this
+    /// state, and <see cref="Changed"/>'s listeners would read the closed connection ("ExecuteScalar can only be called
+    /// when the connection is open", field crash 2026-12-03). The posted call reads the event's subscribers when it
+    /// runs, so unsubscribing here also covers a save already queued. Safe to call more than once.
+    /// </summary>
+    public void Dispose()
+    {
+        if (IsDisposed) return;
+        IsDisposed = true;
+        _sectionStore.SectionsChanged -= OnSectionsChanged;
+        _changeNotifier.GridContentChanged -= Invalidate;
+        if (_saveSignals is not null) _saveSignals.SaveCompleted -= OnSaveCompleted;
+        if (_changeLog is not null) _changeLog.Reset -= OnConnectionReset;
     }
 
     /// <summary>
