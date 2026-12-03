@@ -43,7 +43,7 @@ None: help and checks live in their own entries.
 
 </details>
 
-**Open questions:** none blocking. Left open on purpose: Q18 (extra component names), Q28 (components set up as separate courses; a later feature).
+**Open questions:** which entry becomes ACTIVE next (help rethink or release testing). Left open on purpose: Q18 (extra component names), Q28 (components set up as separate courses; a later feature).
 
 Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.2.5/access-analyzer.md](../../designs/1.2.5/access-analyzer.md); revision [access-reporting-by-change.md](../../designs/1.2.5/access-reporting-by-change.md).
 

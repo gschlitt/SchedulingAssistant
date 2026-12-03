@@ -12,6 +12,9 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design doc: none yet.
 - `src/TermPoint/Demo/` and `src/TermPoint.DemoExporter/`: the WASM demo's data and its generator (it writes none of the Access fields).
 - Access's teaching plan and drafts: [../access-analyzer/NOTES.md](../access-analyzer/NOTES.md), "Teaching the feature",
   "What's new draft for the change lines", "What the drag box says and doesn't", "The drag box always answers".
+- `docs/dev/AccessPanelHelpDraft.txt`: Greg's own draft (2026-12-03) of the access-watch help page: what a slate and
+  a stranded section are, and how to start a watch from a tag; picture placeholders marked "Pic". Unreviewed; the
+  starting text for step 3.
 
 </details>
 
