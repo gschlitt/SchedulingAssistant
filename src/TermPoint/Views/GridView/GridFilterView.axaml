@@ -536,15 +536,15 @@
 											Margin="0,3,0,0"
 											Background="{StaticResource SeparatorLine}" />
 									</StackPanel>
-									<!--  Heading over the eye column (approved wording, round 4): "Access watch", with its hover  -->
+									<!--  Heading over the eye column (approved wording, round 4): "Access watch", with its hover; the eye sits centred above the words  -->
 									<DockPanel DockPanel.Dock="Top" Margin="2,0,2,2">
 										<StackPanel
 											Background="Transparent"
 											DockPanel.Dock="Right"
-											Orientation="Horizontal"
-											Spacing="3"
+											Orientation="Vertical"
+											Spacing="1"
 											ToolTip.Tip="An access watch monitors a selection of courses for student access.">
-											<Path Width="13" Height="13" VerticalAlignment="Center" Data="{StaticResource AccessWatchEyeIcon}" Stretch="Uniform" Stroke="{StaticResource AccessWatchEyeOn}" StrokeThickness="1.3" />
+											<Path Width="13" Height="13" HorizontalAlignment="Center" Data="{StaticResource AccessWatchEyeIcon}" Stretch="Uniform" Stroke="{StaticResource AccessWatchEyeOn}" StrokeThickness="1.3" />
 											<TextBlock FontSize="{StaticResource FontSizeFilterPopup}" Foreground="{StaticResource TextFaint}" Text="Access watch" />
 										</StackPanel>
 										<Panel />

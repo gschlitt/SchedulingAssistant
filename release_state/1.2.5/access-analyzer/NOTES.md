@@ -396,6 +396,15 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design: [designs/1.2.5/access-a
     read the status line, step slates, a conflict mark and its move, permit an overlap; offered on first opening Access,
     replayable from Help. (3) The "What's an access watch?" page with a 2–3 minute recording, best on the WASM demo.
     Build (2) and (3) together at release; "full slate" is the idea to teach first. All wording to Greg first.
+- Greg (2026-12-03): the "Access watch" heading stacks the green eye centred above the words, in both places: the filter
+  bar's Tags popup and the Tags list's column header (which makes that grid's header row slightly taller). Not yet
+  seen in the app; not committed.
+- Greg (2026-12-03): a section new to a watch (tagged, or created tagged) that no slate can use gets its own change line,
+  approved wording "CHEM 101 L5 joined the watch, but no slate can use it" (would form "would join ... could use"; over 4
+  named sections it collapses to "6 sections joined the watch, but ..." with a ▸ list). Before, the box stayed silent though
+  the panel listed the section. Only with a full slate at both points (a gain's "N sections stranded" already counts it);
+  not a loss, so the drag box keeps its colour; untagging an unusable section says nothing. `WatchChange.JoinedUnusable`,
+  tests in `AccessChangesTests`; design table row added. Access tests pass (557); not seen in the app; not committed.
 
 </details>
 

@@ -30,7 +30,8 @@ public class AppNotification
 
     /// <summary>
     /// When true the user can dismiss the banner manually.
-    /// When false it persists until replaced by a new notification.
+    /// When false the notification is pinned: it gives the banner up to any other notification and returns once
+    /// they are dismissed (see <see cref="AppNotificationService"/>).
     /// Defaults to true.
     /// </summary>
     public bool IsDismissable { get; init; } = true;

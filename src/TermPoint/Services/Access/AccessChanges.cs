@@ -37,6 +37,11 @@ namespace TermPoint.Services.Access;
 /// </param>
 /// <param name="TooLarge">The watch is too large to analyse at either point: nothing is compared.</param>
 /// <param name="Incomplete">The watch is Incomplete at the later point (a course is missing a component): nothing is compared.</param>
+/// <param name="JoinedUnusable">
+/// With a full slate at both points: sections new to the watch (tagged, or created tagged) that no slate can use, excluding
+/// courses that joined. Without it a new lab no slate can use would leave the change box silent, though the panel lists
+/// it (Greg, 2026-12-03). Null means none; read <see cref="WatchChange.UnusableJoiners"/>.
+/// </param>
 public sealed record WatchChange(
     string WatchId,
     bool? FullSlate,
@@ -57,8 +62,12 @@ public sealed record WatchChange(
     bool CappedNow = false,
     BestPartial? BestNow = null,
     bool TooLarge = false,
-    bool Incomplete = false)
+    bool Incomplete = false,
+    IReadOnlyList<Section>? JoinedUnusable = null)
 {
+    /// <summary><see cref="JoinedUnusable"/>, empty when null.</summary>
+    public IReadOnlyList<Section> UnusableJoiners => JoinedUnusable ?? [];
+
     /// <summary>
     /// Whether nothing changed (no event at all; the number of full slates counts as an event, Greg 2026-12-02). The
     /// blue lines show only non-empty changes; the drag box and the card show every watch, empty or not.
@@ -66,7 +75,7 @@ public sealed record WatchChange(
     public bool IsEmpty =>
         FullSlate is null && Partial == 0 && CoursesLeft.Count == 0 && CoursesJoined.Count == 0
         && NowEssential.Count == 0 && NoLongerEssential.Count == 0 && Mixes is null
-        && LostAccess.Count == 0 && AddedAccess.Count == 0 && !SlateCountChanged;
+        && LostAccess.Count == 0 && AddedAccess.Count == 0 && UnusableJoiners.Count == 0 && !SlateCountChanged;
 
     /// <summary>Whether the watch has a full slate at both points and their number differs (shown as "34 → 12 full slates").</summary>
     public bool SlateCountChanged => FullSlate is null && SlatesNow > 0 && (SlatesWas != SlatesNow || CappedWas != CappedNow);
@@ -128,7 +137,7 @@ public static class AccessChanges
             if (partial != 0) partialNow = bn;
         }
 
-        IReadOnlyList<Section> nowEssential = [], noLongerEssential = [], lost = [], added = [];
+        IReadOnlyList<Section> nowEssential = [], noLongerEssential = [], lost = [], added = [], joinedUnusable = [];
         bool? mixes = null;
         if (hadFull && hasFull)
         {
@@ -155,13 +164,19 @@ public static class AccessChanges
             added = nowUsable
                 .Where(s => !wasUsableIds.Contains(s.Id) && !joined.Contains(s.CourseId ?? string.Empty))
                 .ToList();
+            // New to the watch (not in it at the earlier point at all) and no slate can use it.
+            var wasInWatch = was.Groups.SelectMany(g => g.All).Select(s => s.Id).ToHashSet();
+            joinedUnusable = now.Groups.SelectMany(g => g.All).DistinctBy(s => s.Id)
+                .Where(s => !wasInWatch.Contains(s.Id) && !nowUsableIds.Contains(s.Id)
+                         && !joined.Contains(s.CourseId ?? string.Empty))
+                .ToList();
         }
 
         int slatesWas = hadFull ? was.SlateCount : 0, slatesNow = hasFull ? now.SlateCount : 0;
         return new WatchChange(watchId, full, single, partial, partialNow, left, joined,
             nowEssential, noLongerEssential, mixes, lost, added, full == true ? now.StrandedSections.Count : 0,
             slatesWas, slatesNow, hadFull && was.SlateCountCapped, hasFull && now.SlateCountCapped,
-            !hadFull && !hasFull ? now.BestPartial : null);
+            !hadFull && !hasFull ? now.BestPartial : null, JoinedUnusable: joinedUnusable);
     }
 
     /// <summary>

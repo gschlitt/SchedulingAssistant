@@ -267,6 +267,46 @@ public sealed class AccessChangesTests : IDisposable
     }
 
     [Fact]
+    public void ANewSectionNoSlateCanUse_IsNamed_AndOneASlateCanUse_IsAddedAccess()
+    {
+        // Greg, 2026-12-03: a new lab that clashes with everything must not leave the change box silent.
+        AddSection(_fall, "C", "2", 1); // Monday 9:00, the time of A 1, A's only section
+        _store.Reload(_sectionRepo, [_fall]);
+        var change = Assert.Single(_state.ChangesSinceStart(_fall));
+        Assert.Equal("2", Assert.Single(change.UnusableJoiners).SectionCode);
+        Assert.Equal("C 2 joined the watch, but no slate can use it · Every slate now uses C 1", LineOf(_fall));
+
+        Move(_fall, "C", 4, code: "2"); // Thursday: a slate can use it now
+        change = Assert.Single(_state.ChangesSinceStart(_fall));
+        Assert.Empty(change.UnusableJoiners);
+        Assert.Equal("2", Assert.Single(change.AddedAccess).SectionCode);
+    }
+
+    [Fact]
+    public void SectionsNoSlateCanUse_HaveTheirApprovedWords()
+    {
+        // approved wording (Greg, 2026-12-03)
+        var inputs = _state.Current.Semesters[_fall].Inputs;
+        Section S(string course, string code) => new() { CourseId = "c-" + course, SectionCode = code };
+        WatchChange Joined(params Section[] sections) =>
+            new("w", null, false, 0, null, [], [], [], [], null, [], [], JoinedUnusable: sections);
+
+        Assert.False(Joined(S("C", "5")).HasLoss); // students lose nothing: the drag box stays its usual colour
+        Assert.Equal("C 5 joined the watch, but no slate can use it",
+            AccessText.ChangeLine(inputs, Joined(S("C", "5")), would: false).Line);
+        Assert.Equal("C 5 and 6 joined the watch, but no slate can use them",
+            AccessText.ChangeLine(inputs, Joined(S("C", "5"), S("C", "6")), would: false).Line);
+        Assert.Equal("still no full slate · C 5 would join the watch, but no slate could use it",
+            AccessText.ChangeLine(inputs, Joined(S("C", "5")), would: true).Line);
+
+        var many = AccessText.ChangeLine(inputs,
+            Joined(S("A", "5"), S("A", "6"), S("C", "5"), S("C", "6"), S("C", "7")), would: false);
+        Assert.Equal("5 sections joined the watch, but no slate can use them", many.Line);
+        Assert.Equal(["A 5 and 6 joined the watch, but no slate can use them",
+                      "C 5, 6 and 7 joined the watch, but no slate can use them"], many.Details);
+    }
+
+    [Fact]
     public void EachEvent_HasItsApprovedWords_InTheTablesOrder()
     {
         var inputs = _state.Current.Semesters[_fall].Inputs;

@@ -226,6 +226,221 @@ public class AppNotificationServiceTests
     }
 
     // ═════════════════════════════════════════════════════════════════════════
+    // Pinned notices (cannot be dismissed): pin and yield
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /// <summary>A notice the user cannot dismiss, as the expired, trial-ended and "keep working" notices are.</summary>
+    private static AppNotification Pinned(string msg = "pinned") => new()
+        { Message = msg, Severity = NotificationSeverity.Warning, IsDismissable = false };
+
+    [Fact]
+    public void Pinned_WhenEmpty_BecomesCurrent()
+    {
+        var svc = MakeService();
+        svc.Enqueue(Pinned());
+        Assert.Equal("pinned", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_Dismiss_IsNoOp()
+    {
+        var svc = MakeService();
+        svc.Enqueue(Pinned());
+        svc.Dismiss();
+        Assert.Equal("pinned", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_ErrorArrives_TakesBanner_PinnedReturnsAfterDismiss()
+    {
+        var svc = MakeService();
+        svc.Enqueue(Pinned());
+        svc.Enqueue(Error("boom"));
+        Assert.Equal("boom", svc.Current?.Message);
+        svc.Dismiss();
+        Assert.Equal("pinned", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_LoggedError_TakesBanner()
+    {
+        var logger = new StubLogger();
+        var svc    = new AppNotificationService(logger);
+        svc.Enqueue(Pinned());
+        logger.RaiseErrorLogged("disk error");
+        Assert.Equal("disk error", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_AnnouncementArrives_TakesBanner_PinnedReturnsAfterDismiss()
+    {
+        var svc = MakeService();
+        svc.Enqueue(Pinned());
+        svc.Enqueue(LowPrio("what's new"));
+        Assert.Equal("what's new", svc.Current?.Message);
+        svc.Dismiss();
+        Assert.Equal("pinned", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_ReturnsOnlyAfterNormalThenLowPriorityDrained()
+    {
+        var svc = MakeService();
+        svc.Enqueue(Pinned());
+        svc.Enqueue(Info("n1"));
+        svc.Enqueue(LowPrio("a1"));
+        svc.Enqueue(Warning("n2"));
+
+        var seen = new List<string?> { svc.Current?.Message };
+        for (var i = 0; i < 3; i++)
+        {
+            svc.Dismiss();
+            seen.Add(svc.Current?.Message);
+        }
+
+        Assert.Equal(new[] { "n1", "n2", "a1", "pinned" }, seen);
+    }
+
+    [Fact]
+    public void Pinned_ArrivesWhileDismissableShowing_WaitsThenShows()
+    {
+        var svc = MakeService();
+        svc.Enqueue(Info("first"));
+        svc.Enqueue(Pinned());
+        Assert.Equal("first", svc.Current?.Message);
+        svc.Dismiss();
+        Assert.Equal("pinned", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_ArrivesWhileAnnouncementShowing_Waits()
+    {
+        var svc = MakeService();
+        svc.Enqueue(LowPrio("what's new"));
+        svc.Enqueue(Pinned());
+        Assert.Equal("what's new", svc.Current?.Message);
+        svc.Dismiss();
+        Assert.Equal("pinned", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_NewerReplacesOlder_WhileShowing()
+    {
+        var svc = MakeService();
+        svc.Enqueue(Pinned("old"));
+        svc.Enqueue(Pinned("new"));
+        Assert.Equal("new", svc.Current?.Message);
+        svc.Enqueue(Info("note"));
+        svc.Dismiss();
+        Assert.Equal("new", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_NewerReplacesOlder_WhileWaiting()
+    {
+        var svc = MakeService();
+        svc.Enqueue(Pinned("old"));
+        svc.Enqueue(Info("note"));
+        svc.Enqueue(Pinned("new"));
+        Assert.Equal("note", svc.Current?.Message);
+        svc.Dismiss();
+        Assert.Equal("new", svc.Current?.Message);
+    }
+
+    [Fact]
+    public void Pinned_ExpiredLicenceNotice_YieldsToError()
+    {
+        var logger  = new StubLogger();
+        var svc     = new AppNotificationService(logger);
+        var expired = TermPoint.Licensing.LicenseNotices.ForOpen(
+            new TermPoint.Licensing.AppAccessResult
+            {
+                AccessLevel = TermPoint.Licensing.AccessLevel.ReadOnly,
+                Reason      = TermPoint.Licensing.AccessReason.Expired
+            },
+            new DateOnly(2026, 12, 3))!;
+
+        svc.Enqueue(expired);
+        logger.RaiseErrorLogged("disk error");
+        Assert.Equal("disk error", svc.Current?.Message);
+        svc.Dismiss();
+        Assert.Same(expired, svc.Current);
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // Announcements count as seen only once shown (WN1)
+    // ═════════════════════════════════════════════════════════════════════════
+
+    /// <summary>A service whose acknowledgements are recorded in <paramref name="acks"/> instead of the settings file.</summary>
+    private static AppNotificationService MakeRecordingService(List<Version> acks)
+        => new(new StubLogger()) { AcknowledgeVersion = acks.Add };
+
+    [Fact]
+    public void Announcement_ShownAtOnce_IsAcknowledged()
+    {
+        var acks = new List<Version>();
+        var svc  = MakeRecordingService(acks);
+        svc.EnqueueAnnouncements(new[] { A(1, 2, 5) });
+        Assert.Equal(new[] { new Version(1, 2, 5) }, acks);
+    }
+
+    [Fact]
+    public void Announcement_QueuedBehindNotice_NotAcknowledgedUntilShown()
+    {
+        var acks = new List<Version>();
+        var svc  = MakeRecordingService(acks);
+        svc.Enqueue(Info("trial countdown"));
+        svc.EnqueueAnnouncements(new[] { A(1, 2, 5) });
+        Assert.Empty(acks);   // TermPoint closing now leaves it unseen, so it returns next launch
+
+        svc.Dismiss();
+        Assert.Equal(new[] { new Version(1, 2, 5) }, acks);
+    }
+
+    [Fact]
+    public void Announcement_BehindPinnedNotice_ShownAndAcknowledged()
+    {
+        var acks = new List<Version>();
+        var svc  = MakeRecordingService(acks);
+        svc.Enqueue(Pinned());
+        svc.EnqueueAnnouncements(new[] { A(1, 2, 5) });
+        Assert.Equal(new[] { new Version(1, 2, 5) }, acks);
+    }
+
+    [Fact]
+    public void Announcements_EachAcknowledgedAsShown_InOrder()
+    {
+        var acks = new List<Version>();
+        var svc  = MakeRecordingService(acks);
+        svc.EnqueueAnnouncements(new[] { A(1, 2, 4), A(1, 2, 5) });
+        Assert.Equal(new[] { new Version(1, 2, 4) }, acks);
+        svc.Dismiss();
+        Assert.Equal(new[] { new Version(1, 2, 4), new Version(1, 2, 5) }, acks);
+    }
+
+    [Fact]
+    public void Announcement_DemotedAndShownAgain_AcknowledgedOnce()
+    {
+        var acks = new List<Version>();
+        var svc  = MakeRecordingService(acks);
+        svc.EnqueueAnnouncements(new[] { A(1, 2, 5) });
+        svc.Enqueue(Error("boom"));       // demotes the announcement
+        svc.Dismiss();                    // announcement shows again
+        Assert.Single(acks);
+    }
+
+    [Fact]
+    public void Dismiss_WhenNonAnnouncementShown_AcknowledgesNothing()
+    {
+        var acks = new List<Version>();
+        var svc  = MakeRecordingService(acks);
+        svc.Enqueue(Info("a"));
+        svc.Enqueue(Info("b"));
+        svc.Dismiss();
+        Assert.Empty(acks);
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
     // AppNotification properties
     // ═════════════════════════════════════════════════════════════════════════
 

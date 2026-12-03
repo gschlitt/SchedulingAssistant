@@ -302,7 +302,7 @@ public class AppSettings
     /// The highest application version whose feature announcements the user has
     /// acknowledged. <see cref="AppNotificationService.EnqueueUnseenAnnouncements"/>
     /// compares this against <see cref="AppAnnouncements.All"/> to decide which
-    /// announcements to show, and updates it after enqueueing. Null on a fresh install.
+    /// announcements to show; each announcement raises it to its own version once shown. Null on a fresh install.
     /// </summary>
     public string? LastAcknowledgedVersion { get; set; }
 

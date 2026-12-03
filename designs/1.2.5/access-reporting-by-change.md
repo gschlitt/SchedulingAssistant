@@ -69,6 +69,7 @@ a "change" line would mislead.)
 | One-section watch | "Its sections no longer fit together." | "Its sections fit together again." |
 | No full slate, either way | "Further from a full slate: CIVL315 and EOSC323 can't fit now." | "Closer to a full slate: only CIVL315 can't fit now." |
 | A course leaves or joins | "CIVL315 left the watch." | "CIVL315 joined the watch." |
+| New sections no slate can use (Greg, 2026-12-03) | | "CHEM101 L5 joined the watch, but no slate can use it." (neutral: not a loss, not shown when the watch had no full slate before) |
 | Depends on a section | "Every slate now uses MECH220 101." | "Slates no longer all use MECH220 101." |
 | Campuses (Multi-campus on) | "Every slate now mixes campuses." | "Slates no longer all mix campuses." |
 | Sections | "Lost access to CHEM213 TU1." | "Added access to CHEM213 L1A and TU3." |

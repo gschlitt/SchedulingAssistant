@@ -17,7 +17,15 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design doc: none yet (to be wri
 <summary>Decisions and why</summary>
 
 - Greg judged this serious (2026-11-16) and asked for it to be tracked in 1.2.5.
-- Not decided: the fix. Backlog idea is a per-attempt token so a given-up attempt releases whatever it created.
+- **Deferred out of 1.2.5** (Greg, 2026-12-03), after an Alice-and-Bob story of scenario, risk and likelihood (below).
+  Why: rare, no data at risk, cleared by Bob quitting TermPoint; the fix touches all four lock-taking paths (open,
+  take over, restore, put-back after wake), which run on every open and wake, late in the release. Now a line in
+  `release_state/backlog.md`; this folder stays here until a release picks it up (then it moves with the entry).
+- Not decided: the fix. Backlog idea is a per-attempt token so a given-up attempt releases whatever it created, plus a
+  guard against two acquires at once.
+- Not decided: the reproduction. Options put to Greg: a `late-acquire` case in NetworkProbe's `--late-landing` mode
+  (a plain clumsy cut with the real app stalls the earlier database check first, never the lock create), or treat
+  the 1.2.4 E1 results plus the pinned harness test as enough.
 
 </details>
 
@@ -36,5 +44,15 @@ None yet.
 - Result: a live, heartbeating lock this user isn't editing under; everyone else stays read-only until this process releases it or exits. A retry can also run a second `TryAcquire` on the same unprotected fields at the same time.
 - Four rules: breaks the spirit of rule 2 (a lock that is ours but we don't know we hold) and rule 4 (confuses other users).
 - Cheapest test: an ~8 s stall on the lock-file create in the NetworkProbe rig; look for "Acquired write lock" after "lock acquire timed out" in the log.
+- Prior evidence (2026-12-03): the 1.2.4 late-landing experiment E1 (3 Nov, GregDeskTop → Mekler; report
+  `tmp/netprobe/netprobe-20261103-093522.md`, local) found every abandoned delete and rename landed when the outage was
+  10–60 s (12 of 12); at 90 s and 180 s they died about 85 s after the call. A lock-file create queues the same way,
+  so a stall of 5–60 s at the moment of the create will very likely land.
+- The pinned harness test is the wake-check put-back route, the worst one: Bob is read-only, holds a live lock, and
+  is never offered "Take over" (his app thinks it is the writer). Others see "Bob is editing" until he quits or his
+  machine sleeps long enough for the lock to go stale.
+- Likelihood (as told to Greg): needs a stall over 5 s exactly during a lock attempt (open, take over, restore,
+  put-back after wake) that ends within about a minute. Rare on wired PCs, plausible on laptops over wifi/VPN just
+  after waking. Rare, but when it happens it sticks.
 
 </details>

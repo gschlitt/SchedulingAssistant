@@ -34,6 +34,16 @@ Read this before any hand test or field test of the shared-database paths (lock,
 - **NetworkProbe** (`tools/NetworkProbe`; its README lists every mode, including `--late-landing`): tests outage
   behaviour client-side.
 
+## Licence and banner checks (Debug builds)
+
+- **Fake the licensing date** with `TERMPOINT_DEBUG_DATE` (e.g. `2027-07-10`); only licensing reads it. Easiest as VS
+  launch profiles in `src/TermPoint/Properties/launchSettings.json` (gitignored; they show in the ▶ button's dropdown).
+- **States:** a folder with no `termpoint.lic` runs on the trial (30 days from `trial.json` in `%APPDATA%\TermPoint`);
+  a date past the licence's expiry gives the expired notice. Use local copies of a database, never the share.
+- **Raise an error banner:** Ctrl+Shift+E logs a fake error (it also empties the grid until it reloads).
+- **Make What's new show again:** set `LastAcknowledgedVersion` in `%APPDATA%\TermPoint\settings.json` below the
+  announcement's version, with TermPoint closed. Edit the real file from Greg's own PowerShell (see the AppData trap above).
+
 ## Installing builds
 
 - **MSIX:** a lower version can't install over a higher one. Uninstalling first deletes the logs and any kept changes.

@@ -134,6 +134,11 @@ public static partial class AccessText
                 : (would ? $"would be further from a full slate: {cantFit}" : $"Further from a full slate: {cantFit} now"));
         }
 
+        int named = c.AddedAccess.Count + c.LostAccess.Count + c.NowEssential.Count + c.NoLongerEssential.Count
+                  + c.UnusableJoiners.Count;
+        bool collapse = named > MaxNamedSections;
+        var details = new List<string>();
+
         if (c.CoursesLeft.Count > 0)
         {
             string codes = JoinAnd(c.CoursesLeft.Select(inputs.CourseCode).ToList());
@@ -143,6 +148,14 @@ public static partial class AccessText
         {
             string codes = JoinAnd(c.CoursesJoined.Select(inputs.CourseCode).ToList());
             events.Add(would ? $"{codes} would join the watch" : $"{codes} joined the watch");
+        }
+        if (c.UnusableJoiners.Count > 0)
+        {
+            var who = collapse ? Plural(c.UnusableJoiners.Count, "section", "sections") : CompactSections(inputs, c.UnusableJoiners);
+            events.Add(JoinedUnusableText(who, c.UnusableJoiners.Count, would));
+            if (collapse)
+                details.AddRange(ByCourse(c.UnusableJoiners)
+                    .Select(g => JoinedUnusableText(CompactSections(inputs, g), g.Count, would: false)));
         }
 
         if (c.NowEssential.Count > 0)
@@ -161,11 +174,8 @@ public static partial class AccessText
                 ? (would ? "every slate would mix campuses" : "Every slate now mixes campuses")
                 : (would ? "slates would no longer all mix campuses" : "Slates no longer all mix campuses"));
 
-        int named = c.AddedAccess.Count + c.LostAccess.Count + c.NowEssential.Count + c.NoLongerEssential.Count;
-        bool collapse = named > MaxNamedSections;
         string addWord = would ? "would add access to" : "Added access to";
         string loseWord = would ? "would lose access to" : "Lost access to";
-        var details = new List<string>();
         if (collapse)
         {
             // "Added access to 9 sections in 3 courses · Lost access to 2" (the revision's "Big changes").
@@ -222,6 +232,23 @@ public static partial class AccessText
     public static IReadOnlyList<WhatIfLine> WhatIfLines(AccessInputs inputs, IReadOnlyList<WatchChange> changes,
         Func<string, string> watchName) =>
         changes.Select(c => new WhatIfLine(watchName(c.WatchId), ChangeLine(inputs, c, would: true).Line)).ToList();
+
+    /// <summary>
+    /// Sections new to a watch that no slate can use: "CHEM 101 L5 joined the watch, but no slate can use it"; in the
+    /// what-if form "would join ... could use".
+    /// </summary>
+    /// <param name="who">The sections named ("CHEM 101 L5 and L6") or counted ("6 sections").</param>
+    /// <param name="count">How many sections, for "it" or "them".</param>
+    /// <param name="would">True for the what-if form.</param>
+    /// <returns>The phrase.</returns>
+    // approved wording (Greg, 2026-12-03)
+    private static string JoinedUnusableText(string who, int count, bool would)
+    {
+        string them = count == 1 ? "it" : "them";
+        return would
+            ? $"{who} would join the watch, but no slate could use {them}"
+            : $"{who} joined the watch, but no slate can use {them}";
+    }
 
     /// <summary>"9 sections" or "9 sections in 3 courses".</summary>
     private static string CountOfSections(IReadOnlyList<Section> sections)

@@ -7,18 +7,17 @@
 ## Work
 
 <details>
-<summary><b>Undo and rollback before saving</b> · Needs testing</summary>
+<summary><b>Undo and rollback before saving</b> · In progress</summary>
 
 **Goal:** an administrator can experiment freely. Until they press Save they can step back through section changes (drags, right-click edits, card Applies, creates, deletes, copies) or throw them all away. The shared database changes only when they save; closing with unsaved changes asks Save / Don't save / Cancel. Done means the feature in the app, field-tested, with a "What's new" line for the changed behaviour.
 
-**State:** On branch 1.2.5: built and committed; full suite and harness pass; all wording approved, one 1.2.5 What's-new entry (2026-11-26).
-Greg's hand checks passed; the narrower Save area and the card Apply's new labels are not yet seen in the app. Set aside 2026-11-26 for the Access Analyzer.
+**State:** On branch 1.2.5: built and committed; full suite and harness pass; all wording approved, one 1.2.5 What's-new entry.
+Every app check done: Greg has used it throughout 1.2.5 and it works well (2026-12-03). Its field test is in the release-testing entry; it closes with that.
 
 <details>
-<summary>Steps (2 left)</summary>
+<summary>Steps (0 left)</summary>
 
-1. Greg looks at the narrower Save/Undo area and the card Apply's new labels in the app.
-2. Field test alongside the drag's.
+None: the field test lives in the release-testing entry.
 
 </details>
 
@@ -29,65 +28,13 @@ Notes: [undo/NOTES.md](undo/NOTES.md). Design: [designs/1.2.5/undo.md](../../des
 </details>
 
 <details>
-<summary><b>Late lock acquire holds a lock nobody uses</b> · Not started · **ACTIVE**</summary>
-
-**Goal:** a lock acquire that the app gave up on (5 s deadline) can never leave this computer holding a live lock it doesn't know about. Found by the 2026-11-14 hang/deadlock audit; backlog item N2.
-
-**State:** Not started. The audit says the code allows it (high confidence); a real share doing it needs a stall over 5 s that then recovers (medium). Pinned as today by a harness test.
-
-<details>
-<summary>Steps (5 left)</summary>
-
-1. Reproduce on the NetworkProbe rig: an ~8 s stall on the lock-file create; look for "Acquired write lock" after "lock acquire timed out".
-2. Write the design as an Alice-and-Bob story, checked against the four rules.
-3. Greg approves the design, including any user-facing wording.
-4. Implement (a per-attempt token; a given-up attempt releases what it created; no concurrent second acquire), then flip the pinned test.
-5. Run both compile checks, the full suite and the harness; field test; answer the `MinimumVersionToWrite` question.
-
-</details>
-
-**Open questions:**
-- Fix as the backlog suggests (per-attempt token), or something simpler? Decide in the design.
-- Ship in 1.2.5, or defer because it touches the save path?
-
-Notes: [late-lock-acquire/NOTES.md](late-lock-acquire/NOTES.md)
-
-</details>
-
-<details>
-<summary><b>Notices lost behind licence banners (WN1 and related)</b> · Not started</summary>
-
-**Goal:** no notice can be lost for good, or hidden indefinitely, because a licence or trial banner is occupying the one banner slot. The "What's new" banner must be shown (or dismissed) before it counts as seen, and an undismissable licence notice must not block errors and warnings behind it.
-
-**State:** Not started. WN1 was seen on a Store flight (2026-11-13): the announcements are marked seen when queued, so a notice ahead of them can hide them for good. Related danger, from reading the code (not yet reproduced): the expired and trial-ended notices cannot be dismissed, so they may hold the slot and queue every later normal notice behind them.
-
-<details>
-<summary>Steps (5 left)</summary>
-
-1. Reproduce both: a trial countdown ahead of the announcement (WN1), and an undismissable notice ahead of an error or warning.
-2. Decide the behaviour: what outranks what, and whether a licence notice can share the banner or sit in its own place. Wording for Greg if any text changes.
-3. Fix WN1: advance `LastAcknowledgedVersion` only once an announcement has been displayed or dismissed.
-4. Fix the slot problem as decided; unit tests for the queue order and for the undismissable case.
-5. Compile checks, full suite, hand check on a trial, an expired and a licensed database; answer the `MinimumVersionToWrite` question.
-
-</details>
-
-**Open questions:**
-- Should errors and warnings ever jump ahead of an undismissable licence notice, or should the licence notice move out of the banner?
-- Do the trial countdown and expiring-licence notices dismiss, or only expired and trial-ended? (Read the code first.)
-
-Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus Greg's concern about the trial advisory banner.
-
-</details>
-
-<details>
-<summary><b>Access Analyzer and easy access watches</b> · In progress</summary>
+<summary><b>Access Analyzer and easy access watches</b> · In progress · **ACTIVE**</summary>
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), see what each change does for students, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** On branch 1.2.5. Building and every app check done (Greg, 2026-12-03); all in-app wording and the version reason approved.
-Help, the tour and What's new moved to the help-rethink entry; checks to the release-testing entry (Greg, 2026-12-03).
-Nothing left to build; it closes with those two entries. The demo shows Access as it is (no watches) until then.
+**State:** On branch 1.2.5. Built and every app check done; all wording and the version reason approved. Added 2026-12-03:
+a change line for new sections no slate can use, and the eye above "Access watch" (not yet seen in the app).
+Nothing left to build; it closes with the help-rethink and release-testing entries. The demo shows Access as it is until then.
 
 <details>
 <summary>Steps (0 left)</summary>
@@ -191,28 +138,34 @@ Notes: [grid-right-click-details/NOTES.md](grid-right-click-details/NOTES.md)
 
 </details>
 
+## Closed
+
 <details>
-<summary><b>Week ranges in Custom frequency; blank weeks no longer saved as weekly</b> · Needs testing</summary>
+<summary><b>Notices lost behind licence banners (WN1 and related)</b> · Done</summary>
+
+**Goal:** no notice can be lost for good, or hidden indefinitely, because a licence or trial banner is occupying the one banner slot. The "What's new" banner must be shown (or dismissed) before it counts as seen, and an undismissable licence notice must not block errors and warnings behind it.
+
+**Outcome:** 2026-12-03 (the handoff commit of that day): pin and yield (Greg's choice): a notice that can't be closed gives way to every other notice and comes back after; What's new counts as seen only once shown. Full suite passes, Greg's hand test passed. `MinimumVersionToWrite`: No (only the local settings file). Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md).
+
+</details>
+
+<details>
+<summary><b>Week ranges in Custom frequency; blank weeks no longer saved as weekly</b> · Done</summary>
 
 **Goal:** the meeting editors' Custom weeks box accepts ranges (1-5) and open ranges (8+) as well as lists, with hover help and a clear message for each mistake; every display of a frequency shows ranges; Apply refuses blank or wrong weeks instead of saving the meeting as weekly. Done means it is in the app and hand-checked by Greg.
 
-**State:** Built 2026-11-29, not committed: both compile checks pass; full suite passes after one test updated for the approved stricter import. `MinimumVersionToWrite`: No (weeks are still stored spelled out).
+**Outcome:** 2026-12-03 (1e75075): ranges and open ranges in the weeks box, Apply refuses blank weeks. Full suite passes, Greg's hand check passed. `MinimumVersionToWrite`: No. Field test in the release-testing entry. Left open: the import message for text like "fortnightly" mentions only plain week lists (reword to mention ranges?). Notes: [custom-week-ranges/NOTES.md](custom-week-ranges/NOTES.md).
+
+</details>
 
 <details>
-<summary>Steps (1 left)</summary>
+<summary><b>Late lock acquire holds a lock nobody uses</b> · Deferred</summary>
 
-1. Greg hand-checks the weeks box (hover help, messages, no row widening), Apply refusing blank weeks, and ranges on Schedule View tiles and section cards.
+**Goal:** a lock acquire that the app gave up on (5 s deadline) can never leave this computer holding a live lock it doesn't know about. Found by the 2026-11-14 hang/deadlock audit; backlog item N2.
 
-</details>
-
-**Open questions:**
-- The import message for text like "fortnightly" still mentions only plain week lists: reword it to mention ranges?
-
-Notes: [custom-week-ranges/NOTES.md](custom-week-ranges/NOTES.md)
+**Outcome:** 2026-12-03: deferred by Greg to a later release (rare, no data at risk, touches every lock-taking path); now a line in [backlog.md](../backlog.md). Nothing built. Notes: [late-lock-acquire/NOTES.md](late-lock-acquire/NOTES.md).
 
 </details>
-
-## Closed
 
 <details>
 <summary><b>Mark sections that carry more than one of the shown tags</b> · Done</summary>
