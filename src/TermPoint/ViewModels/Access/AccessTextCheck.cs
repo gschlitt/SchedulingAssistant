@@ -18,17 +18,20 @@ public static partial class AccessText
     // approved wording (round 9)
     public const string CheckAgainText = "Check again";
 
-    /// <summary>The line every results screen ends with (Q28: lecture and lab as separate courses).</summary>
-    // DRAFT wording (round 9)
+    /// <summary>
+    /// The line every results screen ends with (Q28: components set up as separate courses). Named for labs, its first
+    /// case; Greg widened the wording to any component (2026-12-03).
+    /// </summary>
+    // approved wording (Greg, 2026-12-03)
     public const string SeparateLabsText =
-        "Labs set up as separate courses (such as BIOL 111 and BIOL 111LAB) are checked together only by a watch: tag both courses and watch the tag.";
+        "Components set up as separate courses rather than as sections (e.g. two courses BIOL 111 and BIOL 111 Lab) are checked together only by a watch: tag both courses and watch the tag.";
 
     /// <summary>Why the check cannot run before the access setup when this computer cannot save.</summary>
-    // DRAFT wording (round 9, with "access checks" now "access watches")
+    // approved wording (Greg, 2026-12-03)
     public const string CheckNotSetUpReadOnlyText =
         "Access watches aren't set up for this database yet. Someone who can edit it needs to set them up before courses can be checked.";
 
-    /// <summary>What the page says when the check failed. DRAFT wording, for Greg (F).</summary>
+    /// <summary>What the page says when the check failed. approved wording (Greg, 2026-12-03).</summary>
     public const string CheckFailedText = "The courses couldn't be checked. Your work is safe; try again.";
 
     /// <summary>The note above results that were made before the last change.</summary>

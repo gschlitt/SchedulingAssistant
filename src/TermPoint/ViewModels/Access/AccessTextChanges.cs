@@ -66,7 +66,7 @@ public static partial class AccessText
     /// yet made, and starts in lower case so it can follow the watch's name ("MECH-Y2: would add access to 9 sections").
     /// <para>The number of full slates leads (Greg, 2026-12-02): the plain form only when it changed ("34 → 12 full
     /// slates"); the would form always, so the drag box and the card answer for every watch they touch, changed or not
-    /// ("still 34 full slates", "still no full slate · 6 of 8 courses fit", "too big to check").</para>
+    /// ("still 34 full slates", "still no full slate · 6 of 8 courses fit", "too many courses to check").</para>
     /// </summary>
     /// <param name="inputs">The semester view the later point was analysed on (for course codes).</param>
     /// <param name="change">The change; may be empty only in the would form.</param>
@@ -79,9 +79,9 @@ public static partial class AccessText
         var events = new List<string>();
         var c = change;
 
-        // Draft wording (Greg's table, 2026-12-02; "incomplete: not checked" not yet approved).
+        // approved wording (Greg, 2026-12-03): as the panel's "Too many courses to check" and "Incomplete:" say it.
         if (c.TooLarge || c.Incomplete)
-            return new ChangeText(!would ? string.Empty : c.TooLarge ? "too big to check" : "incomplete: not checked", []);
+            return new ChangeText(!would ? string.Empty : c.TooLarge ? "too many courses to check" : "Incomplete: not checked", []);
 
         // approved wording (Greg, 2026-12-02): "now", not "again" (the watch may never have had one), and a gain says
         // what it strands, so later moves show as that count changing.

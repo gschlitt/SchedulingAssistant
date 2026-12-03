@@ -326,8 +326,8 @@ public sealed class AccessChangesTests : IDisposable
         Assert.Equal("still no full slate", Would(None(6, 0) with { BestNow = new BestPartial(6, 8, [], [], Complete: false) }));
 
         WatchChange Unchecked() => new("w", null, false, 0, null, [], [], [], [], null, [], []);
-        Assert.Equal("too big to check", Would(Unchecked() with { TooLarge = true }));
-        Assert.Equal("incomplete: not checked", Would(Unchecked() with { Incomplete = true }));
+        Assert.Equal("too many courses to check", Would(Unchecked() with { TooLarge = true }));
+        Assert.Equal("Incomplete: not checked", Would(Unchecked() with { Incomplete = true }));
     }
 }
 

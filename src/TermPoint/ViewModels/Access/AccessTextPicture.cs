@@ -19,7 +19,7 @@ public static partial class AccessText
 
     /// <summary>
     /// The Access tab's quiet line when some of the open watch's sections are not on the grid, e.g. "2 of Cohort 1's
-    /// sections are hidden by the filters." DRAFT wording, for Greg.
+    /// sections are hidden by the filters." approved wording (Greg, 2026-12-03).
     /// </summary>
     /// <param name="count">How many are hidden (at least 1).</param>
     /// <param name="name">The watch's (or course's) name.</param>
@@ -340,7 +340,7 @@ public static partial class AccessText
     /// <summary>
     /// The hover line of a section whose course is left out of the slates because one of its components has no
     /// sections in the watch (rules 10 and 6d), e.g. "MANU330 L0A isn't counted: MANU330's lecture sections aren't in
-    /// CHBE-Y2." DRAFT wording, for Greg (2026-11-25).
+    /// CHBE-Y2." approved wording (Greg, 2026-12-03).
     /// </summary>
     /// <param name="label">The section's name.</param>
     /// <param name="courseCode">The course's code.</param>

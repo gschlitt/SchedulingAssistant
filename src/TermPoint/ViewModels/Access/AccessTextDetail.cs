@@ -35,10 +35,10 @@ public static partial class AccessText
     // approved wording (round 5)
     public const string UnwatchTip = "Click to stop watching (the tag stays)";
 
-    /// <summary>What a watch's eye says when stopping the watch failed. DRAFT wording, for Greg (F).</summary>
+    /// <summary>What a watch's eye says when stopping the watch failed. approved wording (Greg, 2026-12-03).</summary>
     public const string WatchNotChangedText = "The watch couldn't be changed. Your work is safe; try again.";
 
-    /// <summary>What the detail says when saving the Multi-campus box failed. DRAFT wording, for Greg (F).</summary>
+    /// <summary>What the detail says when saving the Multi-campus box failed. approved wording (Greg, 2026-12-03).</summary>
     public const string MultiCampusNotSavedText = "The Multi-campus setting couldn't be saved. Your work is safe; try again.";
 
     /// <summary>The tooltip of a control that cannot change anything while this computer cannot save.</summary>

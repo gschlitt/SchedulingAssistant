@@ -668,7 +668,7 @@ public sealed class MinimumVersionToWriteTests : IDisposable
         Assert.True(MinimumVersionToWrite.ThisReleaseRequires == "1.2.5",
             "MinimumVersionToWrite.ThisReleaseRequires changed. If you set this deliberately, " +
             "update this test — see the doc comment on ThisReleaseRequires.");
-        Assert.True(MinimumVersionToWrite.ThisReleaseReason == "Sections can now record overlaps that students may take together.",
+        Assert.True(MinimumVersionToWrite.ThisReleaseReason == "Access watches are now stored on tags, with course components, delivery types and overlaps students may take together.",
             "MinimumVersionToWrite.ThisReleaseReason changed. If you set this deliberately, " +
             "update this test — see the doc comment on ThisReleaseRequires.");
     }

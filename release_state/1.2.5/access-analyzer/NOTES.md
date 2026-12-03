@@ -1440,6 +1440,16 @@ watch analyses, moves needed changed in 576, and in 340 of those the courses tha
 reads them as "still … 6 of 8 courses fit"). **Dropped (Greg, 2026-12-03):** the drag box stays as it is;
 "would be one move from a full slate" says little without naming the move. Kept: `AccessSuggestions.MaxShown` = 3
 (was 2; Greg, 2026-12-03), not yet seen in the app; it does not affect MECH-Y3 (no suggestions: three or more moves).
+
+**Wrap-up of the feature work (Greg, 2026-12-03).** Every app check done. Approved: the seven draft strings left from
+F and D (check failed, watch not changed, Multi-campus not saved, read-only before setup, hidden sections, missing
+component hover) as written, and the Check all courses footer reworded by Greg ("Components set up as separate courses
+rather than as sections (e.g. two courses BIOL 111 and BIOL 111 Lab) are checked together only by a watch: tag both
+courses and watch the tag."; the constant keeps its name `SeparateLabsText` to avoid an AXAML edit); the drag box's
+"too many courses to check" and "Incomplete: not checked"; the version reason "Access watches are now stored on tags,
+with course components, delivery types and overlaps students may take together." Help, tours, What's new and the
+demo data moved to the help-rethink entry (the demo shows Access as it is in 1.2.5, no watches; hiding every entry point was too wide; Greg: "do a proper job of it"); the checks
+and field test to the release-testing entry.
 (3) students in no watch are not counted; (4) a new section copies the course's or the default capacity, so a filled-in
 capacity may be a seed nobody chose; (5) program size is new saved data: raises `MinimumVersionToWrite`. Open: do the
 unset sections share what an override leaves (Opus) or keep the even split; treat seeded capacities as real?; which

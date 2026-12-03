@@ -2,7 +2,7 @@
 
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
 **MinimumVersionToWrite:** Yes: permitted overlaps store a new section field; raised to 1.2.5 in code (2026-12-02). Mark the Store submission mandatory.
-**Updated:** 2026-12-02
+**Updated:** 2026-12-03
 
 ## Work
 
@@ -29,7 +29,7 @@ Notes: [undo/NOTES.md](undo/NOTES.md). Design: [designs/1.2.5/undo.md](../../des
 </details>
 
 <details>
-<summary><b>Late lock acquire holds a lock nobody uses</b> · Not started</summary>
+<summary><b>Late lock acquire holds a lock nobody uses</b> · Not started · **ACTIVE**</summary>
 
 **Goal:** a lock acquire that the app gave up on (5 s deadline) can never leave this computer holding a live lock it doesn't know about. Found by the 2026-11-14 hang/deadlock audit; backlog item N2.
 
@@ -81,30 +81,72 @@ Notes: [lost-notices/NOTES.md](lost-notices/NOTES.md). Source: backlog WN1, plus
 </details>
 
 <details>
-<summary><b>Access Analyzer and easy access watches</b> · In progress · **ACTIVE**</summary>
+<summary><b>Access Analyzer and easy access watches</b> · In progress</summary>
 
-**Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), get notices when a change breaks it, and create watches easily. Done means the feature in the app, field-tested.
+**Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), see what each change does for students, and create watches easily. Done means the feature in the app, field-tested.
 
-**State:** On branch 1.2.5. Ships saying only what is certain (Greg, 2026-12-02); seats and the landing map wait (backlog).
-Everything built is checked by Greg in the app (2026-12-03), including permitted overlaps and the always-answering drag box.
-The 2026-12-03 changes (drag box and card, three suggestions) are not committed yet. Next: the release work.
+**State:** On branch 1.2.5. Building and every app check done (Greg, 2026-12-03); all in-app wording and the version reason approved.
+Help, the tour and What's new moved to the help-rethink entry; checks to the release-testing entry (Greg, 2026-12-03).
+Nothing left to build; it closes with those two entries. The demo shows Access as it is (no watches) until then.
 
 <details>
-<summary>Steps (1 left)</summary>
+<summary>Steps (0 left)</summary>
 
-1. H: release (version stamp, WASM demo, help page or video for the "What's an access watch?" link plus a first-time Access tour, field test).
+None: help and checks live in their own entries.
+
+</details>
+
+**Open questions:** none blocking. Left open on purpose: Q18 (extra component names), Q28 (components set up as separate courses; a later feature).
+
+Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.2.5/access-analyzer.md](../../designs/1.2.5/access-analyzer.md); revision [access-reporting-by-change.md](../../designs/1.2.5/access-reporting-by-change.md).
+
+</details>
+
+<details>
+<summary><b>User help rethink for 1.2.5</b> · Not started</summary>
+
+**Goal:** users learn what 1.2.5 changed (Save and Undo, access watches, dragging meetings, the other new features) from one coherent set of help: What's new, help pages, tours and demo data. Done means it is in the app and the WASM demo, with wording approved by Greg.
+
+**State:** Not started. Set up by Greg on 2026-12-03 so help is written once for the release, after the other items are done. Collected so far in the notes: Access's teaching plan, drafts and agreed sentences.
+
+<details>
+<summary>Steps (4 left)</summary>
+
+1. Decide the shape with Greg: what each feature needs (What's new line, help page, tour, video) and in what order.
+2. Rewrite What's new: the current 1.2.5 banner's access bullet is out of date and must not ship as it is.
+3. Help pages and tours (the "What's an access watch?" page and a first-time Access tour first); wording to Greg before code.
+4. Demo data that shows access watches properly (real components and program tags; teach the exporter the new fields).
 
 </details>
 
 **Open questions:**
-- Teaching the feature (notes): a short guided tour plus the help page, built together at release; wording to Greg first. The drag box's help sentences were agreed in chat 2026-12-02 (notes).
-- What's new: draft for the change lines and a reworded conflict bullet is in the notes (held by Greg 2026-12-01 until the other changes land).
-- The help text drafted in chat for the no-full-slate marks: right length and tone for the help page?
-- F's draft wording (in the notes): notice causes, Check all courses' read-only comment, the legend's hidden-sections line, the missing-component hover, three failure lines.
-- The left-open Phase 2 items (Q18 extra component names, Q28).
-- The too-big-to-check line for a watch over 30 courses (Q53): wording to draft for Greg in F.
+- Which features get a tour, a page, a video, or only a What's new line?
+- Demo data source: an anonymised slice of the UBC data, or hand-built?
 
-Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.2.5/access-analyzer.md](../../designs/1.2.5/access-analyzer.md); revision [access-reporting-by-change.md](../../designs/1.2.5/access-reporting-by-change.md).
+Notes: [help-rethink/NOTES.md](help-rethink/NOTES.md)
+
+</details>
+
+<details>
+<summary><b>1.2.5 release testing</b> · Not started</summary>
+
+**Goal:** 1.2.5 is fit to ship: the full suite and the harness pass, and one combined field test on the network share covers every 1.2.5 change that touches saving, locking or stored data. Done means a clean run, recorded in the notes.
+
+**State:** Not started. Set up by Greg on 2026-12-03 to replace each item's own field test. Runs once the items' app checks are done.
+
+<details>
+<summary>Steps (4 left)</summary>
+
+1. Write the field-test plan from each item's notes (Access, Undo, click-and-drag, Custom week ranges); Greg approves it.
+2. Both compile checks, the full suite and the harness, each with a .trx.
+3. Run the field test (`docs/dev/field-testing.md`); fix or file what it finds.
+4. Confirm each item's `MinimumVersionToWrite` answer against what was saved; mark the Store submission mandatory.
+
+</details>
+
+**Open questions:** none yet.
+
+Notes: [release-testing/NOTES.md](release-testing/NOTES.md)
 
 </details>
 
