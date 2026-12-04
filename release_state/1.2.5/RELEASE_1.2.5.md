@@ -68,7 +68,6 @@ Out-of-date help pages fixed; the Access page rebuilt from Greg's text with a Qu
 
 **Open questions:**
 - What's new link: a video or the help page?
-- Add the Schedule View, Managing Sections and Editing Tips pages to the Help flyout (they are linked from nowhere)?
 
 Notes: [help-rethink/NOTES.md](help-rethink/NOTES.md)
 

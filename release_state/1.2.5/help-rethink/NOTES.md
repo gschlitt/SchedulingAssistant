@@ -75,6 +75,8 @@ None yet.
 - Found 2026-12-03: the Help flyout's topic list (`HelpViewModel`) links only getting-started, navigating,
   schedule-grid-filters, rooming-tool, multi-user and access. `schedule-grid.html`, `managing-sections.html`,
   `section-editing-tips.html` and `schedule-grid-detail.html` are linked from nowhere (no topic, no HelpMarker, no
-  page link), so fixes A-D and F can't be reached in the app yet. Asked Greg which to add to the list.
+  page link), so fixes A-D and F couldn't be reached. Fixed 2026-12-03 (Greg: add all three): topics after Navigating,
+  in `HelpViewModel.BuildTopicTree`; the two pages' "video coming soon" developer placeholders removed; Schedule View's
+  <title> matches its heading. `schedule-grid-detail.html` (a stub) stays unlisted.
 
 </details>
