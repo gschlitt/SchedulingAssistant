@@ -74,6 +74,12 @@
 	<SolidColorBrush x:Key="ProgramConflictBrush" Color="{StaticResource ProgramConflictColor}" />
 	<Color x:Key="ProgramConflictGlowCenter">#60C03030</Color>
 	<Color x:Key="ProgramConflictGlowEdge">#00C03030</Color>
+	<!--  A suggested move's conflict on the grid (Access watch, Show on grid): green, as an opportunity rather than a
+	      problem; it wins over the red where both touch one row (Greg, 2026-12-04).  -->
+	<Color x:Key="AccessSuggestionColor">#1F8A4C</Color>
+	<SolidColorBrush x:Key="AccessSuggestionBrush" Color="{StaticResource AccessSuggestionColor}" />
+	<Color x:Key="AccessSuggestionGlowCenter">#601F8A4C</Color>
+	<Color x:Key="AccessSuggestionGlowEdge">#001F8A4C</Color>
 
 	<!--  Access tab (Access Analyzer): the watch list's marks and a watched tag's eye.  -->
 	<!--  ▲ no full slate or something missing; ● a full slate that depends on one section; ○ nothing to report.  -->
@@ -396,6 +402,7 @@
 	<SolidColorBrush x:Key="FoldedDayMarkSelection" Color="#3c647f" />
 	<SolidColorBrush x:Key="FoldedDayMarkProposal" Color="#4CAF50" />
 	<SolidColorBrush x:Key="FoldedDayMarkConflict" Color="{StaticResource ProgramConflictColor}" />
+	<SolidColorBrush x:Key="FoldedDayMarkSuggestion" Color="{StaticResource AccessSuggestionColor}" />
 	<!--  A meeting's lane on a folded strip: stronger than the pale MeetingTile fill, which was barely visible there  -->
 	<SolidColorBrush x:Key="FoldedDayMeetingBar" Color="#7B5EB8" />
 	<!--  The colour a strip's faces pulse toward when something new is marked on it (translucent amber, so the strip stays readable)  -->

@@ -19,6 +19,11 @@ public enum MarkKind
     Selection,
     /// <summary>A proposed placement: the Room Browser's ghost slot (later the Slot Browser's).</summary>
     Proposal,
+    /// <summary>
+    /// One end of a suggested move's conflict (Access watch, Show on grid): green, and outranks <see cref="Conflict"/>
+    /// as the green glow wins over the red on tiles (Greg, 2026-12-04). Its tooltip words are the conflict's.
+    /// </summary>
+    Suggestion,
     /// <summary>One end of an Access-watch conflict (two meetings a student cannot attend both of).</summary>
     Conflict,
 }
@@ -66,7 +71,7 @@ public static class FoldedDayMarks
 {
     /// <summary>
     /// THE kind table, in priority order: when marks overlap in time the one earliest in this list is shown
-    /// (a marked section, then selection, then a proposal, then a conflict). Add a row here to add a kind.
+    /// (a marked section, then selection, then a proposal, then a suggested move's conflict, then a conflict). Add a row here to add a kind.
     /// The Marked lines are approved wording (Greg, 2026-11-16), mirroring the Selection lines.
     /// </summary>
     public static IReadOnlyList<MarkKindInfo> Kinds { get; } =
@@ -74,6 +79,7 @@ public static class FoldedDayMarks
         new(MarkKind.Marked,    "FoldedDayMarkMarked",    "{0} marked at {1}",        "{2} sections marked, first at {1}"),
         new(MarkKind.Selection, "FoldedDayMarkSelection", "{0} selected at {1}",      "{2} sections selected, first at {1}"),
         new(MarkKind.Proposal,  "FoldedDayMarkProposal",  "Room Browser slot at {1}", "{2} Room Browser slots, first at {1}"),
+        new(MarkKind.Suggestion, "FoldedDayMarkSuggestion", "Access conflict at {1}", "{2} access conflicts, first at {1}"),
         new(MarkKind.Conflict,  "FoldedDayMarkConflict",  "Access conflict at {1}",   "{2} access conflicts, first at {1}"),
     ];
 
@@ -131,7 +137,7 @@ public static class FoldedDayMarks
             foreach (var end in new[] { pc.MeetingA, pc.MeetingB }.Where(e => e.Day == day))
             {
                 string label = meetings.FirstOrDefault(m => m.SectionId == end.SectionId)?.Label ?? "";
-                raw.Add(new AttentionMark(MarkKind.Conflict, end.StartMinutes, end.EndMinutes, end.SectionId, label));
+                raw.Add(new AttentionMark(pc.IsSuggestion ? MarkKind.Suggestion : MarkKind.Conflict, end.StartMinutes, end.EndMinutes, end.SectionId, label));
             }
 
         return Resolve(raw);

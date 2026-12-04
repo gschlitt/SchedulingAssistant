@@ -214,6 +214,10 @@ public partial class ScheduleGridView : UserControl
             ? c : Colors.Transparent;
     private static Color ProgramConflictGlowCenter => ResColor("ProgramConflictGlowCenter");
     private static Color ProgramConflictGlowEdge   => ResColor("ProgramConflictGlowEdge");
+    // A suggested move's conflict (GridConflict.IsSuggestion): green instead of the conflict red.
+    private static IBrush AccessSuggestionBrush    => Res("AccessSuggestionBrush");
+    private static Color AccessSuggestionGlowCenter => ResColor("AccessSuggestionGlowCenter");
+    private static Color AccessSuggestionGlowEdge   => ResColor("AccessSuggestionGlowEdge");
 
     // Section attention-flag geometry (resolved once; brush is per-flag via FlagVisuals).
     private static Geometry? FlagGeometry =>
@@ -1086,11 +1090,15 @@ public partial class ScheduleGridView : UserControl
         // so the tile loop can apply conflict borders to entry rows and draw connecting lines.
         IBrush ProgramConflictBrush = ScheduleGridView.ProgramConflictBrush;
         var conflictSectionDays = new HashSet<(string sectionId, int day)>();
+        // The rows a suggested move's mark touches: they glow green, even when a red mark touches them too.
+        var suggestionSectionDays = new HashSet<(string sectionId, int day)>();
         foreach (var pc in data.ProgramConflicts)
         {
-            conflictSectionDays.Add((pc.MeetingA.SectionId, pc.MeetingA.Day));
-            conflictSectionDays.Add((pc.MeetingB.SectionId, pc.MeetingB.Day));
+            var set = pc.IsSuggestion ? suggestionSectionDays : conflictSectionDays;
+            set.Add((pc.MeetingA.SectionId, pc.MeetingA.Day));
+            set.Add((pc.MeetingB.SectionId, pc.MeetingB.Day));
         }
+        conflictSectionDays.UnionWith(suggestionSectionDays);
         // Entry row Borders involved in conflicts, keyed for the connecting-line pass.
         // Key: (sectionId, day, startMinutes, endMinutes) → tile position + entry index within the StackPanel.
         var conflictEntryRows = new Dictionary<(string, int, int, int), (int entryIndex, double tileX, double tileY, double tileW)>();
@@ -1232,6 +1240,7 @@ public partial class ScheduleGridView : UserControl
                     }
 
                     bool isConflict = conflictSectionDays.Contains((entry.SectionId, clickDay));
+                    bool isSuggestion = suggestionSectionDays.Contains((entry.SectionId, clickDay));
                     IBrush conflictGlow = isConflict
                         ? new RadialGradientBrush
                           {
@@ -1240,8 +1249,8 @@ public partial class ScheduleGridView : UserControl
                               RadiusY = new RelativeScalar(0.9,  RelativeUnit.Relative),
                               GradientStops =
                               {
-                                  new GradientStop(ProgramConflictGlowCenter, 0),
-                                  new GradientStop(ProgramConflictGlowEdge, 1),
+                                  new GradientStop(isSuggestion ? AccessSuggestionGlowCenter : ProgramConflictGlowCenter, 0),
+                                  new GradientStop(isSuggestion ? AccessSuggestionGlowEdge : ProgramConflictGlowEdge, 1),
                               },
                           }
                         : Brushes.Transparent;
@@ -1427,7 +1436,8 @@ public partial class ScheduleGridView : UserControl
         // Conflict borders are applied directly on entry row Borders above. For cross-tile
         // conflicts, draw a connecting line between the two entry rows. Entry-row canvas
         // positions are estimated from the tile position + StackPanel offset.
-        foreach (var pc in data.ProgramConflicts)
+        // Suggested moves' lines are green and drawn last, so one drawn over a red line of the same pair stays green.
+        foreach (var pc in data.ProgramConflicts.OrderBy(c => c.IsSuggestion))
         {
             var keyA = (pc.MeetingA.SectionId, pc.MeetingA.Day, pc.MeetingA.StartMinutes, pc.MeetingA.EndMinutes);
             var keyB = (pc.MeetingB.SectionId, pc.MeetingB.Day, pc.MeetingB.StartMinutes, pc.MeetingB.EndMinutes);
@@ -1450,7 +1460,8 @@ public partial class ScheduleGridView : UserControl
             var (left, right) = infoA.tileX < infoB.tileX ? (infoA, infoB) : (infoB, infoA);
             double leftY  = infoA.tileX < infoB.tileX ? yA : yB;
             double rightY = infoA.tileX < infoB.tileX ? yB : yA;
-            AddLine(_canvas, left.tileX + left.tileW, leftY, right.tileX, rightY, ProgramConflictBrush, 2);
+            AddLine(_canvas, left.tileX + left.tileW, leftY, right.tileX, rightY,
+                    pc.IsSuggestion ? AccessSuggestionBrush : ProgramConflictBrush, 2);
         }
 
         // Cache layout parameters for the ghost overlay (avoids full re-render when stepping).

@@ -37,8 +37,14 @@ public readonly record struct GridConflictMeeting(
 /// <param name="WatchName">The watch's name (the tag's name).</param>
 /// <param name="MeetingA">A meeting of the mark's first section.</param>
 /// <param name="MeetingB">The overlapping meeting of the mark's second section.</param>
+/// <param name="IsSuggestion">
+/// True when the mark is a suggested move's line (<see cref="ConflictMarkKind.Suggestion"/>). The grid draws these in
+/// the suggestion green rather than the conflict red, and green wins where both touch one row: at that stage they are
+/// opportunities, not problems (Greg, 2026-12-04).
+/// </param>
 public readonly record struct GridConflict(
     string WatchId,
     string WatchName,
     GridConflictMeeting MeetingA,
-    GridConflictMeeting MeetingB);
+    GridConflictMeeting MeetingB,
+    bool IsSuggestion = false);

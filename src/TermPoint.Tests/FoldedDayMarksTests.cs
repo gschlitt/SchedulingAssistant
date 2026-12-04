@@ -100,6 +100,20 @@ public sealed class FoldedDayMarksTests
         Assert.Equal("LBL-a", m.Label);
     }
 
+    /// <summary>
+    /// A suggested move's conflict end is a Suggestion mark (green), and where it overlaps a plain conflict on the same
+    /// section the Suggestion wins, as the green glow wins over the red on tiles.
+    /// </summary>
+    [Fact]
+    public void SuggestionConflict_IsSuggestionKind_AndOutranksConflict()
+    {
+        var plain = Conflict(CM("a", Day, 600, 660), CM("b", Day + 1, 600, 660));
+        var suggestion = plain with { IsSuggestion = true };
+        var m = Assert.Single(FoldedDayMarks.Build(Day, Summary(("a", 600, 660)), Inputs(conflicts: [plain, suggestion])));
+        Assert.Equal(MarkKind.Suggestion, m.Kind);
+        Assert.True(FoldedDayMarks.Priority(MarkKind.Suggestion) < FoldedDayMarks.Priority(MarkKind.Conflict));
+    }
+
     /// <summary>A conflict between two other days gives this day nothing.</summary>
     [Fact]
     public void Conflict_BetweenOtherDays_GivesNothing()

@@ -2,7 +2,7 @@
 
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
 **MinimumVersionToWrite:** Yes: permitted overlaps store a new section field; raised to 1.2.5 in code (2026-12-02). Mark the Store submission mandatory.
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 
 ## Work
 
@@ -28,7 +28,7 @@ Notes: [undo/NOTES.md](undo/NOTES.md). Design: [designs/1.2.5/undo.md](../../des
 </details>
 
 <details>
-<summary><b>Access Analyzer and easy access watches</b> · In progress</summary>
+<summary><b>Access Analyzer and easy access watches</b> · In progress · **ACTIVE**</summary>
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), see what each change does for students, and create watches easily. Done means the feature in the app, field-tested.
 
@@ -50,11 +50,11 @@ Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.
 </details>
 
 <details>
-<summary><b>User help rethink for 1.2.5</b> · In progress · **ACTIVE**</summary>
+<summary><b>User help rethink for 1.2.5</b> · In progress</summary>
 
 **Goal:** users learn what 1.2.5 changed (Save and Undo, access watches, dragging meetings, the other new features) from one coherent set of help: What's new, help pages, tours and demo data. Done means it is in the app and the WASM demo, with wording approved by Greg.
 
-**State:** In progress; ACTIVE from 2026-12-03 (Greg). Shape agreed (in the notes); demo data will come from the anonymised UBC slice.
+**State:** In progress; ACTIVE 2026-12-03 to 12-04, paused when Greg moved back to Access. Shape agreed (in the notes); demo data will come from the anonymised UBC slice.
 Out-of-date help pages fixed; the Access page rebuilt from Greg's text with a Quick Start and pictures (Greg editing).
 
 <details>

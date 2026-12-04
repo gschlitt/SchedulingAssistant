@@ -72,7 +72,8 @@ public sealed class GridAccessMarks
                     foreach (var pair in mark.Meetings)
                     {
                         conflicts.Add(new GridConflict(watch.Tag.Id, watch.Tag.Name,
-                            GridConflictMeeting.Of(mark.A, pair.A), GridConflictMeeting.Of(mark.B, pair.B)));
+                            GridConflictMeeting.Of(mark.A, pair.A), GridConflictMeeting.Of(mark.B, pair.B),
+                            mark.Kind == ConflictMarkKind.Suggestion));
                         foreach (var key in new[] { (mark.A.Id, pair.A.Day), (mark.B.Id, pair.B.Day) })
                         {
                             if (!byLine.TryGetValue(key, out var list)) byLine[key] = list = [];
