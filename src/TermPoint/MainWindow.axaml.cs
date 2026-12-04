@@ -157,23 +157,7 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
                 }
             }
 
-            // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too) undo and redo section changes, except in a text box, where they keep
-            // undoing typing as before (undo design, story 3).
-            if (!e.Handled && e.Source is not TextBox && DataContext is MainWindowViewModel { UndoBar.IsAvailable: true } undoVm)
-            {
-                var mods = e.KeyModifiers & ~KeyModifiers.Shift;
-                var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-                if (mods is KeyModifiers.Control or KeyModifiers.Meta)
-                {
-                    if (e.Key == Key.Z && !shift) { undoVm.UndoBar.UndoCommand.Execute(null); e.Handled = true; return; }
-                    if ((e.Key == Key.Y && !shift) || (e.Key == Key.Z && shift))
-                    {
-                        undoVm.UndoBar.RedoCommand.Execute(null);
-                        e.Handled = true;
-                        return;
-                    }
-                }
-            }
+            if (TryHandleUndoKeys(e)) return;
 
             // Ctrl+Shift+D toggles the Dev Tools menu (all builds, session-only).
             if (e.Key == Key.D
@@ -212,6 +196,44 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
             }
 #endif
         };
+    }
+
+    /// <summary>
+    /// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too) undo and redo section changes, except in a text box, where they keep undoing
+    /// typing as before (undo design, story 3). Shared by this window and every detached panel window, so the keys work
+    /// in a detached (often full-screen) Schedule View too; the result line stays in the main window's top bar.
+    /// </summary>
+    /// <param name="e">The key event; marked handled when it was an undo or redo key.</param>
+    /// <returns>True when the key was an undo or redo key and was handled.</returns>
+    private bool TryHandleUndoKeys(KeyEventArgs e)
+    {
+        if (e.Handled || e.Source is TextBox || DataContext is not MainWindowViewModel { UndoBar.IsAvailable: true } vm)
+            return false;
+
+        var mods = e.KeyModifiers & ~KeyModifiers.Shift;
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (mods is not (KeyModifiers.Control or KeyModifiers.Meta)) return false;
+
+        if (e.Key == Key.Z && !shift)
+            vm.UndoBar.UndoCommand.Execute(null);
+        else if ((e.Key == Key.Y && !shift) || (e.Key == Key.Z && shift))
+            vm.UndoBar.RedoCommand.Execute(null);
+        else
+            return false;
+
+        e.Handled = true;
+        return true;
+    }
+
+    /// <summary>
+    /// A key pressed in a detached panel window: the undo and redo keys, with the main window's exit guard (once the
+    /// exit sequence has begun, no edit may be made; see the main window's own key handler).
+    /// </summary>
+    /// <param name="sender">The detached window.</param>
+    /// <param name="e">The key event.</param>
+    private void OnDetachedWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_exitGuard.State == ExitCloseState.Open) TryHandleUndoKeys(e);
     }
 
     /// <summary>
@@ -1946,6 +1968,7 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
 
         var win = new DetachedPanelWindow { OnReattach = onReattach };
         win.SetContent(title ?? slot.Header, buildContent(), headerContext);
+        win.KeyDown += OnDetachedWindowKeyDown;
         existingWindow = win;
         win.Show(this);
     }
