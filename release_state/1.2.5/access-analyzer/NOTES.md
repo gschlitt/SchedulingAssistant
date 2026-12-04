@@ -1294,6 +1294,17 @@ component of one course are about the same size (a far weaker assumption than al
 sections" already flags 1 of 3 labs reachable. Where every section of a component has a capacity, seats replace
 counts for that component; never a prompt to enter them.
 
+**Slate share as a balance measure (Greg, 2026-12-03; in the backlog with "Enough seats").** Greg: once nothing is
+stranded, measure for each section (say each of a course's 4 labs) the share of slates that contain it; 70/10/10/10
+suggests trouble. A proxy short of real enrolment capacity? Opus: a useful hint of imbalance, a poor health score.
+(1) The count multiplies through the other components: a lab that fits 3 tutorials has 3x the slates of one that fits
+1, though every student still has a path; it measures fit, not demand. (2) It assumes students pick slates at random.
+(3) Slate counts are capped on big watches, so shares would skew. (4) It ignores seats. The better proxy, already
+close: the most students who can take the whole set, slates filled within section capacities (a small linear
+program, joint across watches that share sections). That gives one headline number per watch, compared with the
+program size, and the bottleneck sections that limit it, which are the natural ones to suggest moving or enlarging.
+It is an upper bound, so a shortfall is real. Slate share could serve only as a hint where capacities are blank.
+
 **Program size per watch (Greg, 2026-12-01; proposed, not decided).** Bad news: without capacities the analyzer can
 mislead badly: 4 watches sharing a course with one tutorial can each show dozens of slates, all through that one
 tutorial (today each shows only fragile). Greg's fix: the user gives each watch a program size; for each course, each

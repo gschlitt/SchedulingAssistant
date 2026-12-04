@@ -8,32 +8,21 @@
 </head>
 <body>
 
-<h1>The Schedule Grid</h1>
+<h1>The Schedule View</h1>
 
 <p>
-    The Schedule Grid is the primary view in TermPoint. It displays all sections for the selected
-    semester(s) as colour-coded tiles on a Monday–Friday, 08:30–22:00 canvas.
+    The Schedule View is the primary view in TermPoint. It displays all (filtered) sections for the selected
+    semester(s) as colour-coded tiles on a weekly, 08:30–22:00 canvas.
 </p>
 
-<!-- ── VIDEO ──────────────────────────────────────────────────────────── -->
-<div class="video-section">
-    <p class="video-label">Video: Reading the Schedule Grid</p>
-    <div class="video-placeholder">
-        <div class="icon">🎬</div>
-        <strong>Schedule Grid Video — Coming Soon</strong>
-        <p>Uncomment the <code>&lt;iframe&gt;</code> block in <code>schedule-grid.html</code> and add your YouTube video ID.</p>
-    </div>
-    <!--
-    <div class="video-container">
-        <iframe
-            src="https://www.youtube.com/embed/VIDEO_ID_HERE"
-            title="TermPoint — Reading the Schedule Grid"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen>
-        </iframe>
-    </div>
-    -->
-</div>
+<!-- ── LABELED PICTURE ────────────────────────────────────────────────
+     To finish: save the labeled screenshot as images/schedule-grid/grid_labeled.png, set width to half the
+     image's pixel width (pictures are taken at 2x, like the filters page), and fill in alt and the caption. -->
+<figure class="shot">
+    <img src="images/schedule-grid/grid_labeled.png" width="900"
+         alt="TODO: what the labeled picture shows, for screen readers">
+    <figcaption>TODO: caption.</figcaption>
+</figure>
 
 <!-- ── CONTENT ────────────────────────────────────────────────────────── -->
 <h2>Anatomy of a Tile</h2>
@@ -53,7 +42,7 @@ HIST 101 A  JRS
 <h3>Co-scheduled sections</h3>
 <p>
     When two or more sections share the exact same start time and duration they appear <em>stacked</em>
-    inside one tile, separated by a thin rule. This is common for cross-listed courses.
+    inside one tile, separated by a thin rule. 
 </p>
 
 <h3>Overlapping sections</h3>
@@ -65,35 +54,54 @@ HIST 101 A  JRS
 <h2>Selecting a Section</h2>
 <p>
     Click any tile to select the section. The selection is synchronised across all three panels:
-    the section is highlighted in the Section List on the left, and the Workload Panel scrolls
-    to the relevant instructor row.
+    the section is highlighted in the Section View on the left and, if the section has an instructor, in Workload View.
+    Conversely, selecting a section in Section View or Workload View selects it elsewhere.
 </p>
 <p>
     <strong>Double-click</strong> a tile to jump directly to that section's editor in the
     Section List panel.
 </p>
 
-<h2>Right-click Context Menu</h2>
-<p>Right-clicking a tile shows a context menu with quick actions:</p>
+<h2>Moving a Meeting</h2>
+<p>
+    Drag a section's line in a tile to move that meeting to another time or day. While you drag, an outline shows
+    where it will land and a label shows the new time. Release to drop it, or press <kbd>Esc</kbd> to cancel.
+</p>
 <ul>
-    <li><strong>Edit</strong> — opens the inline editor</li>
-    <li><strong>Copy</strong> — creates a duplicate of the section below it in the list</li>
-    <li><strong>View Instructor Overlay</strong> — highlights all sections for this instructor
-        in red, including any standing commitments</li>
+    <li>
+        If you hold <kbd>Alt</kbd> (<kbd>Option</kbd> on a Mac) meetings of the same section that start at the same time move together, up or down only. 
+    </li>
+    <li>Meetings snap to your legal start times. Hold <kbd>Shift</kbd> to move in 5-minute steps.</li>
+    <li>You can't drag while a section is open in the Section List, or in reader mode.</li>
+    <li>To change a meeting's length, or to create a section, use the Section List.</li>
+</ul>
+<p>
+    Like any section change, a move is not saved until you press <strong>Save</strong>, and Ctrl+Z undoes it, before a save.
+</p>
+
+<h2>Right-click Context Menu</h2>
+<p>
+    Right-clicking a section's line shows its details at the top: its instructors' full names, its section type,
+    delivery type and tags. Below them are quick actions:
+</p>
+<ul>
+    <li><strong>Assign Instructor</strong>, <strong>Assign Room</strong>, <strong>Assign Tag</strong>,
+        <strong>Set Flag</strong>: change the section without opening it</li>
+    <li><strong>Mark Section</strong>: frame the section in orange in both views, to keep track of it while you
+        rearrange (marks are never saved; <strong>Clear All Marks</strong> removes them)</li>
+    <li><strong>Show sections with the same tags:</strong> this is useful if you want to quickly see a section's context</li>
+    <li>With an access watch open, items for that watch, such as <strong>Overlaps with…</strong>
+        (see <a href="access.html">Access Watches</a>)</li>
 </ul>
 
 <h2>Multi-Semester View</h2>
 <p>
     When more than one semester is checked in the top-right Semester selector, the grid shows
     sections from all selected semesters simultaneously. Each semester is assigned a distinct
-    background colour so you can tell them apart at a glance. A small semester-name badge
-    appears in the bottom-right corner of each tile.
+    background colour so you can tell them apart at a glance. 
 </p>
 
-<div class="note">
-    <p>Sections that exist in multiple semesters carry a small indicator dot in the Section List to
-    show how many semesters they appear in.</p>
-</div>
+
 
 </body>
 </html>

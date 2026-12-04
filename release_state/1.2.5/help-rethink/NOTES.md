@@ -34,6 +34,32 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design doc: none yet.
 - Drafts not yet approved (2026-12-03, in chat): What's new bullets for Access (three bullets, or one short one with a
   link); recorded in the Access notes. The other 1.2.5 features have no What's new line yet.
 
+- Step 1 proposal (Opus, 2026-12-03; awaiting Greg). Per feature: Save and Undo: approved What's new bullet; fix
+  `managing-sections.html` (still says changes save automatically); no tour. Access: rewritten bullet with a link;
+  `access.html` rewritten from Greg's draft; first-time tour and short recording, both on new demo data. Dragging
+  meetings: a bullet (including Alt to drag a group); a paragraph in `schedule-grid.html`. Week ranges, right-click
+  details, the multi-tag mark and Clear all tags: one "smaller improvements" bullet; a line each in the help pages.
+  Lost notices: nothing (internal). Order: help-page fixes, `access.html`, What's new last (once the link target
+  exists), then demo data, tour and recording.
+- Greg, 2026-12-03: plan approved; start with the help-page fixes. Demo data: the anonymised UBC slice, already a
+  TermPoint database at `C:\ProgramData\TermPoint\DEMO\FOS-TT.db` (local, not in the repo). Open: What's new link to
+  a video or to the help page.
+- Help-page fixes A-G (2026-12-03): wording approved by Greg and applied to the five pages; the record is
+  [help-page-drafts.md](help-page-drafts.md). Checked rendered in a browser. Not committed.
+- Greg then edited `schedule-grid.html` himself (2026-12-03); the page, not the drafts file, is the record. He fixed
+  draft C's Alt rule, which had it backwards: a drag moves only the grabbed meeting; Alt brings same-start meetings
+  along (time only), as decided in the click-and-drag notes. The page's video placeholder is now a labeled-picture
+  container awaiting Greg's image (`images/schedule-grid/grid_labeled.png`; width, alt and caption to fill in).
+- `access.html` emptied and rebuilt from Greg's text (2026-12-03), lightly edited for flow; Greg edits it next. It is
+  meant to double as the 1.2.5 announcement email, so it uses only headings, paragraphs, lists and pictures, and the
+  three-across picture row is a table (survives pasting into email); `help.css` gained `table.pic-row`. Picture slots
+  under `images/access/`. Later the same day: Greg wrote more and added six pictures; the row became a column (the
+  `pic-row` style is gone); Claude tidied the page, added a suggested-moves section (Greg's text, checked against
+  `MoveRanking`) and a five-step Quick Start (draft; its eye location and status-line summary not checked in the app).
+- Pictures (2026-12-03): Greg's screen runs at 1x, so capture at 1:1 and set `width` to the real pixel width, at most
+  820 (the text column); halving a 1x capture blurred it. Narrow the grid with TermPoint's Zoom or fold days before
+  capturing rather than shrinking in Paint. Captions now 13px italic in the text colour (`help.css`, all pages).
+- The app's file-pane previewer shows HTML alone (no `help.css`, no pictures); check pages in the browser pane.
 </details>
 
 <details>
@@ -46,6 +72,9 @@ None yet.
 <details>
 <summary>Technical issues</summary>
 
-None yet.
+- Found 2026-12-03: the Help flyout's topic list (`HelpViewModel`) links only getting-started, navigating,
+  schedule-grid-filters, rooming-tool, multi-user and access. `schedule-grid.html`, `managing-sections.html`,
+  `section-editing-tips.html` and `schedule-grid-detail.html` are linked from nowhere (no topic, no HelpMarker, no
+  page link), so fixes A-D and F can't be reached in the app yet. Asked Greg which to add to the list.
 
 </details>

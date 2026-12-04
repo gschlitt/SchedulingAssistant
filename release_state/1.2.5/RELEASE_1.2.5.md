@@ -28,7 +28,7 @@ Notes: [undo/NOTES.md](undo/NOTES.md). Design: [designs/1.2.5/undo.md](../../des
 </details>
 
 <details>
-<summary><b>Access Analyzer and easy access watches</b> · In progress · **ACTIVE**</summary>
+<summary><b>Access Analyzer and easy access watches</b> · In progress</summary>
 
 **Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), see what each change does for students, and create watches easily. Done means the feature in the app, field-tested.
 
@@ -43,32 +43,32 @@ None: help and checks live in their own entries.
 
 </details>
 
-**Open questions:** which entry becomes ACTIVE next (help rethink or release testing). Left open on purpose: Q18 (extra component names), Q28 (components set up as separate courses; a later feature).
+**Open questions:** left open on purpose: Q18 (extra component names), Q28 (components set up as separate courses; a later feature).
 
 Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.2.5/access-analyzer.md](../../designs/1.2.5/access-analyzer.md); revision [access-reporting-by-change.md](../../designs/1.2.5/access-reporting-by-change.md).
 
 </details>
 
 <details>
-<summary><b>User help rethink for 1.2.5</b> · Not started</summary>
+<summary><b>User help rethink for 1.2.5</b> · In progress · **ACTIVE**</summary>
 
 **Goal:** users learn what 1.2.5 changed (Save and Undo, access watches, dragging meetings, the other new features) from one coherent set of help: What's new, help pages, tours and demo data. Done means it is in the app and the WASM demo, with wording approved by Greg.
 
-**State:** Not started. Set up by Greg on 2026-12-03 so help is written once for the release, after the other items are done. Collected so far in the notes: Access's teaching plan, drafts and agreed sentences.
+**State:** In progress; ACTIVE from 2026-12-03 (Greg). Shape agreed (in the notes); demo data will come from the anonymised UBC slice.
+Out-of-date help pages fixed; the Access page rebuilt from Greg's text with a Quick Start and pictures (Greg editing).
 
 <details>
-<summary>Steps (4 left)</summary>
+<summary>Steps (3 left)</summary>
 
-1. Decide the shape with Greg: what each feature needs (What's new line, help page, tour, video) and in what order.
-2. Rewrite What's new: the current 1.2.5 banner's access bullet is out of date and must not ship as it is.
-3. Help pages and tours (the "What's an access watch?" page and a first-time Access tour first); wording to Greg before code.
-4. Demo data that shows access watches properly (real components and program tags; teach the exporter the new fields).
+1. Finish the Access help page: Greg's edits, the Quick Start checked against the app, the last labeled picture.
+2. Rewrite What's new (the current access bullet must not ship), linking to the Access page or a video.
+3. Demo data from the UBC slice (teach the exporter the Access fields), then the first-time Access tour and a recording.
 
 </details>
 
 **Open questions:**
-- Which features get a tour, a page, a video, or only a What's new line?
-- Demo data source: an anonymised slice of the UBC data, or hand-built?
+- What's new link: a video or the help page?
+- Add the Schedule View, Managing Sections and Editing Tips pages to the Help flyout (they are linked from nowhere)?
 
 Notes: [help-rethink/NOTES.md](help-rethink/NOTES.md)
 
@@ -172,7 +172,7 @@ Notes: [grid-right-click-details/NOTES.md](grid-right-click-details/NOTES.md)
 
 **Goal:** when the Tags filter shows "any of the checked tags" with two or more ticked, a Schedule View section line carrying two or more of them gets a mark at its right edge, with a hover naming the tags; the line's instructor-names hover goes.
 
-**Outcome:** 2026-11-17 (8478980 and the closing commit): two upright orange tags with the approved hover, plus a "Clear all tags" button in the Tags popup. Full suite passes, Greg's hand check passed. `MinimumVersionToWrite`: No (nothing saved). Section View cards were left without the mark (later, if at all). Notes: [multi-tag-mark/NOTES.md](multi-tag-mark/NOTES.md).
+**Outcome:** 2026-11-17 (8478980 and the closing commit): two upright blue tags with the approved hover, plus a "Clear all tags" button in the Tags popup. Full suite passes, Greg's hand check passed. `MinimumVersionToWrite`: No (nothing saved). Section View cards were left without the mark (later, if at all). Notes: [multi-tag-mark/NOTES.md](multi-tag-mark/NOTES.md).
 
 </details>
 

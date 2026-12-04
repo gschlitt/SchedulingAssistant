@@ -21,6 +21,9 @@
             Any user is either a 'reader' or a 'writer'. The first user to open TermPoint is made the writer (unless they have their preferences set to 'Open in reader mode'.)
             Anyone else who opens TermPoint while the writer's session is still active is made a reader, and advised so in a overhead banner. A reader may view the data in any way they wish (including the use of filters and so on) but may not edit the data.
         </li>
+        <li>
+            A writer's changes reach readers only when the writer presses <strong>Save</strong>.
+        </li>
         <li> There is protection against lockout situations wherein the writer's computer sleeps, or somehow crashes (writer access is 'stale'). Any other concurrent TermPoint instance (as reader)  periodically checks for write access availability and after 3 minutes of stale writer access, the reader is offered the opportunity to take over as writer. Similarly the first person to start up TermPoint is offered the opportunity to become a reader.
      </li>
         <li>
