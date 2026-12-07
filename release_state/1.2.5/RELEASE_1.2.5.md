@@ -7,62 +7,17 @@
 ## Work
 
 <details>
-<summary><b>Undo and rollback before saving</b> · In progress</summary>
+<summary><b>User help rethink for 1.2.5</b> · Waiting on Greg</summary>
 
-**Goal:** an administrator can experiment freely. Until they press Save they can step back through section changes (drags, right-click edits, card Applies, creates, deletes, copies) or throw them all away. The shared database changes only when they save; closing with unsaved changes asks Save / Don't save / Cancel. Done means the feature in the app, field-tested, with a "What's new" line for the changed behaviour.
+**Goal:** users learn what 1.2.5 changed (Save and Undo, access watches, dragging meetings, the other new features) from one coherent set of help: What's new, help pages and a video. Done means it is in the app, with wording approved by Greg.
 
-**State:** On branch 1.2.5: built and committed; full suite and harness pass; all wording approved, one 1.2.5 What's-new entry.
-Every app check done: Greg has used it throughout 1.2.5 and it works well (2026-12-03). Its field test is in the release-testing entry; it closes with that.
-
-<details>
-<summary>Steps (0 left)</summary>
-
-None: the field test lives in the release-testing entry.
-
-</details>
-
-**Open questions:** none.
-
-Notes: [undo/NOTES.md](undo/NOTES.md). Design: [designs/1.2.5/undo.md](../../designs/1.2.5/undo.md).
-
-</details>
+**State:** In progress. What's new in Greg's wording; the Access page finished, with Greg's video (2026-12-07).
+Demo data and the first-time Access tour deferred to the backlog by Greg (2026-12-07); the demo shows Access with no watches.
 
 <details>
-<summary><b>Access Analyzer and easy access watches</b> · In progress</summary>
+<summary>Steps (1 left)</summary>
 
-**Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), see what each change does for students, and create watches easily. Done means the feature in the app, field-tested.
-
-**State:** On branch 1.2.5. Built and every app check done; all wording and the version reason approved. Added 2026-12-03:
-a change line for new sections no slate can use, and the eye above "Access watch" (not yet seen in the app).
-Nothing left to build; it closes with the help-rethink and release-testing entries. The demo shows Access as it is until then.
-
-<details>
-<summary>Steps (0 left)</summary>
-
-None: help and checks live in their own entries.
-
-</details>
-
-**Open questions:** left open on purpose: Q18 (extra component names), Q28 (components set up as separate courses; a later feature).
-
-Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md). Design: [designs/1.2.5/access-analyzer.md](../../designs/1.2.5/access-analyzer.md); revision [access-reporting-by-change.md](../../designs/1.2.5/access-reporting-by-change.md).
-
-</details>
-
-<details>
-<summary><b>User help rethink for 1.2.5</b> · In progress · **ACTIVE**</summary>
-
-**Goal:** users learn what 1.2.5 changed (Save and Undo, access watches, dragging meetings, the other new features) from one coherent set of help: What's new, help pages, tours and demo data. Done means it is in the app and the WASM demo, with wording approved by Greg.
-
-**State:** In progress; ACTIVE again 2026-12-07 (Access has nothing left to build). Shape agreed (in the notes); demo data will come from the anonymised UBC slice.
-Out-of-date help pages fixed; the Access page has Greg's tips and Schedule View pictures (9d6f104).
-
-<details>
-<summary>Steps (3 left)</summary>
-
-1. Greg's labeled Schedule View picture for the Schedule View help page (the Access page is finished).
-2. Greg edits the What's new entry (drafted and coded 2026-12-07; links to the Access help page).
-3. Demo data from the UBC slice (teach the exporter the Access fields), then the first-time Access tour and a recording.
+1. Greg's labeled Schedule View picture for the Schedule View help page.
 
 </details>
 
@@ -73,45 +28,23 @@ Notes: [help-rethink/NOTES.md](help-rethink/NOTES.md)
 </details>
 
 <details>
-<summary><b>1.2.5 release testing</b> · Not started</summary>
+<summary><b>1.2.5 release testing</b> · In progress · **ACTIVE**</summary>
 
 **Goal:** 1.2.5 is fit to ship: the full suite and the harness pass, and one combined field test on the network share covers every 1.2.5 change that touches saving, locking or stored data. Done means a clean run, recorded in the notes.
 
-**State:** Not started. Set up by Greg on 2026-12-03 to replace each item's own field test. Runs once the items' app checks are done.
-
-<details>
-<summary>Steps (4 left)</summary>
-
-1. Write the field-test plan from each item's notes (Access, Undo, click-and-drag, Custom week ranges); Greg approves it.
-2. Both compile checks, the full suite and the harness, each with a .trx.
-3. Run the field test (`docs/dev/field-testing.md`); fix or file what it finds.
-4. Confirm each item's `MinimumVersionToWrite` answer against what was saved; mark the Store submission mandatory.
-
-</details>
-
-**Open questions:** none yet.
-
-Notes: [release-testing/NOTES.md](release-testing/NOTES.md)
-
-</details>
-
-<details>
-<summary><b>Click-and-drag moving of meetings in Schedule View</b> · In progress</summary>
-
-**Goal:** on a busy schedule, an administrator can rearrange existing meetings by mouse in Schedule View, in the way people expect from other click-and-drag tools, smoothly and reliably. Sections are still created and fully edited in the Section List; the grid only moves meetings (the common quick edits, like today's right-click ones). Done means the feature is in the app and field-tested.
-
-**State:** On branch 1.2.5: the whole feature is built and committed (drag, Alt group drag, marks, auto-scroll), hand-checked by Greg on a busy real schedule; full suite passes. Field test planned (notes) but postponed by Greg on 2026-11-16 while other work goes first.
+**State:** In progress; ACTIVE 2026-12-07. Compile checks, full suite and harness pass at ea0f74f; the combined field
+test passed on 2026-12-07 (every step, in the notes), and each item's `MinimumVersionToWrite` answer is confirmed.
 
 <details>
 <summary>Steps (1 left)</summary>
 
-1. Field test (plan in the notes: drops around saves, readers, takeover, lock loss; detached view; macOS if handy); Greg confirms the `MinimumVersionToWrite` answer (proposed No: same fields as the section editor).
+1. At submission, Greg marks the Store submission mandatory.
 
 </details>
 
-**Open questions:** none. (Undo: its own entry since 2026-11-26.)
+**Open questions:** none.
 
-Notes: [click-drag-meetings/NOTES.md](click-drag-meetings/NOTES.md). Design: [designs/1.2.5/click-drag-meetings.md](../../designs/1.2.5/click-drag-meetings.md).
+Notes: [release-testing/NOTES.md](release-testing/NOTES.md)
 
 </details>
 
@@ -137,6 +70,33 @@ Notes: [grid-right-click-details/NOTES.md](grid-right-click-details/NOTES.md)
 </details>
 
 ## Closed
+
+<details>
+<summary><b>Undo and rollback before saving</b> · Done</summary>
+
+**Goal:** an administrator can experiment freely. Until they press Save they can step back through section changes (drags, right-click edits, card Applies, creates, deletes, copies) or throw them all away. The shared database changes only when they save; closing with unsaved changes asks Save / Don't save / Cancel. Done means the feature in the app, field-tested, with a "What's new" line for the changed behaviour.
+
+**Outcome:** 2026-12-07 (ea0f74f, the 1.2.5 release candidate): built, full suite and harness pass, Greg's hand checks and the combined field test passed (release-testing notes: C7-C10, D11-D14, E15-E17). Learned there: undoing everything still lets the close save (the dirty marker is kept on purpose). `MinimumVersionToWrite`: No. Notes: [undo/NOTES.md](undo/NOTES.md).
+
+</details>
+
+<details>
+<summary><b>Access Analyzer and easy access watches</b> · Done</summary>
+
+**Goal:** administrators see at a glance whether students can still take every course of a watched set (a full "slate" of one section per component), see what each change does for students, and create watches easily. Done means the feature in the app, field-tested.
+
+**Outcome:** 2026-12-07 (ea0f74f): built, every app check done, the old program watches' conversion and the 1.2.5 stamp checked on a real database copy, and the combined field test passed. `MinimumVersionToWrite`: Yes (raised to 1.2.5). Q18 and Q28 left open on purpose; later work is in the backlog. Notes: [access-analyzer/NOTES.md](access-analyzer/NOTES.md).
+
+</details>
+
+<details>
+<summary><b>Click-and-drag moving of meetings in Schedule View</b> · Done</summary>
+
+**Goal:** on a busy schedule, an administrator can rearrange existing meetings by mouse in Schedule View, in the way people expect from other click-and-drag tools, smoothly and reliably. Sections are still created and fully edited in the Section List; the grid only moves meetings (the common quick edits, like today's right-click ones). Done means the feature is in the app and field-tested.
+
+**Outcome:** 2026-12-07 (ea0f74f): built, hand-checked by Greg on a busy real schedule, and the combined field test passed (readers, saves, lock loss, detached view). macOS not tried. `MinimumVersionToWrite`: No, confirmed from the saved data (day and start only). Notes: [click-drag-meetings/NOTES.md](click-drag-meetings/NOTES.md).
+
+</details>
 
 <details>
 <summary><b>Notices lost behind licence banners (WN1 and related)</b> · Done</summary>

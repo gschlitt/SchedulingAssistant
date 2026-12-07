@@ -69,6 +69,10 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design doc: none yet.
 - Greg then rewrote it (2026-12-07): his Changed behavior (bold) and Multi-stage undo bullets replace the approved
   Save bullet, so `HistoryText.WhatsNew` is gone. The banner renders InlineFormatter markup and wraps; the formatter
   drops leading spaces, so bullets sit flush left (Greg: fine).
+- Greg, 2026-12-07: demo data and the first-time Access tour deferred out of 1.2.5 (now a backlog line); the help page
+  and Greg's video teach Access. The video is uploaded at 4K, scaled up from a 1080p recording (ffmpeg, nearest
+  neighbour, exactly x2): YouTube's 720p of a 1080p upload blurred the text; a 1440p-or-larger upload gets its
+  better encoding. Next videos: record a smaller area or with TermPoint zoomed so the text is larger.
 - The app's file-pane previewer shows HTML alone (no `help.css`, no pictures); check pages in the browser pane.
 </details>
 
