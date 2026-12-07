@@ -7,27 +7,6 @@
 ## Work
 
 <details>
-<summary><b>User help rethink for 1.2.5</b> · Waiting on Greg</summary>
-
-**Goal:** users learn what 1.2.5 changed (Save and Undo, access watches, dragging meetings, the other new features) from one coherent set of help: What's new, help pages and a video. Done means it is in the app, with wording approved by Greg.
-
-**State:** In progress. What's new in Greg's wording; the Access page finished, with Greg's video (2026-12-07).
-Demo data and the first-time Access tour deferred to the backlog by Greg (2026-12-07); the demo shows Access with no watches.
-
-<details>
-<summary>Steps (1 left)</summary>
-
-1. Greg's labeled Schedule View picture for the Schedule View help page.
-
-</details>
-
-**Open questions:** none.
-
-Notes: [help-rethink/NOTES.md](help-rethink/NOTES.md)
-
-</details>
-
-<details>
 <summary><b>1.2.5 release testing</b> · In progress · **ACTIVE**</summary>
 
 **Goal:** 1.2.5 is fit to ship: the full suite and the harness pass, and one combined field test on the network share covers every 1.2.5 change that touches saving, locking or stored data. Done means a clean run, recorded in the notes.
@@ -70,6 +49,15 @@ Notes: [grid-right-click-details/NOTES.md](grid-right-click-details/NOTES.md)
 </details>
 
 ## Closed
+
+<details>
+<summary><b>User help rethink for 1.2.5</b> · Done</summary>
+
+**Goal:** users learn what 1.2.5 changed (Save and Undo, access watches, dragging meetings, the other new features) from one coherent set of help: What's new, help pages and a video. Done means it is in the app, with wording approved by Greg.
+
+**Outcome:** 2026-12-07 (5acee6e, 56a8f3f, ea0f74f): out-of-date help pages fixed and three unlisted pages added to the Help flyout; the Access page rebuilt from Greg's text with a Quick Start, tips, pictures and Greg's 4K video; What's new in Greg's wording (bold, wrapping, links to the Access page). Moved to the backlog: demo data and the first-time Access tour, and the labeled Schedule View picture ("Renovate Help"). Notes: [help-rethink/NOTES.md](help-rethink/NOTES.md).
+
+</details>
 
 <details>
 <summary><b>Undo and rollback before saving</b> · Done</summary>

@@ -73,6 +73,8 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design doc: none yet.
   and Greg's video teach Access. The video is uploaded at 4K, scaled up from a 1080p recording (ffmpeg, nearest
   neighbour, exactly x2): YouTube's 720p of a 1080p upload blurred the text; a 1440p-or-larger upload gets its
   better encoding. Next videos: record a smaller area or with TermPoint zoomed so the text is larger.
+- Greg, 2026-12-07: the labeled Schedule View picture taken out of 1.2.5; its placeholder removed from
+  `schedule-grid.html` and the work put in the backlog under "Renovate Help". The entry is closed.
 - The app's file-pane previewer shows HTML alone (no `help.css`, no pictures); check pages in the browser pane.
 </details>
 
