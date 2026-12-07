@@ -753,8 +753,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private void DismissNotification() => _notificationService.Dismiss();
 
     /// <summary>
-    /// Opens the current notification's hyperlink in the default browser.
-    /// No-op when the current notification has no link.
+    /// Opens the current notification's link: an external URL in the default browser, or a Help article by its bare
+    /// file name (the 1.2.5 What's new links to <c>access.html</c>). No-op when the current notification has no link.
     /// </summary>
     [RelayCommand]
     private void OpenNotificationLink()
@@ -763,7 +763,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (string.IsNullOrEmpty(url)) return;
         try
         {
-            Services.PlatformProcess.OpenUri(url);
+            Services.HelpArticles.Open(url);
         }
         catch { /* non-critical — link open failure should not crash the app */ }
     }

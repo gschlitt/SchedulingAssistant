@@ -5,6 +5,7 @@
 	xmlns:b="using:TermPoint.Behaviors"
 	xmlns:controls="using:TermPoint.Controls"
 	xmlns:gridViews="using:TermPoint.Views.GridView"
+	xmlns:h="using:TermPoint.Helpers"
 	xmlns:panelViews="using:TermPoint.Views"
 	xmlns:views="using:TermPoint.Views.Management"
 	xmlns:vm="using:TermPoint.ViewModels"
@@ -655,11 +656,13 @@
 					DockPanel.Dock="Right"
 					FontSize="{StaticResource FontSizeNormal}"
 					IsVisible="{Binding NotificationHasLink}" />
+				<!--  Light markup (InlineFormatter: **bold** and so on), so a What's new can stress a phrase; wraps, because
+				      a What's new bullet can run to several sentences.  -->
 				<TextBlock
 					VerticalAlignment="Center"
+					h:InlineFormatter.Text="{Binding NotificationMessage}"
 					FontSize="{StaticResource FontSizeNormal}"
-					Text="{Binding NotificationMessage}"
-					TextWrapping="NoWrap" />
+					TextWrapping="Wrap" />
 			</DockPanel>
 		</Border>
 

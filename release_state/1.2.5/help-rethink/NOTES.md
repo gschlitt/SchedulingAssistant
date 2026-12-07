@@ -59,6 +59,14 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design doc: none yet.
 - Pictures (2026-12-03): Greg's screen runs at 1x, so capture at 1:1 and set `width` to the real pixel width, at most
   820 (the text column); halving a 1x capture blurred it. Narrow the grid with TermPoint's Zoom or fold days before
   capturing rather than shrinking in Paint. Captions now 13px italic in the text colour (`help.css`, all pages).
+- `access.html` finished (2026-12-07, 9d6f104): Greg's tips and Schedule View pictures; pictures sit after their
+  bullets, not inside them (a list's indent would scale them down and blur them); Greg confirmed the Quick Start is
+  right. The comment above `grid_labeled.png` in `schedule-grid.html` still says 2x and width 900: replace it with
+  the 1:1 rule above when the picture arrives.
+- What's new (2026-12-07): Greg approved Claude's draft as a starting point and edits it in `AppAnnouncements.cs`:
+  the approved Save line, then Access watches, dragging meetings, smaller improvements; the link is the Access help
+  page, not a video (it exists; a video can go on the page later). The banner link now goes through
+  `HelpArticles.Open`, so it takes a Help file name as well as a URL.
 - The app's file-pane previewer shows HTML alone (no `help.css`, no pictures); check pages in the browser pane.
 </details>
 
