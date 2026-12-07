@@ -5,8 +5,7 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design doc: none yet.
 <details>
 <summary>Files to read first</summary>
 
-- `src/TermPoint/Services/AppAnnouncements.cs`: the 1.2.5 What's new banner (Undo/Save bullet approved; access bullet out of date).
-- `src/TermPoint/Services/HistoryText.cs`: `WhatsNew`, the approved Save/Undo line.
+- `src/TermPoint/Services/AppAnnouncements.cs`: the 1.2.5 What's new banner, in Greg's wording.
 - `src/TermPoint/Help/`: the help pages; `access.html` dates from the old watch popup.
 - The `tour` skill, for tours.
 - `src/TermPoint/Demo/` and `src/TermPoint.DemoExporter/`: the WASM demo's data and its generator (it writes none of the Access fields).
@@ -67,6 +66,9 @@ Ledger: [RELEASE_1.2.5.md](../RELEASE_1.2.5.md). Design doc: none yet.
   the approved Save line, then Access watches, dragging meetings, smaller improvements; the link is the Access help
   page, not a video (it exists; a video can go on the page later). The banner link now goes through
   `HelpArticles.Open`, so it takes a Help file name as well as a URL.
+- Greg then rewrote it (2026-12-07): his Changed behavior (bold) and Multi-stage undo bullets replace the approved
+  Save bullet, so `HistoryText.WhatsNew` is gone. The banner renders InlineFormatter markup and wraps; the formatter
+  drops leading spaces, so bullets sit flush left (Greg: fine).
 - The app's file-pane previewer shows HTML alone (no `help.css`, no pictures); check pages in the browser pane.
 </details>
 

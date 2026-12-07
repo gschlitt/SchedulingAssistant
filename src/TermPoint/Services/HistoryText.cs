@@ -427,11 +427,6 @@ public static class HistoryText
     /// <summary>The Cancel button of the close question. approved wording (Greg, 2026-11-26).</summary>
     public const string CancelButton = "Cancel";
 
-    /// <summary>The "What's new" line. approved wording (Greg, 2026-11-26).</summary>
-    public const string WhatsNew =
-        "TermPoint no longer saves on its own. Your changes reach colleagues when you press Save, and until then you " +
-        "can undo section changes with Ctrl+Z. When you close with unsaved changes, TermPoint asks whether to save them.";
-
     // ── Formatting ───────────────────────────────────────────────────────────
 
     /// <summary>A time of day as 24-hour "HH:mm".</summary>

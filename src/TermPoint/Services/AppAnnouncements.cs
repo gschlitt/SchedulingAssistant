@@ -68,13 +68,12 @@ public static class AppAnnouncements
             LinkUrl      :"https://youtu.be/_u7DI5SxxRE"
             ),
 
-        // One bulleted entry, like 1.2.4's (Greg, 2026-11-26). approved wording: the save-behaviour bullet
-        // (HistoryText.WhatsNew, Greg 2026-11-26); the other three bullets and the link to the Access help page
-        // (Greg, 2026-12-07, drafted by Claude; Greg edits them next).
+        // One bulleted entry, like 1.2.4's (Greg, 2026-11-26). Greg's wording (2026-12-07), from Claude's draft; his
+        // Changed behavior and Multi-stage undo bullets replaced the earlier approved Save bullet. The banner renders
+        // InlineFormatter markup, so **...** is bold.
         new VersionedAnnouncement(
             SinceVersion: new Version(1,2,5),
             Message     : "New in TermPoint 1.2.5:\n" +
-            "  •  " + HistoryText.WhatsNew + "\n" +
             "  •  Drag and drop for section editing is now available in Schedule View. Click a section meeting and " +
                           "drag to your desired location. Hold Alt to bring along all meetings for a section, if they start " +
                           "at the same time. Hold Shift to move in 5 minute increments, otherwise your specified start " +
