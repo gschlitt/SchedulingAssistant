@@ -8,181 +8,228 @@
 </head>
 <body>
 
-<!--  Written to double as the 1.2.5 announcement email: plain headings, paragraphs, lists and pictures only, so the
-      body can be pasted into an email as it is (the page's stylesheet won't travel; nothing here depends on it).
-      Pictures live in images/access/. Capture them at 1:1 and set width to the picture's real pixel width, at most
-      820 (the page's text column); a picture shown smaller or larger than its real size blurs. For the email,
-      attach or insert the pictures; links to the Help folder won't work there.  -->
+    <!--  Written to double as the 1.2.5 announcement email: plain headings, paragraphs, lists and pictures only, so the
+          body can be pasted into an email as it is (the page's stylesheet won't travel; nothing here depends on it).
+          Pictures live in images/access/. Capture them at 1:1 and set width to the picture's real pixel width, at most
+          820 (the page's text column); a picture shown smaller or larger than its real size blurs. For the email,
+          attach or insert the pictures; links to the Help folder won't work there.  -->
 
-<h1>Using Access Watches</h1>
+    <h1>Using Access Watches</h1>
 
-<p>
-    An <strong>Access Watch</strong> helps you monitor your timetable as it is being built to ensure students can access your courses with non-conflicting schedules. It can identify problems and help you fix them.
-</p>
+    <p>
+        An <strong>Access Watch</strong> helps you monitor your timetable as it is being built to ensure students can access your courses with non-conflicting schedules. Even with the use of filters it can be easy to miss conflicts, and accidentally introduce them. An Access Watch continually scans for such issues, and can help you fix them.
+    </p>
 
-<!-- ── QUICK START ─────────────────────────────────────────────────────── -->
-<h2>Quick Start</h2>
+    <!-- ── QUICK START ─────────────────────────────────────────────────────── -->
+    <h2>Quick Start</h2>
 
-<ol>
-    <li>
-        <strong>Tag the sections</strong> of the courses students take together, for example <em>ASTR-Y2</em>
-        (or use a tag you already have).
-    </li>
-    <li>
-        <strong>Watch the tag:</strong> in the Filter Bar, open <strong>Tags</strong> and click the eye under
-        <strong>Access watch</strong> beside your tag. The first time, a short wizard asks how your courses'
-        components (lectures, labs and so on) fit together.
-    </li>
-    <li>
-        <strong>Check its health</strong> in the <strong>Access</strong> panel, next to the Workload panel. One line
-        per watch tells you whether students have a full slate and how many sections are stranded.
-    </li>
-    <li>
-        <strong>Click the watch</strong> for detail: page through its slates on the grid, see which sections are
-        stranded, and see up to three suggested moves.
-    </li>
-    <li>
-        <strong>Try a move:</strong> drag a meeting in the Schedule View. A box by the pointer says what the move does
-        for students before you drop it. Nothing reaches colleagues until you press <strong>Save</strong>, and Ctrl+Z
-        undoes it.
-    </li>
-</ol>
+    <ol>
+        <li>
+            <strong>Tag the sections</strong> of the courses students take together, for example <em>ASTR-Y2</em>
+            (or use a tag you already have).
+        </li>
+        <li>
+            <strong>Watch the tag:</strong> in the Filter Bar, open <strong>Tags</strong> and click the eye under
+            <strong>Access watch</strong> beside your tag. The first time, a short wizard asks how your courses'
+            components (lectures, labs and so on) fit together.
+        </li>
+        <li>
+            <strong>Check its health</strong> in the <strong>Access</strong> panel, next to the Workload panel. One line
+            per watch tells you whether students have a full slate (can register in the prescribed courses without conflict) and how many sections are stranded.
+        </li>
+        <li>
+            <strong>Click the watch</strong> for detail: page through its slates on the grid, see which sections are
+            stranded, and see up to three suggested moves.
+        </li>
+        <li>
+            <strong>Try a move:</strong> drag a meeting in the Schedule View. A box by the pointer says what the move does
+            for students before you drop it. Nothing reaches colleagues until you press <strong>Save</strong>, and Ctrl+Z
+            undoes it.
+        </li>
+    </ol>
 
-<p>The rest of this page explains in more detail what a watch is and how to use it.</p>
+    <div class="tip">
+            <ul>
+                <li>
+                    It can save work to set your tags on
+                    <strong>courses</strong> (in the course editor). They'll be applied to sections
+                    of those courses automatically, saving you from entering them there.
+                </li>
+                <li>
+                    Conversely, while sections of a course which serve a program should be tagged that way e.g. 'Chem-Y3', if particular
+                    sections of that course are set aside not for program students, but to serve other students, remove the program tag from those sections. This will reduce false conflict-detection as TermPoint scans your access watches.
+                </li>
 
-<!-- ── WHAT A WATCH CHECKS ─────────────────────────────────────────────── -->
-<h2>What an Access Watch Checks</h2>
+                <li>
+                    Note (see more below) that you can allow conflicts (so that they are not flagged) if in fact you intend for them to occur. For example, in some circumstances a Chemistry tutorial might intentionally coincide with a Chemistry lecture. Right-click
+                    on a section in Schedule View to allow this.
+                </li>
+            </ul>
+    </div>
 
-<p>
-    Suppose you have a group of courses you intend students to enrol in simultaneously. For example, you may have
-    programs which specify that students take certain courses in certain semesters, perhaps just a program where
-    you wish to maximize student choice from what's available, or perhaps a set of sections designated for a cohort of students.
-</p>
-
-<ul>
-    <li>
-        You need to ensure that students can choose sections of the courses which do not conflict in time. TermPoint
-        calls a set of such sections a <strong>slate</strong> of sections.
-    </li>
-    <li>
-        You should ensure that there are no <strong>stranded</strong> sections: sections no student enrolling in all
-        the courses could possibly take (because they inevitably conflict with other courses). That is a waste of
-        resources and puts more pressure on other sections.
-    </li>
-</ul>
-
-<p>
-    In a busy timetable there is likely no way that some sections won't overlap with others, and that's alright as
-    long as there's a non-conflicting choice of enough sections: a slate of sections.
-</p>
-
-<figure class="shot">
-    <img src="images/access/conflicts.png" width="820"
-         alt="Schedule View of a watched group of courses, with many sections overlapping">
-    <figcaption>Lots of apparent conflict, marked in red</figcaption>
-</figure>
-
-<figure class="shot">
-    <img src="images/access/slate1.png" width="820"
-         alt="The same courses with one slate highlighted: one section of each course, none overlapping">
-    <figcaption>…yet here is one slate, marked in green</figcaption>
-</figure>
-
-<figure class="shot">
-    <img src="images/access/slate2.png" width="820"
-         alt="The same courses with a different slate highlighted">
-    <figcaption>…and another.</figcaption>
-</figure>
+    <p>The rest of this page explains in more detail what a watch is and how to use it.</p>
 
 
 
-<!-- ── GETTING GOING ───────────────────────────────────────────────────── -->
-<h2>Getting Going with Access Watches</h2>
+    <!-- ── WHAT A WATCH CHECKS ─────────────────────────────────────────────── -->
+    <h2>What an Access Watch Checks</h2>
 
-<p>
-    It's a simple matter to start a watch: if you have a tag (say <em>ASTR-Y2</em>) that tags the sections of the
-    courses you wish students to access together, click the <strong>Access Watch</strong> symbol in the Tag Selector
-    in the Filter Bar.
-</p>
+    <p>
+        Suppose you have a group of courses you intend students to enrol in simultaneously. For example, you may have
+        programs which specify that students take certain courses in certain semesters, perhaps just a program where
+        you wish to maximize student choice from what's available, or perhaps a set of sections designated for a cohort of students.
+    </p>
 
-<p>
-    The first time you do this, a quick wizard leads you through telling TermPoint how the different components of
-    your courses are related (for example, Lectures and Labs).
-</p>
+    <ul>
+        <li>
+            You need to ensure that students can choose sections of the courses which do not conflict in time. TermPoint
+            calls a set of such sections a <strong>slate</strong> of sections.
+        </li>
+        <li>
+            You should ensure that there are no <strong>stranded</strong> sections: sections no student enrolling in all
+            the courses could possibly take (because they inevitably conflict with other courses). That is a waste of
+            resources and puts more pressure on other sections.
+        </li>
+    </ul>
 
-<p>
-    That tag (<em>ASTR-Y2</em>) is now being watched, and you can see its status in the <strong>Access</strong> panel
-    next to the Workload panel. A brief line there gives you an overview of each watch.
-</p>
+    <p>
+        In a busy timetable there is likely no way that some sections won't overlap with others, and that's alright as
+        long as there's a non-conflicting choice of enough sections: a slate of sections. The next three pictures illustrate the point: a timetable with lots of conflicts can still serve students. The greater point, however, is that hidden among those benign conflicts there can be serious conflicts. It can be difficult to distinguish the two.
+    </p>
 
-<figure class="shot">
-    <img src="images/access/access-panel-closed.png" width="799"
-         alt="The Access panel, listing each watch with a one-line summary of its health">
-    <figcaption>The Access panel</figcaption>
-</figure>
+    <figure class="shot">
+        <img src="images/access/conflicts.png" width="820"
+             alt="Schedule View of a watched group of courses, with many sections overlapping">
+        <figcaption>Lots of apparent conflict, marked in red</figcaption>
+    </figure>
 
-<p>
-    Clicking into any watch gives you more detail about any issues it might have, and some simple suggestions for
-    improvement. You can page through the available slates to see them listed and on the weekly grid.
-</p>
+    <figure class="shot">
+        <img src="images/access/slate1.png" width="820"
+             alt="The same courses with one slate highlighted: one section of each course, none overlapping">
+        <figcaption>…yet here is one slate, marked in green</figcaption>
+    </figure>
 
-<figure class="shot">
-    <img src="images/access/GEOLY2-panel.png" width="792"
-         alt="The Access panel with the second-year Geology watch open, showing good access">
-    <figcaption>Second-year Geology, with good access</figcaption>
-</figure>
+    <figure class="shot">
+        <img src="images/access/slate2.png" width="820"
+             alt="The same courses with a different slate highlighted">
+        <figcaption>…and another.</figcaption>
+    </figure>
 
-<figure class="shot">
-    <img src="images/access/ASTRY2-panel.png" width="785"
-         alt="The Access panel with the second-year Astronomy watch open, showing its problems and suggested moves">
-    <figcaption>Second-year Astronomy, with a few problems</figcaption>
-</figure>
 
-<h3>In the Schedule View</h3>
 
-<p>
-    With a watch open, the <strong>Schedule View</strong> marks the conflicts that cost students something. To see all
-    of the watch's conflicts, even those students can avoid by choosing other sections, click the switch beside the
-    watch's name in the Access panel. To see the moves TermPoint suggests, tick <strong>Show on grid</strong> beside
-    <strong>Moves that might help</strong>.
-</p>
+    <!-- ── GETTING GOING ───────────────────────────────────────────────────── -->
+    <h2>Getting Going with Access Watches</h2>
 
-<p>
-    Some apparent conflicts you may wish to allow, if students can in fact take both sections. Right-click either
-    section and choose <strong>Overlaps with…</strong>; the overlap then no longer counts as a conflict.
-</p>
+    <p>
+        An Access Watch will alert you to problems with student access, and propose fixes.
+    </p>
 
-<figure class="shot">
-    <img src="images/access/schedule-view.png" width="815"
-         alt="The Schedule View with a watch open, its conflicts marked">
-    <figcaption>The Schedule View with a watch open</figcaption>
-</figure>
 
-<figure class="shot">
-    <img src="images/access/schedule-view-right-click.png" width="818"
-         alt="A section's right-click menu in the Schedule View, with Overlaps with… among its items">
-    <figcaption>A right-click in Schedule View</figcaption>
-</figure>
+    <p>
+        It's a simple matter to start a watch: if you have a tag (say <em>ASTR-Y2</em>) that tags the sections of the
+        courses you wish students to access together, click the <strong>Access Watch</strong> symbol in the Tag Selector
+        in the Filter Bar.
+    </p>
 
-<!-- ── SUGGESTED MOVES ─────────────────────────────────────────────────── -->
-<h2>How TermPoint Decides What Moves to Suggest</h2>
+    <p>
+        The first time you do this, a quick wizard leads you through telling TermPoint how the different components of
+        your courses are related (for example, Lectures and Labs).
+    </p>
 
-<p>
-    TermPoint assumes the first priority is to make some slates available, if there are none, and the second is to
-    reduce the number of stranded sections. Working on the principle of "change as little as possible", it looks for
-    single sections whose move would most improve things, and shows up to three of them. Where two moves would do
-    equally well, it prefers the one that also helps your other watches.
-</p>
+    <p>
+        That tag (<em>ASTR-Y2</em>) is now being watched, and you can see its status in the <strong>Access</strong> panel
+        next to the Workload panel. A brief line there gives you an overview of each watch.
+    </p>
 
-<p>
-    It suggests what to move, not where: it doesn't check instructors, rooms or start times. The new time needn't be
-    free of every conflict, though; a time that still clashes with something can work as long as it leaves slates
-    open. As you drag the meeting, TermPoint shows what each spot would do before you drop it.
-</p>
+    <figure class="shot">
+        <img src="images/access/access-panel-closed.png" width="799"
+             alt="The Access panel, listing each watch with a one-line summary of its health">
+        <figcaption>The Access panel</figcaption>
+    </figure>
 
-<p>
-    If the situation is too complex for a simple change to help, it makes no suggestion.
-</p>
+    <p>
+        Clicking into any watch gives you more detail about any issues it might have, and some simple suggestions for
+        improvement. You can page through the available slates to see them listed and on the weekly grid.
+    </p>
+
+    <figure class="shot">
+        <img src="images/access/GEOLY2-panel.png" width="792"
+             alt="The Access panel with the second-year Geology watch open, showing good access">
+        <figcaption>Second-year Geology, with good access</figcaption>
+    </figure>
+
+    <figure class="shot">
+        <img src="images/access/ASTRY2-panel.png" width="785"
+             alt="The Access panel with the second-year Astronomy watch open, showing its problems and suggested moves">
+        <figcaption>Second-year Astronomy, with a few problems</figcaption>
+    </figure>
+
+    <h3>In the Schedule View</h3>
+
+    <p>
+        With a watch open, the <strong>Schedule View</strong> marks the conflicts.
+    </p>
+
+    <!--  Each picture follows its bullet rather than sitting inside it: a list's indent narrows the column, which
+          would scale the pictures down and blur them.  -->
+    <ul>
+        <li>
+            To see all of the watch's conflicts, even those students can avoid by choosing other sections, click the
+            switch beside the watch's name in the Access panel. They are marked in red.
+        </li>
+    </ul>
+
+    <figure class="shot">
+        <img src="images/access/schedule-view-1.png" width="815"
+             alt="The Schedule View with a watch open, all conflicts marked">
+        <figcaption>The Schedule View with all conflicts marked</figcaption>
+    </figure>
+
+    <ul>
+        <li>
+            To see the moves TermPoint suggests to resolve issues, tick <strong>Show on grid</strong> beside
+            <strong>Moves that might help.</strong> They are marked in green.
+        </li>
+    </ul>
+
+    <figure class="shot">
+        <img src="images/access/schedule-view-2.png" width="815"
+             alt="The Schedule View with a watch open, its suggested moves marked">
+        <figcaption>The Schedule View with suggested moves marked</figcaption>
+    </figure>
+
+    <ul>
+        <li>
+            Some apparent conflicts you may wish to allow, if students can in fact take both sections. Right-click either
+            section and choose <strong>Overlaps with…</strong>; the overlap then no longer counts as a conflict.
+        </li>
+    </ul>
+
+    <figure class="shot">
+        <img src="images/access/schedule-view-right-click.png" width="818"
+             alt="A section's right-click menu in the Schedule View, with Overlaps with… among its items">
+        <figcaption>A right-click in Schedule View</figcaption>
+    </figure>
+
+    <!-- ── SUGGESTED MOVES ─────────────────────────────────────────────────── -->
+    <h2>How TermPoint Decides What Moves to Suggest</h2>
+
+    <p>
+        TermPoint assumes the first priority is to make some slates available, if there are none, and the second is to
+        reduce the number of stranded sections. Working on the principle of "change as little as possible", it looks for
+        single sections whose move would most improve things, and shows up to three of them. Where two moves would do
+        equally well, it prefers the one that also helps your other watches.
+    </p>
+
+    <p>
+        It suggests what to move, not where: it doesn't check instructors, rooms or start times. The new time needn't be
+        free of every conflict, though; a time that still clashes with something can work as long as it leaves slates
+        open. As you drag the meeting, TermPoint shows what each spot would do before you drop it.
+    </p>
+
+    <p>
+        If the situation is too complex for a simple change to help, it makes no suggestion.
+    </p>
 
 </body>
 </html>

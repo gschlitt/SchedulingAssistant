@@ -223,6 +223,34 @@ public sealed class AccessMoveRankingTests
         Assert.Equal(["B b1", "C c1"], Ids(s.Freed).Order().ToArray());
     }
 
+    /// <summary>
+    /// GEOL-Y3's GEOL338 L08 (Greg, 2026-12-05): C 1 clashes with two single lectures, A 1 (Monday) and B 1 (Tuesday),
+    /// so moving either lecture frees nothing; moving C 1 itself is the only fix and is suggested, freeing itself.
+    /// </summary>
+    [Fact]
+    public void Frees_BlockedFromTwoSides_SuggestsMovingTheStrandedSectionItself()
+    {
+        var a = Run([
+            Sec("A", "1", Lecture, At(0, 9, 10)),
+            Sec("B", "1", Lecture, At(1, 9, 10)),
+            Sec("C", "1", Lecture, At([0, 1], 9, 10)), Sec("C", "2", Lecture, At(2, 9, 10)),
+        ]);
+        Assert.Equal(["C 1"], Ids(a.StrandedSections));
+        var s = Assert.Single(a.Suggestions.Moves);
+        Assert.Equal(SuggestionKind.Frees, s.Kind);
+        Assert.Equal(["C 1"], Ids(s.Sections));
+        Assert.Equal(["C 1"], Ids(s.Freed));
+        Assert.Equal((1, 2), (s.SlatesBefore, s.SlatesAfter));
+    }
+
+    /// <summary>A stranded section's own move is not suggested while another move frees a stranded section.</summary>
+    [Fact]
+    public void Frees_SelfMovesStayUnsaid_WhileAnotherMoveFrees()
+    {
+        var a = Run(FullSlateWithStranded());
+        Assert.Equal(["A 1"], a.Suggestions.Moves.Select(m => Assert.Single(m.Sections).Id).ToArray());
+    }
+
     /// <summary>Pruning by the narrative's sections never drops a real freeing move among unrelated courses.</summary>
     [Fact]
     public void Frees_PruningKeepsTheRealFreeingMove_AmongUnrelatedCourses()
@@ -237,12 +265,16 @@ public sealed class AccessMoveRankingTests
         Assert.Equal(["B 1", "B 2"], Ids(s.Freed));
     }
 
-    /// <summary>A section kept in place is never suggested; with nothing else freeing, there is nothing to suggest.</summary>
+    /// <summary>
+    /// A section kept in place is never suggested; with nothing else freeing, only the stranded sections' own moves
+    /// are left (the self-move fallback).
+    /// </summary>
     [Fact]
     public void KeptInPlace_IsNeverSuggested()
     {
         var a = Run(FullSlateWithStranded(), kept: new HashSet<string> { "A 1" });
-        Assert.Empty(a.Suggestions.Moves);
+        Assert.Equal(["B 1", "B 2"], a.Suggestions.Moves.Select(m => Assert.Single(m.Sections).Id).ToArray());
+        Assert.All(a.Suggestions.Moves, m => Assert.Equal(Ids(m.Sections), Ids(m.Freed)));
         var noSlate = Run(TwoFixes(), kept: new HashSet<string> { "B 1" });
         Assert.Equal(["A 1"], Ids(Assert.Single(noSlate.Suggestions.Moves).Sections));
     }

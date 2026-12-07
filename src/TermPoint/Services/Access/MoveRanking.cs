@@ -33,7 +33,8 @@ public enum SuggestionKind
 /// <param name="SlatesAfter">Slates after the move; 0 when the watch would still have no full slate.</param>
 /// <param name="SlatesAfterCapped">Whether <paramref name="SlatesAfter"/> stopped at the cap.</param>
 /// <param name="StrandedAfter">For <see cref="SuggestionKind.FullSlate"/>: how many sections no full slate would use after the move.</param>
-/// <param name="Freed">For <see cref="SuggestionKind.Frees"/>: the stranded sections the move frees (the moved section itself is never counted).</param>
+/// <param name="Freed">For <see cref="SuggestionKind.Frees"/>: the stranded sections the move frees: never the moved section itself, except in a fallback
+/// self-move (see <see cref="MoveRanking"/>), whose only freed section is itself.</param>
 /// <param name="Problem">For <see cref="SuggestionKind.OneOfTwoProblems"/>: the problem; otherwise null.</param>
 public sealed record Suggestion(
     SuggestionKind Kind,
@@ -97,6 +98,12 @@ internal sealed record FixOutcome(MoveOption Option, int Group, int Slates, bool
 /// <para><b>Stranded:</b> a section no full slate can reach, so with no full slate nothing is stranded (Greg,
 /// 2026-12-02) and each fix states what it would leave stranded. "Frees" needs a full slate and is measured against
 /// the full slates; a move out of the way only removes conflicts, so freeing never strands anything new.</para>
+///
+/// <para><b>Self-moves:</b> moving a stranded section itself to a free time always frees it, so it is the obvious move
+/// and is suggested only as a fallback, when no move frees any other stranded section (Greg, 2026-12-05: GEOL-Y3's
+/// GEOL338 L08 clashes with two single lectures, so moving either lecture frees nothing and its own move is the only
+/// fix; leaving self-moves out showed no suggestion at all, and ranking them with the rest padded every list with
+/// them). A self-move's only freed section is itself.</para>
 ///
 /// <para><b>Pruning:</b> a stranded section's narrative (<see cref="StrandedReasons"/>) is a proof built from the
 /// sections it names, so only those sections can free it; when some stranded section has no narrative every section
@@ -275,7 +282,8 @@ public static class MoveRanking
 
     /// <summary>
     /// The moves that free stranded sections, best first: every candidate a stranded section's narrative names (all
-    /// of them when one has none), except the sections kept in place and those already suggested.
+    /// of them when one has none), except the sections kept in place and those already suggested. Moves of stranded
+    /// sections that free only themselves are returned only when no move frees another section (class remarks).
     /// </summary>
     private static IEnumerable<Suggestion> Frees(Analysis a, IReadOnlySet<string> taken)
     {
@@ -301,18 +309,19 @@ public static class MoveRanking
         }
 
         var found = new List<(Suggestion S, int Order)>();
+        var selfMoves = new List<(Suggestion S, int Order)>();
         int order = 0;
         foreach (var c in a.Groups.SelectMany(g => g.Candidates))
         {
             order++;
             if (taken.Contains(c.Id) || a.KeptInPlace.Contains(c.Id) || (!everything && !named.Contains(c.Id))) continue;
             var free = a.Search.WithFree(c);
-            var freed = stranded.Where(x => x.Id != c.Id && IsFreed(a, free, groupOf, x)).ToList();
-            if (freed.Count == 0) continue;
-            var after = a.HasSlate ? free.Count(a.Cap) : null;
-            found.Add((new Suggestion(SuggestionKind.Frees, [c], FreesLines(reasons, c, freed), null,
-                a.SlateCount, a.SlateCountCapped, after?.Count ?? 0, after?.Capped ?? false, 0, freed, null), order));
+            var freed = stranded.Where(x => IsFreed(a, free, groupOf, x)).ToList();
+            var others = freed.Where(x => x.Id != c.Id).ToList();
+            if (others.Count > 0) found.Add((Make(c, free, others), order));
+            else if (freed.Count > 0) selfMoves.Add((Make(c, free, freed), order));
         }
+        if (found.Count == 0) found = selfMoves;
         // Ties: the move that does most for the other watches that are on (Greg, 2026-12-02), then a move whose line
         // can be drawn and named before one that can't, then the section more freed sections'
         // narratives start from (GEOE-Y3: EOSC323 101, which the health line names, not one of CIVL311's six equal
@@ -326,6 +335,14 @@ public static class MoveRanking
             .ThenByDescending(f => RootOf(reasons, f.S.Sections[0], f.S.Freed))
             .ThenBy(f => f.Order)
             .Select(f => f.S);
+
+        // A "frees" suggestion for moving c, freeing the given sections.
+        Suggestion Make(Section c, SlateSearch free, List<Section> freed)
+        {
+            var after = a.HasSlate ? free.Count(a.Cap) : null;
+            return new Suggestion(SuggestionKind.Frees, [c], FreesLines(reasons, c, freed), null,
+                a.SlateCount, a.SlateCountCapped, after?.Count ?? 0, after?.Capped ?? false, 0, freed, null);
+        }
     }
 
     /// <summary>How many of the freed sections' narratives start with a clash against the moved section alone.</summary>
