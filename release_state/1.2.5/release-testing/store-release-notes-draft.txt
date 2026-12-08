@@ -1,0 +1,9 @@
+TermPoint 1.2.5
+
+• Drag and drop in Schedule View: click a meeting and drag it to a new day or time. Hold Alt to bring along the section's other meetings that start at the same time. Meetings snap to your start times (Configuration → Scheduling); hold Shift to move in 5-minute steps.
+• Changed behavior: TermPoint no longer saves on its own. Your changes reach colleagues when you press Save, and when you close with unsaved changes, TermPoint asks whether to save them.
+• Multi-step undo: undo most edits with Ctrl+Z, or go back several steps at once with the edit list beside Save. Everything since your last save can be undone, in whole or in part.
+• Access watches check that students can take every course of a program together without conflicts, point out sections no student in the program can use, and suggest which section to move. Tag the courses, then click the eye beside the tag under Access watch. See Help → Using Access Watches for more.
+• Smaller improvements: see a section's details and its tag-mates from its right-click menu (Show sections with same tags), week ranges in Custom frequency, a mark on sections that carry more than one of the tags you're showing, and Clear all tags.
+
+Please update everyone who shares a database: once a database is edited with 1.2.5, older versions of TermPoint can open it to view, but not to edit, until they update.

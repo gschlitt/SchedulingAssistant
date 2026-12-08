@@ -166,6 +166,13 @@ Always a copy: Greg's Store 1.2.4 uses that file daily, and once 1.2.5 saves it,
 - 2026-12-07 F19 **passed**: both computers' final logs have no ERROR or WARN line and no "Meeting drag dropped
   without saving"; the desktop's 6 REPORT entries each match a test (crash, clumsy saves, takeovers); no leftover
   temporary file on the share. **The combined field test is complete.**
+- 2026-12-07 Store package: `build-msix.ps1 -Store` with the Partner Center identity from `dev-console\config.ps1`,
+  from 6b370f5: `Academic-Solutions.TermPoint` 1.2.5.0, unsigned, no .pdb, all 33 Help files. Submitted as a
+  **package flight** (Greg: to avoid last release's trouble; a flight has its own Packages page and submission,
+  separate from the public one). A "doesn't include packages for all device families" warning showed only before
+  the upload. Next: certification, Greg's check on both computers, then Promote to non-flighted submission.
+- 2026-12-07: the flight passed certification and Greg's check; the same package went public as a mandatory
+  update, with the release notes in `store-release-notes-draft.txt`. 1.2.5 is out on the Microsoft Store.
 - 2026-12-07 at ea0f74f: both compile checks clean; full suite with the harness (`TERMPOINT_HARNESS=1`), 5552
   passed, 0 failed, 4 skipped (all on-demand: the random-walk shard, which the harness spawns itself, two UBC
   measurements and the import stress kit). 33.5 min. The .trx was kept in that session's scratchpad only.

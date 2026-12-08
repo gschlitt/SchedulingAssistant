@@ -1,31 +1,11 @@
 # TermPoint 1.2.5: release ledger
 
+**Released:** on the Microsoft Store 2026-12-07 (mandatory update).
 **Goal:** to be set by Greg (the unassigned candidate work is in [backlog-1.2.5.md](backlog-1.2.5.md)).
 **MinimumVersionToWrite:** Yes: permitted overlaps store a new section field; raised to 1.2.5 in code (2026-12-02). Mark the Store submission mandatory.
 **Updated:** 2026-12-07
 
 ## Work
-
-<details>
-<summary><b>1.2.5 release testing</b> · In progress · **ACTIVE**</summary>
-
-**Goal:** 1.2.5 is fit to ship: the full suite and the harness pass, and one combined field test on the network share covers every 1.2.5 change that touches saving, locking or stored data. Done means a clean run, recorded in the notes.
-
-**State:** In progress; ACTIVE 2026-12-07. Compile checks, full suite and harness pass at ea0f74f; the combined field
-test passed on 2026-12-07 (every step, in the notes), and each item's `MinimumVersionToWrite` answer is confirmed.
-
-<details>
-<summary>Steps (1 left)</summary>
-
-1. At submission, Greg marks the Store submission mandatory.
-
-</details>
-
-**Open questions:** none.
-
-Notes: [release-testing/NOTES.md](release-testing/NOTES.md)
-
-</details>
 
 <details>
 <summary><b>Section details in Schedule View's right-click menu</b> · Done</summary>
@@ -49,6 +29,15 @@ Notes: [grid-right-click-details/NOTES.md](grid-right-click-details/NOTES.md)
 </details>
 
 ## Closed
+
+<details>
+<summary><b>1.2.5 release testing</b> · Done</summary>
+
+**Goal:** 1.2.5 is fit to ship: the full suite and the harness pass, and one combined field test on the network share covers every 1.2.5 change that touches saving, locking or stored data. Done means a clean run, recorded in the notes.
+
+**Outcome:** 2026-12-07: full suite and harness passed at ea0f74f; combined field test passed on both computers; Store package from 6b370f5 passed a package flight, then went public as a mandatory update with release notes. 1.2.5 is out on the Microsoft Store; branch 1.2.5 merged into master. Notes: [release-testing/NOTES.md](release-testing/NOTES.md).
+
+</details>
 
 <details>
 <summary><b>User help rethink for 1.2.5</b> · Done</summary>
