@@ -199,7 +199,7 @@ public class ExtensionDataRoundTripTests
             // top-level records (one per data-bearing table)
             typeof(AcademicUnit), typeof(AcademicYear), typeof(BlockPattern), typeof(Campus),
             typeof(Course), typeof(Instructor), typeof(InstructorCommitment), typeof(Meeting),
-            typeof(ProgramWatch), typeof(Release), typeof(Room), typeof(SchedulingEnvironmentValue),
+            typeof(Release), typeof(Room), typeof(SchedulingEnvironmentValue),
             typeof(SchedulingNote), typeof(Section), typeof(SectionCodePattern), typeof(Subject),
             typeof(Semester),
             // records nested inside them
@@ -228,7 +228,8 @@ public class ExtensionDataRoundTripTests
             foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
                 if (p.SetMethod is not { IsPublic: true }) continue;
-                if (p.GetCustomAttribute<JsonIgnoreAttribute>() is not null) continue;
+                // Conditional ignores (WhenWritingDefault/Null) are still persisted fields.
+                if (p.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always }) continue;
 
                 var t = p.PropertyType;
                 if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>))

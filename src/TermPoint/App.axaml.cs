@@ -12,12 +12,14 @@ using TermPoint.Data;
 using TermPoint.Data.Repositories;
 using TermPoint.Data.Repositories.Demo;
 using TermPoint.Services;
+using TermPoint.Services.Access;
 using TermPoint.Services.SectionImport;
 #if !BROWSER
 using TermPoint.Exceptions;
 #endif
 using TermPoint.Licensing;
 using TermPoint.ViewModels;
+using TermPoint.ViewModels.Access;
 using TermPoint.ViewModels.GridView;
 using TermPoint.ViewModels.Management;
 using TermPoint.Views;
@@ -449,6 +451,8 @@ public partial class App : Application
         // marker is already gone — opening a window during which a write could fail
         // to re-arm the marker, leading to silent data loss on crash.
         App.Checkout.BeforeDirtyMarkerDeleted += dbCtx.ResetDirty;
+        // Created before any write, so it hears the first BecameDirty and reads the dirty marker at the session's start.
+        Services.GetRequiredService<SectionHistory>();
 
         // Fall back to persisted AppSettings values when no in-memory IDs were passed.
         var startupSettings = AppSettings.Current;
@@ -506,6 +510,13 @@ public partial class App : Application
         services.AddSingleton<IDatabaseContext>(_ => new DatabaseContext(
             dbPath, App.Checkout.MarkDirty, readOnly: App.Checkout.Mode != CheckoutMode.WriteAccess,
             onEveryWrite: App.Checkout.NoteEdit));   // counts every edit so a save can tell one arrived while it ran
+        // The undo history (one per database container): listens to the checkout service's save signals.
+        services.AddSingleton(sp => new SectionHistory(
+            sp.GetRequiredService<IDatabaseContext>(), sp.GetRequiredService<SectionStore>(),
+            sp.GetRequiredService<ISectionRepository>(), sp.GetRequiredService<SemesterContext>(),
+            () => sp.GetRequiredService<ISectionCardState>(), App.Checkout, App.Logger));
+        // The save signals, for services in the shared registration that start afresh at a save (the Access tab's change lines).
+        services.AddSingleton<ISaveSignals>(App.Checkout);
         services.AddSingleton<IAcademicYearRepository, AcademicYearRepository>();
         services.AddSingleton<ISemesterRepository, SemesterRepository>();
         services.AddSingleton<IInstructorRepository, InstructorRepository>();
@@ -523,7 +534,7 @@ public partial class App : Application
         services.AddSingleton<ICampusRepository, CampusRepository>();
         services.AddSingleton<IMeetingRepository, MeetingRepository>();
         services.AddSingleton<ISectionCodePatternRepository, SectionCodePatternRepository>();
-        services.AddSingleton<IProgramWatchRepository, ProgramWatchRepository>();
+        services.AddSingleton<IAccessChecksSetupRepository, AccessChecksSetupRepository>();
 
         // Owns the empty / delete semester and academic year rules.
         services.AddSingleton<SemesterContentsService>();
@@ -639,6 +650,12 @@ public partial class App : Application
         services.AddTransient<IDialogService, NullDialogService>();
 
         services.AddSingleton<IDatabaseContext, DemoDatabaseContext>();
+
+        // The WASM demo has no undo: no change log, and no checkout service to listen to.
+        services.AddSingleton(sp => new SectionHistory(
+            sp.GetRequiredService<IDatabaseContext>(), sp.GetRequiredService<SectionStore>(),
+            sp.GetRequiredService<ISectionRepository>(), sp.GetRequiredService<SemesterContext>(),
+            () => sp.GetRequiredService<ISectionCardState>(), null, App.Logger));
         services.AddSingleton<IAcademicYearRepository,        DemoAcademicYearRepository>();
         services.AddSingleton<ISemesterRepository,            DemoSemesterRepository>();
         services.AddSingleton<IInstructorRepository,          DemoInstructorRepository>();
@@ -656,7 +673,7 @@ public partial class App : Application
         services.AddSingleton<ICampusRepository,              DemoCampusRepository>();
         services.AddSingleton<IMeetingRepository,             DemoMeetingRepository>();
         services.AddSingleton<ISectionCodePatternRepository,  DemoSectionCodePatternRepository>();
-        services.AddSingleton<IProgramWatchRepository,       DemoProgramWatchRepository>();
+        services.AddSingleton<IAccessChecksSetupRepository,  DemoAccessChecksSetupRepository>();
 
         // Owns the empty / delete semester and academic year rules.
         services.AddSingleton<SemesterContentsService>();
@@ -750,18 +767,40 @@ public partial class App : Application
         services.AddSingleton<SectionStore>();
         services.AddSingleton<MeetingStore>();
         services.AddSingleton<GridChangeNotifier>();
-        services.AddSingleton<AccessPanelViewModel>(sp => new AccessPanelViewModel(
-            sp.GetRequiredService<IProgramWatchRepository>(),
-            sp.GetRequiredService<SemesterContext>(),
-            sp.GetRequiredService<GridChangeNotifier>(),
-            sp.GetRequiredService<ISchedulingEnvironmentRepository>(),
-            sp.GetRequiredService<ICourseRepository>(),
-            // Watches are saved only while the write lock is ours; a reader keeps them in memory (see the class).
-            () => sp.GetRequiredService<WriteLockService>().IsWriter));
         // Shared by every indicator and the Focus picker; exposed as MainWindowViewModel.FocusVm.
         services.AddSingleton<FocusViewModel>();
         services.AddSingleton<MainWindowViewModel>();
+        // Marked sections (never saved): framed in Schedule View and in the Section List, so both share one set.
+        services.AddSingleton<SectionMarks>();
+        // The Access Analyzer's one service: per-semester marks and analyses, computed lazily (see AccessState).
+        // Registered here so the desktop and the WASM demo both get it.
+        services.AddSingleton<AccessState>(sp => new AccessState(
+            sp.GetRequiredService<SectionStore>(),
+            sp.GetRequiredService<GridChangeNotifier>(),
+            sp.GetRequiredService<ISectionRepository>(),
+            sp.GetRequiredService<ICourseRepository>(),
+            sp.GetRequiredService<ISchedulingEnvironmentRepository>(),
+            sp.GetRequiredService<IAccessChecksSetupRepository>(),
+            sp.GetService<ISaveSignals>(),                              // null in the WASM demo, which never saves
+            sp.GetRequiredService<IDatabaseContext>().ChangeLog));      // its reset tells of a refresh or a demotion
+        // The eye on a tag, shared by the filter's Tags popup, Scheduling Environment and the Access tab.
+        services.AddSingleton<AccessWatchToggler>();
+        // Every write of the access setup (wizard, Component boxes, courses' components) and the requests to open the wizard.
+        services.AddSingleton<AccessSetupService>();
+        // The open watch (ticks, pins, stepping, Show other courses): read by the Access tab's detail, the grid, its legend bar
+        // and the right-click menu. Built right after AccessState so it drops its cache before any view reloads.
+        services.AddSingleton<AccessPicture>();
+        // The Access tab beside Workload (desktop and WASM demo).
+        services.AddSingleton<AccessWatchDetailViewModel>();
+        services.AddSingleton<AccessCheckViewModel>();
+        services.AddSingleton<AccessTabViewModel>(sp => new AccessTabViewModel(
+            sp.GetRequiredService<AccessState>(), sp.GetRequiredService<SemesterContext>(),
+            sp.GetRequiredService<ICampusRepository>(), sp.GetRequiredService<AccessWatchToggler>(),
+            sp.GetRequiredService<AccessSetupService>(), sp.GetRequiredService<AccessPicture>(),
+            sp.GetRequiredService<AccessWatchDetailViewModel>(), sp.GetRequiredService<AccessCheckViewModel>(),
+            sp.GetRequiredService<SectionStore>()));
         services.AddSingleton<SectionListViewModel>();
+        services.AddSingleton<ISectionCardState>(sp => sp.GetRequiredService<SectionListViewModel>());
         services.AddSingleton<MeetingListViewModel>();
         services.AddSingleton<ScheduleGridViewModel>(sp => new ScheduleGridViewModel(
             sp.GetRequiredService<ISectionRepository>(),
@@ -780,13 +819,24 @@ public partial class App : Application
             sp.GetRequiredService<IInstructorCommitmentRepository>(),
             sp.GetRequiredService<WriteLockService>(),
             sp.GetRequiredService<SharedScheduleService>(),
-            sp.GetRequiredService<AccessPanelViewModel>(),
             // A constructor dependency so FocusService is built, and subscribes to SectionsChanged, first.
             sp.GetRequiredService<FocusService>(),
             // Likewise, so the presenter drops its caches on SectionsChanged/FocusChanged before the grid reloads.
             sp.GetRequiredService<SubjectColorPresenter>(),
             // Read each time the day-header menu opens (both ConfigureServices and ConfigureDemoServices register it).
-            sp.GetRequiredService<IBlockPatternRepository>()));
+            sp.GetRequiredService<IBlockPatternRepository>(),
+            // The right-click menu refuses edits while a section card is open (see SectionContextMenuViewModel).
+            sp.GetRequiredService<ISectionCardState>(),
+            // The legal start times a dragged meeting snaps to (registered by both the desktop and the demo setup).
+            sp.GetRequiredService<ILegalStartTimeRepository>(),
+            sp.GetRequiredService<SectionMarks>(),
+            // A constructor dependency so AccessState is built, and marks itself stale on SectionsChanged and
+            // GridContentChanged, before the grid's reload handlers run (same reason as FocusService above).
+            sp.GetRequiredService<AccessState>(),
+            // The open access watch: the grid shows its sections and redraws when it changes.
+            sp.GetRequiredService<AccessPicture>(),
+            // Wraps the drag-move and the right-click menu's saves as undo steps.
+            sp.GetRequiredService<SectionHistory>()));
         services.AddSingleton<WorkloadPanelViewModel>(sp => new WorkloadPanelViewModel(
             sp.GetRequiredService<IInstructorRepository>(),
             sp.GetRequiredService<ISectionRepository>(),

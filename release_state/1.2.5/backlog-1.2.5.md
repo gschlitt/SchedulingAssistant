@@ -23,6 +23,7 @@ it and need 1.6 (in-app Store updates) first.
 | 3.11 | A fresh assessment once the redesign is in | After 3.5 |
 | 3.13 | An edit made during Restore from Backup is deleted | Data risk; retires harness finding F24. Refuse edits while a restore runs |
 | 4.13 | Remainder: a lock left behind by a switch (F20) | Accepted for 1.2.4. Idea: retry the release's checked delete every ~30 s while the lock file still names this session |
+| — | Switching semesters with a section card open probably throws away what was typed in it | Found 2026-11-16 by the click-and-drag entry (not hand-checked): the semester switch reloads the section list, which closes the card without saving or saying so. Refusing the switch means putting the semester picker back. Check by hand first |
 
 ## Messages (rule 4)
 
@@ -51,7 +52,7 @@ it and need 1.6 (in-app Store updates) first.
 
 | # | Item | Notes |
 |---|---|---|
-| 2.1 | Experimenting without saving, plus Save a Copy… (Greg's priority) | Decide first; two of three designs need 3.5 |
+| 2.1 | Save a Copy… (Greg's priority) | Experimenting without saving was folded into the ledger entry "Undo and rollback before saving" (2026-11-26); Save a Copy… stays here |
 | 2.4 | Hide sections that meet for only part of the semester | |
 | 2.6 | Instructor names don't wrap properly in the Workload view | |
 | 2.7 | Workload view: show out-of-scope instructors who teach loaded sections | |
@@ -69,6 +70,7 @@ it and need 1.6 (in-app Store updates) first.
 | 7.5 | Gaps in the exception-reporting tests | Test-only |
 | 7.2 B | One numbers-only summary per run | Deferred: BugSnag can't sum metadata; needs a usage-metrics tool and a privacy decision |
 | 8.10 | An automated two-machine rig | Later |
+| — | Breadcrumb the results of the wake and heartbeat lock checks (Ours / Unreachable / NotOurs, and a lock re-acquired) | From a 1.2.4 production report, 2026-11-25: a wake, two failed heartbeats, then an autosave and a backup that couldn't reach the share. Bugsnag couldn't show what either check concluded, including after an earlier 6 am wake; today that goes only to the local log. Logging only, no change to the save path |
 | — | Teach the harness the ~85 s death of a stalled network call | Then known finding F22 retires; test-timing builds scale the 170 s but not the 85 s (4.12 Done note) |
 | — | Flaky `FocusServiceTests.Prune_LastFocusedSubjectDeleted_BecomesNone` | Failed once in a full harness run 2026-11-11, passes alone; tests don't run in parallel. Keep the `.trx` and read the message |
 | — | Optional NetworkProbe runs for 4.10 (`write-bytes`, `export-write`, `rotate`) on the clumsy rig | |

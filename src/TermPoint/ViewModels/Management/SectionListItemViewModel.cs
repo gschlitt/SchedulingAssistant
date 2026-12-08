@@ -74,16 +74,38 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
     public string? InstructorLine { get; }
     public string? InstructorHeaderLine { get; }
     public string? SectionTypeName { get; }
+
+    /// <summary>Name of the section's delivery type (how it is taught), or null when it has none.</summary>
+    public string? DeliveryTypeName { get; }
+
+    /// <summary>
+    /// Section type and delivery type on one card line, e.g. "Lecture · Blended". Either name alone
+    /// when the other is missing; null when the section has neither.
+    /// </summary>
+    public string? TypeLine { get; }
     public string? TagLine { get; }
     public string? ReserveLine { get; }
     public string? ResourceLine { get; }
     public string? NoteLine { get; }
 
-    /// <summary>Capacity number for the summary row, or null when unspecified (hidden in the UI).</summary>
+    /// <summary>Capacity number, or null when unspecified. Shown on the summary row through <see cref="SummaryCapacity"/>.</summary>
     public string? CapacityLabel { get; }
 
+    /// <summary>
+    /// The type text on the card's summary row: the section type alone while the card is collapsed, and
+    /// <see cref="TypeLine"/> (section type and delivery type) while it is open. Why: Greg (2026-11-24) keeps collapsed
+    /// cards uncluttered; delivery type and capacity show only on open cards, in the same columns so they line up.
+    /// </summary>
+    public string? SummaryTypeText => IsCollapsed ? SectionTypeName : TypeLine;
+
+    /// <summary>The capacity on the summary row: null while the card is collapsed (see <see cref="SummaryTypeText"/>).</summary>
+    public string? SummaryCapacity => IsCollapsed ? null : CapacityLabel;
+
     [ObservableProperty] private bool _isExpanded;
-    [ObservableProperty] private bool _isCollapsed;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SummaryTypeText))]
+    [NotifyPropertyChangedFor(nameof(SummaryCapacity))]
+    private bool _isCollapsed;
 
     /// <summary>
     /// True when the Schedule Grid has an active filter and this section's ID is in the
@@ -101,6 +123,14 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
     /// </summary>
     [ObservableProperty]
     private bool _isSelected;
+
+    /// <summary>
+    /// True when this section is marked in Schedule View (right-click, Mark Section; never saved). Drives the mark
+    /// frame (<c>MarkedSectionBorder</c>), which sits inside the selection frame when both apply, as on the grid's
+    /// tiles. Set by <see cref="SectionListViewModel"/> when the card is built and whenever the marks change.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isMarked;
 
     /// <summary>
     /// True when at least one meeting in this section has a non-default (non-weekly) frequency.
@@ -140,8 +170,19 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
     private string? _instructorConflictWarning;
 
     /// <summary>
+    /// The quiet "Overlaps with L1A, L1B" line: the sections students may take together with this one although they
+    /// overlap (<see cref="Section.PermittedOverlaps"/>); null when there are none. Set externally by
+    /// <see cref="SectionListViewModel.ApplyPermittedOverlaps"/>; feeds <see cref="PropertyLines"/> like the conflict
+    /// warnings.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PropertyLines))]
+    [NotifyPropertyChangedFor(nameof(HasPropertyLines))]
+    private string? _permittedOverlapLine;
+
+    /// <summary>
     /// The present "property lines" of the card, in display order: room conflict, instructor
-    /// conflict, tags, reserves, resources. A source whose text is null, empty or whitespace
+    /// conflict, permitted overlaps, tags, reserves, resources. A source whose text is null, empty or whitespace
     /// contributes no entry, so a card with nothing to show returns an empty list.
     ///
     /// The view model states only <em>what</em> each line is (<see cref="CardPropertyKind"/>)
@@ -169,6 +210,9 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
                 AddPropertyLine(lines, CardPropertyKind.RoomConflict,       RoomConflictWarning);
                 AddPropertyLine(lines, CardPropertyKind.InstructorConflict, InstructorConflictWarning);
             }
+            if (!string.IsNullOrWhiteSpace(PermittedOverlapLine))
+                lines.Add(new CardPropertyLine(CardPropertyKind.PermittedOverlaps, PermittedOverlapLine,
+                    TermPoint.ViewModels.Access.AccessText.PermittedOverlapCardTip));
             AddPropertyLine(lines, CardPropertyKind.Tags,               TagLine);
             AddPropertyLine(lines, CardPropertyKind.Reserves,           ReserveLine);
             AddPropertyLine(lines, CardPropertyKind.Resources,          ResourceLine);
@@ -289,7 +333,7 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
     /// <summary>Hex color override for the semester border (e.g. "#C65D1E"), or empty.</summary>
     public string SemesterColor { get; }
 
-    private static readonly string[] DayNames = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    internal static readonly string[] DayNames = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
     public SectionListItemViewModel(
         Section section,
@@ -304,7 +348,8 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
         Dictionary<string, SchedulingEnvironmentValue> meetingTypeLookup,
         string semesterName = "",
         string semesterColor = "",
-        Func<Section, string>? subjectChipColorFor = null)
+        Func<Section, string>? subjectChipColorFor = null,
+        Dictionary<string, SchedulingEnvironmentValue>? deliveryTypeLookup = null)
     {
         Section = section;
 
@@ -418,6 +463,15 @@ public partial class SectionListItemViewModel : ObservableObject, ISectionListEn
         SectionTypeName = section.SectionTypeId is not null && sectionTypeLookup.TryGetValue(section.SectionTypeId, out var sectionType)
             ? sectionType.Name
             : null;
+
+        // Delivery type name, and the combined "Lecture · Blended" line (set once, no class toggling).
+        DeliveryTypeName = section.DeliveryTypeId is not null && deliveryTypeLookup is not null
+                           && deliveryTypeLookup.TryGetValue(section.DeliveryTypeId, out var deliveryType)
+            ? deliveryType.Name
+            : null;
+        TypeLine = SectionTypeName is not null && DeliveryTypeName is not null
+            ? $"{SectionTypeName} · {DeliveryTypeName}"
+            : SectionTypeName ?? DeliveryTypeName;
 
         var tagNames = section.TagIds
             .Select(id => tagLookup.TryGetValue(id, out var t) ? t.Name : null)

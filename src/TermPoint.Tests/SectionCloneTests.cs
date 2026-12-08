@@ -60,6 +60,7 @@ public class SectionCloneTests
         SectionCode   = "A1",
         Notes         = "Some notes",
         SectionTypeId = "type-lecture",
+        DeliveryTypeId = "delivery-blended",
         CampusId      = "campus-1",
         Level         = "200",
         Capacity      = 42,
@@ -76,6 +77,10 @@ public class SectionCloneTests
         [
             new SectionReserve { ReserveId = "rsv-1", Code = 7, ExtensionData = FutureFields.Make("reserve-rsv-1") },
             new SectionReserve { ReserveId = "rsv-2", Code = 9, ExtensionData = FutureFields.Make("reserve-rsv-2") },
+        ],
+        PermittedOverlaps =
+        [
+            new PermittedOverlap { SectionId = "sec-other", ExtensionData = FutureFields.Make("permit-sec-other") },
         ],
         Schedule =
         [
@@ -103,7 +108,7 @@ public class SectionCloneTests
     private static IEnumerable<PropertyInfo> PersistedProperties(Type type) =>
         type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.SetMethod is { IsPublic: true }
-                        && p.GetCustomAttribute<JsonIgnoreAttribute>() is null);
+                        && p.GetCustomAttribute<JsonIgnoreAttribute>() is not { Condition: JsonIgnoreCondition.Always });
 
     /// <summary>
     /// True when <paramref name="value"/> is "populated": not null, not a blank string, not an

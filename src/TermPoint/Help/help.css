@@ -210,8 +210,9 @@ figure.shot img {
 }
 
 figure.shot figcaption {
-    font-size: 12px;
-    color: var(--subtle);
+    font-size: 13px;
+    color: var(--text);
+    font-style: italic;
     margin-top: 6px;
 }
 

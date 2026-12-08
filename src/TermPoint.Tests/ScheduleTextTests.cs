@@ -190,7 +190,7 @@ public class ScheduleTextTests
 
     // ── Week lists ────────────────────────────────────────────────────────────
 
-    /// <summary>Week lists come back sorted ascending, comma-joined with no spaces.</summary>
+    /// <summary>Week lists are stored spelled out, ascending, comma-joined with no spaces; overlaps merge.</summary>
     [Theory]
     [InlineData("6, 1,7", "1,6,7")]
     [InlineData("1", "1")]
@@ -198,7 +198,16 @@ public class ScheduleTextTests
     [InlineData(" 10 , 2 ", "2,10")]
     [InlineData("1,,2", "1,2")]
     [InlineData("1,3,5,", "1,3,5")]
-    public void ParseWeekList_Valid_IsSortedAndJoined(string text, string expected)
+    [InlineData("1,1", "1")]
+    [InlineData("1-5", "1,2,3,4,5")]
+    [InlineData("1 - 5", "1,2,3,4,5")]
+    [InlineData("4-4", "4")]
+    [InlineData("15+", "15,16,17,18")]
+    [InlineData("18+", "18")]
+    [InlineData("1-3, 6, 16+", "1,2,3,6,16,17,18")]
+    [InlineData("1-5, 3", "1,2,3,4,5")]
+    [InlineData("17+, 1-2", "1,2,17,18")]
+    public void ParseWeekList_Valid_IsSpelledOutSortedAndJoined(string text, string expected)
     {
         var result = ScheduleText.ParseWeekList(text);
 
@@ -206,27 +215,68 @@ public class ScheduleTextTests
         Assert.Equal(expected, result.Value);
     }
 
-    /// <summary>The three messages are the meeting editor's, word for word.</summary>
+    /// <summary>The approved messages, word for word; the first bad item (left to right) decides.</summary>
     [Theory]
-    [InlineData(null, "Enter week numbers, e.g. 1,3,5")]
-    [InlineData("", "Enter week numbers, e.g. 1,3,5")]
-    [InlineData("   ", "Enter week numbers, e.g. 1,3,5")]
-    [InlineData("a", "Each week must be a whole number ≥ 1")]
-    [InlineData("1,x", "Each week must be a whole number ≥ 1")]
-    [InlineData("1.5", "Each week must be a whole number ≥ 1")]
-    [InlineData("0", "Each week must be a whole number ≥ 1")]
-    [InlineData("-3", "Each week must be a whole number ≥ 1")]
-    [InlineData("1,1", "Duplicate week numbers")]
-    [InlineData("3, 1, 3", "Duplicate week numbers")]
-    // The first bad token, left to right, decides the message.
-    [InlineData("1,1,x", "Duplicate week numbers")]
-    [InlineData("x,1,1", "Each week must be a whole number ≥ 1")]
-    public void ParseWeekList_Invalid_UsesEditorMessages(string? text, string expectedError)
+    [InlineData(null, "Enter the weeks, e.g. 1-5")]
+    [InlineData("", "Enter the weeks, e.g. 1-5")]
+    [InlineData("   ", "Enter the weeks, e.g. 1-5")]
+    [InlineData(",", "Enter the weeks, e.g. 1-5")]
+    [InlineData("a", "\"a\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("1,x", "\"x\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("1.5", "\"1.5\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("-3", "\"-3\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("1-", "\"1-\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("1-2-3", "\"1-2-3\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("+", "\"+\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("8++", "\"8++\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("1 2", "\"1 2\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("0", "Weeks start at 1.")]
+    [InlineData("0-3", "Weeks start at 1.")]
+    [InlineData("0+", "Weeks start at 1.")]
+    [InlineData("9-5", "\"9-5\" runs backwards. Did you mean 5-9?")]
+    [InlineData("20", "\"20\" is past week 18, the last week TermPoint counts.")]
+    [InlineData("10-19", "\"19\" is past week 18, the last week TermPoint counts.")]
+    [InlineData("19+", "\"19\" is past week 18, the last week TermPoint counts.")]
+    [InlineData("x,0", "\"x\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("0,x", "Weeks start at 1.")]
+    public void ParseWeekList_Invalid_UsesApprovedMessages(string? text, string expectedError)
     {
         var result = ScheduleText.ParseWeekList(text);
 
         Assert.False(result.IsValid);
         Assert.Equal(expectedError, result.Error);
+    }
+
+    /// <summary>Stored lists are shown with runs as ranges, and a run reaching week 18 as an open range.</summary>
+    [Theory]
+    [InlineData("1", "1")]
+    [InlineData("1,6,7", "1, 6-7")]
+    [InlineData("1,2,3,4,5", "1-5")]
+    [InlineData("1,3,5", "1, 3, 5")]
+    [InlineData("1,2,3,6,16,17,18", "1-3, 6, 16+")]
+    [InlineData("18", "18")]
+    [InlineData("8,9,10,11,12,13,14,15,16,17,18", "8+")]
+    [InlineData("5,1,3,2,4", "1-5")]
+    [InlineData("1,x,2", "1-2")]
+    [InlineData("x", "x")]
+    public void FormatWeekList_ShowsRanges(string stored, string expected)
+    {
+        Assert.Equal(expected, ScheduleText.FormatWeekList(stored));
+    }
+
+    /// <summary>What is shown parses back to exactly what was stored, so reopening and applying changes nothing.</summary>
+    [Theory]
+    [InlineData("1")]
+    [InlineData("1,6,7")]
+    [InlineData("1,2,3,6,16,17,18")]
+    [InlineData("8,9,10,11,12,13,14,15,16,17,18")]
+    [InlineData("2,4,6,8,10")]
+    public void FormatWeekList_RoundTripsThroughParse(string stored)
+    {
+        var result = ScheduleText.ParseWeekList(ScheduleText.FormatWeekList(stored));
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(stored, result.Value);
     }
 
     // ── Frequencies ───────────────────────────────────────────────────────────
@@ -270,6 +320,7 @@ public class ScheduleTextTests
     [InlineData("1,6,7", "1,6,7")]
     [InlineData("7, 1 ,6", "1,6,7")]
     [InlineData("3", "3")]
+    [InlineData("1-3, 17+", "1,2,3,17,18")]
     public void ParseFrequency_WeekList_IsSorted(string text, string expected)
     {
         var result = ScheduleText.ParseFrequency(text);
@@ -280,10 +331,11 @@ public class ScheduleTextTests
 
     /// <summary>Text that is clearly a week list gets the week-list message when it is wrong.</summary>
     [Theory]
-    [InlineData("0", "Each week must be a whole number ≥ 1")]
-    [InlineData("1, 1", "Duplicate week numbers")]
-    [InlineData(",", "Enter week numbers, e.g. 1,3,5")]
-    [InlineData("1 2", "Each week must be a whole number ≥ 1")]
+    [InlineData("0", "Weeks start at 1.")]
+    [InlineData("5-3", "\"5-3\" runs backwards. Did you mean 3-5?")]
+    [InlineData(",", "Enter the weeks, e.g. 1-5")]
+    [InlineData("1 2", "\"1 2\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
+    [InlineData("-1", "\"-1\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.")]
     public void ParseFrequency_BadWeekList_UsesWeekListMessage(string text, string expectedError)
     {
         var result = ScheduleText.ParseFrequency(text);
@@ -297,7 +349,6 @@ public class ScheduleTextTests
     [InlineData("fortnightly")]
     [InlineData("odd week")]
     [InlineData("1,3,x")]
-    [InlineData("-1")]
     public void ParseFrequency_UnknownText_NamesAcceptedForms(string text)
     {
         var result = ScheduleText.ParseFrequency(text);

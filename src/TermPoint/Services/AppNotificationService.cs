@@ -9,6 +9,18 @@ namespace TermPoint.Services;
 /// notifications are queued, dismissing the current one reveals the next (FIFO order).
 /// The banner is hidden when the queue is empty.</para>
 ///
+/// <para><b>Pinned notices (pin and yield):</b> a notification that cannot be dismissed
+/// (<see cref="AppNotification.IsDismissable"/> = false: licence expired, trial ended, "keep working until you
+/// close TermPoint") is pinned. It gives the banner up to every other notification, announcements included, and
+/// comes back once they are all dismissed. A newer pinned notice replaces the older one. Without this, the pinned
+/// notice held the one banner slot for the whole session, and logged errors, the two-hour unsaved-work notice and
+/// announcements queued behind it were never seen (Greg's decision, 2026-12-03; release_state lost-notices).</para>
+///
+/// <para><b>Announcements count as seen once shown:</b> <see cref="AppSettings.LastAcknowledgedVersion"/> moves
+/// to an announcement's version only when that announcement becomes <see cref="Current"/>, never when it is
+/// queued. Marking them seen at queue time lost them for good whenever another notice held the banner until
+/// TermPoint closed (backlog WN1, seen on a Store flight 2026-11-13).</para>
+///
 /// <para><b>Sources of notifications:</b>
 /// <list type="bullet">
 ///   <item>Versioned feature announcements from <see cref="AppAnnouncements"/>, shown
@@ -29,6 +41,12 @@ public class AppNotificationService
     // Low-priority items (versioned announcements). Drained only when _queue is empty.
     private readonly Queue<AppNotification> _lowPriorityQueue = new();
 
+    // The pinned notice (one that cannot be dismissed), shown whenever nothing else is; null when there is none.
+    private AppNotification? _pinned;
+
+    // Announcements not yet shown, each with the version it acknowledges once it becomes Current.
+    private readonly Dictionary<AppNotification, Version> _announcementVersions = new();
+
     private Timer? _autoDismissTimer;
     private readonly object _syncLock = new();
 
@@ -37,6 +55,13 @@ public class AppNotificationService
 
     /// <summary>True when there is a notification currently being displayed.</summary>
     public bool HasNotification => Current is not null;
+
+    /// <summary>
+    /// Records that the user has seen the announcements up to a version. Called outside the queue lock, once per
+    /// announcement, when it is first shown. Defaults to <see cref="AcknowledgeInSettings"/>; tests replace it so
+    /// they never write the real settings file.
+    /// </summary>
+    internal Action<Version> AcknowledgeVersion { get; set; } = AcknowledgeInSettings;
 
     /// <summary>
     /// Fired on the Avalonia UI thread whenever <see cref="Current"/> changes —
@@ -69,17 +94,33 @@ public class AppNotificationService
     /// <para>Low-priority notifications (<see cref="AppNotification.IsLowPriority"/> = true,
     /// used for versioned announcements) are only shown once the main queue is empty, ensuring
     /// they never delay error messages or backup warnings.</para>
+    ///
+    /// <para>A notification that cannot be dismissed becomes the pinned notice (see the class remarks): it shows
+    /// now only if nothing dismissable is showing, and otherwise waits until everything else is dismissed. Any
+    /// dismissable notification arriving while the pinned notice shows takes the banner from it.</para>
     /// </summary>
     /// <param name="notification">The notification to queue.</param>
     public void Enqueue(AppNotification notification)
     {
         bool becameCurrent;
+        Version? acknowledged;
         lock (_syncLock)
         {
-            if (notification.IsLowPriority)
+            // True when the banner is free for anything: empty, or held only by the pinned notice.
+            var bannerFree = Current is null || !Current.IsDismissable;
+
+            if (!notification.IsDismissable)
+            {
+                // Pinned: replaces any older pinned notice; waits behind anything dismissable that is showing.
+                _pinned       = notification;
+                becameCurrent = bannerFree;
+                if (becameCurrent)
+                    Current = notification;
+            }
+            else if (notification.IsLowPriority)
             {
                 // Low-priority: only surface immediately if nothing else is showing or queued.
-                if (Current is null && _queue.Count == 0)
+                if (bannerFree && _queue.Count == 0)
                 {
                     Current       = notification;
                     becameCurrent = true;
@@ -109,7 +150,7 @@ public class AppNotificationService
                     Current       = notification;
                     becameCurrent = true;
                 }
-                else if (Current is null)
+                else if (bannerFree)
                 {
                     Current       = notification;
                     becameCurrent = true;
@@ -120,7 +161,12 @@ public class AppNotificationService
                     becameCurrent = false;
                 }
             }
+
+            acknowledged = becameCurrent ? TakeAnnouncementVersion(notification) : null;
         }
+
+        if (acknowledged is not null)
+            AcknowledgeVersion(acknowledged);
 
         if (becameCurrent)
         {
@@ -133,22 +179,32 @@ public class AppNotificationService
     /// <summary>
     /// Dismisses the current notification and advances to the next queued one (if any).
     /// Normal-priority items in the main queue are exhausted first; low-priority
-    /// announcements are shown only once the main queue is empty.
-    /// No-op when there is no current notification.
+    /// announcements are shown only once the main queue is empty, and the pinned notice
+    /// (if any) returns once both are empty.
+    /// No-op when there is no current notification, or when the current one is the pinned notice
+    /// (it leaves the banner only when another notification takes it).
     /// </summary>
     public void Dismiss()
     {
         AppNotification? next;
+        Version? acknowledged;
         lock (_syncLock)
         {
+            if (Current is null || !Current.IsDismissable)
+                return;
+
             _autoDismissTimer?.Dispose();
             _autoDismissTimer = null;
-            // Drain normal queue first; fall back to low-priority queue.
-            next    = _queue.Count > 0          ? _queue.Dequeue()
+            // Drain normal queue first; fall back to low-priority queue, then the pinned notice.
+            next    = _queue.Count > 0            ? _queue.Dequeue()
                     : _lowPriorityQueue.Count > 0 ? _lowPriorityQueue.Dequeue()
-                    : null;
+                    : _pinned;
             Current = next;
+            acknowledged = TakeAnnouncementVersion(next);
         }
+
+        if (acknowledged is not null)
+            AcknowledgeVersion(acknowledged);
 
         FireNotificationChanged();
 
@@ -161,9 +217,9 @@ public class AppNotificationService
     /// <see cref="AppSettings.LastAcknowledgedVersion"/> and enqueues any announcements
     /// the current user has not yet seen. Announcements are enqueued oldest-first.
     ///
-    /// <para>After enqueueing, <see cref="AppSettings.LastAcknowledgedVersion"/> is
-    /// advanced to the running app version and saved, so the same announcements are not
-    /// shown again on the next launch.</para>
+    /// <para>Each announcement advances <see cref="AppSettings.LastAcknowledgedVersion"/> to its own
+    /// version when it is shown (see the class remarks), so one the user never saw comes back on the next
+    /// launch. When nothing is unseen, the pointer moves straight to the running app version.</para>
     /// </summary>
     /// <param name="announcements">
     /// Announcement list to check. Pass a custom list in unit tests; pass null to use
@@ -180,9 +236,26 @@ public class AppNotificationService
             lastAck,
             currentVersion);
 
+        if (unseen.Count == 0)
+        {
+            // Nothing to show: advance the pointer so future launches on this version are skipped quickly.
+            if (lastAck is null || currentVersion > lastAck)
+                AcknowledgeVersion(currentVersion);
+            return;
+        }
+
+        EnqueueAnnouncements(unseen);
+    }
+
+    /// <summary>
+    /// Queues each announcement as a low-priority notification that acknowledges its own version when shown.
+    /// </summary>
+    /// <param name="unseen">Announcements to queue, oldest first.</param>
+    internal void EnqueueAnnouncements(IEnumerable<VersionedAnnouncement> unseen)
+    {
         foreach (var announcement in unseen)
         {
-            Enqueue(new AppNotification
+            var notification = new AppNotification
             {
                 Message       = announcement.Message,
                 Severity      = NotificationSeverity.Info,
@@ -190,15 +263,13 @@ public class AppNotificationService
                 IsLowPriority = true,   // announcements never block operational notices
                 LinkText      = announcement.LinkText,
                 LinkUrl       = announcement.LinkUrl
-            });
-        }
+            };
 
-        // Advance the acknowledged pointer even if there were no new announcements,
-        // so that future launches on this version are skipped quickly.
-        if (lastAck is null || currentVersion > lastAck)
-        {
-            settings.LastAcknowledgedVersion = currentVersion.ToString();
-            settings.Save();
+            // Registered before Enqueue, which may show it at once.
+            lock (_syncLock)
+                _announcementVersions[notification] = announcement.SinceVersion;
+
+            Enqueue(notification);
         }
     }
 
@@ -233,6 +304,30 @@ public class AppNotificationService
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// For a notification that has just become <see cref="Current"/>: if it is an announcement not shown before,
+    /// forgets it and returns the version it acknowledges. Call under <see cref="_syncLock"/>.
+    /// </summary>
+    /// <param name="shown">The new current notification, or null.</param>
+    /// <returns>The version to acknowledge, or null when <paramref name="shown"/> is not an unshown announcement.</returns>
+    private Version? TakeAnnouncementVersion(AppNotification? shown)
+        => shown is not null && _announcementVersions.Remove(shown, out var version) ? version : null;
+
+    /// <summary>
+    /// The production <see cref="AcknowledgeVersion"/>: raises <see cref="AppSettings.LastAcknowledgedVersion"/>
+    /// to <paramref name="version"/> and saves, never lowering it.
+    /// </summary>
+    /// <param name="version">The version the user has now seen announcements up to.</param>
+    private static void AcknowledgeInSettings(Version version)
+    {
+        var settings = AppSettings.Current;
+        if (Version.TryParse(settings.LastAcknowledgedVersion, out var last) && version <= last)
+            return;
+
+        settings.LastAcknowledgedVersion = version.ToString();
+        settings.Save();
+    }
 
     /// <summary>Starts (or restarts) a one-shot timer to auto-dismiss the current notification.</summary>
     private void ScheduleAutoDismiss(TimeSpan delay)

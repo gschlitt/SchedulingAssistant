@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
 using System.Collections.ObjectModel;
 
 namespace TermPoint.ViewModels.Management;
@@ -17,6 +19,38 @@ public partial class CourseListViewModel : ViewModelBase, IDismissableEditor, IU
     private readonly WriteLockService _lockService;
     private readonly SectionStore _sectionStore;
     private readonly SubjectColorStore _colorStore;
+    private readonly AccessSetupService? _setup;
+    private readonly AccessState? _accessState;
+
+    /// <summary>True when some listed course has two or more components (the Components column then starts open).</summary>
+    private bool _anyMultiComponent;
+
+    /// <summary>True when the access checks are set up: the list shows the Components column.</summary>
+    [ObservableProperty] private bool _showComponentsColumn;
+
+    /// <summary>The Components column heading's tooltip.</summary>
+    public string ComponentsColumnTip => AccessText.ComponentsColumnTip;
+
+    /// <summary>
+    /// Whether the Components column is open (two-way). Remembered per computer in
+    /// <see cref="AppSettings.ComponentsColumnOpen"/>; until the user chooses, open only when some course has two or
+    /// more components, so a department whose courses are all "Lecture" starts folded.
+    /// </summary>
+    public bool ComponentsColumnOpen
+    {
+        get => AppSettings.Current.ComponentsColumnOpen ?? _anyMultiComponent;
+        set
+        {
+            if (ComponentsColumnOpen == value) return;
+            AppSettings.Current.ComponentsColumnOpen = value;
+            AppSettings.Current.Save();
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Folds or opens the Components column (the ◂/▸ button in its heading); a view setting, so it works read-only.</summary>
+    [RelayCommand]
+    private void ToggleComponentsColumn() => ComponentsColumnOpen = !ComponentsColumnOpen;
 
     /// <summary>
     /// The subject colour presenter the Section list and Schedule view read. Told to drop its caches after a subject's
@@ -56,6 +90,12 @@ public partial class CourseListViewModel : ViewModelBase, IDismissableEditor, IU
     /// </summary>
     [ObservableProperty] private bool _showOnlyActive = true;
 
+    /// <summary>Tells whether a section card is open, so "Apply tags to all sections" can be refused.</summary>
+    private readonly ISectionCardState _cardState;
+
+    /// <summary>The undo history; "Apply tags to all sections" is one step. Null (the tests) records nothing.</summary>
+    private readonly SectionHistory? _history;
+
     public CourseListViewModel(
         ICourseRepository courseRepo,
         ISubjectRepository subjectRepo,
@@ -68,8 +108,16 @@ public partial class CourseListViewModel : ViewModelBase, IDismissableEditor, IU
         WriteLockService lockService,
         SectionStore sectionStore,
         SubjectColorStore colorStore,
-        SubjectColorPresenter subjectColors)
+        SubjectColorPresenter subjectColors,
+        ISectionCardState cardState,
+        AccessSetupService? setupService = null,
+        AccessState? accessState = null,
+        SectionHistory? history = null)
     {
+        _history = history;
+        _setup = setupService;
+        _accessState = accessState;
+        _cardState = cardState;
         _courseRepo = courseRepo;
         _sectionRepo = sectionRepo;
         _subjectRepo = subjectRepo;
@@ -257,8 +305,77 @@ public partial class CourseListViewModel : ViewModelBase, IDismissableEditor, IU
                 course.TagIds.Select(id => tagById.TryGetValue(id, out var name) ? name : null)
                              .Where(n => n is not null));
 
+        FillComponentTexts(courses);
         Courses = new ObservableCollection<Course>(courses);
         SelectedCourse = null;
+    }
+
+    /// <summary>
+    /// Selects a course in the list, for callers that open Courses on one course (Check all courses' "Open in
+    /// Courses"). The view scrolls the selected row into view when the list appears. A course the list does not show
+    /// (inactive while Show only active is ticked) or that no longer exists leaves nothing selected; the setting is
+    /// not changed behind the user's back.
+    /// </summary>
+    /// <param name="courseId">The course's id.</param>
+    public void SelectCourse(string courseId) =>
+        SelectedCourse = Courses.FirstOrDefault(c => c.Id == courseId);
+
+    /// <summary>The sections of every loaded semester (the Components column's and Edit Course's "this term" view).</summary>
+    private List<Section> LoadedSections() =>
+        _sectionStore.SectionsBySemester.Values.SelectMany(s => s).ToList();
+
+    /// <summary>
+    /// Fills each course's <see cref="Course.ComponentsText"/> and <see cref="Course.MismatchText"/> from the engine's
+    /// rules over the loaded semester(s) once the access checks are set up, and sets <see cref="ShowComponentsColumn"/>.
+    /// Before the setup both stay empty and the column is hidden.
+    /// </summary>
+    /// <param name="courses">The courses about to be listed.</param>
+    private void FillComponentTexts(IReadOnlyList<Course> courses)
+    {
+        ShowComponentsColumn = _setup is { IsSetUp: true };
+        _anyMultiComponent = false;
+        if (_setup is not { IsSetUp: true } setup)
+        {
+            OnPropertyChanged(nameof(ComponentsColumnOpen));
+            return;
+        }
+        var inputs = setup.InputsFor(LoadedSections());
+        foreach (var course in courses)
+        {
+            course.ComponentsText = AccessText.ComponentsLabel(inputs, course.Id);
+            var sentences = AccessText.MismatchSentences(inputs, course.Id);
+            course.MismatchText = sentences.Count == 0 ? null : string.Join(" ", sentences);
+            if (inputs.ComponentsOf(course.Id).Count >= 2) _anyMultiComponent = true;
+        }
+        OnPropertyChanged(nameof(ComponentsColumnOpen));
+    }
+
+    /// <summary>
+    /// Builds Edit Course's Components group data for a course, or null before the access setup (the group then shows
+    /// its hint and the course's stored components are left alone).
+    /// </summary>
+    /// <param name="course">The course being added or edited (the edit's copy).</param>
+    /// <param name="isNew">True for Add Course: the group starts with nothing ticked.</param>
+    /// <returns>The context, or null when the access checks are not set up.</returns>
+    private CourseComponentsContext? BuildComponentsContext(Course course, bool isNew)
+    {
+        if (_setup is not { IsSetUp: true } setup) return null;
+        var all = LoadedSections();
+        var types = _propertyRepo.GetAll(SchedulingEnvironmentTypes.SectionType).OrderBy(t => t.SortOrder).ToList();
+        var courses = _courseRepo.GetAll().ToDictionary(c => c.Id);
+        var suggestion = _sectionRepo.GetSectionTypeIdsByCourse();
+        IReadOnlyList<string> initial = isNew
+            ? []
+            : course.ComponentTypeIds ?? new AccessInputs(all, courses, types, true, suggestion).ComponentsOf(course.Id);
+        IReadOnlyList<string> Mismatches(IReadOnlyList<string> ticked)
+        {
+            var edited = new Dictionary<string, Course>(courses)
+            {
+                [course.Id] = new Course { Id = course.Id, CalendarCode = course.CalendarCode, ComponentTypeIds = ticked.ToList() },
+            };
+            return AccessText.MismatchSentences(new AccessInputs(all, edited, types, true, suggestion), course.Id);
+        }
+        return new CourseComponentsContext(types, all.Where(s => s.CourseId == course.Id).ToList(), initial, Mismatches);
     }
 
     /// <summary>
@@ -271,16 +388,23 @@ public partial class CourseListViewModel : ViewModelBase, IDismissableEditor, IU
     /// <summary>
     /// Overwrites the tag list on every section of the given course (all semesters)
     /// with the specified tag IDs. Refreshes the shared section cache so the section
-    /// list and grid reflect the changes immediately. Returns the number of sections updated.
+    /// list and grid reflect the changes immediately. All the updates are ONE undo step. Not called inside a transaction.
     /// </summary>
-    private int ApplyTagsToAllSections(string courseId, List<string> tagIds)
+    /// <param name="courseId">The course whose sections are changed.</param>
+    /// <param name="courseCode">The course's calendar code, for the undo step's label.</param>
+    /// <param name="tagIds">The tag ids every section gets.</param>
+    /// <returns>The number of sections updated.</returns>
+    private int ApplyTagsToAllSections(string courseId, string courseCode, List<string> tagIds)
     {
         var sections = _sectionRepo.GetByCourseId(courseId);
-        foreach (var section in sections)
+        _history.RecordOrRun(HistoryText.ApplyTags(sections.Count, courseCode), () =>
         {
-            section.TagIds = new List<string>(tagIds);
-            _sectionRepo.Update(section);
-        }
+            foreach (var section in sections)
+            {
+                section.TagIds = new List<string>(tagIds);
+                _sectionRepo.Update(section);
+            }
+        });
 
         if (sections.Count > 0)
             _sectionStore.Reload(_sectionRepo, _sectionStore.SectionsBySemester.Keys);
@@ -297,13 +421,14 @@ public partial class CourseListViewModel : ViewModelBase, IDismissableEditor, IU
             allTags: LoadAllTags(),
             onSave: async c =>
             {
-                try { _courseRepo.Insert(c); LoadCourses(); SelectedCourse = Courses.FirstOrDefault(x => x.Id == c.Id); EditVm = null; }
+                try { _courseRepo.Insert(c); _accessState?.Invalidate(); LoadCourses(); SelectedCourse = Courses.FirstOrDefault(x => x.Id == c.Id); EditVm = null; }
                 catch (Exception ex) { App.Logger.LogError(ex, "CourseListViewModel.Add"); LastErrorMessage = WriteFailureText.For(ex, "The save could not be completed. Please try again."); }
                 await Task.CompletedTask;
             },
             onCancel: () => EditVm = null,
             codeExists: code => _courseRepo.ExistsByCalendarCode(code),
-            subjects: Subjects);
+            subjects: Subjects,
+            components: BuildComponentsContext(course, isNew: true));
     }
 
     [RelayCommand(CanExecute = nameof(CanWrite))]
@@ -326,21 +451,33 @@ public partial class CourseListViewModel : ViewModelBase, IDismissableEditor, IU
             IsActive = SelectedCourse.IsActive,
             Level = SelectedCourse.Level,
             Capacity = SelectedCourse.Capacity,
+            ComponentTypeIds = SelectedCourse.ComponentTypeIds is null ? null : new List<string>(SelectedCourse.ComponentTypeIds),
         }.WithExtensionDataFrom(SelectedCourse);
+        var componentsBefore = SelectedCourse.ComponentTypeIds?.ToList();
         EditVm = new CourseEditViewModel(clone, isNew: false,
             allTags: LoadAllTags(),
             onSave: async c =>
             {
-                try { _courseRepo.Update(c); LoadCourses(); SelectedCourse = Courses.FirstOrDefault(x => x.Id == c.Id); EditVm = null; }
+                try
+                {
+                    _courseRepo.Update(c);
+                    // A change to the course's components may make an Access notice, which names the course as its cause.
+                    bool componentsChanged = !(componentsBefore is null && c.ComponentTypeIds is null)
+                        && !(componentsBefore is not null && c.ComponentTypeIds is not null && componentsBefore.SequenceEqual(c.ComponentTypeIds));
+                    if (componentsChanged) _accessState?.InvalidateAfterComponentsChange([c.Id]); else _accessState?.Invalidate();
+                    LoadCourses(); SelectedCourse = Courses.FirstOrDefault(x => x.Id == c.Id); EditVm = null; }
                 catch (Exception ex) { App.Logger.LogError(ex, "CourseListViewModel.Edit"); LastErrorMessage = WriteFailureText.For(ex, "The save could not be completed. Please try again."); }
                 await Task.CompletedTask;
             },
             onCancel: () => EditVm = null,
             codeExists: code => _courseRepo.ExistsByCalendarCode(code, excludeId: clone.Id),
             subjects: Subjects,
-            applyTagsToAll: tagIds => Task.FromResult(ApplyTagsToAllSections(clone.Id, tagIds)),
+            applyTagsToAll: tagIds => Task.FromResult(ApplyTagsToAllSections(clone.Id, clone.CalendarCode, tagIds)),
             // Lock subject + course number once sections exist — same rule that forbids deletion.
-            identityLocked: _courseRepo.HasSections(SelectedCourse.Id));
+            identityLocked: _courseRepo.HasSections(SelectedCourse.Id),
+            // Applying tags reloads the section list, which would discard an open section card.
+            whyApplyTagsRefused: () => OpenCardMessages.WhyRefused(_cardState),
+            components: BuildComponentsContext(clone, isNew: false));
     }
 
     [RelayCommand(CanExecute = nameof(CanWrite))]
@@ -359,6 +496,7 @@ public partial class CourseListViewModel : ViewModelBase, IDismissableEditor, IU
         try
         {
             _courseRepo.Delete(SelectedCourse.Id);
+            _accessState?.Invalidate();
             LoadCourses();
         }
         catch (Exception ex)

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
+using TermPoint.Helpers;
 using TermPoint.Models;
 using TermPoint.Services;
 using System.Collections.ObjectModel;
@@ -94,7 +95,7 @@ public partial class WorkloadPanelViewModel : ViewModelBase
             var selectedSemesters = _semesterContext.SelectedSemesters.ToList();
             if (selectedSemesters.Count == 0)
             {
-                Rows = new ObservableCollection<WorkloadRowViewModel>();
+                Rows.Clear();
                 return;
             }
 
@@ -249,7 +250,12 @@ public partial class WorkloadPanelViewModel : ViewModelBase
                 }
             }
 
-            Rows = new ObservableCollection<WorkloadRowViewModel>(rows);
+            // In place, not a new collection: unchanged rows keep their controls. A wholesale swap rebuilt and
+            // re-measured every row, about 650 ms per grid drop with many subjects in focus (2026-11-28).
+            CollectionReconciler.Reconcile(Rows, rows, r => r.InstructorId,
+                (old, fresh) => old.DisplaySignature() == fresh.DisplaySignature(),
+                (old, fresh) => fresh.CarryViewStateFrom(old));
+            UpdateItemSelection();
             HintMessage = rows.Count > 0 ? null : _focus.Current.Kind switch
             {
                 FocusKind.None => NoSubjectsChosenMessage,

@@ -1,0 +1,40 @@
+<!--
+	The "Filtered by:" summary in Schedule View's header, in pieces (GridFilterViewModel.SummaryPieces). The open access
+	watch's tag carries a large eye before it, so the header says which ticked tag is the watch shown on the grid
+	(Greg, 2026-12-01). Used by MainView's header and by a detached Schedule View's header (MainWindow.axaml.cs).
+-->
+<UserControl
+	x:Class="TermPoint.Views.GridView.FilterSummaryView"
+	xmlns="https://github.com/avaloniaui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:vm="using:TermPoint.ViewModels.GridView"
+	x:DataType="vm:GridFilterViewModel">
+
+	<ItemsControl ItemsSource="{Binding SummaryPieces}">
+		<ItemsControl.ItemsPanel>
+			<ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+		</ItemsControl.ItemsPanel>
+		<ItemsControl.ItemTemplate>
+			<DataTemplate x:DataType="vm:FilterSummaryPiece">
+				<StackPanel Orientation="Horizontal">
+					<Path
+						Width="{StaticResource FilterSummaryEyeWidth}"
+						Height="{StaticResource FilterSummaryEyeHeight}"
+						Margin="0,0,4,0"
+						VerticalAlignment="Center"
+						Data="{StaticResource EyeIcon}"
+						Fill="{StaticResource AccessGridEyeOn}"
+						IsVisible="{Binding HasEye}"
+						Stretch="Uniform" />
+					<TextBlock
+						VerticalAlignment="Center"
+						FontSize="{StaticResource FontSizeLarge}"
+						FontWeight="Bold"
+						Foreground="{StaticResource TextPrimary}"
+						Text="{Binding Text}"
+						TextWrapping="Wrap" />
+				</StackPanel>
+			</DataTemplate>
+		</ItemsControl.ItemTemplate>
+	</ItemsControl>
+</UserControl>

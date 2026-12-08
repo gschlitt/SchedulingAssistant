@@ -46,6 +46,16 @@ public static class MeetingTimeValidator
         if (unassignedDay == 1)
             return $"One {singular} has no day assigned. Use Browse to assign days, or select a day manually.";
 
-        return null;
+        // A Custom frequency that is blank or wrong would otherwise be saved as weekly. Every such
+        // row shows its own message under its weeks box; the first one is also returned for the
+        // editor's banner. Checked on every row, untouched ones too: Custom with no weeks is a choice
+        // the user would expect to be kept, not silently dropped.
+        string? weeksProblem = null;
+        foreach (var row in list)
+        {
+            var problem = row.CheckCustomWeeks();
+            weeksProblem ??= problem;
+        }
+        return weeksProblem;
     }
 }

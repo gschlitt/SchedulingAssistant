@@ -90,6 +90,8 @@
                         IsEnabled="{Binding AreSubOptionsEnabled}">
                 <CheckBox Content="Include any section type assignments"
                           IsChecked="{Binding IncludeSectionType}" />
+                <CheckBox Content="Include any delivery type assignments"
+                          IsChecked="{Binding IncludeDeliveryType}" />
                 <CheckBox Content="Include all assigned tags"
                           IsChecked="{Binding IncludeAllTags}" />
                 <CheckBox Content="Include all staff members assigned to each section"
@@ -104,11 +106,25 @@
                               IsChecked="{Binding IncludeRoomAssignments}" />
                     <CheckBox Content="Include any meeting type assignments"
                               IsChecked="{Binding IncludeMeetingTypeAssignments}" />
+                    <!-- Permitted overlaps (Access Analyzer): ticked by default; approved wording (Greg, 2026-12-02) -->
+                    <CheckBox Content="{Binding IncludePermittedOverlapsLabel}"
+                              IsChecked="{Binding IncludePermittedOverlaps}" />
                 </StackPanel>
 
                 <CheckBox Content="Include all reserves"
                           IsChecked="{Binding IncludeAllReserves}" />
             </StackPanel>
+
+            <!-- Access Analyzer (rule 36, Q40): what is still copied when its option is off, in either copy mode.
+                 Outside the sub-options panel so the lines stay readable when that panel is disabled. -->
+            <TextBlock Text="{Binding ComponentTypesLine}" Margin="0,6,0,0"
+                       IsVisible="{Binding ComponentTypesLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       TextWrapping="Wrap" FontSize="{StaticResource FontSizePanelList}"
+                       Foreground="{StaticResource TextSecondary}" />
+            <TextBlock Text="{Binding WatchedTagsLine}" Margin="0,2,0,0"
+                       IsVisible="{Binding WatchedTagsLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       TextWrapping="Wrap" FontSize="{StaticResource FontSizePanelList}"
+                       Foreground="{StaticResource TextSecondary}" />
         </StackPanel>
 
         <!-- Status message -->

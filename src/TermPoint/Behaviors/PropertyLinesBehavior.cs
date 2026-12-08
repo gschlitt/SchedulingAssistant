@@ -427,6 +427,10 @@ public static class PropertyLinesBehavior
                 inlines.Add(warning);
                 break;
 
+            case CardPropertyKind.PermittedOverlaps:
+                AddHoverLine(inlines, line);
+                break;
+
             case CardPropertyKind.Tags:
                 AddIconLine(inlines, look.TagIcon, line.Text, look);
                 break;
@@ -443,6 +447,22 @@ public static class PropertyLinesBehavior
                 inlines.Add(new Run { Text = line.Text });
                 break;
         }
+    }
+
+    /// <summary>
+    /// Adds a plain line with a hover: one <see cref="InlineUIContainer"/> holding a <see cref="TextBlock"/> with the
+    /// line's text, inheriting the card's property-line font and colour, and the line's
+    /// <see cref="CardPropertyLine.Detail"/> as its tooltip (a <see cref="Run"/> cannot carry one). The text block has a
+    /// transparent background so the tooltip opens anywhere over the line. Built only for a card that has such a line.
+    /// </summary>
+    /// <param name="inlines">The collection being built.</param>
+    /// <param name="line">The line: its text is shown, its detail is the tooltip.</param>
+    private static void AddHoverLine(InlineCollection inlines, CardPropertyLine line)
+    {
+        var text = new TextBlock { Text = line.Text, Background = Brushes.Transparent };
+        if (!string.IsNullOrWhiteSpace(line.Detail))
+            ToolTip.SetTip(text, line.Detail);
+        inlines.Add(new InlineUIContainer(text) { BaselineAlignment = BaselineAlignment.Center });
     }
 
     /// <summary>

@@ -2,8 +2,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using TermPoint.Data;
+using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
 using TermPoint.Services.SectionImport;
 using TermPoint.Views;
 using TermPoint.ViewModels.GridView;
@@ -87,6 +90,48 @@ public partial class MainWindowViewModel : ViewModelBase
     /// The permanent bottom-left workload panel. Held for app lifetime.
     /// </summary>
     public WorkloadPanelViewModel WorkloadPanelVm { get; }
+
+    /// <summary>
+    /// The Access tab beside Workload in the bottom-left panel. Held for app lifetime.
+    /// </summary>
+    public AccessTabViewModel AccessTabVm { get; }
+
+    /// <summary>
+    /// True when the bottom-left panel shows the Access tab; false (the default) shows Workload. Changing it
+    /// re-raises <see cref="IsWorkloadTabSelected"/> and <see cref="ShowAccessDot"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWorkloadTabSelected))]
+    [NotifyPropertyChangedFor(nameof(ShowAccessDot))]
+    private bool _isAccessTabSelected;
+
+    /// <summary>True when the bottom-left panel shows Workload (the tab that is not Access).</summary>
+    public bool IsWorkloadTabSelected => !IsAccessTabSelected;
+
+    /// <summary>
+    /// True while the Workload panel is detached into its own window; the tab strip hides a detached tab.
+    /// Set by MainWindow when the panel is detached or reattached.
+    /// </summary>
+    [ObservableProperty] private bool _isWorkloadDetached;
+
+    /// <summary>
+    /// True while the Access panel is detached into its own window; the tab strip hides a detached tab.
+    /// Set by MainWindow when the panel is detached or reattached.
+    /// </summary>
+    [ObservableProperty] private bool _isAccessDetached;
+
+    /// <summary>
+    /// True when the dot on the Access tab shows: some watch needs a look and the Access tab is not the one on show.
+    /// </summary>
+    public bool ShowAccessDot => AccessTabVm.NeedsALook && !IsAccessTabSelected;
+
+    /// <summary>Shows the Workload tab.</summary>
+    [RelayCommand]
+    private void ShowWorkloadTab() => IsAccessTabSelected = false;
+
+    /// <summary>Shows the Access tab.</summary>
+    [RelayCommand]
+    private void ShowAccessTab() => IsAccessTabSelected = true;
 
     /// <summary>
     /// Tour overlay ViewModel. Drives the walkthrough card and highlight ring.
@@ -232,11 +277,78 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     public bool ShowDirtyIndicator => IsDirty && !IsSaving;
 
-    /// <summary>Called by MainWindow when the database first becomes dirty.</summary>
-    internal void SetDirty()   => IsDirty = true;
+    /// <summary>
+    /// The text of the unsaved line beside Save: "Unsaved changes since 10:42" (approved wording, Greg 2026-11-26), or
+    /// the plain "Unsaved changes" when no time is known. Bound by the main view.
+    /// </summary>
+    public string UnsavedLineText =>
+        _history?.UnsavedSince is { } since ? HistoryText.UnsavedSince(since) : "Unsaved changes";
 
-    /// <summary>Called by MainWindow when a save completes and dirty state is cleared.</summary>
-    internal void ClearDirty() => IsDirty = false;
+    /// <summary>
+    /// The Undo and Redo buttons beside Save and their history list; null when no history is registered. In the demo the
+    /// history exists but is never available, so the bar stays hidden (<see cref="UndoBarViewModel.IsAvailable"/>).
+    /// </summary>
+    public UndoBarViewModel? UndoBar { get; }
+
+    /// <summary>The undo history of the open database; it drives the unsaved indicator. Null only if none is registered.</summary>
+    private readonly SectionHistory? _history;
+
+    /// <summary>The one-shot timer for the two-hour notice (<see cref="UnsavedReminder"/>); null when none is due.</summary>
+    private DispatcherTimer? _reminderTimer;
+
+    /// <summary>The unsaved stretch (its start) the two-hour notice was last shown for; null if never.</summary>
+    private DateTime? _remindedFor;
+
+    /// <summary>
+    /// Follows the undo history: the unsaved indicator and its time (undoing everything clears them), and the two-hour
+    /// notice's timer. When the history is disposed (the database is closing) the timer stops and the subscription ends.
+    /// </summary>
+    private void OnHistoryChanged()
+    {
+        if (_history is null) return;
+        if (_history.IsDisposed)
+        {
+            StopReminderTimer();
+            _history.Changed -= OnHistoryChanged;
+            return;
+        }
+
+        IsDirty = _history.HasUnsavedChanges;
+        OnPropertyChanged(nameof(UnsavedLineText));
+        ScheduleReminder();
+    }
+
+    /// <summary>
+    /// (Re)starts the one-shot timer for the two-hour notice of the current unsaved stretch, or stops it when none is
+    /// due. On firing it checks the stretch is still the same, then shows the dismissable notice once.
+    /// </summary>
+    private void ScheduleReminder()
+    {
+        StopReminderTimer();
+        var since = _history?.UnsavedSince;
+        if (UnsavedReminder.DueIn(since, _remindedFor, DateTime.Now) is not { } wait) return;
+
+        _reminderTimer = new DispatcherTimer { Interval = wait < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait };
+        _reminderTimer.Tick += (_, _) =>
+        {
+            StopReminderTimer();
+            if (_history is null || _history.IsDisposed || _history.UnsavedSince != since || since is null) return;
+            _remindedFor = since;
+            _notificationService.Enqueue(new AppNotification
+            {
+                Message  = HistoryText.TwoHourNotice(since.Value),
+                Severity = NotificationSeverity.Info
+            });
+        };
+        _reminderTimer.Start();
+    }
+
+    /// <summary>Stops the two-hour notice's timer, if any.</summary>
+    private void StopReminderTimer()
+    {
+        _reminderTimer?.Stop();
+        _reminderTimer = null;
+    }
 
     /// <summary>Called by MainWindow when a save attempt begins.</summary>
     internal void SetSaving()   => IsSaving = true;
@@ -261,36 +373,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>
     /// True when the platform supports saving to the database file.
-    /// Drives <see cref="SaveCommand"/> CanExecute and the enabled state of the
-    /// Auto-save checkbox in the toolbar. Always false in the browser demo.
+    /// Drives <see cref="SaveCommand"/> CanExecute. Always false in the browser demo.
     /// </summary>
     public bool SupportsSave => PlatformCapabilities.SupportsSave;
-
-    /// <summary>
-    /// Whether the autosave timer is enabled. Persisted to <see cref="AppSettings"/>.
-    /// Setting this starts or stops the timer in <see cref="CheckoutService"/> immediately.
-    /// Always false and a no-op in the browser demo.
-    /// </summary>
-    public bool AutoSaveEnabled
-    {
-        get =>
-#if !BROWSER
-            AppSettings.Current.AutoSaveEnabled;
-#else
-            false;
-#endif
-        set
-        {
-#if !BROWSER
-            if (AppSettings.Current.AutoSaveEnabled == value) return;
-            AppSettings.Current.AutoSaveEnabled = value;
-            AppSettings.Current.Save();
-            if (value) App.Checkout.StartAutoSave();
-            else        App.Checkout.StopAutoSave();
-            OnPropertyChanged();
-#endif
-        }
-    }
 
     private bool CanSave() => PlatformCapabilities.SupportsSave;
 
@@ -668,8 +753,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private void DismissNotification() => _notificationService.Dismiss();
 
     /// <summary>
-    /// Opens the current notification's hyperlink in the default browser.
-    /// No-op when the current notification has no link.
+    /// Opens the current notification's link: an external URL in the default browser, or a Help article by its bare
+    /// file name (the 1.2.5 What's new links to <c>access.html</c>). No-op when the current notification has no link.
     /// </summary>
     [RelayCommand]
     private void OpenNotificationLink()
@@ -678,7 +763,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (string.IsNullOrEmpty(url)) return;
         try
         {
-            Services.PlatformProcess.OpenUri(url);
+            Services.HelpArticles.Open(url);
         }
         catch { /* non-critical — link open failure should not crash the app */ }
     }
@@ -729,7 +814,10 @@ public partial class MainWindowViewModel : ViewModelBase
         WriteLockService lockService,
         AppNotificationService notificationService,
         TourRunner tourRunner,
-        FocusViewModel focusVm)
+        FocusViewModel focusVm,
+        AccessTabViewModel accessTabVm,
+        AccessWatchToggler watchToggler,
+        AccessSetupService setupService)
     {
         _services             = services;
         SemesterContext       = semesterContext;
@@ -741,6 +829,37 @@ public partial class MainWindowViewModel : ViewModelBase
         _notificationService  = notificationService;
         _tourRunner           = tourRunner;
         FocusVm               = focusVm;
+        AccessTabVm           = accessTabVm;
+
+        // The unsaved indicator follows the undo history, which also knows when undo has cleared everything.
+        _history = services.GetService(typeof(SectionHistory)) as SectionHistory;
+        if (_history is not null)
+        {
+            _history.Changed += OnHistoryChanged;
+            OnHistoryChanged();
+            if (services.GetService(typeof(SectionStore)) is SectionStore store)
+                UndoBar = new UndoBarViewModel(_history, store);
+        }
+
+        // The eyes in the Tags popup save through the shared toggler; "Add a watch" opens that popup with its note.
+        scheduleGridVm.Filter.WatchToggler = watchToggler;
+        scheduleGridVm.Filter.SetupService = setupService;
+        // The access setup wizard opens as a flyout page: from the Access tab, from a first eye, and after a type is marked.
+        setupService.SetupWizardRequested += then => OpenAccessSetupWizard(null, then);
+        setupService.NewTypeWizardRequested += typeId => OpenAccessSetupWizard(typeId, null);
+        accessTabVm.AddWatchRequested += () => _scheduleGridVm.Filter.OpenTagsForWatch();
+        // A shares line's "Add to view": the other watches' sections show beside the open watch's.
+        accessTabVm.ShowTagsRequested += ids => _scheduleGridVm.Filter.ShowSectionsWithTags(ids);
+        // A section card's right-click "Show sections with the same tags", as on the grid's section menu.
+        sectionListVm.ShowTagsRequested += ids => _scheduleGridVm.Filter.ShowSectionsWithTags(ids);
+        // Check all courses: a quiet finding about a course opens the Courses flyout on that course.
+        accessTabVm.OpenCoursesRequested += courseId =>
+        {
+            NavigateToCourses();
+            if (FlyoutPage is CourseListViewModel courses) courses.SelectCourse(courseId);
+        };
+        accessTabVm.PropertyChanged += (_, e) =>
+        { if (e.PropertyName == nameof(AccessTabViewModel.NeedsALook)) OnPropertyChanged(nameof(ShowAccessDot)); };
         TourOverlayVm         = new TourOverlayViewModel(tourRunner);
 
         // Wire the Room Availability Browser ghost block callback
@@ -1154,6 +1273,33 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             FlyoutPage = new ErrorViewModel($"Failed to open {title}: {ex.Message}\n\n{ex}");
             FlyoutTitle = title;
+        }
+    }
+
+    /// <summary>
+    /// Opens the access setup wizard as the flyout page. Cancel, Skip and a finished save close it. Replaces any
+    /// flyout page that was open (Scheduling Environment, when a type was just marked). In new-type mode closing goes
+    /// back to Scheduling Environment (Section Type is its first page), so the user can mark more types.
+    /// </summary>
+    /// <param name="newTypeId">The section type just marked as a component (new-type mode), or null for the setup.</param>
+    /// <param name="then">Work to run after the setup has saved (the watch that was waiting), or null.</param>
+    private void OpenAccessSetupWizard(string? newTypeId, Action? then)
+    {
+        try
+        {
+            FlyoutPage = new AccessSetupWizardViewModel(
+                _services.GetRequiredService<AccessSetupService>(),
+                _services.GetRequiredService<ISchedulingEnvironmentRepository>(),
+                _services.GetRequiredService<ICourseRepository>(),
+                _services.GetRequiredService<ISectionRepository>(),
+                close: newTypeId is null ? () => FlyoutPage = null : NavigateToSchedulingEnvironment,
+                onFinished: then, newTypeId: newTypeId);
+            FlyoutTitle = AccessText.WizardFlyoutTitle;
+        }
+        catch (Exception ex)
+        {
+            FlyoutPage = new ErrorViewModel($"Failed to open {AccessText.WizardFlyoutTitle}: {ex.Message}\n\n{ex}");
+            FlyoutTitle = AccessText.WizardFlyoutTitle;
         }
     }
 

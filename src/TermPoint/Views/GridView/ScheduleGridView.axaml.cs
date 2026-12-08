@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
@@ -13,6 +14,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.ViewModels.Access;
 using TermPoint.ViewModels.GridView;
 using System.ComponentModel;
 
@@ -20,14 +22,19 @@ namespace TermPoint.Views.GridView;
 
 public partial class ScheduleGridView : UserControl
 {
-    private record TileClickContext(string SectionId, int Day, int StartMinutes);
+    private record TileClickContext(string SectionId, int Day, int StartMinutes, int MeetingIndex);
 
     /// <summary>
     /// Snapshot of every entry row rendered during the last full <see cref="Render"/> call.
     /// Used by <see cref="UpdateSelectionHighlight"/> to repaint selection state without
     /// triggering a full layout pass. A line's subject marker needs no restyle: selection changes only the text.
     /// </summary>
-    private record EntryRowInfo(Border Row, TextBlock Label, string SectionId, bool IsOverlay, bool IsDeemphasized, IBrush BaseBg);
+    /// <param name="SelectionRing">
+    /// The outer ring around a marked line's row (see <see cref="SelectionRingBrush"/>); null for unmarked lines,
+    /// whose own frame shows the selection.
+    /// </param>
+    private record EntryRowInfo(Border Row, TextBlock Label, string SectionId, bool IsOverlay, bool IsDeemphasized, IBrush BaseBg,
+                                Border? SelectionRing = null, AccessTileLook? Access = null);
     private readonly List<EntryRowInfo> _entryRowRegistry = new();
 
     /// <summary>
@@ -67,7 +74,11 @@ public partial class ScheduleGridView : UserControl
         SelectionBorder:    Layout("TileSelectionBorderThickness"),
         FlagIconSize:       Layout("TileFlagIconSize"),
         FlagIconMargin:     Resource<Thickness>("TileFlagIconMargin", default),
-        MeasuringMargin:    Layout("TileMeasuringMargin"));
+        MeasuringMargin:    Layout("TileMeasuringMargin"),
+        MultiTagMarkWidth:  Layout("TileMultiTagMarkWidth"),
+        MultiTagMarkHeight: Layout("TileMultiTagMarkHeight"),
+        MultiTagMarkMargin: Resource<Thickness>("TileMultiTagMarkMargin", default),
+        MultiTagHitPadding: Resource<Thickness>("TileMultiTagHitPadding", default));
 
     /// <summary>
     /// The font family the tiles are actually drawn in, which the width and height measuring must use too.
@@ -130,6 +141,49 @@ public partial class ScheduleGridView : UserControl
     private static IBrush TileInternalBorder    => Res("TileInternalBorder");
     private static IBrush SectionMeetingTextSelected    => Res("SectionMeetingTextSelected");
     private static IBrush UserSelectedBorder    => Res("UserSelectedSectionBorderColor");
+
+    /// <summary>Frame colour of a marked section's lines (<c>MarkedSectionBorder</c>, AppColors.axaml). Transparent if the resource is missing.</summary>
+    private static IBrush MarkedSectionBorder   => Res("MarkedSectionBorder");
+
+    /// <summary>
+    /// The one decision of how a section line's row is framed, used by both the tile build and
+    /// <see cref="UpdateSelectionHighlight"/>. A marked line's row shows the mark frame; when it is also selected, the
+    /// selection shows as a second ring around it (<see cref="SelectionRingBrush"/>; Greg, 2026-11-16). A selected,
+    /// unmarked line shows the selection frame on its row. Both frames have the same thickness. A marked line always
+    /// reserves room for both rings (the outer one transparent while unselected), so selecting it never changes its
+    /// size; the tile measuring counts two frames for a marked line and one for a selected, unmarked line.
+    /// </summary>
+    /// <param name="isSelected">Whether the line's section is selected.</param>
+    /// <param name="isMarked">Whether the line's section is marked.</param>
+    /// <param name="selectedBrush">The selection frame brush.</param>
+    /// <param name="markedBrush">The mark frame brush.</param>
+    /// <param name="thickness">The frame thickness (<c>TileSelectionBorderThickness</c>).</param>
+    /// <returns>The border brush and thickness for the row; transparent and 0 when neither applies.</returns>
+    private static (IBrush Brush, double Thickness) EntryRowFrame(
+        bool isSelected, bool isMarked, IBrush selectedBrush, IBrush markedBrush, double thickness) =>
+        isMarked   ? (markedBrush, thickness)
+        : isSelected ? (selectedBrush, thickness)
+        : (Brushes.Transparent, 0);
+
+    /// <summary>
+    /// The brush of the outer ring a marked line's row sits in: the selection colour while the section is selected,
+    /// transparent otherwise (the ring keeps its thickness either way, see <see cref="EntryRowFrame"/>).
+    /// </summary>
+    /// <param name="isSelected">Whether the line's section is selected.</param>
+    /// <param name="selectedBrush">The selection frame brush.</param>
+    /// <returns>The ring's border brush.</returns>
+    private static IBrush SelectionRingBrush(bool isSelected, IBrush selectedBrush) =>
+        isSelected ? selectedBrush : Brushes.Transparent;
+
+    /// <summary>
+    /// How many frames of <c>TileSelectionBorderThickness</c> a section line's row is drawn with on each side: two for
+    /// a marked line (mark frame plus the selection ring, always reserved), one for a selected, unmarked line, else 0.
+    /// Used by the tile height and width measuring so it matches what <see cref="EntryRowFrame"/> draws.
+    /// </summary>
+    /// <param name="isSelected">Whether the line's section is selected.</param>
+    /// <param name="isMarked">Whether the line's section is marked.</param>
+    /// <returns>The frame count, 0 to 2.</returns>
+    private static int EntryRowFrameCount(bool isSelected, bool isMarked) => isMarked ? 2 : isSelected ? 1 : 0;
     private static IBrush OverlayFrameBorder    => Res("OverlayFrameBorder");
     private static IBrush TileDeemphasizedText  => Res("TileDeemphasizedText");
     private static IBrush TileEntryHoverOverlay => Res("CardHoverOverlay");
@@ -160,10 +214,19 @@ public partial class ScheduleGridView : UserControl
             ? c : Colors.Transparent;
     private static Color ProgramConflictGlowCenter => ResColor("ProgramConflictGlowCenter");
     private static Color ProgramConflictGlowEdge   => ResColor("ProgramConflictGlowEdge");
+    // A suggested move's conflict (GridConflict.IsSuggestion): green instead of the conflict red.
+    private static IBrush AccessSuggestionBrush    => Res("AccessSuggestionBrush");
+    private static Color AccessSuggestionGlowCenter => ResColor("AccessSuggestionGlowCenter");
+    private static Color AccessSuggestionGlowEdge   => ResColor("AccessSuggestionGlowEdge");
 
     // Section attention-flag geometry (resolved once; brush is per-flag via FlagVisuals).
     private static Geometry? FlagGeometry =>
         Application.Current!.Resources.TryGetResource("FlagIcon", null, out var v) && v is Geometry g ? g : null;
+
+    // Multi-tag mark geometry (two overlapping rings, drawn as a stroke) and its colour.
+    private static Geometry? MultiTagGeometry =>
+        Application.Current!.Resources.TryGetResource("MultiTagIcon", null, out var v) && v is Geometry g ? g : null;
+    private static IBrush MultiTagMarkBrush => Res("MultiTagMark");
 
     /// <summary>The fold icon shown on a hovered day header (<c>FoldDayIcon</c>, Icons.axaml); null if the resource is missing.</summary>
     private static Geometry? FoldDayGeometry =>
@@ -218,6 +281,16 @@ public partial class ScheduleGridView : UserControl
         var slider = this.FindControl<Slider>("ZoomSlider");
         _zoomContainer = this.FindControl<Border>("ZoomContainer");
         _tileContextPopup = this.FindControl<Popup>("TileContextPopup");
+
+        // Meeting drags (press on a tile line, see BeginMeetingDragTracking): the canvas holds pointer capture for the
+        // whole gesture, so these three events are all that is needed. Wired once; Render() rebuilds only the children.
+        _canvas = this.FindControl<Canvas>("GridCanvas");
+        if (_canvas is not null)
+        {
+            _canvas.PointerMoved       += OnCanvasPointerMoved;
+            _canvas.PointerReleased    += OnCanvasPointerReleased;
+            _canvas.PointerCaptureLost += (_, _) => EndDrag();
+        }
 
         if (slider is not null)
         {
@@ -304,12 +377,18 @@ public partial class ScheduleGridView : UserControl
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (_vm is not null)
+        {
             _vm.PropertyChanged -= OnVmPropertyChanged;
+            _vm.Marks.Changed   -= Render;
+        }
 
         _vm = DataContext as ScheduleGridViewModel;
 
         if (_vm is not null)
+        {
             _vm.PropertyChanged += OnVmPropertyChanged;
+            _vm.Marks.Changed   += Render;   // marks change rarely: a full render keeps tile heights right
+        }
 
         Render();
     }
@@ -321,9 +400,11 @@ public partial class ScheduleGridView : UserControl
     /// </summary>
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
+        EndDrag();
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
+            _vm.Marks.Changed   -= Render;
             _vm = null;
         }
         _resizeDebounce?.Stop();
@@ -343,6 +424,8 @@ public partial class ScheduleGridView : UserControl
             UpdateSelectionHighlight();
         else if (e.PropertyName == nameof(ScheduleGridViewModel.TileFontSize))
             Render();
+        else if (e.PropertyName is nameof(ScheduleGridViewModel.DragAccessLines))
+            UpdateDragAccessBox();
         else if (e.PropertyName == nameof(ScheduleGridViewModel.GhostBlocks))
         {
             RenderGhostOverlay();
@@ -358,15 +441,22 @@ public partial class ScheduleGridView : UserControl
     private void UpdateSelectionHighlight()
     {
         var selectedIds = _vm?.SelectedSectionIds ?? new HashSet<string>();
+        var marks       = _vm?.Marks;
+        IBrush selectedBorder = UserSelectedBorder, markedBorder = MarkedSectionBorder;
+        double frameThickness = TileSelectionBorderThickness;
 
         foreach (var info in _entryRowRegistry)
         {
             bool isSelected = selectedIds.Contains(info.SectionId);
+            var (frameBrush, thickness) = EntryRowFrame(isSelected, marks?.IsMarked(info.SectionId) == true,
+                                                        selectedBorder, markedBorder, frameThickness);
 
+            if (thickness == 0 && AccessFrame(info.Access) is { } accessFrame) (frameBrush, thickness) = accessFrame;
             info.Row.Background      = info.BaseBg;
-            info.Row.BorderBrush     = isSelected ? UserSelectedBorder : Brushes.Transparent;
-            info.Row.BorderThickness = new Thickness(isSelected ? TileSelectionBorderThickness : 0);
-            info.Label.FontWeight    = isSelected ? FontWeight.Bold : FontWeight.SemiBold;
+            info.Row.BorderBrush     = frameBrush;
+            info.Row.BorderThickness = new Thickness(thickness);
+            if (info.SelectionRing is { } ring) ring.BorderBrush = SelectionRingBrush(isSelected, selectedBorder);
+            info.Label.FontWeight   = isSelected ? FontWeight.Bold : FontWeight.SemiBold;
             info.Label.Foreground = isSelected         ? SectionMeetingTextSelected
                                   : info.IsOverlay      ? OverlayFrameBorder
                                   : info.IsDeemphasized ? TileDeemphasizedText
@@ -382,6 +472,7 @@ public partial class ScheduleGridView : UserControl
         _canvas ??= this.FindControl<Canvas>("GridCanvas");
         if (_canvas is null) return;
 
+        EndDrag();   // a re-render mid-drag cancels the drag: the tiles it was lifted from are gone
         _canvas.Children.Clear();
         _entryRowRegistry.Clear();
         _stripVisuals.Clear();
@@ -429,6 +520,7 @@ public partial class ScheduleGridView : UserControl
         IBrush TileInternalBorder      = ScheduleGridView.TileInternalBorder;
         IBrush SectionMeetingTextSelected = ScheduleGridView.SectionMeetingTextSelected;
         IBrush UserSelectedBorder      = ScheduleGridView.UserSelectedBorder;
+        IBrush MarkedBorder            = ScheduleGridView.MarkedSectionBorder;
         IBrush OverlayFrameBorder      = ScheduleGridView.OverlayFrameBorder;
         IBrush TileDeemphasizedText    = ScheduleGridView.TileDeemphasizedText;
         IBrush TileEntryHoverOverlay   = ScheduleGridView.TileEntryHoverOverlay;
@@ -472,7 +564,8 @@ public partial class ScheduleGridView : UserControl
         // tile at each (start, end) pair is kept — hence the Max comparison at insert.
         var tileHeightMap     = new Dictionary<(int, int), (double timeBasedHeight, double actualHeight)>();
         var selectedIds       = _vm?.SelectedSectionIds ?? new HashSet<string>();
-        var entryCursor       = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        var markedIds         = _vm?.Marks.Ids ?? new HashSet<string>();
+        var entryCursor      = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
 
         // Collect all tiles; used later for gridline expansion calculation.
         var allTiles = new List<(int day, GridTile tile, double timeBasedHeight)>();
@@ -501,23 +594,26 @@ public partial class ScheduleGridView : UserControl
                 // Compute natural tile height arithmetically rather than by building a
                 // throwaway visual tree. Components, matching the Phase 4 layout exactly:
                 //   • per entry        : its line (entryLineH, or the flag icon if taller) + row padding top/bottom
-                //   • per selected row : 2 × TileSelectionBorderThickness (top + bottom border)
+                //   • per frame        : 2 × TileSelectionBorderThickness (top + bottom border); a marked row has two
+                //                        frames, a selected unmarked row one (EntryRowFrameCount)
                 //   • between entries  : EntrySeparatorH
                 //   • the tile's own   : borders + content padding, top and bottom (TileChrome.ChromeHeight)
                 //   • WASM compensation: TileHeightMarginPerEntry × entry count
                 // This is the tile's drawn (outer) height; the tileHeightMap key spans semester sub-columns, so each
                 // tile's value is computed here first and only then maxed into the map below.
                 int entryCount     = tile.Entries.Count;
-                int selectedCount  = 0;
+                int frameCount  = 0;
                 double entriesH    = 0;
                 for (int ei = 0; ei < entryCount; ei++)
                 {
-                    if (selectedIds.Contains(tile.Entries[ei].SectionId)) selectedCount++;
-                    entriesH += chrome.EntryHeight(entryLineH, tile.Entries[ei].Flag != SectionFlag.None);
+                    var rowSectionId = tile.Entries[ei].SectionId;
+                    frameCount += EntryRowFrameCount(selectedIds.Contains(rowSectionId), markedIds.Contains(rowSectionId));
+                    entriesH += chrome.EntryHeight(entryLineH, tile.Entries[ei].Flag != SectionFlag.None,
+                                                   !string.IsNullOrEmpty(tile.Entries[ei].MultiTagNames));
                 }
 
                 double actualH = entriesH
-                               + selectedCount * 2 * chrome.SelectionBorder
+                               + frameCount * 2 * chrome.SelectionBorder
                                + Math.Max(0, entryCount - 1) * EntrySeparatorH
                                + chrome.ChromeHeight(tile.Entries.Any(e => e.IsOverlay),
                                                      data.IsMultiSemester && !string.IsNullOrEmpty(tile.SemesterName))
@@ -525,17 +621,19 @@ public partial class ScheduleGridView : UserControl
 
                 // Measure the widest entry label in this tile using Bold (the heavier weight
                 // applied when selected), guaranteeing the column fits in both render states.
-                // The measuring uses the font the tiles are drawn in (drawnFont); a marker and a flag icon
-                // add their own fixed widths to a line (TileChrome.EntryWidth).
+                // The measuring uses the font the tiles are drawn in (drawnFont); a marker, a flag icon and a
+                // multi-tag mark add their own fixed widths to a line (TileChrome.EntryWidth).
                 double tileTextW = 0;
                 foreach (var e in tile.Entries)
                 {
                     string lbl = BuildTileLabel(e.Label, e.Initials, e.FrequencyAnnotation);
                     // A subject marker adds its side and the gap after it to the line (colour by subject).
                     double markerW = SubjectMarkerBrush(e.SubjectColor) is null ? 0 : SubjectMarkerSide + SubjectMarkerGap;
+                    // A marked line's selection ring is one frame more than TileOverhead allows for.
+                    double ringW = markedIds.Contains(e.SectionId) ? 2 * chrome.SelectionBorder : 0;
                     tileTextW = Math.Max(tileTextW, chrome.EntryWidth(
                         MeasureTextWidth(drawnFont, lbl, _vm!.TileFontSize, FontWeight.Bold), markerW,
-                        e.Flag != SectionFlag.None));
+                        e.Flag != SectionFlag.None, !string.IsNullOrEmpty(e.MultiTagNames)) + ringW);
                 }
                 tileMaxTextWidths[(d, tile.StartMinutes, tile.EndMinutes)] = tileTextW;
 
@@ -992,11 +1090,15 @@ public partial class ScheduleGridView : UserControl
         // so the tile loop can apply conflict borders to entry rows and draw connecting lines.
         IBrush ProgramConflictBrush = ScheduleGridView.ProgramConflictBrush;
         var conflictSectionDays = new HashSet<(string sectionId, int day)>();
+        // The rows a suggested move's mark touches: they glow green, even when a red mark touches them too.
+        var suggestionSectionDays = new HashSet<(string sectionId, int day)>();
         foreach (var pc in data.ProgramConflicts)
         {
-            conflictSectionDays.Add((pc.MeetingA.SectionId, pc.MeetingA.Day));
-            conflictSectionDays.Add((pc.MeetingB.SectionId, pc.MeetingB.Day));
+            var set = pc.IsSuggestion ? suggestionSectionDays : conflictSectionDays;
+            set.Add((pc.MeetingA.SectionId, pc.MeetingA.Day));
+            set.Add((pc.MeetingB.SectionId, pc.MeetingB.Day));
         }
+        conflictSectionDays.UnionWith(suggestionSectionDays);
         // Entry row Borders involved in conflicts, keyed for the connecting-line pass.
         // Key: (sectionId, day, startMinutes, endMinutes) → tile position + entry index within the StackPanel.
         var conflictEntryRows = new Dictionary<(string, int, int, int), (int entryIndex, double tileX, double tileY, double tileW)>();
@@ -1060,7 +1162,7 @@ public partial class ScheduleGridView : UserControl
                     // The real day comes from the column's DayNumber, never its position: the shown
                     // days can have gaps (e.g. Sunday on, Saturday off). Also keys the conflict lookups.
                     int clickDay = data.DayOfColumn(d);
-                    var clickCtx = new TileClickContext(entryId, clickDay, tile.StartMinutes);
+                    var clickCtx = new TileClickContext(entryId, clickDay, tile.StartMinutes, entry.MeetingIndex);
                     var entryLabel = new TextBlock
                     {
                         Text            = labelText,
@@ -1089,19 +1191,25 @@ public partial class ScheduleGridView : UserControl
                         markerLine.Children.Add(entryLabel);  // fills the remaining width, trims with ellipsis
                         entryText = markerLine;
                     }
-                    IBrush entryRowBg = entry.IsMeeting   ? MeetingTileFill
+                    // An open access watch's picture (Access Analyzer): a line in the slate being stepped to gets the
+                    // Room Browser's ghost look. Set directly per line, never by a class-conditioned style (CLAUDE.md).
+                    var access = entry.Access;
+                    IBrush entryRowBg = access?.InSlate == true ? GhostBodyFill
+                                      : entry.IsMeeting   ? MeetingTileFill
                                       : entry.IsEmphasized ? FilterEmphasizedBg
                                       : Brushes.Transparent;
 
                     // When the section carries an attention flag, draw a small colored flag icon
-                    // at the trailing edge of the line (after the initials). A DockPanel lets the
-                    // label keep its ellipsis trimming while the flag stays pinned and visible.
+                    // at the trailing edge of the line (after the initials); a section carrying more than one of
+                    // the ticked tags gets the multi-tag mark just before it. A DockPanel lets the label keep its
+                    // ellipsis trimming while the flag and mark stay pinned and visible.
                     Control entryContent = entryText;
+                    Control? flagIcon = null;
                     if (entry.Flag != SectionFlag.None
                         && FlagVisuals.ResolveBrush(entry.Flag) is { } flagBrush
                         && FlagGeometry is { } flagGeo)
                     {
-                        var flagIcon = new Avalonia.Controls.Shapes.Path
+                        flagIcon = new Avalonia.Controls.Shapes.Path
                         {
                             Data              = flagGeo,
                             Fill              = flagBrush,
@@ -1111,14 +1219,28 @@ public partial class ScheduleGridView : UserControl
                             VerticalAlignment = VerticalAlignment.Top,
                             Margin            = chrome.FlagIconMargin,
                         };
-                        DockPanel.SetDock(flagIcon, Dock.Right);
+                    }
+                    Control? multiTagMark = string.IsNullOrEmpty(entry.MultiTagNames)
+                        ? null : NewMultiTagMark(entry.MultiTagNames, chrome);
+                    // The open watch's mark (can't fit, caution, essential) and the pin, before the flag.
+                    Control? accessMark = NewAccessMark(access);
+                    Control? pinIcon = access?.Pinned == true ? NewAccessIcon("PinIcon", TileText) : null;
+                    if (flagIcon is not null || multiTagMark is not null || accessMark is not null || pinIcon is not null)
+                    {
                         var dock = new DockPanel();
-                        dock.Children.Add(flagIcon);   // docked right (added first so it reserves space)
+                        // Right-docked children are added first so they reserve their space; the first is outermost.
+                        foreach (var icon in new[] { flagIcon, multiTagMark, accessMark, pinIcon })
+                        {
+                            if (icon is null) continue;
+                            DockPanel.SetDock(icon, Dock.Right);
+                            dock.Children.Add(icon);
+                        }
                         dock.Children.Add(entryText);  // fills remaining width, trims with ellipsis
                         entryContent = dock;
                     }
 
                     bool isConflict = conflictSectionDays.Contains((entry.SectionId, clickDay));
+                    bool isSuggestion = suggestionSectionDays.Contains((entry.SectionId, clickDay));
                     IBrush conflictGlow = isConflict
                         ? new RadialGradientBrush
                           {
@@ -1127,16 +1249,19 @@ public partial class ScheduleGridView : UserControl
                               RadiusY = new RelativeScalar(0.9,  RelativeUnit.Relative),
                               GradientStops =
                               {
-                                  new GradientStop(ProgramConflictGlowCenter, 0),
-                                  new GradientStop(ProgramConflictGlowEdge, 1),
+                                  new GradientStop(isSuggestion ? AccessSuggestionGlowCenter : ProgramConflictGlowCenter, 0),
+                                  new GradientStop(isSuggestion ? AccessSuggestionGlowEdge : ProgramConflictGlowEdge, 1),
                               },
                           }
                         : Brushes.Transparent;
+                    var (frameBrush, frameThickness) = EntryRowFrame(entrySelected, markedIds.Contains(entry.SectionId),
+                                                                     UserSelectedBorder, MarkedBorder, chrome.SelectionBorder);
+                    if (frameThickness == 0 && AccessFrame(access) is { } accessFrame) (frameBrush, frameThickness) = accessFrame;
                     var entryRow = new Border
                     {
                         Background      = isConflict ? conflictGlow : entryRowBg,
-                        BorderBrush     = entrySelected ? UserSelectedBorder : Brushes.Transparent,
-                        BorderThickness = new Thickness(entrySelected ? chrome.SelectionBorder : 0),
+                        BorderBrush     = frameBrush,
+                        BorderThickness = new Thickness(frameThickness),
                         CornerRadius    = new CornerRadius(2),
                         Padding         = chrome.EntryRowPadding,
                         // Commitment tiles are display-only — no hand cursor.
@@ -1145,13 +1270,8 @@ public partial class ScheduleGridView : UserControl
                         Cursor       = entry.IsCommitment && !entry.IsMeeting ? null : entryCursor,
                         Tag          = clickCtx,
                         Child        = entryContent,
+                        Opacity      = AccessOpacity(access),
                     };
-                    // A line whose instructor initials were shortened to "+N" shows every instructor's full name
-                    // on hover. Lines that weren't shortened carry no names and get no tooltip,
-                    // so most section lines pay nothing. Set directly on the row, never via a style class.
-                    if (!string.IsNullOrEmpty(entry.InstructorNames))
-                        ToolTip.SetTip(entryRow, BuildTileTooltipContent(new TileTooltip([], entry.InstructorNames)));
-
                     if (isConflict)
                         conflictEntryRows[(entry.SectionId, clickDay, tile.StartMinutes, tile.EndMinutes)] =
                             (ei, tileX, adjustedTileY, tileW - TilePaddingH);
@@ -1166,9 +1286,22 @@ public partial class ScheduleGridView : UserControl
                         entryRow.PointerExited  += (s, _) => ((Border)s!).Background = baseBg;
                     }
 
+                    // A marked line's row sits in an outer ring that shows the selection around the mark frame
+                    // (EntryRowFrame). Only marked lines get it, so unmarked lines pay nothing.
+                    Border? selectionRing = markedIds.Contains(entry.SectionId)
+                        ? new Border
+                          {
+                              BorderBrush     = SelectionRingBrush(entrySelected, UserSelectedBorder),
+                              BorderThickness = new Thickness(chrome.SelectionBorder),
+                              CornerRadius    = new CornerRadius(2),
+                              Child           = entryRow,
+                          }
+                        : null;
+
                     // Register for lightweight selection repainting (avoids full Render() on selection change).
                     if (!entry.IsCommitment)
-                        _entryRowRegistry.Add(new EntryRowInfo(entryRow, entryLabel, entryId, entry.IsOverlay, entry.IsDeemphasized, isConflict ? conflictGlow : entryRowBg));
+                        _entryRowRegistry.Add(new EntryRowInfo(entryRow, entryLabel, entryId, entry.IsOverlay, entry.IsDeemphasized, isConflict ? conflictGlow : entryRowBg,
+                                                               selectionRing, access));
 
                     entryRow.PointerPressed += (sender, e) =>
                     {
@@ -1180,11 +1313,13 @@ public partial class ScheduleGridView : UserControl
 
                         if (e.GetCurrentPoint(null).Properties.IsRightButtonPressed)
                         {
-                            // Right-click context menu is section-only; suppress for meetings.
-                            if (!entry.IsMeeting && _vm is not null && _vm.IsWriteEnabled)
+                            // Right-click context menu is section-only; suppress for meetings. Readers get it too, to
+                            // mark sections; its edit items are disabled for them (SectionContextMenuViewModel.CanShowSubPanel).
+                            if (!entry.IsMeeting && _vm is not null)
                             {
                                 var ctx = (TileClickContext)((Border)sender!).Tag!;
-                                _vm.PrepareContextMenu(ctx.SectionId, ctx.Day, ctx.StartMinutes);
+                                _vm.PrepareContextMenu(ctx.SectionId, ctx.Day, ctx.StartMinutes, ctx.MeetingIndex);
+                                AnchorTileMenuAt(e);
                                 _vm.ContextMenu.IsOpen = true;
                             }
                             e.Handled = true;
@@ -1207,11 +1342,20 @@ public partial class ScheduleGridView : UserControl
                                     _vm?.ToggleSection(entryId);
                                 else
                                     _vm?.SelectSection(entryId);
+
+                                // A left press on a section line (Alt and Shift allowed, Ctrl toggles selection instead)
+                                // may become a drag of its meeting (with Alt, also those starting at the same time); it
+                                // only lifts after the pointer has moved a few pixels (OnCanvasPointerMoved).
+                                if (!ctrl
+                                    && e.GetCurrentPoint(null).Properties.IsLeftButtonPressed
+                                    && _vm?.IsWriteEnabled == true
+                                    && !entry.IsCommitment && !entry.IsSharedSchedule && entry.MeetingIndex >= 0)
+                                    BeginMeetingDragTracking(e, (Border)sender!, clickCtx, adjustedTileY, subIdx, labelText);
                             }
                         }
                         e.Handled = true;
                     };
-                    stack.Children.Add(entryRow);
+                    stack.Children.Add((Control?)selectionRing ?? entryRow);
                 }
 
                 bool tileHasOverlay = tile.Entries.Any(e => e.IsOverlay);
@@ -1273,9 +1417,12 @@ public partial class ScheduleGridView : UserControl
                 }
 
 
-                // Meeting tiles get an attendee tooltip. Section tiles get no tooltip.
-                var tileTooltip = ScheduleGridViewModel.BuildTileTooltip(tile);
-                if (!string.IsNullOrEmpty(tileTooltip.AttendeeList))
+                // Meeting tiles get an attendee tooltip. Section tiles get one only when the Access conflict marks or an
+                // open watch have something to say about one of their entries (Markup: those lines alone, even a single
+                // one; a tile with nothing to say would show just its time, which the tile already shows).
+                var tileTooltip = ScheduleGridViewModel.BuildTileTooltip(tile, data.ConflictHoverLines, data.DayOfColumn(d),
+                    data.RepeatedAccessHovers);
+                if (tileTooltip.IsShownOnTile)
                     ToolTip.SetTip(border, BuildTileTooltipContent(tileTooltip));
 
                 Canvas.SetLeft(border, tileX);
@@ -1289,7 +1436,8 @@ public partial class ScheduleGridView : UserControl
         // Conflict borders are applied directly on entry row Borders above. For cross-tile
         // conflicts, draw a connecting line between the two entry rows. Entry-row canvas
         // positions are estimated from the tile position + StackPanel offset.
-        foreach (var pc in data.ProgramConflicts)
+        // Suggested moves' lines are green and drawn last, so one drawn over a red line of the same pair stays green.
+        foreach (var pc in data.ProgramConflicts.OrderBy(c => c.IsSuggestion))
         {
             var keyA = (pc.MeetingA.SectionId, pc.MeetingA.Day, pc.MeetingA.StartMinutes, pc.MeetingA.EndMinutes);
             var keyB = (pc.MeetingB.SectionId, pc.MeetingB.Day, pc.MeetingB.StartMinutes, pc.MeetingB.EndMinutes);
@@ -1312,7 +1460,8 @@ public partial class ScheduleGridView : UserControl
             var (left, right) = infoA.tileX < infoB.tileX ? (infoA, infoB) : (infoB, infoA);
             double leftY  = infoA.tileX < infoB.tileX ? yA : yB;
             double rightY = infoA.tileX < infoB.tileX ? yB : yA;
-            AddLine(_canvas, left.tileX + left.tileW, leftY, right.tileX, rightY, ProgramConflictBrush, 2);
+            AddLine(_canvas, left.tileX + left.tileW, leftY, right.tileX, rightY,
+                    pc.IsSuggestion ? AccessSuggestionBrush : ProgramConflictBrush, 2);
         }
 
         // Cache layout parameters for the ghost overlay (avoids full re-render when stepping).
@@ -1470,7 +1619,8 @@ public partial class ScheduleGridView : UserControl
 
         var data = _vm?.GridData ?? GridData.Empty;
         var inputs = new MarkInputs(_vm?.SelectedSectionIds ?? new HashSet<string>(),
-                                    _vm?.GhostBlocks ?? [], data.ProgramConflicts);
+                                    _vm?.GhostBlocks ?? [], data.ProgramConflicts,
+                                    _vm?.Marks.Ids ?? new HashSet<string>());
         var marksByDay = new Dictionary<int, IReadOnlyList<AttentionMark>>();
         foreach (var (day, strip) in _stripVisuals)
             marksByDay[day] = FoldedDayMarks.Build(day, strip.Summary, inputs);
@@ -1746,6 +1896,23 @@ public partial class ScheduleGridView : UserControl
     }
 
     /// <summary>
+    /// Pins the tile right-click menu's top-left corner to the point that was right-clicked, before it opens.
+    /// <para>
+    /// Why not <c>Placement="Pointer"</c>: Avalonia places a Pointer popup at the pointer's latest position, and
+    /// places it again whenever the popup resizes. The menu resizes while open (a sub-panel opens; its virtualized
+    /// instructor list widens when a long name scrolls into view), so the whole menu jumped to wherever the mouse
+    /// was. A fixed anchor keeps it still; the popup positioner still flips or slides it at a screen edge.
+    /// </para>
+    /// </summary>
+    /// <param name="e">The right-button press that opens the menu.</param>
+    private void AnchorTileMenuAt(PointerPressedEventArgs e)
+    {
+        if (_tileContextPopup is null) return;
+        _tileContextPopup.PlacementTarget = this;
+        _tileContextPopup.PlacementRect = new Rect(e.GetPosition(this), new Size(1, 1));
+    }
+
+    /// <summary>
     /// Converts a <see cref="TileTooltip"/> into a <see cref="ToolTip"/> instance suitable
     /// for <see cref="ToolTip.SetTip"/>. Passing a <see cref="ToolTip"/> directly (rather
     /// than arbitrary content) lets us own the background and padding — otherwise Avalonia
@@ -1757,19 +1924,23 @@ public partial class ScheduleGridView : UserControl
         bool hasAttendeeList = !string.IsNullOrEmpty(tooltip.AttendeeList);
 
         object content;
-        if (tooltip.Lines.Count == 1 && !hasAttendeeList)
+        if (tooltip.Lines.Count == 1 && !hasAttendeeList && !tooltip.Markup)
         {
             content = new TextBlock { Text = tooltip.Lines[0] };
         }
         else
         {
-            var panel = new StackPanel { Spacing = 2 };
+            var panel = new StackPanel { Spacing = tooltip.Markup ? Resource<double>("TileTooltipNoticeSpacing", 6) : 2 };
             foreach (var line in tooltip.Lines)
-                panel.Children.Add(new TextBlock { Text = line });
+            {
+                var block = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 300 };
+                // Access lines carry InlineFormatter markup (a bold watch name); other lines are plain text.
+                if (tooltip.Markup) Helpers.InlineFormatter.SetText(block, line); else block.Text = line;
+                panel.Children.Add(block);
+            }
 
             // Full attendee list: wrap at 300 px so it forms a readable box rather than a
-            // single long line. Separated from the time range (when there is one) by a small top margin;
-            // a names-only tooltip (shortened section line) has no lines above it, so no margin.
+            // single long line. Separated from the time range (when there is one) by a small top margin.
             if (hasAttendeeList)
                 panel.Children.Add(new TextBlock
                 {
@@ -1791,6 +1962,559 @@ public partial class ScheduleGridView : UserControl
             Padding         = new Thickness(6, 4),
             Content         = content,
         };
+    }
+
+    // ── Dragging a meeting ──────────────────────────────────────────────────────
+    //
+    // One gesture: press on a section line (BeginMeetingDragTracking, from the entry row's PointerPressed), move past
+    // a threshold (the tile "lifts": OnCanvasPointerMoved asks the view model for a MeetingDragSession), keep moving
+    // (UpdateDrag redraws the ghost and label from session.Preview), release (drop) or Esc / release outside the grid
+    // (cancel). The canvas holds pointer capture throughout, so a release anywhere reaches it. All rules live in
+    // MeetingDragSession/MeetingMover/GridGeometry; this code only converts pixels to numbers and draws the answer.
+
+    /// <summary>The state of one press-to-release gesture. Created on press; <see cref="Lifted"/> once the threshold is passed.</summary>
+    private sealed class MeetingDragState(TileClickContext context, Point pressPoint, double grabOffsetY,
+        int subColumn, Border sourceRow, string labelText, IPointer pointer)
+    {
+        /// <summary>The section, meeting index and original day of the pressed line.</summary>
+        public TileClickContext Context { get; } = context;
+        /// <summary>Where the pointer went down, in canvas coordinates.</summary>
+        public Point PressPoint { get; } = pressPoint;
+        /// <summary>Pointer Y minus the tile's top at press time; keeps the tile under the pointer where it was grabbed.</summary>
+        public double GrabOffsetY { get; } = grabOffsetY;
+        /// <summary>The semester sub-column the tile is in (a meeting never changes semester).</summary>
+        public int SubColumn { get; } = subColumn;
+        /// <summary>The pressed line, dimmed while its meeting is lifted.</summary>
+        public Border SourceRow { get; } = sourceRow;
+        /// <summary>The line's text, repeated in the ghost.</summary>
+        public string LabelText { get; } = labelText;
+        /// <summary>The pointer whose capture the canvas holds.</summary>
+        public IPointer Pointer { get; } = pointer;
+        /// <summary>True once the pointer has moved past the threshold and the session started.</summary>
+        public bool Lifted { get; set; }
+        /// <summary>The source row's opacity before it was dimmed.</summary>
+        public double SourceOpacity { get; set; } = 1;
+        /// <summary>The drag rules; set on lift.</summary>
+        public MeetingDragSession? Session { get; set; }
+        /// <summary>What a drop at the last position would do.</summary>
+        public MeetingDragPreview? Preview { get; set; }
+        /// <summary>The last pointer position (canvas coordinates), so a Shift or Alt change can redraw in place.</summary>
+        public Point LastPoint { get; set; }
+        /// <summary>True while Shift is held: free 5-minute steps instead of legal start times.</summary>
+        public bool Free { get; set; }
+        /// <summary>
+        /// True while Alt (Option on macOS) is held: every meeting of the section starting at the same time moves with
+        /// the dragged one, time only. Otherwise only the dragged meeting moves, and it may change day (Greg,
+        /// 2026-11-16, inverting the design's first rule after trying it).
+        /// </summary>
+        public bool MoveGroup { get; set; }
+        /// <summary>The last day under the pointer; kept when the pointer is over no unfolded day.</summary>
+        public int? LastDay { get; set; }
+        /// <summary>
+        /// The last pointer position relative to the grid's ScrollViewer (may lie outside it), so auto-scroll can keep
+        /// the ghost under a pointer that is not moving while the grid scrolls beneath it.
+        /// </summary>
+        public Point? LastViewportPoint { get; set; }
+    }
+
+    /// <summary>Z-order of the drag ghosts: above every tile, flag and strip on the canvas (the label sits one above).</summary>
+    private const int DragZIndex = 1000;
+
+    /// <summary>Longest time step one auto-scroll tick may apply, so a stalled UI thread does not make the grid jump.</summary>
+    private static readonly TimeSpan MaxAutoScrollStep = TimeSpan.FromMilliseconds(100);
+    /// <summary>How often auto-scroll ticks (about once per frame); the scroll distance follows elapsed time, not this.</summary>
+    private static readonly TimeSpan AutoScrollTickInterval = TimeSpan.FromMilliseconds(16);
+
+    private MeetingDragState? _drag;
+    /// <summary>The ghost and label controls currently on the canvas (the label last).</summary>
+    private readonly List<Control> _dragControls = new();
+    /// <summary>The time label on the canvas, moved with the pointer without being rebuilt.</summary>
+    private Border? _dragLabel;
+    /// <summary>The preview the ghosts and label were last built for; an equal preview only moves the label.</summary>
+    private MeetingDragPreview? _drawnPreview;
+    /// <summary>Ticks while a meeting is lifted, scrolling the grid when the pointer is near or past its edge.</summary>
+    private DispatcherTimer? _autoScrollTimer;
+    /// <summary>When the previous auto-scroll tick ran (<see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>).</summary>
+    private long _autoScrollLastTimestamp;
+    /// <summary>The window whose keys (Esc, Shift, Alt) are watched while a meeting is lifted.</summary>
+    private TopLevel? _dragTopLevel;
+
+    /// <summary>
+    /// Starts tracking a press on a section line; nothing lifts until the pointer has moved past the threshold.
+    /// Takes pointer capture on the canvas.
+    /// </summary>
+    /// <param name="e">The press.</param>
+    /// <param name="row">The pressed entry row.</param>
+    /// <param name="context">Section, meeting index and original day of the line.</param>
+    /// <param name="tileTop">The tile's top edge on the canvas.</param>
+    /// <param name="subColumn">The semester sub-column of the tile.</param>
+    /// <param name="labelText">The line's text.</param>
+    private void BeginMeetingDragTracking(PointerPressedEventArgs e, Border row, TileClickContext context,
+        double tileTop, int subColumn, string labelText)
+    {
+        if (_canvas is null) return;
+        EndDrag();
+        var press = e.GetPosition(_canvas);
+        _drag = new MeetingDragState(context, press, press.Y - tileTop, subColumn, row, labelText, e.Pointer)
+            { LastPoint = press };
+        e.Pointer.Capture(_canvas);
+    }
+
+    /// <summary>
+    /// Pointer moved while a press is tracked: lifts the meeting once past the threshold (the view model may refuse,
+    /// which ends the gesture), then follows the pointer.
+    /// </summary>
+    /// <param name="sender">The canvas.</param>
+    /// <param name="e">The move.</param>
+    private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_drag is not { } drag || _vm is null) return;
+        var pos = e.GetPosition(_canvas);
+
+        if (!drag.Lifted)
+        {
+            double threshold = Resource<double>("MeetingDragThreshold", 5);
+            double dx = pos.X - drag.PressPoint.X, dy = pos.Y - drag.PressPoint.Y;
+            if (dx * dx + dy * dy < threshold * threshold) return;
+
+            var session = _vm.TryBeginMeetingDrag(drag.Context.SectionId, drag.Context.MeetingIndex);
+            if (session is null) { EndDrag(); return; }
+
+            drag.Session = session;
+            drag.Lifted = true;
+            drag.SourceOpacity = drag.SourceRow.Opacity;
+            drag.SourceRow.Opacity = Resource<double>("MeetingDragSourceOpacity", 0.4);
+            SetTileHoversEnabled(drag, false);
+            if (TopLevel.GetTopLevel(this) is { } top)
+            {
+                _dragTopLevel = top;
+                top.AddHandler(InputElement.KeyDownEvent, OnDragKeyDown, RoutingStrategies.Tunnel);
+                top.AddHandler(InputElement.KeyUpEvent, OnDragKeyUp, RoutingStrategies.Tunnel);
+            }
+            StartAutoScroll();
+        }
+
+        if (GridViewport() is { } viewport)
+            drag.LastViewportPoint = e.GetPosition(viewport);
+        ReadDragModifiers(drag, e.KeyModifiers);
+        UpdateDrag(drag, pos);
+    }
+
+    /// <summary>The grid's ScrollViewer (the viewport the canvas scrolls in), or null before the view is built.</summary>
+    /// <returns>The ScrollViewer around the zoom container.</returns>
+    private ScrollViewer? GridViewport() => _zoomContainer?.FindAncestorOfType<ScrollViewer>();
+
+    /// <summary>Starts the auto-scroll timer for a lifted meeting (stopped by <see cref="EndDrag"/>).</summary>
+    private void StartAutoScroll()
+    {
+        StopAutoScroll();
+        _autoScrollLastTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+        _autoScrollTimer = new DispatcherTimer(AutoScrollTickInterval, DispatcherPriority.Normal, OnAutoScrollTick);
+    }
+
+    /// <summary>Stops the auto-scroll timer, if running.</summary>
+    private void StopAutoScroll()
+    {
+        _autoScrollTimer?.Stop();
+        _autoScrollTimer = null;
+    }
+
+    /// <summary>
+    /// One auto-scroll tick while a meeting is lifted. First the ghost follows the scroll applied by the previous tick
+    /// (the pointer may be still while the grid moves beneath it; layout has run since, so the conversion from
+    /// viewport to canvas coordinates is current). Then, if the pointer is within the edge band of the grid's
+    /// viewport or past its edge, the grid scrolls by speed times elapsed time (<see cref="GridGeometry.AutoScrollSpeed"/>),
+    /// so the pace is the same at any timer rate. Scrolling only moves the viewport: nothing re-renders the grid on
+    /// scroll, so the drag is not cancelled.
+    /// </summary>
+    /// <param name="sender">The timer.</param>
+    /// <param name="e">Unused.</param>
+    private void OnAutoScrollTick(object? sender, EventArgs e)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(_autoScrollLastTimestamp, now);
+        _autoScrollLastTimestamp = now;
+        if (_drag is not { Lifted: true, LastViewportPoint: { } vp } drag || _canvas is null
+            || GridViewport() is not { } viewport) return;
+
+        if (viewport.TranslatePoint(vp, _canvas) is { } canvasPoint && canvasPoint != drag.LastPoint)
+            UpdateDrag(drag, canvasPoint);
+
+        double band = Resource<double>("MeetingDragAutoScrollBand", 32);
+        double maxSpeed = Resource<double>("MeetingDragAutoScrollSpeed", 1200);
+        double vx = GridGeometry.AutoScrollSpeed(vp.X, viewport.Viewport.Width, band, maxSpeed);
+        double vy = GridGeometry.AutoScrollSpeed(vp.Y, viewport.Viewport.Height, band, maxSpeed);
+        if (vx == 0 && vy == 0) return;
+
+        double seconds = Math.Min(elapsed.TotalSeconds, MaxAutoScrollStep.TotalSeconds);
+        double maxX = Math.Max(0, viewport.Extent.Width - viewport.Viewport.Width);
+        double maxY = Math.Max(0, viewport.Extent.Height - viewport.Viewport.Height);
+        var next = new Vector(Math.Clamp(viewport.Offset.X + vx * seconds, 0, maxX),
+                              Math.Clamp(viewport.Offset.Y + vy * seconds, 0, maxY));
+        if (next != viewport.Offset) viewport.Offset = next;
+    }
+
+    /// <summary>Copies the held Shift and Alt (Option) keys into the drag state.</summary>
+    /// <param name="drag">The drag.</param>
+    /// <param name="modifiers">The modifiers reported with a pointer event.</param>
+    private static void ReadDragModifiers(MeetingDragState drag, KeyModifiers modifiers)
+    {
+        drag.Free = modifiers.HasFlag(KeyModifiers.Shift);
+        drag.MoveGroup = modifiers.HasFlag(KeyModifiers.Alt);
+    }
+
+    /// <summary>
+    /// Button released: a press that never lifted just ends; a lifted meeting is dropped when the pointer is inside
+    /// the grid's viewport (and saved if the drop changes something), otherwise cancelled.
+    /// </summary>
+    /// <param name="sender">The canvas.</param>
+    /// <param name="e">The release.</param>
+    private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_drag is not { } drag) return;
+        if (!drag.Lifted) { EndDrag(); return; }
+
+        var viewport = GridViewport();
+        var inView = viewport is not null && e.GetPosition(viewport) is var p
+                  && p.X >= 0 && p.Y >= 0 && p.X <= viewport.Bounds.Width && p.Y <= viewport.Bounds.Height;
+        if (!inView) { EndDrag(); return; }
+
+        ReadDragModifiers(drag, e.KeyModifiers);
+        UpdateDrag(drag, e.GetPosition(_canvas));
+        var session = drag.Session;
+        var preview = drag.Preview;
+
+        // End first: the commit reloads the grid, which re-renders (and would cancel) it anyway.
+        EndDrag();
+        if (session is not null && preview is { CanDrop: true })
+            _vm?.CommitMeetingDrag(session, preview);
+    }
+
+    /// <summary>
+    /// Key pressed while a meeting is lifted: Esc cancels, Shift switches to free 5-minute steps, Alt (Option) to
+    /// moving every meeting of the section that starts at the same time. Pressing or releasing either key redraws the ghosts at once, so what shows is
+    /// always what would move (design story 3).
+    /// <para>
+    /// Alt is marked handled, press and release: otherwise Avalonia's access-key handler shows the menu underlines
+    /// and opens the main menu when Alt is let go. It also listens to the window's tunnelling key events, but tunnel
+    /// handlers on one element run last-added first (checked on Avalonia 12.1.3), so this handler, added at lift,
+    /// runs before it.
+    /// </para>
+    /// </summary>
+    /// <param name="sender">The window.</param>
+    /// <param name="e">The key.</param>
+    private void OnDragKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_drag is not { Lifted: true } drag) return;
+        if (e.Key == Key.Escape)
+        {
+            EndDrag();
+            e.Handled = true;
+        }
+        else if (e.Key is Key.LeftShift or Key.RightShift)
+        {
+            drag.Free = true;
+            UpdateDrag(drag, drag.LastPoint);
+        }
+        else if (e.Key is Key.LeftAlt or Key.RightAlt)
+        {
+            drag.MoveGroup = true;
+            UpdateDrag(drag, drag.LastPoint);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Key released while a meeting is lifted: letting go of Shift snaps again; letting go of Alt (Option) moves the
+    /// dragged meeting alone again. Alt is marked handled (see <see cref="OnDragKeyDown"/>).
+    /// </summary>
+    /// <param name="sender">The window.</param>
+    /// <param name="e">The key.</param>
+    private void OnDragKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (_drag is not { Lifted: true } drag) return;
+        if (e.Key is Key.LeftShift or Key.RightShift)
+        {
+            drag.Free = false;
+            UpdateDrag(drag, drag.LastPoint);
+        }
+        else if (e.Key is Key.LeftAlt or Key.RightAlt)
+        {
+            drag.MoveGroup = false;
+            UpdateDrag(drag, drag.LastPoint);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Works out what a drop at <paramref name="pos"/> would do, with the drag's current Shift and Alt state, and
+    /// redraws the ghosts and label. The new start comes from the ghost's top edge, not the pointer (a tile can be
+    /// taller than its time span). A group drag (Alt held) keeps every meeting on its own day; the day under the
+    /// pointer is still remembered, so releasing Alt moves the lone ghost there at once.
+    /// </summary>
+    /// <param name="drag">The lifted drag.</param>
+    /// <param name="pos">The pointer, in canvas coordinates.</param>
+    private void UpdateDrag(MeetingDragState drag, Point pos)
+    {
+        if (_vm is null || drag.Session is not { } session
+            || _cachedDayXOffsets is null || _cachedDayColWidths is null || _cachedGridlineYOffsets is null) return;
+
+        var data = _vm.GridData;
+        drag.LastPoint = pos;
+
+        double ghostTop = pos.Y - drag.GrabOffsetY;
+        int rawStart = GridGeometry.MinutesAtY(ghostTop - TilePaddingV - _cachedEffectiveHeaderHeight,
+            data.FirstRowMinutes, data.LastRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
+        int day = GridGeometry.NearestUnfoldedDay(pos.X, data, _cachedDayXOffsets, _cachedDayColWidths)
+                  ?? drag.LastDay ?? session.OriginalDay;
+        drag.LastDay = day;
+
+        drag.Preview = session.Preview(day, rawStart, drag.Free, moveAlone: !drag.MoveGroup, data.FirstRowMinutes, data.LastRowMinutes);
+        DrawDragVisuals(drag, pos);
+        _vm.UpdateDragAccess(session, drag.Preview);
+    }
+
+    /// <summary>
+    /// Shows the ghosts (on shown, unfolded days only) and the time label beside the pointer. Ghosts and label use
+    /// the refused colours while the drop would be refused. Nothing here takes pointer input.
+    /// <para>
+    /// The controls are rebuilt only when the preview shows something different (<see cref="SamePicture"/>);
+    /// otherwise only the label moves. Most pointer moves and auto-scroll ticks change nothing but the pointer
+    /// position, and rebuilding controls at that rate is slow in the WASM build.
+    /// </para>
+    /// </summary>
+    /// <param name="drag">The lifted drag, with its latest preview.</param>
+    /// <param name="pos">The pointer, in canvas coordinates.</param>
+    private void DrawDragVisuals(MeetingDragState drag, Point pos)
+    {
+        if (drag.Preview is { } current && _drawnPreview is { } drawn && _dragLabel is not null
+            && SamePicture(drawn, current))
+        {
+            PlaceDragLabel(pos);
+            return;
+        }
+
+        ClearDragVisuals();
+        if (_canvas is null || _vm is null || drag.Preview is not { } preview
+            || _cachedDayXOffsets is null || _cachedDayColWidths is null || _cachedGridlineYOffsets is null) return;
+        _drawnPreview = preview;
+
+        var data = _vm.GridData;
+        bool refused = preview.IsRefused;
+        double padV = TilePaddingV;
+        double fontSize = _vm.TileFontSize;
+        var chrome = ReadTileChrome();
+
+        foreach (var ghost in preview.Ghosts)
+        {
+            if (data.FirstColumnOfDay(ghost.Day) is not int firstCol || data.DayColumns[firstCol].IsFolded) continue;
+            int flatCol = firstCol + drag.SubColumn;
+            if (flatCol >= data.DayColumns.Count || data.DayOfColumn(flatCol) != ghost.Day) continue;
+
+            var (x, w) = GetDayGroupContentBounds(flatCol, _cachedSemesterCount, _cachedDayXOffsets, _cachedDayColWidths);
+            double startY = _cachedEffectiveHeaderHeight
+                          + GridGeometry.YOfMinutes(ghost.StartMinutes, data.FirstRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
+            double endY   = _cachedEffectiveHeaderHeight
+                          + GridGeometry.YOfMinutes(ghost.EndMinutes, data.FirstRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
+
+            var tile = new Border
+            {
+                Width            = w,
+                Height           = Math.Max(endY - startY - padV * 2, 18),
+                Background       = TileFill,
+                BorderBrush      = Res(refused ? "DragGhostRefusedBorder" : "DragGhostBorder"),
+                BorderThickness  = new Thickness(Resource<double>("MeetingDragGhostBorderThickness", 2)),
+                CornerRadius     = new CornerRadius(3),
+                Opacity          = Resource<double>("MeetingDragGhostOpacity", 0.8),
+                Padding          = chrome.ContentPadding,
+                IsHitTestVisible = false,
+                ZIndex           = DragZIndex,
+                Child = new TextBlock
+                {
+                    Text         = drag.LabelText,
+                    FontSize     = fontSize,
+                    FontWeight   = FontWeight.SemiBold,
+                    Foreground   = TileText,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                },
+            };
+            Canvas.SetLeft(tile, x);
+            Canvas.SetTop(tile, startY + padV);
+            _canvas.Children.Add(tile);
+            _dragControls.Add(tile);
+        }
+
+        var label = new Border
+        {
+            Background       = Res("DragLabelBackground"),
+            BorderBrush      = Res("DragLabelBorder"),
+            BorderThickness  = new Thickness(1),
+            CornerRadius     = new CornerRadius(3),
+            Padding          = Resource<Thickness>("MeetingDragLabelPadding", new Thickness(4, 1)),
+            IsHitTestVisible = false,
+            ZIndex           = DragZIndex + 1,
+            Child = new TextBlock
+            {
+                Text       = preview.Label,
+                FontSize   = fontSize,
+                Foreground = Res(refused ? "DragLabelRefusedText" : "DragLabelText"),
+            },
+        };
+        label.Measure(Size.Infinity);
+        _canvas.Children.Add(label);
+        _dragControls.Add(label);
+        _dragLabel = label;
+        PlaceDragLabel(pos);
+    }
+
+    /// <summary>
+    /// Whether two previews draw the same: the same ghosts, label text and refusal state. (The ghost text, font
+    /// and grid layout cannot change during a drag: a re-render cancels it.)
+    /// </summary>
+    /// <param name="a">One preview.</param>
+    /// <param name="b">The other.</param>
+    /// <returns>True when redrawing would produce identical ghosts and label.</returns>
+    private static bool SamePicture(MeetingDragPreview a, MeetingDragPreview b) =>
+        a.IsRefused == b.IsRefused && a.Label == b.Label && a.Ghosts.SequenceEqual(b.Ghosts);
+
+    /// <summary>Puts the time label below and to the right of the pointer, flipped to its left at the grid's right edge.</summary>
+    /// <param name="pos">The pointer, in canvas coordinates.</param>
+    private void PlaceDragLabel(Point pos)
+    {
+        if (_canvas is null || _dragLabel is not { } label) return;
+        double offset = Resource<double>("MeetingDragLabelOffset", 14);
+        double labelX = pos.X + offset;
+        if (!double.IsNaN(_canvas.Width) && labelX + label.DesiredSize.Width > _canvas.Width)
+            labelX = pos.X - offset - label.DesiredSize.Width;
+        Canvas.SetLeft(label, Math.Max(0, labelX));
+        Canvas.SetTop(label, pos.Y + offset);
+        PlaceDragAccessBox(pos);
+    }
+
+    /// <summary>
+    /// The drag line's box (Access Analyzer round 7b; Greg, 2026-11-29: near the pointer rather than over the top of
+    /// the grid): the view model's <see cref="ScheduleGridViewModel.DragAccessLines"/> under the time label, following
+    /// it. Not in <see cref="_dragControls"/>: those are rebuilt on every new spot, while the lines change only when
+    /// the background what-if answers. Null while there are no lines.
+    /// </summary>
+    private Border? _dragAccessBox;
+
+    /// <summary>
+    /// Rebuilds the drag line's box from the view model's lines (called when they change), or removes it when there
+    /// are none or nothing is lifted. A loss for any watch gets the attention border, otherwise the plain one.
+    /// </summary>
+    private void UpdateDragAccessBox()
+    {
+        if (_canvas is null) return;
+        if (_dragAccessBox is not null) _canvas.Children.Remove(_dragAccessBox);
+        _dragAccessBox = null;
+        if (_vm is null || _drag is not { Lifted: true } drag || _vm.DragAccessLines.Count == 0) return;
+
+        // One line per changed watch: its name bold, then the change ("MECH-Y2: would add access to 9 sections").
+        var lines = new StackPanel();
+        foreach (var line in _vm.DragAccessLines)
+        {
+            var text = new TextBlock
+            {
+                FontSize   = Resource<double>("FontSizeAccessText", 11),
+                Foreground = Res("TextPrimary"),
+            };
+            text.Inlines!.Add(new Avalonia.Controls.Documents.Run($"{line.Watch}:") { FontWeight = FontWeight.Bold });
+            text.Inlines.Add(new Avalonia.Controls.Documents.Run($" {line.Text}"));
+            lines.Children.Add(text);
+        }
+        _dragAccessBox = new Border
+        {
+            Background       = Res("AccessDragBoxBackground"),
+            BorderBrush      = Res(_vm.DragAccessIsBad ? "AccessDragBoxBadBorder" : "AccessDragBoxGoodBorder"),
+            BorderThickness  = new Thickness(1),
+            CornerRadius     = new CornerRadius(3),
+            Padding          = Resource<Thickness>("MeetingDragLabelPadding", new Thickness(4, 1)),
+            IsHitTestVisible = false,
+            ZIndex           = DragZIndex + 1,
+            Child            = lines,
+        };
+        _dragAccessBox.Measure(Size.Infinity);
+        _canvas.Children.Add(_dragAccessBox);
+        PlaceDragAccessBox(drag.LastPoint);
+    }
+
+    /// <summary>
+    /// Puts the drag line's box just under the time label, on the same side of the pointer; at the grid's right
+    /// edge it flips left with the label, and at the bottom it goes above the pointer instead.
+    /// </summary>
+    /// <param name="pos">The pointer, in canvas coordinates.</param>
+    private void PlaceDragAccessBox(Point pos)
+    {
+        if (_canvas is null || _dragAccessBox is not { } box) return;
+        double offset = Resource<double>("MeetingDragLabelOffset", 14);
+        double labelHeight = _dragLabel?.DesiredSize.Height ?? 0;
+        double x = pos.X + offset;
+        if (!double.IsNaN(_canvas.Width) && x + box.DesiredSize.Width > _canvas.Width)
+            x = pos.X - offset - box.DesiredSize.Width;
+        double y = pos.Y + offset + labelHeight + 2;
+        if (!double.IsNaN(_canvas.Height) && y + box.DesiredSize.Height > _canvas.Height)
+            y = pos.Y - offset - box.DesiredSize.Height;
+        Canvas.SetLeft(box, Math.Max(0, x));
+        Canvas.SetTop(box, Math.Max(0, y));
+    }
+
+    /// <summary>Removes the ghosts and label from the canvas and forgets what was drawn.</summary>
+    private void ClearDragVisuals()
+    {
+        if (_canvas is not null)
+            foreach (var c in _dragControls) _canvas.Children.Remove(c);
+        _dragControls.Clear();
+        _dragLabel = null;
+        _drawnPreview = null;
+    }
+
+    /// <summary>
+    /// Ends the gesture, however it ended: drops tracking, removes the ghost and label, restores the dimmed source
+    /// line, stops watching keys and releases pointer capture. Safe to call when nothing is being dragged.
+    /// <para>
+    /// The tracking field is cleared first: releasing capture raises PointerCaptureLost, which calls this again.
+    /// </para>
+    /// </summary>
+    private void EndDrag()
+    {
+        var drag = _drag;
+        _drag = null;
+        StopAutoScroll();
+        ClearDragVisuals();
+        if (drag is { Lifted: true }) _vm?.EndDragAccess();
+        UpdateDragAccessBox(); // _drag is null now, so this removes the box
+        if (_dragTopLevel is { } top)
+        {
+            top.RemoveHandler(InputElement.KeyDownEvent, OnDragKeyDown);
+            top.RemoveHandler(InputElement.KeyUpEvent, OnDragKeyUp);
+            _dragTopLevel = null;
+        }
+        if (drag is null) return;
+
+        if (drag.Lifted)
+        {
+            drag.SourceRow.Opacity = drag.SourceOpacity;
+            SetTileHoversEnabled(drag, true);
+        }
+        if (ReferenceEquals(drag.Pointer.Captured, _canvas)) drag.Pointer.Capture(null);
+    }
+
+    /// <summary>
+    /// Turns the grid's hovers (tile details, access hovers) off while a meeting is dragged and back on after (Greg,
+    /// 2026-11-30: they distracted from the drag box and covered it). <see cref="ToolTip.ServiceEnabledProperty"/> is
+    /// inherited, so setting it on the canvas reaches every tile; a hover already open on the lifted tile, or on a
+    /// control around it, is closed as well, since disabling the service does not close it.
+    /// </summary>
+    /// <param name="drag">The drag (its lifted tile).</param>
+    /// <param name="enabled">False when the drag lifts, true when it ends.</param>
+    private void SetTileHoversEnabled(MeetingDragState drag, bool enabled)
+    {
+        if (_canvas is null) return;
+        ToolTip.SetServiceEnabled(_canvas, enabled);
+        if (enabled) return;
+        for (Visual? v = drag.SourceRow; v is not null && !ReferenceEquals(v, _canvas); v = v.GetVisualParent())
+            if (v is Control c && ToolTip.GetIsOpen(c)) ToolTip.SetIsOpen(c, false);
     }
 
     private static double TimeToY(int minutes, int firstRowMinutes) =>
@@ -1825,17 +2549,8 @@ public partial class ScheduleGridView : UserControl
     /// <param name="offsets">The gridlineYOffsets dictionary built during Phase 3.</param>
     /// <param name="minutes">The time value in minutes from midnight to look up.</param>
     /// <returns>Cumulative Y expansion offset in pixels.</returns>
-    private static double GetGridlineOffset(Dictionary<int, double> offsets, int minutes)
-    {
-        if (offsets.TryGetValue(minutes, out var exact)) return exact;
-
-        // Interpolate between the two nearest 30-minute gridlines.
-        var lower = (minutes / 30) * 30;
-        var upper = lower + 30;
-        var lo    = offsets.TryGetValue(lower, out var loVal) ? loVal : 0;
-        var hi    = offsets.TryGetValue(upper, out var hiVal) ? hiVal : lo;
-        return lo + (hi - lo) * ((minutes - lower) / 30.0);
-    }
+    private static double GetGridlineOffset(Dictionary<int, double> offsets, int minutes) =>
+        GridGeometry.GridlineOffset(offsets, minutes);
 
     /// <summary>
     /// Measures the natural (unconstrained) pixel width of a text string
@@ -1907,6 +2622,39 @@ public partial class ScheduleGridView : UserControl
     }
 
     /// <summary>
+    /// Builds the multi-tag mark for a section line: two upright tags filled in <c>MultiTagMark</c> (AppColors.axaml),
+    /// inside a transparent border whose padding (<c>TileMultiTagHitPadding</c>) widens the hover target, since a
+    /// shape is hit only where it is painted (not the gap between the tags or their holes). Its hover names the tags;
+    /// it is the line's only hover. Sizes come
+    /// from <paramref name="chrome"/>, the same values <see cref="TileChrome.EntryWidth"/> counts. Set directly on
+    /// the control, never through a style class (such styles cost every section line).
+    /// </summary>
+    /// <param name="multiTagNames">The tags the hover names, from <see cref="TileEntry.MultiTagNames"/>.</param>
+    /// <param name="chrome">The tile chrome for this render.</param>
+    /// <returns>The mark, ready to dock at the right of the line.</returns>
+    private static Border NewMultiTagMark(string multiTagNames, TileChrome chrome)
+    {
+        var mark = new Border
+        {
+            Background        = Brushes.Transparent,   // makes the padding part of the hover target
+            Padding           = chrome.MultiTagHitPadding,
+            Margin            = chrome.MultiTagMarkMargin,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new Avalonia.Controls.Shapes.Path
+            {
+                Data            = MultiTagGeometry,
+                Fill            = MultiTagMarkBrush,
+                Width           = chrome.MultiTagMarkWidth,
+                Height          = chrome.MultiTagMarkHeight,
+                Stretch         = Stretch.Uniform,
+            },
+        };
+        ToolTip.SetTip(mark, BuildTileTooltipContent(
+            new TileTooltip([ScheduleGridViewModel.MultiTagHoverText(multiTagNames)])));
+        return mark;
+    }
+
+    /// <summary>
     /// Reads a typed value (a <see cref="Thickness"/>, <see cref="CornerRadius"/> and so on) from the application
     /// resources.
     /// </summary>
@@ -1914,6 +2662,63 @@ public partial class ScheduleGridView : UserControl
     /// <param name="key">The resource key.</param>
     /// <param name="fallback">Returned when the key is missing or holds another type.</param>
     /// <returns>The resource value, or <paramref name="fallback"/>.</returns>
+    /// <summary>
+    /// The opacity of a section line under an open access watch: faded (an unticked course, a section
+    /// a pin leaves out, or not in the slate being stepped to), dimmed when stranded, else fully drawn.
+    /// </summary>
+    /// <param name="look">The line's look; null when no watch is open.</param>
+    /// <returns>The opacity (1 when no watch is open).</returns>
+    private static double AccessOpacity(AccessTileLook? look) =>
+        look is null ? 1
+        : look.Faded ? Resource<double>("AccessFadedOpacity", 0.3)
+        : look.Stranded ? Resource<double>("AccessStrandedOpacity", 0.55)
+        : 1;
+
+    /// <summary>
+    /// The frame an open access watch gives a line that has no selection or mark frame: the ghost outline for a line in
+    /// the slate being stepped to, the essential outline for a line every slate uses.
+    /// </summary>
+    /// <param name="look">The line's look; null when no watch is open.</param>
+    /// <returns>The brush and thickness, or null for no frame.</returns>
+    private static (IBrush Brush, double Thickness)? AccessFrame(AccessTileLook? look) =>
+        look is null ? null
+        : look.InSlate ? (GhostOutlineBrush, Resource<double>("AccessSlateBorderThickness", 3))
+        : look.Essential ? (Res("AccessEssentialOutline"), Resource<double>("AccessEssentialBorderThickness", 2))
+        : null;
+
+    /// <summary>
+    /// The open watch's mark after a line's label: a triangle (can't fit) in the attention colour, a diamond (caution)
+    /// or a dot (essential) in the fragile colour. Paths, never Unicode glyphs (the WASM build's fonts).
+    /// </summary>
+    /// <param name="look">The line's look; null when no watch is open.</param>
+    /// <returns>The mark, or null when the line has none.</returns>
+    private static Control? NewAccessMark(AccessTileLook? look) =>
+        look is null ? null
+        : look.CantFit ? NewAccessIcon("AccessMarkAttentionIcon", Res("AccessMarkAttention"))
+        : look.Caution ? NewAccessIcon("AccessMarkCautionIcon", Res("AccessMarkFragile"))
+        : look.Essential ? NewAccessIcon("AccessMarkFragileIcon", Res("AccessMarkFragile"))
+        : null;
+
+    /// <summary>A small icon after a line's label (<c>AccessTileMarkSize</c>, <c>AccessTileMarkMargin</c>).</summary>
+    /// <param name="geometryKey">The icon's geometry resource.</param>
+    /// <param name="fill">Its fill.</param>
+    /// <returns>The icon, or null when the geometry is missing.</returns>
+    private static Control? NewAccessIcon(string geometryKey, IBrush fill)
+    {
+        if (Resource<Geometry?>(geometryKey, null) is not { } geometry) return null;
+        double size = Resource<double>("AccessTileMarkSize", 8);
+        return new Avalonia.Controls.Shapes.Path
+        {
+            Data              = geometry,
+            Fill              = fill,
+            Width             = size,
+            Height            = size,
+            Stretch           = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin            = Resource<Thickness>("AccessTileMarkMargin", default),
+        };
+    }
+
     private static T Resource<T>(string key, T fallback) =>
         Application.Current!.Resources.TryGetResource(key, null, out var v) && v is T t ? t : fallback;
 

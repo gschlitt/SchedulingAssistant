@@ -31,6 +31,9 @@ public sealed class ImportSetupSnapshot
     /// <summary>Every section type (setup value of type <c>sectionType</c>).</summary>
     public IReadOnlyList<SchedulingEnvironmentValue> SectionTypes { get; }
 
+    /// <summary>Every delivery type (setup value of type <c>deliveryType</c>).</summary>
+    public IReadOnlyList<SchedulingEnvironmentValue> DeliveryTypes { get; }
+
     /// <summary>Every meeting type (setup value of type <c>meetingType</c>).</summary>
     public IReadOnlyList<SchedulingEnvironmentValue> MeetingTypes { get; }
 
@@ -56,6 +59,12 @@ public sealed class ImportSetupSnapshot
     public bool IncludeSunday { get; }
 
     /// <summary>
+    /// True when the access-checks setup has been done (Access Analyzer rule 8b): only then does the import fill in
+    /// each new course's components from its sections' section types.
+    /// </summary>
+    public bool AccessSetUp { get; }
+
+    /// <summary>
     /// Creates a snapshot. Only the semester and its academic year are required; every list defaults
     /// to empty, so a test names only what it needs. Lists are copied, so later changes to the
     /// caller's lists do not affect the snapshot.
@@ -67,6 +76,7 @@ public sealed class ImportSetupSnapshot
     /// <param name="instructors">All instructors.</param>
     /// <param name="sections">The sections already in the open semester.</param>
     /// <param name="sectionTypes">All section types.</param>
+    /// <param name="deliveryTypes">All delivery types.</param>
     /// <param name="meetingTypes">All meeting types.</param>
     /// <param name="tags">All tags.</param>
     /// <param name="campuses">All campuses.</param>
@@ -75,6 +85,7 @@ public sealed class ImportSetupSnapshot
     /// <param name="defaultSectionCapacity">The default section capacity, or null.</param>
     /// <param name="includeSaturday">Whether Saturday meetings are turned on.</param>
     /// <param name="includeSunday">Whether Sunday meetings are turned on.</param>
+    /// <param name="accessSetUp">Whether the access-checks setup has been done.</param>
     /// <exception cref="ArgumentNullException">The semester or academic year is null.</exception>
     public ImportSetupSnapshot(
         Semester semester,
@@ -84,6 +95,7 @@ public sealed class ImportSetupSnapshot
         IEnumerable<Instructor>? instructors = null,
         IEnumerable<Section>? sections = null,
         IEnumerable<SchedulingEnvironmentValue>? sectionTypes = null,
+        IEnumerable<SchedulingEnvironmentValue>? deliveryTypes = null,
         IEnumerable<SchedulingEnvironmentValue>? meetingTypes = null,
         IEnumerable<SchedulingEnvironmentValue>? tags = null,
         IEnumerable<Campus>? campuses = null,
@@ -91,8 +103,10 @@ public sealed class ImportSetupSnapshot
         IEnumerable<LegalStartTime>? legalStartTimes = null,
         int? defaultSectionCapacity = null,
         bool includeSaturday = false,
-        bool includeSunday = false)
+        bool includeSunday = false,
+        bool accessSetUp = false)
     {
+        AccessSetUp = accessSetUp;
         Semester = semester ?? throw new ArgumentNullException(nameof(semester));
         AcademicYear = academicYear ?? throw new ArgumentNullException(nameof(academicYear));
         Subjects = Copy(subjects);
@@ -100,6 +114,7 @@ public sealed class ImportSetupSnapshot
         Instructors = Copy(instructors);
         Sections = Copy(sections);
         SectionTypes = Copy(sectionTypes);
+        DeliveryTypes = Copy(deliveryTypes);
         MeetingTypes = Copy(meetingTypes);
         Tags = Copy(tags);
         Campuses = Copy(campuses);

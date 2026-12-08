@@ -1,0 +1,96 @@
+Semester: Winter Term 1; 561 sections; 43 tags; set up: True
+BMEG-Y2    No full slate · 19 conflicts                                 conflicts  19: [1] 4, [4] 4, [5] 11
+BMEG-Y3    All 7 sections fit together                                  conflicts   0: 
+BMEG-Y4    BMEG400Q Q_101 conflicts with BMEG456 101 · 2 sections without times conflicts   1: [5] 1
+CHBE-Y2    24 full slates                                               conflicts   0: 
+CHBE-Y3    2 full slates                                                conflicts   0: 
+CHBE-Y4    CHBE411 101 conflicts with CHBE476 101 · 3 more conflicts · 3 sections without times conflicts   4: [1] 1, [5] 3
+CHML-Y2    24 full slates                                               conflicts   0: 
+CHML-Y3    2 full slates                                                conflicts   0: 
+CHML-Y4    CHBE411 101 conflicts with CHBE476 101 · 3 more conflicts · 3 sections without times conflicts   4: [1] 1, [5] 3
+CIVL-Y2    12 full slates · 1 section without times                     conflicts   0: 
+CIVL-Y3    240 full slates · 30 conflicts                               conflicts  30: [1] 8, [4] 2, [5] 20
+CIVL-Y4    No full slate · 1 section without times · 1 conflict         conflicts   1: [5] 1
+CPEN-Y2    No full slate · 10 conflicts                                 conflicts  10: [4] 2, [5] 8
+CPEN-Y3    16 full slates · 2 sections stranded · depends on CPEN391 L1B · 4 conflicts conflicts   4: [5] 4
+CPEN-Y4    No full slate · 5 sections without times · 2 conflicts       conflicts   2: [5] 2
+ELEC-Y2    No full slate · 12 conflicts                                 conflicts  12: [4] 3, [5] 9
+ELEC-Y3    3 full slates · 2 sections stranded · 3 conflicts            conflicts   3: [5] 3
+ELEC-Y4    No full slate · best partial covers at least 12 of 20 · ELEC442, ELEC451, ELEC453, ELEC457, ELEC471, ELEC473, ELEC491F and ELEC494 can't fit · 7 sections without times · 25 conflicts conflicts  25: [2] 2, [4] 1, [5] 22
+ENPH-Y2    5 full slates · 1 conflict                                   conflicts   1: [5] 1
+ENPH-Y3    All 6 sections fit together                                  conflicts   0: 
+ENPH-Y4    All 3 sections fit together · 1 section without times        conflicts   0: 
+ENPH-Y5    3 full slates · 3 sections without times                     conflicts   0: 
+ENVE-Y2    8 full slates                                                conflicts   0: 
+ENVE-Y3    67 full slates · 4 sections stranded, 2 of them trace back to CHBE373 T1A · 17 conflicts conflicts  17: [4] 7, [5] 10
+ENVE-Y4    No full slate · 10 conflicts                                 conflicts  10: [1] 1, [5] 9
+GEOE-Y2    40 full slates · 5 sections stranded · 15 conflicts          conflicts  15: [5] 15
+GEOE-Y3    No full slate · best partial covers 6 of 7 · CIVL311 or EOSC321 or EOSC331 can't fit · 1 section without times · 69 conflicts conflicts  69: [1] 8, [4] 6, [5] 55
+GEOE-Y4    No full slate · best partial covers 6 of 9 · 3 of CIVL410, CPEN481, ELEC481, MECH431 and MTRL455 can't fit · 4 conflicts conflicts   4: [2] 1, [4] 1, [5] 2
+IGEN-Y2    4 full slates                                                conflicts   0: 
+IGEN-Y3    Incomplete: ELEC203's lectures and discussions aren't in this watch conflicts   2: [5] 2
+IGEN-Y4    CPEN481 101 conflicts with ELEC481 101 · 4 more conflicts    conflicts   5: [2] 1, [5] 4
+MANU-Y2    No full slate · 1 section without times · 1 conflict         conflicts   1: [5] 1
+MANU-Y3    40 full slates · 1 section stranded · 1 section without times · 4 conflicts conflicts   4: [5] 4
+MANU-Y4    No full slate · 2 separate problems · 1 section without times · 5 conflicts conflicts   5: [1] 1, [5] 4
+MECH-Y2    268 full slates · 7 sections without times · 9 conflicts     conflicts   9: [1] 2, [5] 7
+MECH-Y3    No full slate · 2 separate problems · 1 section without times · 6 conflicts conflicts   6: [4] 1, [5] 5
+MECH-Y4    Too many courses to check (more than 30)                     conflicts   0: 
+MINE-Y2    22 full slates · 4 sections stranded, 2 of them trace back to MINE200 101 · 8 conflicts conflicts   8: [5] 8
+MINE-Y3    1 full slate · 1 section stranded · depends on ELEC203 L1A · 1 section without times · 1 conflict conflicts   1: [4] 1
+MINE-Y4    MINE402 101 conflicts with MINE491 001 · 1 more conflict · 1 section without times conflicts   2: [5] 2
+MTRL-Y2    4 full slates                                                conflicts   0: 
+MTRL-Y3    3 full slates                                                conflicts   0: 
+MTRL-Y4    No full slate · 2 separate problems · 5 sections without times · 6 conflicts conflicts   6: [2] 1, [5] 5
+
+TOTAL (pairs counted once per watch; 'drawn' = on the grid without the conflict switch):
+  1 same course (components overlap)                        26   drawn   1
+  2 identical times + same instructor (taught together)      5   drawn   1
+  4 identical times only                                    28   drawn   3
+  5 other                                                  221   drawn  27
+
+Examples, 1 same course (components overlap):
+   BMEG-Y2: BMEG230 T1A x BMEG230 L1A
+   BMEG-Y2: BMEG230 T1B x BMEG230 L1B
+   BMEG-Y2: BMEG230 T1C x BMEG230 L1C
+   BMEG-Y2: BMEG230 T1D x BMEG230 L1D
+   CHBE-Y4: CHBE453 001 x CHBE453 T0A
+   CHML-Y4: CHBE454 001 x CHBE454 T0A
+   CIVL-Y3: CIVL311 T1C x CIVL311 L1C
+   CIVL-Y3: CIVL311 T1C x CIVL311 L1D
+   CIVL-Y3: CIVL311 T1D x CIVL311 L1C
+   CIVL-Y3: CIVL311 T1D x CIVL311 L1D
+   CIVL-Y3: CIVL311 T1E x CIVL311 L1E
+   CIVL-Y3: CIVL311 T1E x CIVL311 L1F
+Examples, 2 identical times + same instructor (taught together):
+   ELEC-Y4: ELEC491F F_001 x ELEC494 001
+   ELEC-Y4: ELEC491F F_L1A x ELEC494 L1A
+   GEOE-Y4: CPEN481 101 x ELEC481 101
+   IGEN-Y4: CPEN481 101 x ELEC481 101
+   MTRL-Y4: MTRL466 101 x MTRL467 101
+Examples, 4 identical times only:
+   BMEG-Y2: BMEG230 T1D x CPEN223 L1A
+   BMEG-Y2: BMEG230 T1D x CPEN223 L1B
+   BMEG-Y2: BMEG230 L1D x CPEN223 L1A
+   BMEG-Y2: BMEG230 L1D x CPEN223 L1B
+   CIVL-Y3: CIVL311 L1A x CIVL315 L1B
+   CIVL-Y3: CIVL311 L1B x CIVL315 L1B
+   CPEN-Y2: CPEN211 L1A x ELEC201 L1C
+   CPEN-Y2: CPEN211 L1D x ELEC201 L1B
+   ELEC-Y2: CPEN211 L1A x ELEC201 L1C
+   ELEC-Y2: CPEN211 L1D x ELEC201 L1B
+   ELEC-Y2: CPEN211 L1E x ELEC202 T1A
+   ELEC-Y4: ELEC401 101 x ELEC473 101
+Examples, 5 other:
+   BMEG-Y2: BMEG230 101 x CPEN223 L1C
+   BMEG-Y2: BMEG230 T1C x CPEN221B B_101
+   BMEG-Y2: BMEG230 T1B x CPEN221B B_L1B
+   BMEG-Y2: BMEG230 L1C x CPEN221B B_101
+   BMEG-Y2: BMEG230 L1B x CPEN221B B_L1B
+   BMEG-Y2: BMEG245 L1C x CPEN221B B_L1B
+   BMEG-Y2: BMEG245 L1D x CPEN221B B_L1B
+   BMEG-Y2: CPEN221B B_101 x CPEN223 L1C
+   BMEG-Y2: CPEN221B B_T1A x CPEN223 101
+   BMEG-Y2: CPEN221B B_L1A x CPEN223 101
+   BMEG-Y2: CPEN221B B_L1C x CPEN223 101
+   BMEG-Y4: BMEG400Q Q_101 x BMEG456 101

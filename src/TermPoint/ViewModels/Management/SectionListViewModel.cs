@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
 using TermPoint.ViewModels.GridView;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -10,9 +12,10 @@ using System.Threading.Tasks;
 
 namespace TermPoint.ViewModels.Management;
 
-public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost, IDisposable
+public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost, ISectionCardState, IDisposable
 {
     private readonly ISectionRepository _sectionRepo;
+    private readonly SectionHistory? _history;
     private readonly ICourseRepository _courseRepo;
     private readonly ISubjectRepository _subjectRepo;
     private readonly IInstructorRepository _instructorRepo;
@@ -44,6 +47,12 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// before this VM: its answers are then fresh when <see cref="Reload"/> rebuilds the cards.
     /// </summary>
     private readonly SubjectColorPresenter _subjectColors;
+
+    /// <summary>
+    /// The sections marked in Schedule View (right-click, Mark Section). Their cards get the mark frame inside the
+    /// selection frame (<see cref="SectionListItemViewModel.IsMarked"/>).
+    /// </summary>
+    private readonly SectionMarks _marks;
 
     /// <summary>
     /// True only while <see cref="OnStoreSelectionChanged"/> clears <see cref="SelectedItem"/> because the section
@@ -142,6 +151,29 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     public bool IsEditing => EditVm is not null;
 
     /// <summary>
+    /// The heading of the section whose card is open, or "a new section" for an unsaved new one; <c>null</c> when no
+    /// card is open. Read by other features (via <see cref="ISectionCardState"/>) that must refuse to save while a
+    /// card is open, because a save reloads the list and discards the open card.
+    /// </summary>
+    public string? OpenCardHeading
+    {
+        get
+        {
+            if (!IsEditing) return null;
+            var heading = ExpandedItem?.Heading;
+            return string.IsNullOrEmpty(heading) ? "a new section" : heading;
+        }
+    }
+
+    /// <summary>
+    /// The heading of an existing section whose open card has unapplied changes; null when no card is open, the card
+    /// has no changes, or it is a new section (which has no heading yet). Read by the close question
+    /// (<c>UnsavedChangesGate</c>) to name the card.
+    /// </summary>
+    public string? UnappliedCardHeading =>
+        EditVm is { HasUnappliedChanges: true } && ExpandedItem?.Heading is { Length: > 0 } heading ? heading : null;
+
+    /// <summary>
     /// True when the list should virtualize its cards (build only those on screen, with scroll
     /// anchoring), false for the classic panel that builds every card. The value in force is the
     /// user's <see cref="AppSettings.VirtualizeSectionList"/> preference AND the platform's
@@ -237,7 +269,41 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     {
         OnPropertyChanged(nameof(IsEditing));
         _focus.SetEditorOpen(value is not null);
+        OpenCardChanged?.Invoke();
     }
+
+    /// <inheritdoc />
+    public event Action? OpenCardChanged;
+
+    /// <summary>
+    /// Raised by <see cref="ShowSameTagsCommand"/> with the right-clicked card's tag ids; the main window adds them to the
+    /// grid's Tags filter (<see cref="GridFilterViewModel.ShowSectionsWithTags"/>).
+    /// </summary>
+    public event Action<IReadOnlyList<string>>? ShowTagsRequested;
+
+    /// <summary>The card menu's item text: the grid menu's approved wording.</summary>
+    public string ShowSameTagsText => SectionContextMenuViewModel.ShowSameTagsText;
+
+    /// <summary>The card menu item's hover while the section has no tags: the grid menu's approved wording.</summary>
+    public string ShowSameTagsDisabledTip => SectionContextMenuViewModel.NoTagsTip;
+
+    /// <summary>
+    /// "Show sections with the same tags" from a section card's right-click menu (Greg, 2026-12-02), as on the grid's
+    /// section menu: adds the card's tags to the Tags filter, keeping those already ticked. Only filters, so it works
+    /// read-only and with a card open.
+    /// </summary>
+    /// <param name="item">The right-clicked card.</param>
+    [RelayCommand(CanExecute = nameof(CanShowSameTags))]
+    private void ShowSameTags(SectionListItemViewModel? item)
+    {
+        if (item is null) return;
+        ShowTagsRequested?.Invoke(item.Section.TagIds.ToList());
+    }
+
+    /// <summary>Whether the card's section carries any tag.</summary>
+    /// <param name="item">The right-clicked card.</param>
+    /// <returns>True when it has a tag.</returns>
+    private static bool CanShowSameTags(SectionListItemViewModel? item) => item is { Section.TagIds.Count: > 0 };
 
     /// <summary>
     /// True when the section list is empty because of the focus, not because the semester is empty: at least one
@@ -304,6 +370,9 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
     // ── Constructor ────────────────────────────────────────────────────────────
 
+    /// <summary>The access results, for the open card's "If applied:" lines; null in tests that do not need them.</summary>
+    private readonly TermPoint.Services.Access.AccessState? _accessState;
+
     public SectionListViewModel(
         ISectionRepository sectionRepo,
         ICourseRepository courseRepo,
@@ -322,10 +391,17 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         IDialogService dialog,
         WriteLockService lockService,
         FocusService focus,
-        SubjectColorPresenter subjectColors)
+        SubjectColorPresenter subjectColors,
+        SectionMarks marks,
+        SectionHistory? history = null,
+        TermPoint.Services.Access.AccessState? accessState = null)
     {
+        _accessState = accessState;
+        _history = history;
         _focus = focus;
         _subjectColors = subjectColors;
+        _marks = marks;
+        _marks.Changed += ApplyMarks;
         _sectionRepo = sectionRepo;
         _courseRepo = courseRepo;
         _subjectRepo = subjectRepo;
@@ -348,7 +424,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
         // Reload the list whenever any external code updates the section cache
         // (e.g. the schedule grid context menu, commitment CRUD, or semester changes).
-        _sectionStore.SectionsChanged += Reload;
+        _sectionStore.SectionsChanged += OnStoreSectionsChanged;
 
         // Sync SelectedItem whenever the selection is changed from another view.
         _sectionStore.SelectionChanged += OnStoreSelectionChanged;
@@ -461,6 +537,21 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// </para>
     /// </summary>
     public void Reload() => Load();
+
+    /// <summary>
+    /// The section cache was reloaded by someone else (the grid's drag or right-click menu, commitments, semester
+    /// changes). When the store says one existing section was edited (<see cref="SectionStore.EditedSectionId"/>),
+    /// only that card is replaced, as after a card Apply; otherwise the whole list is rebuilt. A full rebuild
+    /// re-realizes every card and took about 8 seconds per grid drop with many subjects in focus (2026-11-28).
+    /// </summary>
+    private void OnStoreSectionsChanged()
+    {
+        if (_sectionStore.EditedSectionId is { } id
+            && _sectionStore.Sections.FirstOrDefault(s => s.Id == id) is { } edited
+            && TryUpdateCardInPlace(edited, selectCard: false))
+            return;
+        Load();
+    }
 
     /// <summary>
     /// Re-queries the database for the current semester set, updates the
@@ -588,7 +679,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         // Flag sections that share a room+day+time or instructor+day+time with another section.
         ApplyRoomConflicts(lk.Courses, lk.Rooms);
         ApplyInstructorConflicts(lk.Courses, lk.Instructors);
-
+        ApplyPermittedOverlaps(lk.Courses);
         if (selectSectionId is not null)
             SelectedItem = SectionItems.OfType<SectionListItemViewModel>()
                 .FirstOrDefault(i => i.Section.Id == selectSectionId);
@@ -615,7 +706,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         Dictionary<string, SchedulingEnvironmentValue> Tags,
         Dictionary<string, SchedulingEnvironmentValue> Resources,
         Dictionary<string, SchedulingEnvironmentValue> Reserves,
-        Dictionary<string, SchedulingEnvironmentValue> MeetingTypes);
+        Dictionary<string, SchedulingEnvironmentValue> MeetingTypes,
+        Dictionary<string, SchedulingEnvironmentValue> DeliveryTypes);
 
     /// <summary>
     /// Builds the entity lookup tables used to construct section cards. All sources are
@@ -631,7 +723,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         _propertyRepo.GetAll(SchedulingEnvironmentTypes.Tag).ToDictionary(v => v.Id),
         _propertyRepo.GetAll(SchedulingEnvironmentTypes.Resource).ToDictionary(v => v.Id),
         _propertyRepo.GetAll(SchedulingEnvironmentTypes.Reserve).ToDictionary(v => v.Id),
-        _propertyRepo.GetAll(SchedulingEnvironmentTypes.MeetingType).ToDictionary(v => v.Id));
+        _propertyRepo.GetAll(SchedulingEnvironmentTypes.MeetingType).ToDictionary(v => v.Id),
+        _propertyRepo.GetAll(SchedulingEnvironmentTypes.DeliveryType).ToDictionary(v => v.Id));
 
     /// <summary>
     /// Constructs a single <see cref="SectionListItemViewModel"/> for <paramref name="s"/>
@@ -641,7 +734,10 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         Section s, ItemLookups lk, string semesterName, string semesterColor) =>
         new(s, lk.Courses, lk.Instructors, lk.Rooms, lk.SectionTypes, lk.Campuses,
             lk.Tags, lk.Resources, lk.Reserves, lk.MeetingTypes, semesterName, semesterColor,
-            _subjectColors.ColorFor);
+            _subjectColors.ColorFor, lk.DeliveryTypes)
+        {
+            IsMarked = _marks.IsMarked(s.Id),
+        };
 
     /// <summary>
     /// Fast path for refreshing the list after editing a single existing section: replaces just
@@ -661,7 +757,12 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// </para>
     /// </summary>
     /// <param name="s">The just-saved section whose card should be refreshed.</param>
-    private bool TryUpdateCardInPlace(Section s)
+    /// <param name="selectCard">
+    /// True (a card Apply) selects the fresh card; false (an edit made elsewhere, such as a grid drop) keeps the
+    /// selection as it was, moving it to the fresh card only if the old one was selected.
+    /// </param>
+    /// <returns>True when the list was updated; false when the caller must rebuild it.</returns>
+    private bool TryUpdateCardInPlace(Section s, bool selectCard = true)
     {
         // Locate the existing card for this section.
         int oldIndex = -1;
@@ -692,7 +793,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
             ApplyRoomConflicts(lk.Courses, lk.Rooms);
             ApplyInstructorConflicts(lk.Courses, lk.Instructors);
-            RefreshFocusEmptyState();
+            ApplyPermittedOverlaps(lk.Courses);            RefreshFocusEmptyState();
             return true;
         }
 
@@ -701,17 +802,19 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
 
         // Remove the stale card, then insert the fresh one at its correct sorted position within
         // its semester group (the edit may have changed a sort key, e.g. the section code).
+        // Read the selection first: removing the selected card may clear it.
+        bool wasSelected = ReferenceEquals(SelectedItem, old);
         SectionItems.RemoveAt(oldIndex);
         int insertIndex = ComputeSortedInsertIndex(newVm, s.SemesterId);
         SectionItems.Insert(insertIndex, newVm);
 
-        SelectedItem = newVm;
+        if (selectCard || wasSelected) SelectedItem = newVm;
 
         // Re-derive the cheap per-card flags (no container rebuild): filter highlight and conflicts.
         ApplyFilterHighlights();
         ApplyRoomConflicts(lk.Courses, lk.Rooms);
         ApplyInstructorConflicts(lk.Courses, lk.Instructors);
-        RefreshFocusEmptyState();
+        ApplyPermittedOverlaps(lk.Courses);        RefreshFocusEmptyState();
         return true;
     }
 
@@ -893,6 +996,40 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     }
 
     /// <summary>
+    /// Sets each card's <see cref="SectionListItemViewModel.PermittedOverlapLine"/>: the sections of its semester that
+    /// it is permitted to overlap (<see cref="OverlapPermits.Allows"/>: both list each other) and still overlaps in
+    /// time. A permit whose sections no longer overlap stays stored but is not shown (it matters again only if they
+    /// overlap again); one naming a deleted section is ignored. A partner of the same course is named by its section
+    /// code alone, any other by its full heading (<see cref="AccessText.PermitPartnerName"/>). Called with the conflict
+    /// warnings after the list is rebuilt or a card is swapped. Cheap: only sections with permits do any work.
+    /// </summary>
+    /// <param name="courseLookup">Courses keyed by ID, already built by the caller.</param>
+    internal void ApplyPermittedOverlaps(Dictionary<string, Course> courseLookup)
+    {
+        var courseCodeById = BuildCourseCodeLabels(courseLookup);
+        string? Code(string? courseId) => courseId is not null && courseCodeById.TryGetValue(courseId, out var c) ? c : null;
+
+        var byId = new Dictionary<string, Section>();
+        foreach (var sections in _sectionStore.SectionsBySemester.Values)
+            foreach (var t in sections.Where(t => t.PermittedOverlaps.Count > 0))
+                byId[t.Id] = t;
+
+        foreach (var item in SectionItems.OfType<SectionListItemViewModel>())
+        {
+            var me = item.Section;
+            var names = me.PermittedOverlaps
+                .Select(p => byId.GetValueOrDefault(p.SectionId))
+                .OfType<Section>()
+                .Where(t => t.SemesterId == me.SemesterId && OverlapPermits.Allows(me, t) && SectionOverlap.Overlaps(me, t))
+                .Distinct()
+                .Select(t => AccessText.PermitPartnerName(me, t, Code))
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            item.PermittedOverlapLine = names.Count == 0 ? null : AccessText.PermittedOverlapCardLine(names);
+        }
+    }
+
+    /// <summary>
     /// Builds the course labels used in conflict descriptions: the calendar code, or the ID when there is none.
     /// Shared by the section cards and the editor's live conflict notice so both word conflicts the same way.
     /// </summary>
@@ -930,6 +1067,16 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     {
         foreach (var item in SectionItems.OfType<SectionListItemViewModel>())
             item.IsSelected = selectedIds.Contains(item.Section.Id);
+    }
+
+    /// <summary>
+    /// Updates <see cref="SectionListItemViewModel.IsMarked"/> on every section card after a mark was set or cleared
+    /// in Schedule View. Cards built later read the marks when they are created (<see cref="CreateSectionItem"/>).
+    /// </summary>
+    private void ApplyMarks()
+    {
+        foreach (var item in SectionItems.OfType<SectionListItemViewModel>())
+            item.IsMarked = _marks.IsMarked(item.Section.Id);
     }
 
     // ── Sorting ────────────────────────────────────────────────────────────────
@@ -1176,7 +1323,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         List<SchedulingEnvironmentValue> AllResources,
         List<SchedulingEnvironmentValue> AllReserves,
         List<SectionCodePattern>   SectionCodePatterns,
-        List<SchedulingEnvironmentValue> RoomTypes);
+        List<SchedulingEnvironmentValue> RoomTypes,
+        List<SchedulingEnvironmentValue> DeliveryTypes);
 
     /// <summary>
     /// Loads all data needed to open the inline editor and returns it as an
@@ -1206,7 +1354,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
             AllResources:        _propertyRepo.GetAll(SchedulingEnvironmentTypes.Resource),
             AllReserves:         _propertyRepo.GetAll(SchedulingEnvironmentTypes.Reserve),
             SectionCodePatterns: _codePatternRepo.GetAll(),
-            RoomTypes:           _propertyRepo.GetAll(SchedulingEnvironmentTypes.RoomType));
+            RoomTypes:           _propertyRepo.GetAll(SchedulingEnvironmentTypes.RoomType),
+            DeliveryTypes:       _propertyRepo.GetAll(SchedulingEnvironmentTypes.DeliveryType));
     }
 
     /// <summary>
@@ -1230,7 +1379,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
             ctx.AllResources.ToDictionary(v => v.Id),
             ctx.AllReserves.ToDictionary(v => v.Id),
             ctx.MeetingTypes.ToDictionary(v => v.Id),
-            subjectChipColorFor: _subjectColors.ColorFor);
+            subjectChipColorFor: _subjectColors.ColorFor,
+            deliveryTypeLookup: ctx.DeliveryTypes.ToDictionary(v => v.Id));
         placeholder.IsBeingCreated = true;
         return placeholder;
     }
@@ -1251,10 +1401,12 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// <param name="ctx">Editor context loaded by <see cref="BuildEditorContext"/>.</param>
     /// <param name="semesterId">Semester scoping section-code uniqueness enforcement.</param>
     /// <param name="callerTag">Short label used in error log entries (e.g. "Add", "Edit", "Copy").</param>
+    /// <param name="isCopy">True for Copy: the undo step is labelled "Copy ... as ...".</param>
+    /// <param name="copyOfHeading">The copied section's heading (Copy only); names the source in the undo step's label.</param>
     /// <returns>A <see cref="SectionEditViewModel"/> ready to be assigned to <see cref="EditVm"/>.</returns>
     private SectionEditViewModel CreateEditVm(
         Section section, bool isNew, EditorContext ctx,
-        string semesterId, string callerTag, bool isCopy = false)
+        string semesterId, string callerTag, bool isCopy = false, string? copyOfHeading = null)
     {
         // The Subject chooser follows the subject focus, but always keeps the section's current
         // subject (an edit or a copy), so an untouched section can never lose its course. The Course Number list
@@ -1282,17 +1434,23 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
             {
                 try
                 {
-                    if (isNew) _sectionRepo.Insert(s); else _sectionRepo.Update(s);
+                    var newHeading = HistoryText.Heading(
+                        ctx.AllCourses.FirstOrDefault(c => c.Id == s.CourseId)?.CalendarCode, s.SectionCode);
+                    var label = isCopy ? HistoryText.Copy(copyOfHeading ?? newHeading, newHeading)
+                        : isNew ? HistoryText.Add(newHeading)
+                        : HistoryText.EditLabel(newHeading,
+                            _sectionRepo.GetById(s.Id) is { } stored ? SectionEditChanges.Describe(stored, s) : []);
+                    _history.RecordOrRun(label, () => { if (isNew) _sectionRepo.Insert(s); else _sectionRepo.Update(s); });
                     CollapseEditor();
 
                     var semIds = _semesterContext.SelectedSemesters.Select(sem => sem.Semester.Id);
 
-                    // Suppress this VM's own SectionsChanged → Reload() handler so the section list
+                    // Suppress this VM's own SectionsChanged handler so the section list
                     // is refreshed exactly once (below), rather than twice. The store reload still
                     // notifies the Schedule Grid and Workload Panel.
-                    _sectionStore.SectionsChanged -= Reload;
+                    _sectionStore.SectionsChanged -= OnStoreSectionsChanged;
                     _sectionStore.Reload(_sectionRepo, semIds); // notifies Grid + Workload via SectionsChanged
-                    _sectionStore.SectionsChanged += Reload;
+                    _sectionStore.SectionsChanged += OnStoreSectionsChanged;
 
                     // Fast path: for an edit of an existing section, refresh just that one card in
                     // place (granular Remove+Insert) instead of replacing the whole collection — the
@@ -1311,7 +1469,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
             roomTypes: ctx.RoomTypes,
             defaultBlockLength: ctx.DefaultBlockLength,
             defaultSectionCapacity: AppSettings.Current.DefaultSectionCapacity,
-            outOfFocusInstructorIds: instructorOrder.OutOfFocusIds);
+            outOfFocusInstructorIds: instructorOrder.OutOfFocusIds,
+            deliveryTypes: ctx.DeliveryTypes);
 
         // Live conflict notice. The labels are built once here, from
         // the lists the editor already loaded; the semester's sections are read from the store at each check, so a
@@ -1325,6 +1484,26 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
                 draft,
                 _sectionStore.SectionsBySemester.TryGetValue(semesterId, out var semSections) ? semSections : [],
                 conflictRoomLabels, conflictInstructorLabels, conflictCourseLabels);
+
+        // The card's "If applied:" lines: what applying it would change for the access watches, against the results now
+        // (the change of this one edit, not the change since the save). Read on the UI thread, worked out off it.
+        if (_accessState is not null)
+        {
+            var access = _accessState;
+            editVm.CheckAccess = async (draft, token) =>
+            {
+                if (!access.Current.Semesters.TryGetValue(semesterId, out var current)) return [];
+                // No token on Task.Run, and an empty answer when cancelled: AccessChanges.WhatIf says why it doesn't throw.
+                return await Task.Run(() =>
+                {
+                    if (TermPoint.Services.Access.AccessChanges.WhatIf(
+                            current, new TermPoint.Services.Access.Proposal([draft], []), token) is not var (view, changes))
+                        return (IReadOnlyList<TermPoint.ViewModels.Access.WhatIfLine>)[];
+                    var names = current.Watches.ToDictionary(w => w.Tag.Id, w => w.Tag.Name);
+                    return TermPoint.ViewModels.Access.AccessText.WhatIfLines(view, changes, id => names[id]);
+                });
+            };
+        }
 
         // Wire the Room Availability Browser factory (disabled in multi-semester mode)
         if (!_semesterContext.IsMultiSemesterMode)
@@ -1526,6 +1705,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// If no pattern matches, or the sequence is exhausted, the code is left blank. The editor opens
     /// under the usual step-gate; when course and code are both pre-filled, the editor validates
     /// them at construction, so all fields are editable at once.
+    /// The copy starts with no permitted overlaps (<see cref="Section.PermittedOverlaps"/>): a permit names two
+    /// particular sections, and the other section does not list the copy.
     /// Does nothing if the editor is busy, nothing is selected, or the source has no semester.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanWrite))]
@@ -1581,7 +1762,7 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         int insertIndex = SectionItems.IndexOf(afterItem) + 1;
         SectionItems.Insert(insertIndex, placeholder);
 
-        var editVm = CreateEditVm(section, isNew: true, ctx, section.SemesterId, callerTag: "Copy", isCopy: true);
+        var editVm = CreateEditVm(section, isNew: true, ctx, section.SemesterId, callerTag: "Copy", isCopy: true, copyOfHeading: afterItem.Heading);
         editVm.RequestClose = () =>
         {
             SectionItems.Remove(placeholder);
@@ -1605,7 +1786,9 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
             CollapseEditor();
         try
         {
-            _sectionRepo.Delete(SelectedSection.Id);
+            var deletedId = SelectedSection.Id;
+            var label = HistoryText.Delete(SelectedSectionItem!.Heading);
+            _history.RecordOrRun(label, () => _sectionRepo.Delete(deletedId));
             var semIds = _semesterContext.SelectedSemesters.Select(s => s.Semester.Id);
             _sectionStore.Reload(_sectionRepo, semIds); // notifies Grid + Workload via SectionsChanged
             // Load() on this VM is also triggered by the SectionsChanged subscription
@@ -1639,9 +1822,8 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     /// </summary>
     private async Task<bool> IsEditorBusy()
     {
-        if (!IsEditing) return false;
-        var heading = ExpandedItem?.Heading;
-        var subject = string.IsNullOrEmpty(heading) ? "a new section" : heading;
+        var subject = OpenCardHeading;
+        if (subject is null) return false;
         LastErrorMessage =
             $"You are currently editing {subject}. " +
             "Please save or close the section editor before editing another section. " +
@@ -1659,12 +1841,13 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     {
         _lockService.LockStateChanged -= OnLockStateChanged;
         _semesterContext.PropertyChanged -= OnSemesterContextChanged;
-        _sectionStore.SectionsChanged -= Reload;
+        _sectionStore.SectionsChanged -= OnStoreSectionsChanged;
         _sectionStore.SelectionChanged -= OnStoreSelectionChanged;
         _sectionStore.FilteredIdsChanged -= ApplyFilterHighlights;
         AppSettings.SettingChanged -= OnAppSettingChanged;
         _focus.FocusChanged -= Reload;
         _subjectColors.Changed -= RefreshSubjectChips;
+        _marks.Changed -= ApplyMarks;
     }
 
     // ── Debug / Dev ────────────────────────────────────────────────────────────
@@ -1721,23 +1904,17 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
         // The editor works on this clone, so the flag must be carried over: the editor's Flag
         // dropdown is seeded from it, and Save writes the whole clone back to the database.
         Flag            = s.Flag,
-        Schedule        = s.Schedule.Select(d => new SectionDaySchedule
-        {
-            Day             = d.Day,
-            StartMinutes    = d.StartMinutes,
-            DurationMinutes = d.DurationMinutes,
-            MeetingTypeId   = d.MeetingTypeId,
-            RoomId          = d.RoomId,
-            // The editor seeds each meeting's Room Type dropdown from this and Save writes it back,
-            // so omitting it silently wipes every meeting's room type (including "Remote") on Apply.
-            RoomTypeId      = d.RoomTypeId,
-            Frequency       = d.Frequency,
-        }.WithExtensionDataFrom(d)).ToList(),
+        Schedule        = s.Schedule.Select(d => d.Clone()).ToList(),
         SectionTypeId   = s.SectionTypeId,
+        DeliveryTypeId  = s.DeliveryTypeId,
         CampusId        = s.CampusId,
         TagIds          = new List<string>(s.TagIds),
         ResourceIds     = new List<string>(s.ResourceIds),
         Reserves        = s.Reserves.Select(r => new SectionReserve
             { ReserveId = r.ReserveId, Code = r.Code }.WithExtensionDataFrom(r)).ToList(),
+        // Kept, unlike the Copy command: the editor's Save and the grid's meeting moves write this clone back, and a
+        // moved section keeps its permits (they name the same two sections).
+        PermittedOverlaps = s.PermittedOverlaps.Select(p => new PermittedOverlap
+            { SectionId = p.SectionId }.WithExtensionDataFrom(p)).ToList(),
     }.WithExtensionDataFrom(s);
 }

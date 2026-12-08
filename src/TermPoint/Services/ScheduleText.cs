@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using TermPoint.Models;
 
 namespace TermPoint.Services;
 
@@ -233,11 +234,36 @@ public static class ScheduleText
     // ── Week lists and frequencies ────────────────────────────────────────────
 
     /// <summary>
-    /// Parses a custom week list such as "6, 1,7" into the stored form: ascending, comma-joined, no
-    /// spaces ("1,6,7"). Tokens are split on commas, trimmed, and empty entries ignored. The rules
-    /// and messages are exactly those of the meeting editor's Custom frequency field, and the first
-    /// bad token (left to right) decides the message:
-    /// blank text; a token that is not a whole number or is below 1; a week listed twice.
+    /// The hover help on the meeting editors' Custom weeks box: every form
+    /// <see cref="ParseWeekList"/> accepts, with an example of each. Approved wording (Greg, 2026-11-29).
+    /// </summary>
+    public const string WeekListHelp =
+        "Weeks this meeting runs:\n" +
+        "3 — week 3 only\n" +
+        "1,4,7 — weeks 1, 4 and 7\n" +
+        "1-5 — weeks 1 to 5\n" +
+        "8+ — week 8 to the end of term\n" +
+        "Mix them: 1-3, 6, 10+";
+
+    /// <summary>
+    /// Parses a custom week list into the stored form: every week spelled out, ascending,
+    /// comma-joined, no spaces ("1,2,3,4,5,8").
+    /// <para>
+    /// The text is a comma-separated list; each item is a week ("3"), a range ("1-5") or an open
+    /// range ("8+", week 8 through <see cref="SectionDaySchedule.LastWeek"/>). Items may be mixed and
+    /// may overlap ("1-5, 3" is weeks 1 to 5). Spaces around items and around the dash are ignored,
+    /// and empty items ("1,,2") are skipped.
+    /// </para>
+    /// <para>
+    /// <b>Why ranges are spelled out when stored.</b> Versions up to 1.2.4 read only plain week lists.
+    /// Storing "1-5" would make an older version show an error, miss conflicts, and save the meeting
+    /// as weekly; storing "1,2,3,4,5" keeps the database readable and safe for them, so
+    /// <c>MinimumVersionToWrite</c> does not have to rise. <see cref="FormatWeekList"/> turns the
+    /// stored list back into ranges for display.
+    /// </para>
+    /// <para>
+    /// The first bad item (left to right) decides the message. Approved wording (Greg, 2026-11-29).
+    /// </para>
     /// </summary>
     /// <param name="text">The text as typed. May be null.</param>
     /// <returns>The stored week list, or an error.</returns>
@@ -247,18 +273,92 @@ public static class ScheduleText
 
         // No usable tokens ("", "  " or ",,") is treated as blank.
         if (tokens.Length == 0)
-            return ParseResult<string>.Fail("Enter week numbers, e.g. 1,3,5");
+            return ParseResult<string>.Fail("Enter the weeks, e.g. 1-5");
 
         var weeks = new SortedSet<int>();
         foreach (var token in tokens)
         {
-            if (!int.TryParse(token, out var week) || week < 1)
-                return ParseResult<string>.Fail("Each week must be a whole number ≥ 1");
-            if (!weeks.Add(week))
-                return ParseResult<string>.Fail("Duplicate week numbers");
+            int first, last;
+            string? error;
+
+            if (token.EndsWith('+'))
+            {
+                error = ParseWeek(token[..^1], token, out first);
+                last = SectionDaySchedule.LastWeek;
+            }
+            else if (token.Contains('-'))
+            {
+                var ends = token.Split('-', 2, StringSplitOptions.TrimEntries);
+                var firstError = ParseWeek(ends[0], token, out first);
+                var lastError = ParseWeek(ends[1], token, out last);
+                error = firstError ?? lastError;
+                if (error is null && first > last)
+                    error = $"\"{token}\" runs backwards. Did you mean {last}-{first}?";
+            }
+            else
+            {
+                error = ParseWeek(token, token, out first);
+                last = first;
+            }
+
+            if (error is not null)
+                return ParseResult<string>.Fail(error);
+
+            for (var week = first; week <= last; week++)
+                weeks.Add(week);
         }
 
         return ParseResult<string>.Ok(string.Join(",", weeks));
+
+        // Parses one week number (digits only, so "-3" and "1.5" are not weeks) and checks its bounds.
+        // Returns the message for a bad week, naming the whole item it came from, or null.
+        static string? ParseWeek(string text, string item, out int week)
+        {
+            if (!int.TryParse(text.Trim(), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out week))
+                return $"\"{item}\" isn't a week. Use numbers like 3, ranges like 1-5, or 8+.";
+            if (week < 1)
+                return "Weeks start at 1.";
+            if (week > SectionDaySchedule.LastWeek)
+                return $"\"{week}\" is past week {SectionDaySchedule.LastWeek}, the last week TermPoint counts.";
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Shows a stored week list ("1,2,3,4,5,8,10,11,...,18") the way people write it: runs of two or
+    /// more weeks as ranges, and a run that reaches <see cref="SectionDaySchedule.LastWeek"/> as an open
+    /// range ("1-5, 8, 10+"). The result is accepted by <see cref="ParseWeekList"/>, which gives back
+    /// the same stored list.
+    /// </summary>
+    /// <param name="weekList">A stored week list. Unreadable items are ignored, as the conflict checks ignore them.</param>
+    /// <returns>The list for display, or <paramref name="weekList"/> unchanged when it holds no readable week.</returns>
+    public static string FormatWeekList(string weekList)
+    {
+        var weeks = weekList
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(w => int.TryParse(w, out var n) ? n : 0)
+            .Where(n => n > 0)
+            .Distinct()
+            .Order()
+            .ToList();
+        if (weeks.Count == 0)
+            return weekList;
+
+        var parts = new List<string>();
+        for (var i = 0; i < weeks.Count;)
+        {
+            var j = i;
+            while (j + 1 < weeks.Count && weeks[j + 1] == weeks[j] + 1)
+                j++;
+
+            int first = weeks[i], last = weeks[j];
+            parts.Add(first == last ? $"{first}"
+                : last == SectionDaySchedule.LastWeek ? $"{first}+"
+                : $"{first}-{last}");
+            i = j + 1;
+        }
+        return string.Join(", ", parts);
     }
 
     /// <summary>
@@ -267,7 +367,7 @@ public static class ScheduleText
     /// <para>
     /// Blank or "weekly" mean every week (null). "odd" / "odd weeks" give "odd" and "even" /
     /// "even weeks" give "even" (any case; extra spaces ignored). Anything else must be a week list
-    /// (see <see cref="ParseWeekList"/>). Text made only of digits, commas and spaces is clearly meant
+    /// (see <see cref="ParseWeekList"/>). Text made only of digits, commas, spaces, dashes and plus signs is clearly meant
     /// as a week list, so it gets the week-list message; any other text gets a message naming the
     /// accepted forms.
     /// </para>
@@ -290,7 +390,7 @@ public static class ScheduleText
             case "even" or "even weeks": return ParseResult<string?>.Ok("even");
         }
 
-        if (normalized.All(c => char.IsAsciiDigit(c) || c == ',' || c == ' '))
+        if (normalized.All(c => char.IsAsciiDigit(c) || c is ',' or ' ' or '-' or '+'))
         {
             var weeks = ParseWeekList(normalized);
             return weeks.IsValid ? ParseResult<string?>.Ok(weeks.Value) : ParseResult<string?>.Fail(weeks.Error!);

@@ -657,19 +657,19 @@ public sealed class MinimumVersionToWriteTests : IDisposable
     // ═════════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// 1.2.3 ships the CHECK only: the code that raises the stamp is dormant. This pins both
-    /// release constants to null. If you set them deliberately (this release answers Yes to
-    /// "Could the new version save anything the old version wouldn't have?"), update this test —
-    /// see the doc comment on <see cref="MinimumVersionToWrite.ThisReleaseRequires"/>.
+    /// 1.2.5 raises the stamp (permitted overlaps are a new saved field). This pins both release
+    /// constants. If you change them deliberately (a later release answers Yes to "Could the new
+    /// version save anything the old version wouldn't have?"), update this test; never lower or
+    /// clear them — see the doc comment on <see cref="MinimumVersionToWrite.ThisReleaseRequires"/>.
     /// </summary>
     [Fact]
-    public void ThisRelease_Constants_AreNullInThisRelease()
+    public void ThisRelease_Constants_ArePinned()
     {
-        Assert.True(MinimumVersionToWrite.ThisReleaseRequires is null,
-            "MinimumVersionToWrite.ThisReleaseRequires is no longer null. If you set this deliberately, " +
+        Assert.True(MinimumVersionToWrite.ThisReleaseRequires == "1.2.5",
+            "MinimumVersionToWrite.ThisReleaseRequires changed. If you set this deliberately, " +
             "update this test — see the doc comment on ThisReleaseRequires.");
-        Assert.True(MinimumVersionToWrite.ThisReleaseReason is null,
-            "MinimumVersionToWrite.ThisReleaseReason is no longer null. If you set this deliberately, " +
+        Assert.True(MinimumVersionToWrite.ThisReleaseReason == "Access watches are now stored on tags, with course components, delivery types and overlaps students may take together.",
+            "MinimumVersionToWrite.ThisReleaseReason changed. If you set this deliberately, " +
             "update this test — see the doc comment on ThisReleaseRequires.");
     }
 

@@ -1,0 +1,435 @@
+<UserControl
+	x:Class="TermPoint.Views.AccessTabView"
+	xmlns="https://github.com/avaloniaui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:b="using:TermPoint.Behaviors"
+	xmlns:h="using:TermPoint.Helpers"
+	xmlns:v="using:TermPoint.Views"
+	x:CompileBindings="False"
+	b:DismissBehaviors.EscapeCommand="{Binding EscapeCommand}">
+
+	<!--
+		The Access tab (Access Analyzer, D17). DataContext: AccessTabViewModel. Three pages, one shown at a time:
+		the list (one row per watched tag, by name, each expanding in place to its detail), the page of a course checked alone (DataContext Detail), and Check all courses (DataContext Check). The
+		detail is AccessWatchDetailView, which takes its styles from this view.
+		The wording comes from the view models (AccessText). Marks are Paths shown by direct bools, never
+		class-conditioned styles; chevrons are Paths too (the WASM fonts lack the glyphs). Escape backs out one page
+		(the detail closes the open watch); the detail and Check pages take focus when shown so Escape reaches them
+		(FocusWhenShownBehavior says why).
+	-->
+	<UserControl.Styles>
+		<!--  A text link: no chrome, underlined text  -->
+		<Style Selector="Button.alink">
+			<Setter Property="Padding" Value="0" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="0" />
+			<Setter Property="Cursor" Value="Hand" />
+			<Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+			<Setter Property="FontSize" Value="{StaticResource FontSizeAccessText}" />
+		</Style>
+		<Style Selector="Button.alink:pointerover /template/ ContentPresenter">
+			<Setter Property="Background" Value="Transparent" />
+		</Style>
+		<!--  A small button in the tab  -->
+		<Style Selector="Button.abtn">
+			<Setter Property="Padding" Value="6,1" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="FontSize" Value="{StaticResource FontSizePanelList}" />
+		</Style>
+		<!--  A watch's row: the whole row opens it; a hover tint and the chevron say so  -->
+		<Style Selector="Button.arow">
+			<Setter Property="Padding" Value="0" />
+			<Setter Property="MinHeight" Value="0" />
+			<Setter Property="HorizontalAlignment" Value="Stretch" />
+			<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="0" />
+			<Setter Property="CornerRadius" Value="2" />
+			<Setter Property="Cursor" Value="Hand" />
+		</Style>
+		<!--  A light rule and some space between watches; none above the first  -->
+		<Style Selector="ItemsControl.watches > ContentPresenter">
+			<Setter Property="BorderBrush" Value="{StaticResource GridRuleLine}" />
+			<Setter Property="BorderThickness" Value="0,1,0,0" />
+			<Setter Property="Padding" Value="0,7" />
+		</Style>
+		<Style Selector="ItemsControl.watches > ContentPresenter:nth-child(1)">
+			<Setter Property="BorderThickness" Value="0" />
+			<Setter Property="Padding" Value="0,0,0,7" />
+		</Style>
+		<Style Selector="Button.arow:pointerover /template/ ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource ButtonHover}" />
+		</Style>
+		<Style Selector="TextBlock.body">
+			<Setter Property="FontSize" Value="{StaticResource FontSizeAccessText}" />
+			<Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+			<Setter Property="TextWrapping" Value="Wrap" />
+		</Style>
+		<!--  The detail's health line, phrase by phrase (the mock's segsHtml): the warning colour for a warning phrase,
+		      a dotted underline and help cursor for a phrase with a hover  -->
+		<Style Selector="TextBlock.hwarn">
+			<Setter Property="Foreground" Value="{StaticResource AccessMarkFragile}" />
+		</Style>
+		<Style Selector="TextBlock.htip">
+			<Setter Property="Cursor" Value="Help" />
+			<Setter Property="TextDecorations">
+				<TextDecorationCollection>
+					<TextDecoration Location="Underline" StrokeDashArray="1,2" StrokeThickness="1" StrokeThicknessUnit="Pixel" StrokeOffset="2" StrokeOffsetUnit="Pixel" />
+				</TextDecorationCollection>
+			</Setter>
+		</Style>
+		<Style Selector="TextBlock.quiet">
+			<Setter Property="FontSize" Value="{StaticResource FontSizePanelList}" />
+			<Setter Property="Foreground" Value="{StaticResource TextFaint}" />
+			<Setter Property="TextWrapping" Value="Wrap" />
+		</Style>
+	</UserControl.Styles>
+
+	<Panel Margin="6,4,6,4">
+
+		<!--  ═════════════ Page 1: the list ═════════════  -->
+		<DockPanel IsVisible="{Binding IsListPage}">
+
+			<!--  Header: the "Access Watches" heading, and Add a watch at the right (Add only once set up; disabled read-only, its hover
+			      says why). No "Access · semester" title: the tab says Access and the semester is chosen elsewhere (Greg, 2026-11-26).  -->
+			<DockPanel DockPanel.Dock="Top" Margin="0,0,0,4" LastChildFill="False">
+				<TextBlock
+					VerticalAlignment="Center"
+					DockPanel.Dock="Left"
+					FontSize="{StaticResource FontSizeAccessHeading}"
+					FontWeight="Bold"
+					Foreground="{StaticResource TextPrimary}"
+					Text="{Binding ListHeadingText}" />
+				<Button
+					Classes="abtn"
+					Margin="4,0,0,0"
+					Command="{Binding AddWatchCommand}"
+					Content="{Binding AddWatchButtonText}"
+					DockPanel.Dock="Right"
+					IsEnabled="{Binding CanAddWatch}"
+					IsVisible="{Binding ShowAddWatch}"
+					ToolTip.ShowOnDisabled="True"
+					ToolTip.Tip="{Binding AddWatchTip}" />
+			</DockPanel>
+
+			<!--  Until access watches are set up (8f): the invite while editing, or the quiet read-only line  -->
+			<Border
+				Margin="0,0,0,6"
+				Padding="6,4"
+				BorderBrush="{StaticResource TextFaint}"
+				BorderThickness="1"
+				CornerRadius="3"
+				DockPanel.Dock="Top"
+				IsVisible="{Binding ShowSetupInvite}">
+				<StackPanel Spacing="3">
+					<TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding SetupInviteTitle}" />
+					<!--  Set up at the left; the "What's an access watch?" link at the bottom right  -->
+					<DockPanel>
+						<Button Classes="abtn" Command="{Binding SetUpCommand}" Content="{Binding SetupInviteButton}" DockPanel.Dock="Left" />
+						<Button Classes="alink" HorizontalAlignment="Right" VerticalAlignment="Bottom" Command="{Binding WhatIsAWatchCommand}">
+							<TextBlock Text="{Binding WhatIsAWatchLink}" TextDecorations="Underline" />
+						</Button>
+					</DockPanel>
+				</StackPanel>
+			</Border>
+			<TextBlock
+				Classes="quiet"
+				Margin="0,0,0,6"
+				DockPanel.Dock="Top"
+				IsVisible="{Binding ShowSetupReadOnlyLine}"
+				Text="{Binding SetupReadOnlyText}" />
+
+			<!--  Set up but no watches yet (Greg, 2026-12-02: the tab was blank)  -->
+			<TextBlock
+				Classes="quiet"
+				Margin="0,0,0,6"
+				DockPanel.Dock="Top"
+				IsVisible="{Binding ShowNoWatchesLine}"
+				Text="{Binding NoWatchesText}"
+				TextWrapping="Wrap" />
+
+			<ScrollViewer VerticalScrollBarVisibility="Auto">
+				<StackPanel>
+					<!--  One row per watch (reporting-by-change revision): every watch that is on stays in view. The summary line
+					      expands the row in place, one at a time; the open row is the watch on the grid. Closed: eye, mark, name,
+					      status line, chevron. Open (Greg, 2026-12-01): eye, mark, name, conflict switch, chevron; the status line
+					      moves into the detail. Under it: the change since the last save in the "changed" colour, the shares
+					      line, then the detail when open.  -->
+					<ItemsControl Classes="watches" IsVisible="{Binding HasRows}" ItemsSource="{Binding Rows}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate>
+								<Grid RowDefinitions="Auto,Auto">
+									<StackPanel>
+										<!--  The green eye at the far left stops watching (the tag stays)  -->
+										<Grid ColumnDefinitions="Auto,*">
+											<Button
+												Classes="alink"
+												Margin="0,0,5,0"
+												Padding="2,2"
+												VerticalAlignment="Center"
+												Command="{Binding $parent[ItemsControl].DataContext.UnwatchCommand}"
+												CommandParameter="{Binding}"
+												IsEnabled="{Binding $parent[ItemsControl].DataContext.CanAddWatch}"
+												ToolTip.ShowOnDisabled="True"
+												ToolTip.Tip="{Binding $parent[ItemsControl].DataContext.UnwatchTip}">
+												<Path Width="12" Height="9" Data="{StaticResource AccessWatchEyeIcon}" Stroke="{StaticResource AccessWatchEyeOn}" StrokeThickness="1.4" Stretch="Uniform" />
+											</Button>
+											<Button
+												Grid.Column="1"
+												Classes="arow"
+												Command="{Binding $parent[ItemsControl].DataContext.ToggleExpandCommand}"
+												CommandParameter="{Binding}">
+												<Grid Margin="0,1" ColumnDefinitions="14,Auto,Auto,*,Auto">
+													<!--  The ○ mark says nothing about seats, and its hover says so (Greg, 2026-12-02); other marks have none  -->
+													<Panel Grid.Column="0" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding MarkTip}">
+														<Path Width="9" Height="9" Data="{StaticResource AccessMarkAttentionIcon}" Fill="{StaticResource AccessMarkAttention}" IsVisible="{Binding IsAttention}" Stretch="Uniform" />
+														<Path Width="8" Height="8" Data="{StaticResource AccessMarkFragileIcon}" Fill="{StaticResource AccessMarkFragile}" IsVisible="{Binding IsFragile}" Stretch="Uniform" />
+														<Path Width="8" Height="8" Data="{StaticResource AccessMarkOkIcon}" Stroke="{StaticResource AccessMarkOk}" StrokeThickness="1.2" IsVisible="{Binding IsOk}" Stretch="Uniform" />
+													</Panel>
+													<TextBlock
+														Grid.Column="1"
+														Margin="0,0,8,0"
+														VerticalAlignment="Center"
+														FontSize="{StaticResource FontSizeAccessText}"
+														FontWeight="SemiBold"
+														Foreground="{StaticResource TextPrimary}"
+														Text="{Binding Name}" />
+													<TextBlock
+														Grid.Column="3"
+														VerticalAlignment="Center"
+														FontSize="{StaticResource FontSizeAccessText}"
+														Foreground="{StaticResource TextPrimary}"
+														IsVisible="{Binding !IsExpanded}"
+														Text="{Binding HealthLine}"
+														ToolTip.Tip="{Binding HealthTip}"
+														TextWrapping="Wrap" />
+													<!--  The conflict switch, on any watch with conflicts (open or closed, so red lines on the grid can be traced to
+														      their watch): on (red) marks all its conflicts, off (bold blue, so it isn't missed) only those that cost
+														      students something (Greg, 2026-12-02). Its own column, between the name and the health line.  -->
+														<Button
+															Grid.Column="2"
+															Margin="0,0,6,0"
+															Classes="alink"
+															Padding="2,2"
+															HorizontalAlignment="Left"
+															VerticalAlignment="Center"
+															Command="{Binding $parent[ItemsControl].DataContext.ToggleMarkAllCommand}"
+															CommandParameter="{Binding}"
+															IsVisible="{Binding ShowsMarkAll}"
+															ToolTip.Tip="{Binding MarkAllTip}">
+															<Panel>
+																<Path Width="16" Height="8" Data="{StaticResource AccessMarkAllIcon}" Stroke="{StaticResource AccessMarkAllOn}" StrokeThickness="2" IsVisible="{Binding IsMarkingAll}" Stretch="Uniform" />
+																<Path Width="16" Height="8" Data="{StaticResource AccessMarkAllIcon}" Stroke="{StaticResource AccessMarkAllOff}" StrokeThickness="2" IsVisible="{Binding !IsMarkingAll}" Stretch="Uniform" />
+															</Panel>
+														</Button>
+													<Panel Grid.Column="4" Margin="6,0,2,0" VerticalAlignment="Center">
+														<Path Width="6" Height="6" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource TextFaint}" IsVisible="{Binding !IsExpanded}" Stretch="Uniform" />
+														<Path Width="6" Height="6" Data="{StaticResource ChevronDownIcon}" Fill="{StaticResource TextFaint}" IsVisible="{Binding IsExpanded}" Stretch="Uniform" />
+													</Panel>
+												</Grid>
+											</Button>
+										</Grid>
+
+										<!--  Change since the last save, in the "changed" colour, framed so it stands out (Greg, 2026-12-01);
+										      a collapsed line opens its full list; the hover says how it works  -->
+										<Border
+											Margin="19,2,0,2"
+											Padding="5,2"
+											HorizontalAlignment="Left"
+											Background="{StaticResource AccessChangedBackground}"
+											BorderBrush="{StaticResource AccessChanged}"
+											BorderThickness="1"
+											CornerRadius="3"
+											IsVisible="{Binding HasChanges}">
+										<ToolTip.Tip>
+											<TextBlock MaxWidth="{StaticResource AccessTipMaxWidth}" Text="{Binding ChangesTip}" TextWrapping="Wrap" />
+										</ToolTip.Tip>
+										<ItemsControl ItemsSource="{Binding Changes}">
+											<ItemsControl.ItemTemplate>
+												<DataTemplate>
+													<StackPanel>
+														<TextBlock FontSize="{StaticResource FontSizeAccessText}" FontWeight="{StaticResource AccessChangedFontWeight}" Foreground="{StaticResource AccessChanged}" IsVisible="{Binding !IsCollapsed}" Text="{Binding Text}" TextWrapping="Wrap" />
+														<Button Classes="alink" HorizontalAlignment="Left" Command="{Binding ToggleListCommand}" IsVisible="{Binding IsCollapsed}">
+															<StackPanel Orientation="Horizontal" Spacing="3">
+																<TextBlock VerticalAlignment="Center" FontWeight="{StaticResource AccessChangedFontWeight}" Foreground="{StaticResource AccessChanged}" Text="{Binding Text}" TextWrapping="Wrap" />
+																<Path Width="6" Height="6" VerticalAlignment="Center" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource AccessChanged}" IsVisible="{Binding !IsListOpen}" Stretch="Uniform" />
+																<Path Width="6" Height="6" VerticalAlignment="Center" Data="{StaticResource ChevronDownIcon}" Fill="{StaticResource AccessChanged}" IsVisible="{Binding IsListOpen}" Stretch="Uniform" />
+															</StackPanel>
+														</Button>
+														<ItemsControl Margin="10,0,0,0" IsVisible="{Binding IsListOpen}" ItemsSource="{Binding Details}">
+															<ItemsControl.ItemTemplate>
+																<DataTemplate>
+																	<TextBlock FontSize="{StaticResource FontSizeAccessText}" FontWeight="{StaticResource AccessChangedFontWeight}" Foreground="{StaticResource AccessChanged}" Text="{Binding}" TextWrapping="Wrap" />
+																</DataTemplate>
+															</ItemsControl.ItemTemplate>
+														</ItemsControl>
+													</StackPanel>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+										</Border>
+
+										<!--  "Shares sections with CPEN-Y3 and ELEC-Y2   Add to view": the link adds their tags to the grid's
+										      tag filter (Greg, 2026-12-02; opening the other watch closed this one)  -->
+										<ItemsControl Margin="19,0,0,0" IsVisible="{Binding HasShares}" ItemsSource="{Binding Shares}" ToolTip.Tip="{Binding SharesTip}">
+											<ItemsControl.ItemsPanel>
+												<ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+											</ItemsControl.ItemsPanel>
+											<ItemsControl.ItemTemplate>
+												<DataTemplate>
+													<Panel>
+														<TextBlock Classes="quiet" IsVisible="{Binding !IsLink}" Text="{Binding Text}" />
+														<Button Classes="alink" Margin="10,0,0,0" FontSize="{StaticResource FontSizePanelList}" Command="{Binding Open}" IsVisible="{Binding IsLink}">
+															<TextBlock Text="{Binding Text}" TextDecorations="Underline" />
+														</Button>
+													</Panel>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+									</StackPanel>
+
+									<!--  The detail in place  -->
+									<Border Grid.Row="1" Margin="19,2,0,4" IsVisible="{Binding IsExpanded}">
+										<v:AccessWatchDetailView DataContext="{Binding Detail}" />
+									</Border>
+								</Grid>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+
+					<!--  The eye did nothing: read-only, or the save failed  -->
+					<TextBlock
+						FontSize="{StaticResource FontSizeAccessText}"
+						Foreground="{StaticResource TextError}"
+						IsVisible="{Binding ListErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+						Text="{Binding ListErrorMessage}"
+						TextWrapping="Wrap" />
+
+					<!--  Check all courses, at the foot of the list (Greg, 2026-11-26)  -->
+					<Button
+						Classes="abtn"
+						Margin="0,6,0,0"
+						HorizontalAlignment="Left"
+						Command="{Binding CheckAllCoursesCommand}"
+						Content="{Binding CheckAllCoursesText}" />
+				</StackPanel>
+			</ScrollViewer>
+		</DockPanel>
+
+		<!--  ═════════════ Page 2: a watch's detail (or a course checked alone) ═════════════  -->
+		<DockPanel x:Name="DetailPage" b:FocusWhenShownBehavior.IsEnabled="True" DataContext="{Binding Detail}" IsVisible="{Binding $parent[UserControl].DataContext.IsDetailPage}">
+
+			<!--  Header: back and the name (stopping a watch is the eye on the list)  -->
+			<DockPanel DockPanel.Dock="Top" Margin="0,0,0,3">
+				<Button Classes="alink" Margin="0,0,8,0" VerticalAlignment="Center" Command="{Binding BackCommand}" DockPanel.Dock="Left">
+					<StackPanel Orientation="Horizontal" Spacing="3">
+						<Path Width="9" Height="9" VerticalAlignment="Center" Data="{StaticResource ChevronLeftIcon}" Fill="{StaticResource TextSecondary}" Stretch="Uniform" />
+						<TextBlock VerticalAlignment="Center" FontSize="{StaticResource FontSizeAccessHeading}" Text="{Binding BackText}" />
+					</StackPanel>
+				</Button>
+				<!--  The watch's name, said once (no "Watching the tag X" line under it; Greg, 2026-11-26)  -->
+				<TextBlock
+					VerticalAlignment="Center"
+					FontSize="{StaticResource FontSizeAccessHeading}"
+					FontWeight="Bold"
+					Foreground="{StaticResource TextPrimary}"
+					Text="{Binding Name}"
+					TextTrimming="CharacterEllipsis" />
+			</DockPanel>
+
+			<ScrollViewer VerticalScrollBarVisibility="Auto">
+				<v:AccessWatchDetailView />
+			</ScrollViewer>
+		</DockPanel>
+
+		<!--  ═════════════ Page 3: Check all courses (round 9) ═════════════  -->
+		<DockPanel b:FocusWhenShownBehavior.IsEnabled="True" DataContext="{Binding Check}" IsVisible="{Binding $parent[UserControl].DataContext.IsCheckPage}">
+
+			<DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+				<Button Classes="alink" Margin="0,0,8,0" VerticalAlignment="Center" Command="{Binding BackCommand}" DockPanel.Dock="Left">
+					<StackPanel Orientation="Horizontal" Spacing="3">
+						<Path Width="9" Height="9" VerticalAlignment="Center" Data="{StaticResource ChevronLeftIcon}" Fill="{StaticResource TextSecondary}" Stretch="Uniform" />
+						<TextBlock VerticalAlignment="Center" FontSize="{StaticResource FontSizeAccessHeading}" Text="{Binding BackText}" />
+					</StackPanel>
+				</Button>
+				<Button Classes="abtn" Command="{Binding RunCommand}" Content="{Binding CheckAgainText}" DockPanel.Dock="Right" IsVisible="{Binding CanCheckAgain}" />
+				<TextBlock
+					VerticalAlignment="Center"
+					FontSize="{StaticResource FontSizePanelList}"
+					FontWeight="SemiBold"
+					Foreground="{StaticResource TextPrimary}"
+					Text="{Binding Title}"
+					TextTrimming="CharacterEllipsis" />
+			</DockPanel>
+
+			<ScrollViewer VerticalScrollBarVisibility="Auto">
+				<StackPanel Spacing="4">
+					<!--  Before setup (read-only; an editor gets the setup wizard instead), nothing to check, or a failure: one line (quiet when read-only)  -->
+					<StackPanel IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Spacing="3">
+						<TextBlock Classes="quiet" IsVisible="{Binding NoticeIsQuiet}" Text="{Binding Notice}" />
+						<TextBlock Classes="body" IsVisible="{Binding !NoticeIsQuiet}" Text="{Binding Notice}" />
+					</StackPanel>
+
+					<TextBlock Classes="body" Foreground="{StaticResource NotificationWarningText}" IsVisible="{Binding IsOutOfDate}" Text="{Binding OutOfDateText}" />
+
+					<!--  One block per loaded semester: headline, problem lines (click: the course on the grid), Worth a look  -->
+					<ItemsControl ItemsSource="{Binding Semesters}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate>
+								<StackPanel Margin="0,0,0,6" Spacing="2">
+									<TextBlock FontSize="{StaticResource FontSizePanelList}" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" IsVisible="{Binding ShowName}" Text="{Binding SemesterName}" />
+									<TextBlock Classes="body" FontWeight="SemiBold" IsVisible="{Binding !HeadlineIsAttention}" Text="{Binding Headline}" />
+									<TextBlock Classes="body" FontWeight="SemiBold" Foreground="{StaticResource AccessMarkAttention}" IsVisible="{Binding HeadlineIsAttention}" Text="{Binding Headline}" />
+									<ItemsControl ItemsSource="{Binding Problems}">
+										<ItemsControl.ItemTemplate>
+											<DataTemplate>
+												<Button
+													Padding="0"
+													MinHeight="0"
+													HorizontalAlignment="Stretch"
+													HorizontalContentAlignment="Stretch"
+													Background="Transparent"
+													BorderThickness="0"
+													Command="{Binding OpenCommand}"
+													Cursor="Hand"
+													ToolTip.Tip="{Binding Tip}">
+													<Grid Margin="0,1" ColumnDefinitions="14,*">
+														<Path Grid.Column="0" Width="9" Height="9" Margin="0,3,0,0" VerticalAlignment="Top" Data="{StaticResource AccessMarkAttentionIcon}" Fill="{StaticResource AccessMarkAttention}" Stretch="Uniform" />
+														<TextBlock Grid.Column="1" Classes="body" Text="{Binding Text}" />
+													</Grid>
+												</Button>
+											</DataTemplate>
+										</ItemsControl.ItemTemplate>
+									</ItemsControl>
+									<StackPanel Margin="0,4,0,0" IsVisible="{Binding HasQuiet}" Spacing="1">
+										<TextBlock Classes="quiet" FontWeight="SemiBold" Text="{Binding QuietHeading}" />
+										<ItemsControl ItemsSource="{Binding Quiet}">
+											<ItemsControl.ItemTemplate>
+												<DataTemplate>
+													<DockPanel Margin="0,1">
+														<Button Classes="alink" Margin="6,0,0,0" VerticalAlignment="Top" Command="{Binding ActionCommand}" DockPanel.Dock="Right">
+															<TextBlock Text="{Binding ActionText}" TextDecorations="Underline" />
+														</Button>
+														<TextBlock Classes="quiet" Text="{Binding Text}" />
+													</DockPanel>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+									</StackPanel>
+									<TextBlock Classes="quiet" IsVisible="{Binding Footer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Footer}" />
+								</StackPanel>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+
+					<!--  Foot: what was checked, then Q28's line about labs set up as separate courses  -->
+					<StackPanel IsVisible="{Binding HasRun}" Spacing="2">
+						<TextBlock Classes="quiet" IsVisible="{Binding FooterLead, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding FooterLead}" />
+						<TextBlock Classes="quiet" Text="{Binding SeparateLabsText}" />
+					</StackPanel>
+				</StackPanel>
+			</ScrollViewer>
+		</DockPanel>
+	</Panel>
+</UserControl>

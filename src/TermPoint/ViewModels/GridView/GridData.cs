@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using TermPoint.Models;
+using TermPoint.ViewModels.Access;
 
 namespace TermPoint.ViewModels.GridView;
 
@@ -55,8 +56,13 @@ public abstract record GridBlock(int Day, int StartMinutes, int EndMinutes, bool
 /// SubjectColor        = the section's subject marker colour (<c>#RRGGBB</c>) from
 ///                       <see cref="TermPoint.Services.SubjectColorPresenter.ColorFor"/>; empty string when colours are
 ///                       off or the subject has none (the line is then drawn exactly as without the feature).
-/// InstructorNames     = every instructor's full name, comma-separated, for the line's hover tooltip. Set only when
-///                       Initials was shortened to "+N"; empty otherwise, meaning no tooltip.
+/// MultiTagNames       = the ticked tags this section carries, ", "-joined in the filter's order, when the Tags filter
+///                       is in "any" mode and it carries two or more of them (see
+///                       <see cref="FilterSnapshot.MultiTagNames"/>); empty otherwise, meaning no multi-tag mark.
+/// MeetingIndex        = index of this meeting in <c>section.Schedule</c>, so two meetings of one section on the same
+///                       day and start (odd/even weeks) can be told apart; -1 = not a section meeting.
+/// Access              = how the open access watch draws this section (faded, stranded, essential, ...), set only while a
+///                       watch is open (<see cref="GridAccessPicture"/>); null = drawn as usual.
 /// </summary>
 public record SectionMeetingBlock(
     int Day, int StartMinutes, int EndMinutes, bool IsOverlay,
@@ -67,7 +73,9 @@ public record SectionMeetingBlock(
     bool IsEmphasized = false,
     SectionFlag Flag = SectionFlag.None,
     string SubjectColor = "",
-    string InstructorNames = ""
+    string MultiTagNames = "",
+    int MeetingIndex = -1,
+    AccessTileLook? Access = null
 ) : GridBlock(Day, StartMinutes, EndMinutes, IsOverlay, SemesterId, SemesterName, SemesterColor);
 
 /// <summary>
@@ -187,11 +195,23 @@ public record TileEntry(
     /// </summary>
     string SubjectColor = "",
     /// <summary>
-    /// Full instructor names for this line's own hover tooltip, carried from
-    /// <see cref="SectionMeetingBlock.InstructorNames"/>. Non-empty only when the line's initials were shortened
-    /// to "+N"; empty = no tooltip on the line.
+    /// The ticked tags this section carries when it carries more than one of them in "any" mode, carried from
+    /// <see cref="SectionMeetingBlock.MultiTagNames"/>. Non-empty = the line shows the multi-tag mark, whose hover
+    /// names these tags; empty = no mark.
     /// </summary>
-    string InstructorNames = "");
+    string MultiTagNames = "",
+    /// <summary>
+    /// Index of this entry's meeting in <c>section.Schedule</c>, carried from <see cref="SectionMeetingBlock.MeetingIndex"/>
+    /// so a click or drag identifies the exact meeting rather than the first one at its day and start.
+    /// -1 = not a section meeting.
+    /// </summary>
+    int MeetingIndex = -1,
+    /// <summary>
+    /// How the open access watch draws this line (faded, stranded, essential ●, can't fit ▲, caution ◆, in the slate, pinned)
+    /// and the hover line to add to the tile's tooltip, carried from <see cref="SectionMeetingBlock.Access"/>. Null = drawn
+    /// as usual (no watch is open).
+    /// </summary>
+    AccessTileLook? Access = null);
 
 /// <summary>
 /// A single tile drawn on the grid, potentially containing multiple co-scheduled sections
@@ -300,7 +320,16 @@ public record GridDayColumn(
 /// AttendeeList, when non-null, is rendered as a separate wrapped TextBlock (MaxWidth 300)
 /// below the main lines — used for meeting tiles with many attendees.
 /// </summary>
-public record TileTooltip(IReadOnlyList<string> Lines, string? AttendeeList = null);
+/// Markup, when true, renders each line through InlineFormatter (Access hover lines lead with a bold watch name) and
+/// spaces the lines further apart (<c>TileTooltipNoticeSpacing</c>), since each is a sentence of its own.
+public record TileTooltip(IReadOnlyList<string> Lines, string? AttendeeList = null, bool Markup = false)
+{
+    /// <summary>
+    /// Whether a grid tile shows this tooltip: when it has an attendee list or Access lines (even a single one). A
+    /// tooltip of just the time range is not shown; the tile already shows its time.
+    /// </summary>
+    public bool IsShownOnTile => Markup || !string.IsNullOrEmpty(AttendeeList);
+}
 
 /// <summary>All data needed by the view to render the schedule grid.</summary>
 public record GridData(
@@ -357,9 +386,24 @@ public record GridData(
     }
 
     /// <summary>
-    /// Program conflicts detected among the filtered sections by enabled watches.
-    /// Set by the grid pipeline after construction; consumed by the renderer to draw
-    /// colored overlays. Empty when no watches are active or no conflicts exist.
+    /// Access conflicts to draw: one record per overlapping meeting pair of every conflict mark of every watched
+    /// tag, over the whole semester (Access Analyzer rule 29), so a record's partner may not be on the grid (its
+    /// connecting line is then skipped). Set by the grid pipeline after construction; consumed by the renderer to
+    /// draw the glow and lines. Empty when no tag is watched or no conflict is marked.
     /// </summary>
-    public IReadOnlyList<Services.ProgramConflict> ProgramConflicts { get; init; } = [];
+    public IReadOnlyList<Services.Access.GridConflict> ProgramConflicts { get; init; } = [];
+
+    /// <summary>
+    /// The conflict hover lines of a section's line on a day, keyed by (section id, day number), for the tile's
+    /// tooltip (<c>AccessText.ConflictTips</c>). A key is absent when the line has nothing to say.
+    /// </summary>
+    public IReadOnlyDictionary<(string SectionId, int Day), IReadOnlyList<string>> ConflictHoverLines { get; init; }
+        = new Dictionary<(string SectionId, int Day), IReadOnlyList<string>>();
+
+    /// <summary>
+    /// The (section id, day number) lines whose open-watch hover repeats one of <see cref="ConflictHoverLines"/>, so the
+    /// tile's tooltip leaves it out (<c>GridAccessMarks.RepeatedLooks</c>). Empty when no watch is open.
+    /// </summary>
+    public IReadOnlySet<(string SectionId, int Day)> RepeatedAccessHovers { get; init; }
+        = new HashSet<(string SectionId, int Day)>();
 }

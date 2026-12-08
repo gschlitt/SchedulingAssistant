@@ -5,8 +5,8 @@ How Greg and Claude work together in this repo. Imported into `CLAUDE.md`, and t
 - **Designs as Alice-and-Bob stories:** Bob loses the lock or sleeps, Alice takes over, Carol is a third computer. Show
   today vs. with the fix first; technical detail after, compact.
 - **Opus decides, Sonnet codes** (unless the job is short). Sonnet briefs say: no commits or branches, no .md/.axaml
-  edits, keep CRLF, never `sed -i`, never `taskkill /IM`. Opus reviews the diff and runs both compile checks, the full
-  suite and (for persistence work) the harness.
+  edits, keep CRLF, never `sed -i`, never `taskkill /IM`. Opus reviews the diff and runs both compile checks, the tests
+  CLAUDE.md's "Which tests to run" calls for (the full suite at `/handoff`) and, for persistence work, the harness.
 - **Fix-on-fix cascades:** before any change in the lock/save paths, check what else runs at the same moment (wake
   check, heartbeat, save, exit save, reader poll) and say how the tests cover it.
 - **User-facing wording is approved by Greg before coding.** Comments marked "approved wording" guard such text.

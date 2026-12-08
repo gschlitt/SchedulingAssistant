@@ -41,6 +41,7 @@ public sealed class SectionImportWriter
     private readonly ICourseRepository _courses;
     private readonly IInstructorRepository _instructors;
     private readonly ISectionRepository _sections;
+    private readonly SectionHistory? _history;
 
     /// <summary>Creates a writer over the open database and its repositories.</summary>
     /// <param name="db">The open database; supplies the transaction and the write guard.</param>
@@ -51,6 +52,7 @@ public sealed class SectionImportWriter
     /// <param name="courses">Inserts courses.</param>
     /// <param name="instructors">Inserts instructors.</param>
     /// <param name="sections">Inserts sections.</param>
+    /// <param name="history">Undo history; the import's section inserts pause it (an import is never undone). Null records nothing.</param>
     public SectionImportWriter(
         IDatabaseContext db,
         ISubjectRepository subjects,
@@ -59,8 +61,10 @@ public sealed class SectionImportWriter
         IRoomRepository rooms,
         ICourseRepository courses,
         IInstructorRepository instructors,
-        ISectionRepository sections)
+        ISectionRepository sections,
+        SectionHistory? history = null)
     {
+        _history = history;
         _db = db;
         _subjects = subjects;
         _campuses = campuses;
@@ -99,6 +103,9 @@ public sealed class SectionImportWriter
 
         // Nullable-tx pattern, as SemesterContentsService.RunInTransaction: a context without transactions
         // (the WASM demo) runs the same inserts with a null transaction.
+        // The inserted sections are not an undo step and are never undone, but they are unsaved. The pause is declared
+        // before the transaction, so it ends after the transaction is disposed, as SectionHistory requires.
+        using var pause = _history.PauseOrNothing();
         using var tx = _db.BeginWriteTransaction();
         try
         {
@@ -133,6 +140,8 @@ public sealed class SectionImportWriter
             _campuses.Insert(campus.Record);
         foreach (var sectionType in plan.NewSectionTypes)
             _environment.Insert(SchedulingEnvironmentTypes.SectionType, sectionType.Record);
+        foreach (var deliveryType in plan.NewDeliveryTypes)
+            _environment.Insert(SchedulingEnvironmentTypes.DeliveryType, deliveryType.Record);
         foreach (var meetingType in plan.NewMeetingTypes)
             _environment.Insert(SchedulingEnvironmentTypes.MeetingType, meetingType.Record);
         foreach (var tag in plan.NewTags)
@@ -148,7 +157,7 @@ public sealed class SectionImportWriter
 
         return new ImportCounts(
             plan.NewSubjects.Count, plan.NewCampuses.Count, plan.NewSectionTypes.Count,
-            plan.NewMeetingTypes.Count, plan.NewTags.Count, plan.NewRooms.Count,
+            plan.NewDeliveryTypes.Count, plan.NewMeetingTypes.Count, plan.NewTags.Count, plan.NewRooms.Count,
             plan.NewCourses.Count, plan.NewInstructors.Count, sections.Count);
     }
 
@@ -156,7 +165,7 @@ public sealed class SectionImportWriter
     /// <param name="plan">The plan.</param>
     private static bool HasNothingToWrite(ImportPlan plan) =>
         plan.NewSubjects.Count == 0 && plan.NewCampuses.Count == 0 && plan.NewSectionTypes.Count == 0
-        && plan.NewMeetingTypes.Count == 0 && plan.NewTags.Count == 0 && plan.NewRooms.Count == 0
+        && plan.NewDeliveryTypes.Count == 0 && plan.NewMeetingTypes.Count == 0 && plan.NewTags.Count == 0 && plan.NewRooms.Count == 0
         && plan.NewCourses.Count == 0 && plan.NewInstructors.Count == 0 && plan.NewSections.Count == 0;
 
     /// <summary>
@@ -170,7 +179,8 @@ public sealed class SectionImportWriter
     {
         bool allNew =
             plan.NewSubjects.All(r => r.IsNew) && plan.NewCampuses.All(r => r.IsNew)
-            && plan.NewSectionTypes.All(r => r.IsNew) && plan.NewMeetingTypes.All(r => r.IsNew)
+            && plan.NewSectionTypes.All(r => r.IsNew) && plan.NewDeliveryTypes.All(r => r.IsNew)
+            && plan.NewMeetingTypes.All(r => r.IsNew)
             && plan.NewTags.All(r => r.IsNew) && plan.NewRooms.All(r => r.IsNew)
             && plan.NewCourses.All(r => r.IsNew) && plan.NewInstructors.All(r => r.IsNew)
             && plan.NewSections.All(d => !d.AlreadyExists);
@@ -195,6 +205,7 @@ public sealed class SectionImportWriter
         CourseId = draft.Course.Record.Id,
         SectionCode = draft.Key.SectionCode.Trim(),
         SectionTypeId = draft.SectionType?.Record.Id,
+        DeliveryTypeId = draft.DeliveryType?.Record.Id,
         CampusId = draft.Campus?.Record.Id,
         TagIds = draft.TagIds.ToList(),
         Capacity = draft.Capacity,

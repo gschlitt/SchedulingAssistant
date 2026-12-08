@@ -75,7 +75,8 @@ public sealed class ExtensionDataRepositoryTests : IDisposable
     {
         var repo = new CourseRepository(_fx.Db);
         AssertRoundTrip("Courses",
-            new Course { SubjectId = "subj-1", CalendarCode = "HIST101", Title = "Intro", Capacity = 30, Level = "100" },
+            new Course { SubjectId = "subj-1", CalendarCode = "HIST101", Title = "Intro", Capacity = 30, Level = "100",
+                ComponentTypeIds = ["st-1", "st-2"] },
             x => x.Id, repo.Insert, repo.GetById, c => repo.Update(c));
     }
 
@@ -107,8 +108,8 @@ public sealed class ExtensionDataRepositoryTests : IDisposable
     public void SchedulingEnvironmentValues_KeepUnknownFields()
     {
         var repo = new SchedulingEnvironmentRepository(_fx.Db);
-        AssertRoundTrip("SchedulingEnvironmentValues", new SchedulingEnvironmentValue { Name = "Lab" },
-            x => x.Id, v => repo.Insert("roomType", v), repo.GetById, repo.Update);
+        AssertRoundTrip("SchedulingEnvironmentValues", new SchedulingEnvironmentValue { Name = "Lab", IsAccessWatch = true, WatchMultiCampus = true, IsComponent = true },
+            x => x.Id, v => repo.Insert("roomType", v), repo.GetById, v => repo.Update(v));
     }
 
     [Fact]
@@ -232,21 +233,6 @@ public sealed class ExtensionDataRepositoryTests : IDisposable
         var raw = _fx.ReadData("Meetings", meeting.Id);
         FutureFields.AssertPresent(raw["schedule"]![0], "schedule[0]", "slot");
         FutureFields.AssertPresent(raw["instructorAssignments"]![0], "instructorAssignments[0]", "attendee");
-    }
-
-    [Fact]
-    public void ProgramWatches_KeepUnknownFields()
-    {
-        var repo = new ProgramWatchRepository(_fx.Db);
-        var watch = new ProgramWatch { Name = "CS core", Mode = ProgramWatchMode.Course, CourseIds = ["c-1"] };
-        repo.Save("sem-1", watch);
-
-        _fx.Stamp("ProgramWatches", watch.Id);
-        var loaded = repo.GetAll("sem-1").Single();
-        Assert.NotNull(loaded.ExtensionData);
-        repo.Save("sem-1", loaded);
-
-        FutureFields.AssertPresent(_fx.ReadData("ProgramWatches", watch.Id), "ProgramWatches", "root");
     }
 
     /// <summary>

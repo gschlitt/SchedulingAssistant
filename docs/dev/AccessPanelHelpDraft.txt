@@ -1,0 +1,32 @@
+Access Watches have moved, and greatly improved. 
+
+An Access Watch helps you monitor student access to your courses and ensure that you can offer students non-conflicting schedules.
+
+If you have a group of courses you intend students to enrol in simultaneously:
+
+* you need to ensure that they can choose sections of the courses which do not conflict in time. TermPoint calls a set of such sections a 'slate' of sections.
+* you should ensure that there are no 'stranded' sections: sections no student enrolling in all the courses could possibly take, as that is a waste of resources and puts more pressure on other sections.
+
+Examples of such situations are programs which specify that students take certain courses in certain semesters or just programs where one wishes to maximize student choice from what's available. 
+
+In a busy timetable there is likely no way that some sections won't overlap with others, and that's ok. The point is to ensure that there are slates of sections.
+
+Pic Lots of conflict              Pic showing one slate       Pic showing another 
+
+Getting Going with Access Watches.
+
+It's a simple matter to start a watch: if you have a tag (say CHEM-Year3) that tags the sections of the courses you wish students to access together, click the "Access Watch" symbol in the Tag Selector.
+
+The first time you do this you will be led by a quick wizard through advising TermPoint as to how different components of your courses are related (e.g. Lectures and Labs).
+
+That tag (CHEM-Year 3) is now being watched, and you can see its status in the Access Panel next to the Workload Panel. A brief line there gives you can overview, and clicking into the watch gives you more about the health of the watch. 
+
+Labeled Pic
+
+Labeled Pic
+
+
+
+
+
+

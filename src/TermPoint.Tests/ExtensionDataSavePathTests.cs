@@ -96,7 +96,7 @@ public sealed class ExtensionDataSavePathTests : IDisposable
             _semesterContext, _sectionStore, _envRepo, _campusRepo, _meetingRepo,
             _dialog, _fx.Lock,
             FocusTestSupport.AllFocus(_semesterContext, _sectionStore),
-            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore));
+            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore), new TermPoint.ViewModels.GridView.SectionMarks());
 
     // ══════════════════════════════════════════════════════════════════════════
     // List view models whose Edit works on a hand-built copy of the selected record
@@ -111,14 +111,16 @@ public sealed class ExtensionDataSavePathTests : IDisposable
         // Level "200" is deliberately NOT what the course number would suggest ("100"), and
         // Capacity is set: the edit-copy used to drop both, so every Apply reset them.
         var course = new Course { Id = "c-1", SubjectId = "subj-1", CalendarCode = "HIST101", Title = "Intro",
-                                  Level = "200", Capacity = 30, TagIds = ["tag-1"] };
+                                  Level = "200", Capacity = 30, TagIds = ["tag-1"],
+                                  ComponentTypeIds = ["st-1"] };
         _courseRepo.Insert(course);
         _fx.Stamp("Courses", course.Id);
 
         var vm = new CourseListViewModel(_courseRepo, _subjectRepo, _envRepo, _dialog, _sectionRepo,
             _semesterRepo, _ayRepo, _instructorRepo, _fx.Lock, _sectionStore,
             new SubjectColorStore(new[] { "#B7E79D" }, () => new AppSettings()),
-            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore));
+            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore),
+            new FakeSectionCardState());
         vm.SelectedCourse = vm.Courses.Single();
         vm.EditCommand.Execute(null);
         vm.EditVm!.CourseTitle = "Intro to History";
@@ -129,6 +131,7 @@ public sealed class ExtensionDataSavePathTests : IDisposable
         Assert.Equal(30, raw["capacity"]!.GetValue<int>());
         Assert.Equal("200", raw["level"]!.GetValue<string>());
         Assert.Equal("tag-1", raw["tagIds"]![0]!.GetValue<string>());
+        Assert.Equal("st-1", raw["componentTypeIds"]![0]!.GetValue<string>());
         FutureFields.AssertPresent(raw, "Courses", "root");
     }
 
@@ -142,7 +145,8 @@ public sealed class ExtensionDataSavePathTests : IDisposable
         var vm = new CourseListViewModel(_courseRepo, _subjectRepo, _envRepo, _dialog, _sectionRepo,
             _semesterRepo, _ayRepo, _instructorRepo, _fx.Lock, _sectionStore,
             new SubjectColorStore(new[] { "#B7E79D" }, () => new AppSettings()),
-            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore));
+            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore),
+            new FakeSectionCardState());
         vm.SelectedSubject = vm.Subjects.Single();
         vm.EditSubjectCommand.Execute(null);
         vm.SubjectEditVm!.Name = "World History";
@@ -234,7 +238,8 @@ public sealed class ExtensionDataSavePathTests : IDisposable
     [Fact]
     public void SchedulingEnvironmentValueEdit_KeepsUnknownFields()
     {
-        var value = new SchedulingEnvironmentValue { Id = "st-1", Name = "Lecture" };
+        var value = new SchedulingEnvironmentValue { Id = "st-1", Name = "Lecture",
+                                                     IsAccessWatch = true, WatchMultiCampus = true, IsComponent = true };
         _envRepo.Insert(SchedulingEnvironmentTypes.SectionType, value);
         _fx.Stamp("SchedulingEnvironmentValues", value.Id);
 
@@ -247,6 +252,10 @@ public sealed class ExtensionDataSavePathTests : IDisposable
 
         var raw = _fx.ReadData("SchedulingEnvironmentValues", value.Id);
         Assert.Equal("Lecture (large)", raw["name"]!.GetValue<string>());
+        // The edit-copy used to omit nothing here; the Access Analyzer fields must ride along.
+        Assert.True(raw["isAccessWatch"]!.GetValue<bool>());
+        Assert.True(raw["watchMultiCampus"]!.GetValue<bool>());
+        Assert.True(raw["isComponent"]!.GetValue<bool>());
         FutureFields.AssertPresent(raw, "SchedulingEnvironmentValues", "root");
     }
 
@@ -283,7 +292,7 @@ public sealed class ExtensionDataSavePathTests : IDisposable
 
         var contentsService = new SemesterContentsService(
             _fx.Db, _sectionRepo, _meetingRepo, _releaseRepo, _commitmentRepo, _noteRepo,
-            new ProgramWatchRepository(_fx.Db), _semesterRepo, _ayRepo, _legalRepo, _semesterContext);
+            _semesterRepo, _ayRepo, _legalRepo, _semesterContext);
         var vm = new SemesterManagerViewModel(ay.Id, _ayRepo, _semesterRepo, contentsService, _semesterContext, _dialog, _fx.Lock);
         vm.SelectedSemester = vm.Semesters.Single();
         vm.RenameCommand.Execute(null);
@@ -472,7 +481,7 @@ public sealed class ExtensionDataSavePathTests : IDisposable
             new() { Id = "inst-2", LastName = "Two", FirstName = "B" },
             new() { Id = "inst-3", LastName = "Three", FirstName = "C" },
         };
-        var menu = new SectionContextMenuViewModel(_sectionRepo, () => { }, _fx.Lock);
+        var menu = new SectionContextMenuViewModel(_sectionRepo, _ => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks());
         menu.Load(loaded, meetingDay: 1, meetingStart: 510, instructors, new List<Room>(), new List<SchedulingEnvironmentValue>());
 
         menu.ShowInstructorsCommand.Execute(null);
@@ -514,7 +523,7 @@ public sealed class ExtensionDataSavePathTests : IDisposable
         var loaded = _sectionRepo.GetById(section.Id)!;
         var rooms = new List<Room> { new() { Id = "room-1", Building = "B", RoomNumber = "1" } };
         var tags = new List<SchedulingEnvironmentValue> { new() { Id = "tag-1", Name = "T" } };
-        var menu = new SectionContextMenuViewModel(_sectionRepo, () => { }, _fx.Lock);
+        var menu = new SectionContextMenuViewModel(_sectionRepo, _ => { }, _fx.Lock, new FakeSectionCardState(), new SectionMarks());
         menu.Load(loaded, 1, 510, new List<Instructor>(), rooms, tags);
 
         menu.ShowRoomCommand.Execute(null);
@@ -549,25 +558,5 @@ public sealed class ExtensionDataSavePathTests : IDisposable
         var raw = _fx.ReadData("AcademicUnits", unit.Id);
         Assert.Equal("Biology", raw["name"]!.GetValue<string>());
         FutureFields.AssertPresent(raw, "AcademicUnits", "root");
-    }
-
-    [Fact]
-    public void ProgramWatch_ToggleThroughItsViewModel_KeepsUnknownFields()
-    {
-        var repo = new ProgramWatchRepository(_fx.Db);
-        var watch = new ProgramWatch { Name = "CS core", Mode = ProgramWatchMode.Course, CourseIds = ["c-1"] };
-        repo.Save("sem-1", watch);
-        _fx.Stamp("ProgramWatches", watch.Id);
-
-        // The panel loads watches from the repository, mutates the loaded object (name / enabled)
-        // and saves that same object.
-        var loaded = repo.GetAll("sem-1").Single();
-        loaded.IsEnabled = false;
-        loaded.Name = "CS core (paused)";
-        repo.Save("sem-1", loaded);
-
-        var raw = _fx.ReadData("ProgramWatches", watch.Id);
-        Assert.False(raw["isEnabled"]!.GetValue<bool>());
-        FutureFields.AssertPresent(raw, "ProgramWatches", "root");
     }
 }

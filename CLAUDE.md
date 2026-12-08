@@ -19,14 +19,28 @@ No hardcoded dimensions in ViewModels: pixel widths/heights and other view conce
 
 # Avalonia Gotchas (cross-cutting)
 
+- **Flyout pages sit inside a ScrollViewer** (`MainView`'s flyout host), so a page gets unbounded height: a ScrollViewer inside the page never scrolls and anything "docked above" it scrolls away. Cap the inner one with a `MaxHeight` resource (e.g. `WizardCourseTableMaxHeight`).
 - Collapsed controls (`IsVisible=false`) have zero size — `OnSizeChanged` never fires and `Bounds` is zero. If a control must track size while hidden, seed the size from the parent when it becomes visible.
+- **Tunnel handlers on one element run last-added first** (checked on 12.1.3). A handler added to a TopLevel's tunnelling key events runs before Avalonia's own access-key handler, so it can mark Alt handled to stop Alt from showing menu underlines and opening the main menu (used by the meeting drag; rationale in `ScheduleGridView.OnDragKeyDown`).
 - **Section list scrolling:** to show a section, set `SelectedItem` or call `ListScrollAnchorBehavior.ScrollItemIntoView(list, item)`. Never scroll the section ListBox's ScrollViewer directly (`Offset`, `ScrollIntoView`, `BringIntoView`) — scroll anchoring undoes it.
 - **Class-conditioned styles are not free:** a style like `Run.warning` attaches a StyleInstance + activators to EVERY element of that type in the view, matching or not. Never use them for elements repeated on every section card — set values directly.
 - **Dependency upgrades:** after Avalonia, run `dotnet run --project tools/ScrollAnchorProbe`; after Microsoft.Data.Sqlite / SQLitePCLRaw, run `dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --filter "FullyQualifiedName~CheckoutServiceUnchangedSaveTests|FullyQualifiedName~SqliteContentHashTests"`. (Why: comments beside those package references in `TermPoint.csproj`.)
+- **Hot reload (HotAvalonia, Debug only):** saving a view's `.axaml` updates the running app. Saving an app-wide
+  resource file (`AppColors.axaml`, `AppLayout.axaml`, `Icons.axaml`) rebuilds `MainWindow`'s contents: the loading
+  curtain returns and the startup wiring is lost, so restart instead. A reload writes nothing to VS Output (confirmed working 2026-12-01). HotAvalonia 3.1.0 failed on Avalonia 12.1
+  (3.1.5 works): after an Avalonia upgrade, check that a view edit still hot-reloads.
+- **Type selectors match the exact type:** a `TextBlock.body` style does not reach a `SelectableTextBlock` (or any subclass); set its size and colour directly.
+- **Italic TextBlocks clip their last letter** (the slant overhangs the measured width): give an italic status line about 2px of right `Padding`.
+- **Saving sections from outside the section card** (grid, other panels): check `OpenCardMessages.WhyRefused(ISectionCardState)` first and refuse with its message. The save reloads `SectionStore`, which closes an open card and silently throws away what was typed.
 
 # Persisted records
 - Every class serialized into a `data` column (and every class nested inside one) must derive from `PersistedRecord`, so JSON fields written by newer app versions survive a round trip.
 - Code that builds a fresh object to replace an existing record (editing copies, editor rebuilds of nested lists, clones) must call `WithExtensionDataFrom(original)` and copy every persisted field. Omitting either silently wipes data on save (this happened with section Flag/RoomTypeId and course Capacity/Level). `SectionCloneTests` and the `ExtensionData*Tests` enforce this.
+- A meeting (`SectionDaySchedule`) is copied only through `SectionDaySchedule.Clone()`, so a new field is added in one place.
+- **Section writes and undo:** every writer connection carries TEMP triggers recording section changes for undo
+  (`designs/1.2.5/undo.md`). A new code path that writes sections runs inside `SectionHistory.Record` (a user's
+  section edit) or `PauseRecording` (anything else), never inside an open transaction; otherwise it silently empties
+  the undo history. `SectionWritePathTests` lists every caller and fails on a new one. SQLite's `total_changes()` counts trigger writes, so the triggers' flag updates are guarded.
 - **`MinimumVersionToWrite`** is the oldest TermPoint allowed to edit a database (older versions open it read-only); it only ever goes up. For EVERY release ask: *"Could the new version save anything the old version wouldn't have?"* If Yes, set `ThisReleaseRequires`/`ThisReleaseReason` in `Services/MinimumVersionToWrite.cs`, update the test that pins them, and mark the Store submission mandatory. Never reset or lower them later. Full procedure: `UPDATE_NUMBERING_README.md`.
 
 # Build & Test
@@ -35,8 +49,22 @@ No hardcoded dimensions in ViewModels: pixel widths/heights and other view conce
   `dotnet build src/TermPoint/TermPoint.csproj -f net10.0 -t:Compile --no-restore -v q`
   The `-f net10.0` is required: the project multi-targets (`net10.0;net10.0-browser`), and `-t:Compile` without `-f` fails with MSB4057. Compile-to-target avoids bin\Debug DLL locks held by Visual Studio.
   Run it again with `-f net10.0-browser` (the WASM demo build). If `--no-restore` Debug builds report unresolved Debug-only packages after a Release restore, run `dotnet restore src/TermPoint.Tests/TermPoint.Tests.csproj`.
-- **Full test suite** (~80s, 900+ tests): `dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --nologo -v q`
-  Scope to the area you changed when iterating: `--filter "FullyQualifiedName~CheckoutService"`
+- **Full test suite** (~10 min, 5000+ tests): `dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --nologo -v q`
+- **Which tests to run** (Greg, 2026-12-01: iteration speed matters; not the full suite every turn):
+  1. **None:** AXAML-only, comments, docs, wording constants. Compile checks only (they compile the AXAML). If a test pins the wording, run that test.
+  2. **The area's tests:** a logic change within one area. Add the neighbouring area when the change crosses into it (e.g. Access + grid).
+  3. **The full suite:** before every `/handoff` commit, after a change to shared code (`SectionStore`, `DatabaseContext`, `AppSettings`, base classes, repositories), and before release testing.
+  4. **The harness:** persistence work only (below).
+
+  There are no `[Trait]` categories; test classes are named by area, so filter on the class name:
+
+  | Area | `--filter` |
+  |---|---|
+  | Access Analyzer | `"FullyQualifiedName~Access"` |
+  | Schedule grid, meeting drag | `"FullyQualifiedName~ScheduleGrid\|FullyQualifiedName~MeetingDrag\|FullyQualifiedName~Grid"` |
+  | Section card, list | `"FullyQualifiedName~Section"` |
+  | Save, lock, checkout | `"FullyQualifiedName~Checkout\|FullyQualifiedName~Save\|FullyQualifiedName~Lock\|FullyQualifiedName~Restore\|FullyQualifiedName~Backup\|FullyQualifiedName~Network"` |
+  | Imports | `"FullyQualifiedName~Import"` |
 - **Full suite with the harness** (~40 min, 4000+ tests; required for persistence work):
   `TERMPOINT_HARNESS=1 dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --nologo -v q -o <out> --logger "trx;LogFileName=<out>.trx"`.
   Without `TERMPOINT_HARNESS` the harness tests skip. It spawns its own testhosts for `RandomWalkShardTests` (they are not strays). Always write a .trx on full runs.
@@ -141,7 +169,8 @@ switches, restores and recovers it is held to four rules. Check every design tha
 2. **Never write it unless the lock is ours and the database is exactly as we last saw it.**
 3. **Never delete the only copy of someone's unsaved work until a copy exists somewhere else.** The guarantee must
    come from the data layer (for example, a closed connection), never from a dialog that hides the controls: a modal
-   blocks only the main window, not detached panels, sticky notes, focus-loss saves or background work.
+   blocks only the main window, not detached panels, sticky notes, focus-loss saves or background work. A deliberate
+   **Don't save** is the user's choice and is not covered: keep the simple model everyone knows (Greg, 2026-11-26).
 4. **Never confuse the user.**
    - Every message says what happened, whether their work is safe, and what to do next.
    - Never ask about something the user has already dealt with.
@@ -162,4 +191,4 @@ Avalonia UI (C# / .NET), Windows and macOS, self-contained executable (no runtim
 ## UI Design Principles
 - **Conserve real estate.** Schedule grid tiles pack course code, section code and instructor initials on one line (e.g. "HIST101 A  JRS"); never a separate line for initials if avoidable. Co-scheduled sections (same start and duration) share one tile, stacked with a thin rule; overlapping sections sit side by side.
 - **Section list is narrow and tall:** minimize padding, margins and font sizes. Editing expands the card inline (one open at a time, summary row stays visible); editor controls are compact (FontSize 10–11, tight padding).
-- Manual data entry via forms only — no drag-and-drop scheduling.
+- Sections are created and edited through forms. In Schedule View, existing meetings can be moved by dragging (day and start time only); there is no drag-to-create and no resizing.

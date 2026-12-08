@@ -23,7 +23,21 @@ public partial class SectionMeetingViewModel : ViewModelBase
 
     [ObservableProperty] private string _selectedFrequencyOption = "Weekly";
     [ObservableProperty] private string _customWeeksText = string.Empty;
+
+    /// <summary>
+    /// The message shown under the Custom weeks box, or null when none is showing.
+    /// <para>
+    /// It is <b>set</b> only when the user leaves the box (<see cref="CommitCustomWeeksCommand"/>), when
+    /// Apply checks the rows (<see cref="CheckCustomWeeks"/>), or when Custom is chosen again over
+    /// text already typed; while typing it is only <b>cleared</b>, the moment the text becomes valid.
+    /// So the prompt does not appear the instant Custom is chosen, and the line under the box does
+    /// not come and go with every keystroke (which moved the rows around while typing a range).
+    /// </para>
+    /// </summary>
     [ObservableProperty] private string? _customWeeksError;
+
+    /// <summary>The hover help on the Custom weeks box: the accepted forms with examples.</summary>
+    public string CustomWeeksHelp => ScheduleText.WeekListHelp;
 
     /// <summary>True when the "Custom" frequency option is selected, causing the Weeks text field to appear.</summary>
     public bool IsCustomFrequency => SelectedFrequencyOption == "Custom";
@@ -415,7 +429,8 @@ public partial class SectionMeetingViewModel : ViewModelBase
         else
         {
             _selectedFrequencyOption = "Custom";
-            _customWeeksText = frequency;
+            // Shown with ranges ("1-5, 8+"); saved spelled out again by BuildCustomFrequency.
+            _customWeeksText = ScheduleText.FormatWeekList(frequency);
         }
     }
 
@@ -438,17 +453,35 @@ public partial class SectionMeetingViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Parses, validates, deduplicates, and sorts <see cref="CustomWeeksText"/> into the
-    /// stored form (e.g. "1,6,7"). Returns null if the text is invalid.
+    /// Parses <see cref="CustomWeeksText"/> into the stored form, every week spelled out
+    /// (e.g. "1-3, 6" gives "1,2,3,6"). Returns null if the text is invalid: the live conflict check
+    /// and the Room Browser then treat the row as weekly, and Apply refuses it
+    /// (<see cref="MeetingTimeValidator"/> calls <see cref="CheckCustomWeeks"/>), so an invalid list
+    /// is never saved as weekly.
     /// </summary>
     private string? BuildCustomFrequency()
     {
-        if (CustomWeeksError is not null || string.IsNullOrWhiteSpace(CustomWeeksText))
-            return null;
-
         var parsed = ScheduleText.ParseWeekList(CustomWeeksText);
         return parsed.IsValid ? parsed.Value : null;
     }
+
+    /// <summary>
+    /// The save-time check of the Custom weeks box: shows the problem under the box (so the user sees
+    /// which row to fix) and returns it.
+    /// </summary>
+    /// <returns>The problem with the Custom weeks, or null when Custom is not chosen or the weeks are valid.</returns>
+    public string? CheckCustomWeeks()
+    {
+        CustomWeeksError = IsCustomFrequency ? ScheduleText.ParseWeekList(CustomWeeksText).Error : null;
+        return CustomWeeksError;
+    }
+
+    /// <summary>
+    /// Shows any problem with the Custom weeks when the user leaves the box (the LostFocus behaviour
+    /// on the box runs it).
+    /// </summary>
+    [RelayCommand]
+    private void CommitCustomWeeks() => CheckCustomWeeks();
 
     // ── Change notifications ──────────────────────────────────────────────────
 
@@ -460,14 +493,21 @@ public partial class SectionMeetingViewModel : ViewModelBase
             CustomWeeksText = string.Empty;
             CustomWeeksError = null;
         }
-        else
+        else if (!string.IsNullOrWhiteSpace(CustomWeeksText))
         {
-            // Trigger validation in case text is already populated (e.g. toggled back to Custom)
-            ValidateCustomWeeks();
+            // Toggled back to Custom over text already typed: say now if it is wrong. A blank box
+            // waits until the user leaves it (see CustomWeeksError).
+            CheckCustomWeeks();
         }
     }
 
-    partial void OnCustomWeeksTextChanged(string value) => ValidateCustomWeeks();
+    /// <summary>Clears the message under the Custom weeks box as soon as the text becomes valid (see <see cref="CustomWeeksError"/>).</summary>
+    /// <param name="value">The new text.</param>
+    partial void OnCustomWeeksTextChanged(string value)
+    {
+        if (CustomWeeksError is not null && ScheduleText.ParseWeekList(value).IsValid)
+            CustomWeeksError = null;
+    }
 
     /// <summary>
     /// When the committed start time changes (via user commit or pattern propagation):
@@ -598,21 +638,6 @@ public partial class SectionMeetingViewModel : ViewModelBase
             _ = CommitBlockLength().ContinueWith(
                 t => App.Logger.LogError(t.Exception!.InnerException!, "CommitBlockLength failed"),
                 TaskContinuationOptions.OnlyOnFaulted);
-    }
-
-    // ── Validation ────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Validates <see cref="CustomWeeksText"/> as a comma-separated list of positive integers (≥ 1),
-    /// using the same rules the section importer applies (<see cref="ScheduleText.ParseWeekList"/>).
-    /// Sets <see cref="CustomWeeksError"/> to a user-facing message on failure, or null on success.
-    /// Does nothing when the Custom frequency option is not selected.
-    /// </summary>
-    private void ValidateCustomWeeks()
-    {
-        if (!IsCustomFrequency) { CustomWeeksError = null; return; }
-
-        CustomWeeksError = ScheduleText.ParseWeekList(CustomWeeksText).Error;
     }
 
     // ── Commit commands ───────────────────────────────────────────────────────

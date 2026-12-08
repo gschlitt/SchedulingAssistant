@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.Services.Access;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 
@@ -63,6 +64,12 @@ public partial class GridFilterViewModel : ViewModelBase
     public ObservableCollection<FilterItemViewModel> Subjects     { get; } = new();
     public ObservableCollection<FilterItemViewModel> Campuses     { get; } = new();
     public ObservableCollection<FilterItemViewModel> SectionTypes { get; } = new();
+
+    /// <summary>
+    /// The delivery types (how a section is taught) offered by the filter. Like <see cref="SectionTypes"/>,
+    /// there is no "none" entry: a section with no delivery type is simply hidden while one is ticked.
+    /// </summary>
+    public ObservableCollection<FilterItemViewModel> DeliveryTypes { get; } = new();
     public ObservableCollection<FilterItemViewModel> Tags         { get; } = new();
     public ObservableCollection<FilterItemViewModel> MeetingTypes { get; } = new();
     public ObservableCollection<FilterItemViewModel> Levels       { get; } = new();
@@ -75,7 +82,15 @@ public partial class GridFilterViewModel : ViewModelBase
     public HashSet<string> SelectedSubjectIds     => SelectedIds(Subjects);
     public HashSet<string> SelectedCampusIds      => SelectedIds(Campuses);
     public HashSet<string> SelectedSectionTypeIds => SelectedIds(SectionTypes);
+
+    /// <summary>The ids of the ticked delivery types; empty when the dimension is inactive.</summary>
+    public HashSet<string> SelectedDeliveryTypeIds => SelectedIds(DeliveryTypes);
     public HashSet<string> SelectedTagIds         => SelectedIds(Tags);
+
+    /// <summary>The ticked tags as (ID, name), in the order the filter lists them (for the multi-tag mark's hover).</summary>
+    public IReadOnlyList<(string Id, string Name)> TickedTagsInOrder =>
+        Tags.Where(t => t.IsSelected).Select(t => (t.Id, t.Name)).ToList();
+
     public HashSet<string> SelectedMeetingTypeIds => SelectedIds(MeetingTypes);
     public HashSet<string> SelectedLevelIds       => SelectedIds(Levels);
     public HashSet<string> SelectedCourseIds      => SelectedIds(Courses);
@@ -149,6 +164,21 @@ public partial class GridFilterViewModel : ViewModelBase
 
     [ObservableProperty] private bool _isActive;
     [ObservableProperty] private string _activeSummary = string.Empty;
+
+    /// <summary>
+    /// <see cref="ActiveSummary"/> in pieces, for the "Filtered by:" header: the tag of the open access watch is a
+    /// piece of its own that carries the eye, so the header shows which ticked tag is the watch (Greg, 2026-12-01).
+    /// Empty when no regular filter is active.
+    /// </summary>
+    [ObservableProperty] private IReadOnlyList<FilterSummaryPiece> _summaryPieces = [];
+
+    /// <summary>
+    /// The tag of the open access watch, or null. Set by <see cref="AccessWatchFilter"/>; only marks the tag in
+    /// <see cref="SummaryPieces"/>, it filters nothing.
+    /// </summary>
+    [ObservableProperty] private string? _watchedTagId;
+
+    partial void OnWatchedTagIdChanged(string? value) => RefreshDerived();
 
     /// <summary>
     /// True when one or more non-overlay filter dimensions are active (i.e. at least one
@@ -311,6 +341,86 @@ public partial class GridFilterViewModel : ViewModelBase
             item.IsOverlayActive = OverlayType == "Tag" && item.Id == SelectedOverlayId;
     }
 
+    // ── Access watches (the eye on a tag) ─────────────────────────────────────
+
+    /// <summary>The approved text of the note shown above the Tags list when the user came to add a watch.</summary>
+    // approved wording (Greg, 2026-11-24)
+    public const string WatchNote =
+        "An access watch is a tag watched for student access, to ensure that students can register in a full slate of sections " +
+        "without time conflicts. If your tag describes courses (or specific sections) you wish students to take together, " +
+        "you can enable the watch by clicking the eye.";
+
+    /// <summary>
+    /// Turns a tag's watch on or off. Set once by the main window view model; null in tests that do not exercise
+    /// the eye, in which case <see cref="CanEditWatches"/> stays false.
+    /// </summary>
+    public AccessWatchToggler? WatchToggler { get; set; }
+
+    /// <summary>
+    /// The access setup (wizard requests and the set-up mark). Set once by the main window view model; when null
+    /// (tests that do not exercise the wizard) a watch is turned on without asking.
+    /// </summary>
+    public AccessSetupService? SetupService { get; set; }
+
+    /// <summary>
+    /// Whether the Tags popup is open. The view binds the Tags toggle's IsChecked to it two-way, so code can open
+    /// the popup (<see cref="OpenTagsForWatch"/>). Opening re-reads <see cref="CanEditWatches"/>; closing hides the note.
+    /// </summary>
+    [ObservableProperty] private bool _isTagsPopupOpen;
+
+    /// <summary>Whether the explanatory note (<see cref="WatchNoteText"/>) is showing above the Tags list.</summary>
+    [ObservableProperty] private bool _showWatchNote;
+
+    /// <summary>
+    /// Whether the eyes are clickable: this computer holds the write lock. Re-read each time the popup opens and
+    /// each time the option lists are rebuilt.
+    /// </summary>
+    [ObservableProperty] private bool _canEditWatches;
+
+    /// <summary>The note's text: <see cref="WatchNote"/>.</summary>
+    public string WatchNoteText => WatchNote;
+
+    partial void OnIsTagsPopupOpenChanged(bool value)
+    {
+        if (value) CanEditWatches = WatchToggler?.CanToggle ?? false;
+        else ShowWatchNote = false;
+    }
+
+    /// <summary>Opens the Tags popup with the note on top: where "Add a watch" sends the user.</summary>
+    public void OpenTagsForWatch()
+    {
+        ShowWatchNote = true;
+        if (IsTagsPopupOpen) CanEditWatches = WatchToggler?.CanToggle ?? false;
+        IsTagsPopupOpen = true;
+    }
+
+    /// <summary>
+    /// Turns the watch on a tag on or off (the eye). Does nothing when there is no toggler or this computer cannot
+    /// save. The toggler saves the tag and tells the grid its content changed; the grid's reload rebuilds the
+    /// option lists from the saved tags and keeps every tick (<see cref="RebuildList"/>), so the item is also
+    /// flipped here for the moments before that reload reaches it.
+    /// </summary>
+    /// <param name="item">The tag's item in <see cref="Tags"/>.</param>
+    [RelayCommand]
+    private void ToggleTagWatch(FilterItemViewModel? item)
+    {
+        if (item is null || WatchToggler is not { CanToggle: true } toggler) return;
+        bool target = !item.IsWatched;
+        // The first watch before the access setup (revision 8f): the wizard opens first, and the watch is made only
+        // when it finishes. Cancelling makes no watch.
+        if (target && SetupService is { IsSetUp: false, CanSave: true } setup)
+        {
+            setup.RequestSetupWizard(() =>
+            {
+                toggler.SetWatched(item.Id, true);
+                item.IsWatched = true;
+            });
+            return;
+        }
+        toggler.SetWatched(item.Id, target);
+        item.IsWatched = target;
+    }
+
     // ── Populate ──────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -329,7 +439,8 @@ public partial class GridFilterViewModel : ViewModelBase
         IReadOnlyDictionary<string, SchedulingEnvironmentValue> tagLookup,
         IReadOnlyDictionary<string, SchedulingEnvironmentValue> meetingTypeLookup,
         IReadOnlyDictionary<string, string> levelLookup,
-        IReadOnlyDictionary<string, Course> courseLookup)
+        IReadOnlyDictionary<string, Course> courseLookup,
+        IReadOnlyDictionary<string, SchedulingEnvironmentValue>? deliveryTypeLookup = null)
     {
         // Instructors: the caller passes only active instructors so deactivated ones
         // never appear as filter or overlay choices. The full instructor set (including
@@ -363,8 +474,15 @@ public partial class GridFilterViewModel : ViewModelBase
             id => campusLookup.TryGetValue(id, out var v) ? v.Name : null);
         RebuildList(SectionTypes, sectionTypeLookup.Keys,
             id => sectionTypeLookup.TryGetValue(id, out var v) ? v.Name : null);
+        RebuildList(DeliveryTypes, (deliveryTypeLookup ?? new Dictionary<string, SchedulingEnvironmentValue>()).Keys,
+            id => deliveryTypeLookup is not null && deliveryTypeLookup.TryGetValue(id, out var v) ? v.Name : null);
+        // Tags follow the order set in the Tags list, as the section's right-click tag menu does (Greg, 2026-12-02).
         RebuildList(Tags,         tagLookup.Keys,
-            id => tagLookup.TryGetValue(id, out var v) ? v.Name : null);
+            id => tagLookup.TryGetValue(id, out var v) ? v.Name : null,
+            id => tagLookup.TryGetValue(id, out var v) ? v.SortOrder : int.MaxValue);
+        foreach (var tag in Tags)
+            tag.IsWatched = tagLookup.TryGetValue(tag.Id, out var tv) && tv.IsAccessWatch;
+        CanEditWatches = WatchToggler?.CanToggle ?? false;
         RebuildList(MeetingTypes, meetingTypeLookup.Keys,
             id => meetingTypeLookup.TryGetValue(id, out var v) ? v.Name : null);
         // Levels always show the full fixed set of level bands (0, 100, … 900).
@@ -385,16 +503,22 @@ public partial class GridFilterViewModel : ViewModelBase
         RefreshDerived();
         RefreshOverlaySummary();
         RefreshOverlayActiveStates();  // Restore IsOverlayActive flags after collection rebuild
+        ClearTagsCommand.NotifyCanExecuteChanged();  // a tag that left the list may have been the only ticked one
         HeadersChanged?.Invoke();      // Notify view to redraw all filter and overlay headers
     }
 
     /// <summary>
     /// Rebuilds one option list, preserving selected state for items that still exist.
     /// </summary>
+    /// <param name="list">The option list to rebuild.</param>
+    /// <param name="usedIds">The ids to list.</param>
+    /// <param name="nameResolver">An id's display name; null drops the id.</param>
+    /// <param name="sortOrder">An id's configured position, listed first and ties broken by name; null lists by name alone.</param>
     private void RebuildList(
         ObservableCollection<FilterItemViewModel> list,
         IEnumerable<string> usedIds,
-        Func<string, string?> nameResolver)
+        Func<string, string?> nameResolver,
+        Func<string, int>? sortOrder = null)
     {
         // Snapshot currently selected IDs so we can restore after rebuild
         var previouslySelected = list.Where(i => i.IsSelected).Select(i => i.Id).ToHashSet();
@@ -404,7 +528,10 @@ public partial class GridFilterViewModel : ViewModelBase
             item.PropertyChanged -= OnItemPropertyChanged;
         list.Clear();
 
-        foreach (var id in usedIds.OrderBy(id => nameResolver(id) ?? id))
+        var ordered = sortOrder is null
+            ? usedIds.OrderBy(id => nameResolver(id) ?? id)
+            : usedIds.OrderBy(sortOrder).ThenBy(id => nameResolver(id) ?? id, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in ordered)
         {
             var name = nameResolver(id);
             if (name is null) continue;
@@ -576,20 +703,7 @@ public partial class GridFilterViewModel : ViewModelBase
     /// <param name="clearOverlay">When true, also clears the active overlay.</param>
     private void ClearFiltersAndOverlay(bool clearOverlay)
     {
-        var handler = FilterChanged;
-        FilterChanged = null;
-        try
-        {
-            foreach (var col in AllCollections())
-                foreach (var item in col.ToList())   // ToList() snapshots so iteration is safe
-                    item.IsSelected = false;
-            if (clearOverlay)
-                ClearOverlayCore();
-        }
-        finally
-        {
-            FilterChanged = handler;
-        }
+        UncheckQuietly(AllCollections().SelectMany(c => c), clearOverlay ? ClearOverlayCore : null);
 
         // A clean slate includes the tag logic: back to "all of the checked tags".
         if (_tagsMatchAny)
@@ -608,6 +722,76 @@ public partial class GridFilterViewModel : ViewModelBase
         HeadersChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Unticks every tag in the Tags filter, then re-runs the grid once. Bound to "Clear all tags" in the Tags popup.
+    /// Keeps the all/any choice: someone clearing the tags to pick a new set usually wants the same logic.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(AnyTagTicked))]
+    public void ClearTags()
+    {
+        UncheckQuietly(Tags, also: null);
+        RefreshDerived();
+        FilterChanged?.Invoke();
+        HeadersChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Adds tags to the Tags filter, keeping those already ticked, and switches it to "any of the checked tags", then
+    /// re-runs the grid once. Used by the section menu's "Show sections with the same tags" (Greg, 2026-11-27): the
+    /// sections that share a tag with the one being moved are the ones a move can affect, and an open watch is a tag
+    /// too, so its tag stays and the others are added beside it. "Any" because adding context only means "or": under
+    /// "all" a second tag would narrow the grid instead.
+    /// </summary>
+    /// <param name="tagIds">The tags to add; ids not in the Tags list are ignored.</param>
+    public void ShowSectionsWithTags(IEnumerable<string> tagIds)
+    {
+        var wanted = tagIds.ToHashSet();
+        var handler = FilterChanged;
+        FilterChanged = null;
+        try
+        {
+            foreach (var tag in Tags.Where(t => wanted.Contains(t.Id) && !t.IsSelected).ToList())
+                tag.IsSelected = true;
+        }
+        finally
+        {
+            FilterChanged = handler;
+        }
+        _tagsMatchAny = true;
+        OnPropertyChanged(nameof(TagsMatchAny));
+        OnPropertyChanged(nameof(TagsMatchAll));
+        RefreshDerived();
+        ClearTagsCommand.NotifyCanExecuteChanged();
+        FilterChanged?.Invoke();
+        HeadersChanged?.Invoke();
+    }
+
+    /// <summary>True when at least one tag is ticked; enables "Clear all tags".</summary>
+    public bool AnyTagTicked => Tags.Any(t => t.IsSelected);
+
+    /// <summary>
+    /// Unticks <paramref name="items"/> with <see cref="FilterChanged"/> suppressed, so each change does not trigger
+    /// Reload() → PopulateOptions() → RebuildList(), which would replace the collections while they are being iterated.
+    /// The caller raises FilterChanged once afterwards.
+    /// </summary>
+    /// <param name="items">The filter items to untick; snapshotted before iterating.</param>
+    /// <param name="also">Optional extra work to do while FilterChanged is suppressed (clearing the overlay), or null.</param>
+    private void UncheckQuietly(IEnumerable<FilterItemViewModel> items, Action? also)
+    {
+        var handler = FilterChanged;
+        FilterChanged = null;
+        try
+        {
+            foreach (var item in items.ToList())
+                item.IsSelected = false;
+            also?.Invoke();
+        }
+        finally
+        {
+            FilterChanged = handler;
+        }
+    }
+
     // ── Change tracking ───────────────────────────────────────────────────────
 
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -619,6 +803,7 @@ public partial class GridFilterViewModel : ViewModelBase
         RefreshInstructorMutualExclusion();
         RefreshRoomMutualExclusion();
         RefreshDerived();
+        ClearTagsCommand.NotifyCanExecuteChanged();
         FilterChanged?.Invoke();
         HeadersChanged?.Invoke();
     }
@@ -682,32 +867,125 @@ public partial class GridFilterViewModel : ViewModelBase
 
     private void RefreshDerived()
     {
-        var parts = new List<string>();
-        AppendSummaryPart(parts, "Instructor",    Instructors);
-        AppendSummaryPart(parts, "Room",          Rooms);
-        AppendSummaryPart(parts, "Subject",       Subjects);
-        AppendSummaryPart(parts, "Campus",        Campuses);
-        AppendSummaryPart(parts, "Type",          SectionTypes);
-        AppendSummaryPart(parts, _tagsMatchAny ? "Tags (any)" : "Tags", Tags);
-        AppendSummaryPart(parts, "Meeting Type",  MeetingTypes);
-        AppendSummaryPart(parts, "Level",         Levels);
-        AppendSummaryPart(parts, "Course",        Courses);
+        var pieces = new List<FilterSummaryPiece>();
+        int parts = 0;
+        AppendSummaryPart(pieces, ref parts, "Instructor",    Instructors);
+        AppendSummaryPart(pieces, ref parts, "Room",          Rooms);
+        AppendSummaryPart(pieces, ref parts, "Subject",       Subjects);
+        AppendSummaryPart(pieces, ref parts, "Campus",        Campuses);
+        AppendSummaryPart(pieces, ref parts, "Type",          SectionTypes);
+        AppendSummaryPart(pieces, ref parts, "Delivery",      DeliveryTypes);
+        AppendSummaryPart(pieces, ref parts, _tagsMatchAny ? "Tags (any)" : "Tags", Tags, WatchedTagId);
+        AppendSummaryPart(pieces, ref parts, "Meeting Type",  MeetingTypes);
+        AppendSummaryPart(pieces, ref parts, "Level",         Levels);
+        AppendSummaryPart(pieces, ref parts, "Course",        Courses);
 
-        HasRegularFilter = parts.Count > 0;
+        HasRegularFilter = parts > 0;
         IsActive = HasRegularFilter || HasOverlay;
-        ActiveSummary = parts.Count > 0
-            ? string.Join("  ·  ", parts)
+        SummaryPieces = pieces;
+        ActiveSummary = parts > 0
+            ? string.Concat(pieces.Select(p => p.Text))
             : "No filters active";
     }
 
+    /// <summary>
+    /// Adds one dimension's part ("Tags: A, B") to the summary pieces, after a "  ·  " separator when it is not the
+    /// first. Plain text joins the previous piece; the item whose id is <paramref name="eyeId"/> gets a piece of its own
+    /// with the eye.
+    /// </summary>
+    /// <param name="pieces">The pieces so far.</param>
+    /// <param name="parts">How many parts were added so far; incremented when this one is.</param>
+    /// <param name="label">The dimension's label.</param>
+    /// <param name="items">The dimension's items; only the ticked ones are named.</param>
+    /// <param name="eyeId">The id of the item to mark with the eye (the open access watch's tag), or null.</param>
     private static void AppendSummaryPart(
-        List<string> parts,
+        List<FilterSummaryPiece> pieces,
+        ref int parts,
         string label,
-        IEnumerable<FilterItemViewModel> items)
+        IEnumerable<FilterItemViewModel> items,
+        string? eyeId = null)
     {
-        var selected = items.Where(i => i.IsSelected).Select(i => i.Name).ToList();
-        if (selected.Count > 0)
-            parts.Add($"{label}: {string.Join(", ", selected)}");
+        var selected = items.Where(i => i.IsSelected).ToList();
+        if (selected.Count == 0) return;
+        AddText(pieces, parts > 0 ? $"  ·  {label}: " : $"{label}: ");
+        for (int i = 0; i < selected.Count; i++)
+        {
+            if (i > 0) AddText(pieces, ", ");
+            if (eyeId is not null && selected[i].Id == eyeId) pieces.Add(new FilterSummaryPiece(selected[i].Name, HasEye: true));
+            else AddText(pieces, selected[i].Name);
+        }
+        parts++;
+    }
+
+    /// <summary>Adds plain text to the summary pieces, joining the last piece unless that one carries the eye.</summary>
+    /// <param name="pieces">The pieces so far.</param>
+    /// <param name="text">The text.</param>
+    private static void AddText(List<FilterSummaryPiece> pieces, string text)
+    {
+        if (pieces.Count > 0 && !pieces[^1].HasEye) pieces[^1] = pieces[^1] with { Text = pieces[^1].Text + text };
+        else pieces.Add(new FilterSummaryPiece(text));
+    }
+
+    // ── Saving and setting the whole selection (an open access watch) ─────────────
+
+    /// <summary>
+    /// The filter selections as they stand: the ticked ids of every dimension, in <see cref="AllCollections"/> order,
+    /// and the tag logic. The overlay is not part of it (an access watch never touches it).
+    /// </summary>
+    /// <returns>The selection, comparable with <see cref="FilterSelection.SameAs"/>.</returns>
+    public FilterSelection CaptureSelection() =>
+        new(AllCollections().Select(c => (IReadOnlySet<string>)c.Where(i => i.IsSelected).Select(i => i.Id).ToHashSet()).ToList(),
+            _tagsMatchAny);
+
+    /// <summary>
+    /// A selection with only the given tags and courses ticked, the tag logic "all": what opening an access watch shows
+    /// (its tag) or a course checked alone (the course).
+    /// </summary>
+    /// <param name="tagIds">The tags to tick.</param>
+    /// <param name="courseIds">The courses to tick.</param>
+    /// <returns>The selection.</returns>
+    public FilterSelection SelectionOf(IEnumerable<string> tagIds, IEnumerable<string> courseIds) =>
+        new(AllCollections().Select(c => (IReadOnlySet<string>)(
+                ReferenceEquals(c, Tags) ? tagIds.ToHashSet()
+                : ReferenceEquals(c, Courses) ? courseIds.ToHashSet()
+                : new HashSet<string>())).ToList(),
+            false);
+
+    /// <summary>
+    /// Sets every dimension's ticks and the tag logic to <paramref name="selection"/>, then re-runs the grid once.
+    /// Ids no longer in a list are skipped. The overlay is left as it is.
+    /// </summary>
+    /// <param name="selection">A selection from <see cref="CaptureSelection"/> or <see cref="SelectionOf"/>.</param>
+    public void ApplySelection(FilterSelection selection)
+    {
+        var handler = FilterChanged;
+        FilterChanged = null;
+        try
+        {
+            int i = 0;
+            foreach (var collection in AllCollections().ToList())
+            {
+                var ids = i < selection.SelectedIds.Count ? selection.SelectedIds[i] : new HashSet<string>();
+                foreach (var item in collection.ToList()) item.IsSelected = ids.Contains(item.Id);
+                i++;
+            }
+        }
+        finally
+        {
+            FilterChanged = handler;
+        }
+        if (_tagsMatchAny != selection.TagsMatchAny)
+        {
+            _tagsMatchAny = selection.TagsMatchAny;
+            OnPropertyChanged(nameof(TagsMatchAny));
+            OnPropertyChanged(nameof(TagsMatchAll));
+        }
+        RefreshInstructorMutualExclusion();
+        RefreshRoomMutualExclusion();
+        RefreshDerived();
+        ClearTagsCommand.NotifyCanExecuteChanged();
+        FilterChanged?.Invoke();
+        HeadersChanged?.Invoke();
     }
 
     private IEnumerable<ObservableCollection<FilterItemViewModel>> AllCollections()
@@ -717,9 +995,15 @@ public partial class GridFilterViewModel : ViewModelBase
         yield return Subjects;
         yield return Campuses;
         yield return SectionTypes;
+        yield return DeliveryTypes;
         yield return Tags;
         yield return MeetingTypes;
         yield return Levels;
         yield return Courses;
     }
 }
+
+/// <summary>A piece of the "Filtered by:" summary (<see cref="GridFilterViewModel.SummaryPieces"/>).</summary>
+/// <param name="Text">The piece's text.</param>
+/// <param name="HasEye">True for the open access watch's tag, drawn with the eye before it.</param>
+public sealed record FilterSummaryPiece(string Text, bool HasEye = false);

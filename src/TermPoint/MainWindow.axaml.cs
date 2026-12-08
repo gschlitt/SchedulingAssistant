@@ -28,6 +28,7 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
 {
     private DetachedPanelWindow? _sectionViewWindow;
     private DetachedPanelWindow? _workloadWindow;
+    private DetachedPanelWindow? _accessWindow;
     private DetachedPanelWindow? _scheduleGridWindow;
 
     // ── Loading curtain ──────────────────────────────────────────────────────
@@ -156,6 +157,8 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
                 }
             }
 
+            if (TryHandleUndoKeys(e)) return;
+
             // Ctrl+Shift+D toggles the Dev Tools menu (all builds, session-only).
             if (e.Key == Key.D
                 && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift)
@@ -196,6 +199,44 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
     }
 
     /// <summary>
+    /// Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too) undo and redo section changes, except in a text box, where they keep undoing
+    /// typing as before (undo design, story 3). Shared by this window and every detached panel window, so the keys work
+    /// in a detached (often full-screen) Schedule View too; the result line stays in the main window's top bar.
+    /// </summary>
+    /// <param name="e">The key event; marked handled when it was an undo or redo key.</param>
+    /// <returns>True when the key was an undo or redo key and was handled.</returns>
+    private bool TryHandleUndoKeys(KeyEventArgs e)
+    {
+        if (e.Handled || e.Source is TextBox || DataContext is not MainWindowViewModel { UndoBar.IsAvailable: true } vm)
+            return false;
+
+        var mods = e.KeyModifiers & ~KeyModifiers.Shift;
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (mods is not (KeyModifiers.Control or KeyModifiers.Meta)) return false;
+
+        if (e.Key == Key.Z && !shift)
+            vm.UndoBar.UndoCommand.Execute(null);
+        else if ((e.Key == Key.Y && !shift) || (e.Key == Key.Z && shift))
+            vm.UndoBar.RedoCommand.Execute(null);
+        else
+            return false;
+
+        e.Handled = true;
+        return true;
+    }
+
+    /// <summary>
+    /// A key pressed in a detached panel window: the undo and redo keys, with the main window's exit guard (once the
+    /// exit sequence has begun, no edit may be made; see the main window's own key handler).
+    /// </summary>
+    /// <param name="sender">The detached window.</param>
+    /// <param name="e">The key event.</param>
+    private void OnDetachedWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_exitGuard.State == ExitCloseState.Open) TryHandleUndoKeys(e);
+    }
+
+    /// <summary>
     /// Executes a save command if it exists and can currently execute.
     /// Returns true if the command was executed (so the caller can short-circuit).
     /// </summary>
@@ -213,12 +254,6 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
     /// two-minute backstop has passed). Also read by the key handler, which blocks shortcuts once the exit has begun.
     /// </summary>
     private readonly ExitCloseGuard _exitGuard = new();
-
-    /// <summary>
-    /// True while the "Unapplied Changes" question is showing for a close request, so a second close
-    /// request in the meantime is ignored rather than stacking a second question.
-    /// </summary>
-    private bool _unappliedQuestionShowing;
 
     /// <summary>
     /// Called whenever the window is about to close — whether via Files → Exit or the title-bar X.
@@ -257,19 +292,22 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
             }
         }
 
-        // A writer with an editor holding unapplied changes is asked once, BEFORE the exit guard
-        // moves on. The close is cancelled while the question shows; a second close request in the meantime is
-        // ignored. On "carry on" Close() runs again and finds nothing left to ask, so the exit proceeds as always.
-        // All the behaviour is in SessionLifecycle.ResolveUnappliedChangesAsync / UnappliedChangesGate.
-        if (_exitGuard.State == ExitCloseState.Open && Lifecycle.NeedsUnappliedChangesQuestion)
+        // A close, switch or restore question is already showing: ignore this request rather than stack a second one.
+        if (_exitGuard.State == ExitCloseState.Open && Lifecycle.IsUnsavedQuestionShowing)
         {
             e.Cancel = true;
-            if (_unappliedQuestionShowing) return;
-            _unappliedQuestionShowing = true;
-            bool carryOn;
-            try { carryOn = await Lifecycle.ResolveUnappliedChangesAsync(); }
-            finally { _unappliedQuestionShowing = false; }
-            if (carryOn) Close();
+            App.Logger.LogInfo("MainWindow: close request ignored — the unsaved-changes question is showing.");
+            return;
+        }
+
+        // A writer with unsaved changes or an editor holding unapplied changes is asked "Save Changes?" once, BEFORE the
+        // exit guard moves on. The close is cancelled while the question shows. On Save or Don't Save the answer is
+        // recorded and Close() runs again, which finds nothing left to ask, so the exit proceeds (the teardown saves,
+        // or discards after Don't Save). All the behaviour is in SessionLifecycle.AskBeforeCloseAsync / UnsavedChangesGate.
+        if (_exitGuard.State == ExitCloseState.Open && Lifecycle.NeedsCloseQuestion)
+        {
+            e.Cancel = true;
+            if (await Lifecycle.AskBeforeCloseAsync()) Close();
             return;
         }
 
@@ -716,7 +754,6 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
         App.Checkout.LocationReachableAgain -= OnCheckoutLocationReachableAgain;
         App.Checkout.SaveConflictDetected -= OnCheckoutSaveConflictDetected;
         App.Checkout.WriteLockLost -= OnWriteLockLost;
-        App.Checkout.BecameDirty     -= OnCheckoutBecameDirty;
         App.Checkout.SaveStarted     -= OnCheckoutSaveStarted;
         App.Checkout.SaveFinished    -= OnCheckoutSaveFinished;
         App.Checkout.SaveAlreadyInProgress -= OnCheckoutSaveAlreadyInProgress;
@@ -725,14 +762,11 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
         App.Checkout.LocationReachableAgain += OnCheckoutLocationReachableAgain;
         App.Checkout.SaveConflictDetected += OnCheckoutSaveConflictDetected;
         App.Checkout.WriteLockLost += OnWriteLockLost;
-        App.Checkout.BecameDirty     += OnCheckoutBecameDirty;
         App.Checkout.SaveStarted     += OnCheckoutSaveStarted;
         App.Checkout.SaveFinished    += OnCheckoutSaveFinished;
         App.Checkout.SaveAlreadyInProgress += OnCheckoutSaveAlreadyInProgress;
 
-        // Start autosave if it was enabled in settings.
-        if (AppSettings.Current.AutoSaveEnabled)
-            App.Checkout.StartAutoSave();
+        // No autosave: only Save (and Save in the close question) writes the shared database (undo design, decision 9).
 
         // Set the main window reference and load recent databases
         vm.MainWindowReference = this;
@@ -918,7 +952,7 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
     /// </summary>
     private void HideSecondaryWindows()
     {
-        foreach (var w in new[] { _sectionViewWindow, _workloadWindow, _scheduleGridWindow })
+        foreach (var w in new[] { _sectionViewWindow, _workloadWindow, _accessWindow, _scheduleGridWindow })
         {
             if (w is null) continue;
             w.SuppressReattach = true;
@@ -1287,17 +1321,9 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
 
     private void OnCheckoutSaveCompleted()
     {
+        // The unsaved indicator follows SectionHistory (MainWindowViewModel), which undo can clear as well.
         if (DataContext is MainWindowViewModel vm)
-        {
             vm.ClearSaveError();
-            vm.ClearDirty();
-        }
-    }
-
-    private void OnCheckoutBecameDirty()
-    {
-        if (DataContext is MainWindowViewModel vm)
-            vm.SetDirty();
     }
 
     private void OnCheckoutSaveStarted()
@@ -1593,6 +1619,8 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
                     svp.DetachRequested += OnSectionViewDetach;
                 if (MainViewControl.FindControl<DetachablePanel>("WorkloadPanel") is { } wp)
                     wp.DetachRequested += OnWorkloadDetach;
+                if (MainViewControl.FindControl<DetachablePanel>("AccessPanel") is { } ap)
+                    ap.DetachRequested += OnAccessDetach;
                 if (MainViewControl.FindControl<DetachablePanel>("ScheduleGridPanel") is { } sgp)
                     sgp.DetachRequested += OnScheduleGridDetach;
 
@@ -1658,12 +1686,39 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
             headerContent);
     }
 
+    /// <summary>
+    /// Detaches the Workload tab into its own window. The bottom-left slot's tab strip hides the Workload tab while
+    /// it is detached and shows Access instead, so the slot never shows an empty tab; reattaching brings the tab back
+    /// and selects it.
+    /// </summary>
+    /// <param name="sender">The Workload <see cref="DetachablePanel"/>.</param>
+    /// <param name="e">Unused.</param>
     private void OnWorkloadDetach(object? sender, EventArgs e)
     {
         var slot = (DetachablePanel)sender!;
+        var vm = Vm;
         DetachSlot(slot, ref _workloadWindow,
-            () => new WorkloadPanelView { DataContext = Vm.WorkloadPanelVm },
-            () => { slot.IsVisible = true; _workloadWindow = null; });
+            () => new WorkloadPanelView { DataContext = vm.WorkloadPanelVm },
+            () => { slot.IsVisible = true; _workloadWindow = null; vm.IsWorkloadDetached = false; vm.IsAccessTabSelected = false; },
+            title: "Workload View");
+        if (_workloadWindow is not null) { vm.IsWorkloadDetached = true; vm.IsAccessTabSelected = true; }
+    }
+
+    /// <summary>
+    /// Detaches the Access tab into its own window (Access Analyzer, D17: each tab detaches on its own). Mirrors
+    /// <see cref="OnWorkloadDetach"/>: the slot shows Workload meanwhile, and reattaching selects Access again.
+    /// </summary>
+    /// <param name="sender">The Access <see cref="DetachablePanel"/>.</param>
+    /// <param name="e">Unused.</param>
+    private void OnAccessDetach(object? sender, EventArgs e)
+    {
+        var slot = (DetachablePanel)sender!;
+        var vm = Vm;
+        DetachSlot(slot, ref _accessWindow,
+            () => new AccessTabView { DataContext = vm.AccessTabVm },
+            () => { slot.IsVisible = true; _accessWindow = null; vm.IsAccessDetached = false; vm.IsAccessTabSelected = true; },
+            title: "Access");
+        if (_accessWindow is not null) { vm.IsAccessDetached = true; vm.IsAccessTabSelected = false; }
     }
 
     private void OnScheduleGridDetach(object? sender, EventArgs e)
@@ -1828,19 +1883,15 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
         filteredByLabel.Bind(IsVisibleProperty, new Binding("Filter.IsActive") { Source = Vm.ScheduleGridVm });
         stack.Children.Add(filteredByLabel);
 
-        // Filter summary
-        var filterTextBlock = new TextBlock
+        // Filter summary: the same view as the main window's header (the open access watch's tag has the eye)
+        var filterSummary = new FilterSummaryView
         {
-            FontSize = (double)(this.FindResource("FontSizeLarge") ?? 14d),
-            FontWeight = FontWeight.Bold,
-            Foreground = (IBrush)(this.FindResource("TextPrimary") ?? Brushes.Black),
             VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = 400
         };
-        filterTextBlock.Bind(TextBlock.TextProperty, new Binding("Filter.ActiveSummary") { Source = Vm.ScheduleGridVm });
-        filterTextBlock.Bind(IsVisibleProperty, new Binding("Filter.IsActive") { Source = Vm.ScheduleGridVm });
-        stack.Children.Add(filterTextBlock);
+        filterSummary.Bind(DataContextProperty, new Binding("Filter") { Source = Vm.ScheduleGridVm });
+        filterSummary.Bind(IsVisibleProperty, new Binding("Filter.IsActive") { Source = Vm.ScheduleGridVm });
+        stack.Children.Add(filterSummary);
 
         // Overlay
         var overlaySeparator = new Border
@@ -1874,7 +1925,7 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
     /// </summary>
     private void CloseSecondaryWindows()
     {
-        foreach (var w in new[] { _sectionViewWindow, _workloadWindow, _scheduleGridWindow })
+        foreach (var w in new[] { _sectionViewWindow, _workloadWindow, _accessWindow, _scheduleGridWindow })
         {
             if (w is null) continue;
             w.SuppressReattach = true; // don't reattach into a tearing-down main window
@@ -1882,6 +1933,7 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
         }
         _sectionViewWindow  = null;
         _workloadWindow     = null;
+        _accessWindow       = null;
         _scheduleGridWindow = null;
 
         Views.Management.WorkflowsView.CloseAllNotes();
@@ -1889,12 +1941,22 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
 
     // ── Core detach mechanism ───────────────────────────────────────────────
 
+    /// <summary>
+    /// Moves a panel's content into its own window and hides the slot, or brings the existing window forward.
+    /// </summary>
+    /// <param name="slot">The panel being detached.</param>
+    /// <param name="existingWindow">The panel's window field; set to the new window.</param>
+    /// <param name="buildContent">Builds the window's content.</param>
+    /// <param name="onReattach">Run when the window closes and the panel returns to its slot.</param>
+    /// <param name="headerContext">Optional extra header content for the window.</param>
+    /// <param name="title">The window's title; null uses the slot's <see cref="DetachablePanel.Header"/> (the bottom-left tabs have none).</param>
     private void DetachSlot(
         DetachablePanel slot,
         ref DetachedPanelWindow? existingWindow,
         Func<Control> buildContent,
         Action onReattach,
-        object? headerContext = null)
+        object? headerContext = null,
+        string? title = null)
     {
         if (existingWindow is not null)
         {
@@ -1905,7 +1967,8 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
         slot.IsVisible = false;
 
         var win = new DetachedPanelWindow { OnReattach = onReattach };
-        win.SetContent(slot.Header, buildContent(), headerContext);
+        win.SetContent(title ?? slot.Header, buildContent(), headerContext);
+        win.KeyDown += OnDetachedWindowKeyDown;
         existingWindow = win;
         win.Show(this);
     }
@@ -1990,6 +2053,15 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
 
     /// <inheritdoc cref="ISessionHost.FindUnappliedChanges"/>
     IUnappliedChanges? ISessionHost.FindUnappliedChanges() => (DataContext as MainWindowViewModel)?.FindUnappliedChanges();
+
+    /// <inheritdoc cref="ISessionHost.ReadUnsavedState"/>
+    UnsavedState? ISessionHost.ReadUnsavedState()
+    {
+        if (DataContext is not MainWindowViewModel vm
+            || App.Services?.GetService(typeof(SectionHistory)) is not SectionHistory history) return null;
+        return new UnsavedState(
+            history.HasUnsavedChanges, history.LastSaveTime, history.SavedThisSession, vm.SectionListVm.UnappliedCardHeading);
+    }
 
     /// <inheritdoc cref="ISessionHost.SetupWindowAsync"/>
     /// <exception cref="InvalidCastException"><paramref name="opened"/> was not produced by <see cref="ISessionHost.OpenServices"/> of this window.</exception>

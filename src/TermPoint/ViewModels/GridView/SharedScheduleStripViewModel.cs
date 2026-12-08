@@ -111,7 +111,7 @@ public class SharedScheduleSourceRow
                 var days = string.Join("", g.Select(m => DayAbbrev(m.Day)));
                 var start = FormatTime(g.Key.StartMinutes);
                 var end = FormatTime(g.Key.StartMinutes + g.Key.DurationMinutes);
-                var freq = string.IsNullOrEmpty(g.Key.Frequency) ? "" : $" ({g.Key.Frequency})";
+                var freq = string.IsNullOrEmpty(g.Key.Frequency) ? "" : $" {SectionDaySchedule.FormatFrequency(g.Key.Frequency)}";
                 return $"{days} {start}–{end}{freq}";
             });
 

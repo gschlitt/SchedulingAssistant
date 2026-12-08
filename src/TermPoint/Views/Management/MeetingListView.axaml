@@ -250,6 +250,7 @@
 
                                     <!--  Frequency  -->
                                     <ComboBox
+                                        x:Name="FreqCombo"
                                         Grid.Row="0"
                                         Grid.Column="3"
                                         MinWidth="55"
@@ -265,19 +266,23 @@
                                     <!--
                                         Custom weeks input — sits directly below the Frequency ComboBox
                                         in the same column (col 3). Only visible when Frequency="Custom".
+                                        Width pinned to the ComboBox's so typing and the message line never
+                                        widen the shared column (see SectionListView for the full story).
                                     -->
                                     <StackPanel
                                         Grid.Row="1"
                                         Grid.Column="3"
                                         Margin="2,2,2,0"
-                                        IsVisible="{Binding IsCustomFrequency}">
+                                        IsVisible="{Binding IsCustomFrequency}"
+                                        Width="{Binding #FreqCombo.Bounds.Width}">
                                         <TextBox
                                             Padding="3,1"
                                             HorizontalAlignment="Stretch"
                                             FontSize="11"
+                                            b:LostFocusCommandBehavior.Command="{Binding CommitCustomWeeksCommand}"
                                             Text="{Binding CustomWeeksText}"
-                                            ToolTip.Tip="{Binding CustomWeeksError}"
-                                            PlaceholderText="e.g. 1,3,5" />
+                                            ToolTip.Tip="{Binding CustomWeeksHelp}"
+                                            PlaceholderText="e.g. 1-5" />
                                         <TextBlock
                                             FontSize="9"
                                             Foreground="{StaticResource ErrorText}"

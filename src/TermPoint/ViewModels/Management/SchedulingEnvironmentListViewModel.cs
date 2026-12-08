@@ -4,6 +4,8 @@ using TermPoint.Data;
 using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
 using System.Collections.ObjectModel;
 using System.Data.Common;
 
@@ -13,6 +15,7 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
 {
     private readonly ISchedulingEnvironmentRepository _repo;
     private readonly ISectionRepository _sectionRepo;
+    private readonly SectionHistory? _history;
     private readonly ICourseRepository _courseRepo;
     private readonly IInstructorRepository _instructorRepo;
     private readonly IRoomRepository? _roomRepo;
@@ -21,6 +24,9 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
     private readonly IDialogService _dialog;
     private readonly string _type;
     private readonly WriteLockService _lockService;
+    private readonly AccessWatchToggler? _watchToggler;
+    private readonly GridChangeNotifier? _changeNotifier;
+    private readonly AccessSetupService? _setupService;
 
     /// <summary>True when this instance holds the write lock; gates all write-capable buttons.</summary>
     public bool IsWriteEnabled => _lockService.IsWriter;
@@ -29,6 +35,48 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
     private bool CanWrite() => _lockService.IsWriter;
 
     public string DisplayName { get; }
+
+    /// <summary>
+    /// True only for the Tags category: the list shows the eye column, which turns a tag's access watch on or off
+    /// (<see cref="ToggleWatchCommand"/>).
+    /// </summary>
+    public bool ShowWatchColumn => _type == SchedulingEnvironmentTypes.Tag;
+
+    /// <summary>
+    /// Turns the access watch on a tag on or off through <see cref="AccessWatchToggler"/> (which saves the tag, makes
+    /// the access state stale and redraws the grid), then reloads the list so the row redraws. Does nothing when
+    /// this computer cannot save or no toggler was given. It writes only the tag, never a section, so the
+    /// open-section-card rule does not apply.
+    /// </summary>
+    /// <param name="tag">The tag's row.</param>
+    [RelayCommand(CanExecute = nameof(CanWrite))]
+    private void ToggleWatch(SchedulingEnvironmentValue? tag)
+    {
+        if (tag is null || _watchToggler is not { CanToggle: true } toggler) return;
+        LastErrorMessage = null;
+
+        // The first watch before the access setup (revision 8f): the wizard opens first, and the watch is made only
+        // when it finishes. Cancelling makes no watch.
+        if (!tag.IsAccessWatch && _setupService is { IsSetUp: false, CanSave: true } setup)
+        {
+            var tagId = tag.Id;
+            setup.RequestSetupWizard(() => toggler.SetWatched(tagId, true));
+            return;
+        }
+
+        try
+        {
+            toggler.SetWatched(tag.Id, !tag.IsAccessWatch);
+            var selectedId = SelectedItem?.Id;
+            Load();
+            SelectedItem = Items.FirstOrDefault(x => x.Id == selectedId);
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "SchedulingEnvironmentListViewModel.ToggleWatch");
+            LastErrorMessage = WriteFailureText.For(ex, "The watch could not be changed. No changes were made. Please try again.");
+        }
+    }
 
     /// <summary>
     /// Optional explanatory sentence shown below the title, above the list.
@@ -70,8 +118,17 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
         WriteLockService lockService,
         bool showAbbreviation = false,
         string? description = null,
-        IRoomRepository? roomRepo = null)
+        IRoomRepository? roomRepo = null,
+        AccessWatchToggler? watchToggler = null,
+        GridChangeNotifier? changeNotifier = null,
+        AccessSetupService? setupService = null,
+        SectionHistory? history = null)
     {
+        _history = history;
+        _setupService = setupService;
+        if (_setupService is not null) _setupService.CanSaveChanged += OnLockStateChanged;
+        _watchToggler = watchToggler;
+        _changeNotifier = changeNotifier;
         _type = propertyType;
         DisplayName = displayName;
         Description = description;
@@ -89,8 +146,151 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
         Load();
     }
 
-    public void Load() =>
+    public void Load()
+    {
         Items = new ObservableCollection<SchedulingEnvironmentValue>(_repo.GetAll(_type));
+        if (!ShowComponentColumn) return;
+        // Before the setup the boxes show the guess the analyzer counts by (nothing is stored yet).
+        var guess = _setupService is { IsSetUp: false } s ? s.GuessedComponentTypeIds() : null;
+        foreach (var v in Items) v.ComponentBoxChecked = guess?.Contains(v.Id) ?? v.IsComponent;
+        OnPropertyChanged(nameof(ShowComponentGuessNote));
+        ComponentRows = new ObservableCollection<SectionTypeRowViewModel>(
+            Items.Select(v => new SectionTypeRowViewModel(this, v, v.ComponentBoxChecked)));
+    }
+
+    // ── Section Type: the Component box (Access Analyzer revision 8f) ────────
+
+    /// <summary>True only for the Section Type category: the list shows the Component column (<see cref="ComponentRows"/>).</summary>
+    public bool ShowComponentColumn => _type == SchedulingEnvironmentTypes.SectionType;
+
+    /// <summary>One row per section type, in list order, with its Component box. Empty for other categories. Rebuilt by <see cref="Load"/>.</summary>
+    [ObservableProperty] private ObservableCollection<SectionTypeRowViewModel> _componentRows = new();
+
+    /// <summary>
+    /// The row whose "Stop counting it?" ask is showing (under the list), or null. One at a time: the list is a
+    /// DataGrid of the stored values, so the ask can't sit inside the row.
+    /// </summary>
+    [ObservableProperty] private SectionTypeRowViewModel? _pendingAsk;
+
+    /// <summary>
+    /// A Component box in the list was clicked (the cell shows the stored value, so it only changes after a save).
+    /// Flips that type's row, which saves or asks (<see cref="OnComponentBoxChanged"/>). Ignored while an ask is open.
+    /// </summary>
+    /// <param name="value">The section type whose box was clicked.</param>
+    [RelayCommand]
+    private void ToggleComponent(SchedulingEnvironmentValue? value)
+    {
+        if (value is null || PendingAsk is not null || !CanChangeComponents) return;
+        var row = ComponentRows.FirstOrDefault(r => r.Value.Id == value.Id);
+        if (row is not null) row.IsComponent = !row.IsComponent;
+    }
+
+    /// <summary>The Component column heading's tooltip.</summary>
+    public string ComponentHeadingTip => AccessText.ComponentHeadingTip;
+
+    /// <summary>True on Section Type until a Component box is saved (the setup is not done): the boxes show a guess.</summary>
+    public bool ShowComponentGuessNote => ShowComponentColumn && _setupService is { IsSetUp: false };
+
+    /// <summary>The line saying the ticks are TermPoint's guess.</summary>
+    public string ComponentGuessNote => AccessText.ComponentGuessNote;
+
+    /// <summary>
+    /// Whether the Component boxes can be changed: this computer can save. They work before the access-watch setup
+    /// too; the first click there counts as the setup (<see cref="AccessSetupService.SetComponentBeforeSetup"/>).
+    /// </summary>
+    public bool CanChangeComponents => _setupService is { CanSave: true };
+
+    /// <summary>
+    /// A Component box was clicked. Ticking marks the type and, when any course has its components set, opens the
+    /// wizard's "which courses have it?" step (otherwise every course still takes its components from its sections,
+    /// so there is nothing to ask and the user stays in the list). Unticking takes the type off at once when no course lists it, otherwise shows the in-row ask first. Before the
+    /// setup, the shown guess plus this change is saved as the setup (no course lists anything yet, so no ask). A
+    /// refused or failed change puts the box back.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    /// <param name="previous">The box's state before the click.</param>
+    internal void OnComponentBoxChanged(SectionTypeRowViewModel row, bool previous)
+    {
+        LastErrorMessage = null;
+        if (!CanChangeComponents || _setupService is not { } setup)
+        {
+            row.SetWithoutSaving(previous);
+            return;
+        }
+        try
+        {
+            if (!setup.IsSetUp)
+            {
+                setup.SetComponentBeforeSetup(row.Value.Id, row.IsComponent);
+                ReloadKeepingSelection();
+                if (row.IsComponent && setup.AnyCourseComponentsSet()) setup.RequestNewTypeWizard(row.Value.Id);
+                return;
+            }
+
+            if (row.IsComponent)
+            {
+                setup.MarkComponent(row.Value.Id);
+                ReloadKeepingSelection();
+                if (setup.AnyCourseComponentsSet()) setup.RequestNewTypeWizard(row.Value.Id);
+                return;
+            }
+
+            var listing = setup.CoursesListing(row.Value.Id);
+            if (listing.Count == 0)
+            {
+                setup.UnmarkComponent(row.Value.Id);
+                Load();
+                return;
+            }
+            row.AskText = AccessText.StopCountingAsk(row.Value.Name, listing.Select(c => c.CalendarCode).ToList());
+            row.IsAsking = true;
+            PendingAsk = row;
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "SchedulingEnvironmentListViewModel.OnComponentBoxChanged");
+            row.SetWithoutSaving(previous);
+            LastErrorMessage = WriteFailureText.For(ex, "The change could not be saved. No changes were made. Please try again.");
+        }
+    }
+
+    /// <summary>Reloads the list after a Component change, keeping the selected section type selected.</summary>
+    private void ReloadKeepingSelection()
+    {
+        var selectedId = SelectedItem?.Id;
+        Load();
+        SelectedItem = Items.FirstOrDefault(x => x.Id == selectedId);
+    }
+
+    /// <summary>"Stop counting it": unmarks the type and removes it from every course that lists it, in one transaction.</summary>
+    /// <param name="row">The row whose ask was confirmed.</param>
+    internal void ConfirmUnmark(SectionTypeRowViewModel row)
+    {
+        LastErrorMessage = null;
+        PendingAsk = null;
+        if (_setupService is not { CanSave: true } setup) { CancelUnmark(row); return; }
+        try
+        {
+            setup.UnmarkComponent(row.Value.Id);
+            Load();
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "SchedulingEnvironmentListViewModel.ConfirmUnmark");
+            row.IsAsking = false;
+            row.SetWithoutSaving(true);
+            LastErrorMessage = WriteFailureText.For(ex, "The change could not be saved. No changes were made. Please try again.");
+        }
+    }
+
+    /// <summary>Cancel on the ask: the box goes back to ticked and nothing is saved.</summary>
+    /// <param name="row">The row.</param>
+    internal void CancelUnmark(SectionTypeRowViewModel row)
+    {
+        PendingAsk = null;
+        row.IsAsking = false;
+        row.SetWithoutSaving(true);
+    }
 
     /// <summary>
     /// Called when the write lock state changes. Notifies the UI to re-evaluate
@@ -104,6 +304,9 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
         AddCommand.NotifyCanExecuteChanged();
         EditCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
+        ToggleWatchCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanChangeComponents));
+        foreach (var row in ComponentRows) row.RefreshEnabled();
     }
 
     /// <summary>
@@ -185,19 +388,41 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
             Name = SelectedItem.Name,
             SectionCodeAbbreviation = SelectedItem.SectionCodeAbbreviation,
             SortOrder = SelectedItem.SortOrder,
+            IsAccessWatch = SelectedItem.IsAccessWatch,
+            WatchMultiCampus = SelectedItem.WatchMultiCampus,
+            IsComponent = SelectedItem.IsComponent,
         }.WithExtensionDataFrom(SelectedItem); // Save writes the whole copy back: keep unknown JSON fields.
         EditVm = new SchedulingEnvironmentEditViewModel(copy, isNew: false,
-            onSave: v => { _repo.Update(v); Load(); SelectedItem = Items.FirstOrDefault(x => x.Id == v.Id); EditVm = null; _sectionListVm.Reload(); },
+            onSave: v => { _repo.Update(v); Load(); SelectedItem = Items.FirstOrDefault(x => x.Id == v.Id); EditVm = null; _sectionListVm.Reload(); _changeNotifier?.NotifyGridContentChanged(); },
             onCancel: () => EditVm = null,
             nameExists: name => _repo.ExistsByName(_type, name, excludeId: copy.Id),
             showAbbreviation: ShowAbbreviation);
     }
 
+    /// <summary>
+    /// Deletes the selected value after confirmation, clearing it from every section (or course, instructor
+    /// or room) that references it, in one transaction.
+    /// <para>
+    /// Refuses, before asking anything, while a section card is open for editing or creating
+    /// (<see cref="OpenCardMessages.WhyRefused"/>, shown in <see cref="ViewModelBase.LastErrorMessage"/>).
+    /// Why: the delete rewrites sections and reloads the section list, which closes an open card and
+    /// silently throws away whatever the user had typed into it. This applies to every value type,
+    /// because every type reloads the list after a delete.
+    /// </para>
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanWrite))]
     private async Task Delete()
     {
         if (SelectedItem is null) return;
         LastErrorMessage = null;
+
+        var refusal = OpenCardMessages.WhyRefused(_sectionListVm);
+        if (refusal is not null)
+        {
+            LastErrorMessage = refusal;
+            return;
+        }
+
         var id = SelectedItem.Id;
         var name = SelectedItem.Name;
 
@@ -214,40 +439,16 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
 
         // Desktop builds wrap this in a DB transaction for atomicity; the WASM demo
         // uses in-memory repositories with no real connection, so tx is null there.
+        // The section cleanup below is not an undo step and is never undone, but it is unsaved. The pause starts before
+        // the transaction and ends after it is disposed (this method's end), as SectionHistory requires.
+        using var pause = _history.PauseOrNothing();
         DbTransaction? tx = _db.BeginWriteTransaction();
         try
         {
             var sections = _sectionRepo.GetAll();
             foreach (var section in sections)
             {
-                var changed = false;
-                switch (_type)
-                {
-                    case SchedulingEnvironmentTypes.Tag:
-                        changed = section.TagIds.Remove(id);
-                        break;
-                    case SchedulingEnvironmentTypes.Resource:
-                        changed = section.ResourceIds.Remove(id);
-                        break;
-                    case SchedulingEnvironmentTypes.SectionType:
-                        if (section.SectionTypeId == id) { section.SectionTypeId = null; changed = true; }
-                        break;
-                    case SchedulingEnvironmentTypes.Reserve:
-                        var before = section.Reserves.Count;
-                        section.Reserves.RemoveAll(r => r.ReserveId == id);
-                        changed = section.Reserves.Count != before;
-                        break;
-                    case SchedulingEnvironmentTypes.MeetingType:
-                        foreach (var sched in section.Schedule.Where(s => s.MeetingTypeId == id))
-                        {
-                            sched.MeetingTypeId = null;
-                            changed = true;
-                        }
-                        break;
-                    case SchedulingEnvironmentTypes.RoomType:
-                        break;
-                }
-                if (changed) _sectionRepo.Update(section, tx);
+                if (SectionReferences.RemoveEnvironmentValue(section, _type, id)) _sectionRepo.Update(section, tx);
             }
 
             if (_type == SchedulingEnvironmentTypes.StaffType)
@@ -286,6 +487,8 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
             tx?.Commit();
             Load();
             _sectionListVm.Reload();
+            // Names of tags and section types appear in the grid's filters and in the Access hovers and list.
+            _changeNotifier?.NotifyGridContentChanged();
         }
         catch (Exception ex)
         {
@@ -303,5 +506,6 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
     public void Dispose()
     {
         _lockService.LockStateChanged -= OnLockStateChanged;
+        if (_setupService is not null) _setupService.CanSaveChanged -= OnLockStateChanged;
     }
 }

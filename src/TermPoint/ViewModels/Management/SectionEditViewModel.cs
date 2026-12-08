@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.ViewModels.Access;
 using TermPoint.ViewModels.GridView;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -185,8 +186,20 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
     [ObservableProperty] private ObservableCollection<SchedulingEnvironmentValue> _sectionTypes = new();
     [ObservableProperty] private ObservableCollection<Campus> _campuses = new();
 
+    /// <summary>
+    /// The delivery types the section can be given (how it is taught: F2F, Blended, Online), led by a
+    /// "(none)" entry whose <c>Id</c> is empty. Empty apart from "(none)" until the user defines some.
+    /// </summary>
+    [ObservableProperty] private ObservableCollection<SchedulingEnvironmentValue> _deliveryTypes = new();
+
     // Section-level single-select selections (empty string = null / none)
     [ObservableProperty] private string? _selectedSectionTypeId;
+
+    /// <summary>
+    /// Id of the chosen delivery type; the empty string means none and is saved as a null
+    /// <see cref="Section.DeliveryTypeId"/>. Not part of the step-gate (<see cref="AreOtherFieldsEnabled"/>).
+    /// </summary>
+    [ObservableProperty] private string? _selectedDeliveryTypeId;
     [ObservableProperty] private string? _selectedCampusId;
 
     // Multi-select collections
@@ -328,8 +341,12 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         OnPropertyChanged(nameof(AreOtherFieldsEnabled));
     }
 
+    /// <summary>The section type decides which component a section is, so the "If applied:" lines are checked again.</summary>
+    partial void OnSelectedSectionTypeIdChanged(string? value) => RefreshAccessLines();
+
     partial void OnSelectedCourseIdChanged(string? value)
     {
+        RefreshAccessLines();
         SectionCodeError = null;
         OnPropertyChanged(nameof(IsSectionCodeEnabled));
         OnPropertyChanged(nameof(AreOtherFieldsEnabled));
@@ -410,6 +427,7 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         foreach (var meeting in Meetings)
             meeting.SetSectionCampus(value);
         RefreshRoomBrowser();
+        RefreshAccessLines();
     }
 
     /// <summary>
@@ -519,6 +537,9 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
     /// it is filled in after a start time is committed on a meeting that has no block length yet,
     /// and only when that length is legal at the committed start time.
     /// </param>
+    /// <param name="deliveryTypes">
+    /// All delivery-type values for the Delivery Type dropdown. Null is treated as an empty list.
+    /// </param>
     public SectionEditViewModel(
         Section section,
         bool isNew,
@@ -543,7 +564,8 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         IReadOnlyList<SchedulingEnvironmentValue> roomTypes,
         double? defaultBlockLength = null,
         int? defaultSectionCapacity = null,
-        IReadOnlySet<string>? outOfFocusInstructorIds = null)
+        IReadOnlySet<string>? outOfFocusInstructorIds = null,
+        IReadOnlyList<SchedulingEnvironmentValue>? deliveryTypes = null)
     {
         _section = section;
         IsNew = isNew;
@@ -655,6 +677,7 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
 
         // Build single-select lists with a leading "(none)" sentinel
         SectionTypes = BuildSentinelList(sectionTypes);
+        DeliveryTypes = BuildSentinelList(deliveryTypes ?? []);
 
         // Build campuses list sorted by SortOrder, with a "(none)" sentinel prepended
         var campusList = new List<Campus>
@@ -664,11 +687,15 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
 
         SelectedSectionTypeId = section.SectionTypeId ?? "";
         SelectedCampusId      = section.CampusId      ?? "";
+        SelectedDeliveryTypeId = section.DeliveryTypeId ?? "";
 
         // Build multi-select lists
         TagSelections = new ObservableCollection<TagSelectionViewModel>(
             allTags.Select(t => new TagSelectionViewModel(t, section.TagIds.Contains(t.Id))));
         WireSelectionSummary(TagSelections, nameof(TagSummary));
+        // Tags decide which watches cover the section: the "If applied:" lines follow them.
+        foreach (var tag in TagSelections)
+            tag.PropertyChanged += (_, e) => { if (e.PropertyName == "IsSelected") RefreshAccessLines(); };
 
         ResourceSelections = new ObservableCollection<ResourceSelectionViewModel>(
             allResources.Select(r => new ResourceSelectionViewModel(r, section.ResourceIds.Contains(r.Id))));
@@ -711,7 +738,7 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
     /// <returns>Comparable text; equal for equal values.</returns>
     protected override string CaptureState() => UnappliedChangesKey.Of(
         SelectedCourseId ?? "", SectionCode.Trim(), Notes.Trim(), SelectedFlag, CapacityText.Trim(),
-        SelectedSectionTypeId ?? "", SelectedCampusId ?? "",
+        SelectedSectionTypeId ?? "", SelectedCampusId ?? "", SelectedDeliveryTypeId ?? "",
         InstructorSelections.Where(i => i.IsSelected).Select(i => UnappliedChangesKey.Of(i.Value.Id, i.ParsedWorkload ?? (object)i.WorkloadText.Trim())),
         TagSelections.Where(t => t.IsSelected).Select(t => t.Value.Id),
         ResourceSelections.Where(r => r.IsSelected).Select(r => r.Value.Id),
@@ -1185,6 +1212,7 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         // Single-select properties (treat empty string sentinel as null)
         _section.SectionTypeId = string.IsNullOrEmpty(SelectedSectionTypeId) ? null : SelectedSectionTypeId;
         _section.CampusId      = string.IsNullOrEmpty(SelectedCampusId)      ? null : SelectedCampusId;
+        _section.DeliveryTypeId = string.IsNullOrEmpty(SelectedDeliveryTypeId) ? null : SelectedDeliveryTypeId;
 
         // Multi-select properties
         _section.TagIds = TagSelections
@@ -1286,10 +1314,122 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
             SectionCode = SectionCode.Trim(),
             Schedule = BuildScheduleFromRows(),
             InstructorAssignments = BuildAssignmentsFromRows(_section.InstructorAssignments),
+            // The "If applied:" lines judge access with this draft, so a permitted overlap must stay permitted in it.
+            PermittedOverlaps = _section.PermittedOverlaps,
         };
 
         var lines = _checkConflicts(draft);
         ConflictWarning = lines.Count == 0 ? null : string.Join("\n", lines);
+        // Whatever can make a conflict can change access too (the meetings): the "If applied:" lines follow.
+        RefreshAccessLines();
+    }
+
+    // ── "If applied:" lines (Access, reporting-by-change revision) ─────────────
+
+    /// <summary>
+    /// Works out, off the UI thread, what applying a draft of this section would change for the access watches
+    /// (<see cref="TermPoint.Services.Access.AccessChanges.WhatIf"/>), worded as the drag box words it. Set by the
+    /// parent VM after construction, like <see cref="CheckConflicts"/>; while null (tests, the WASM demo's editor
+    /// without access) no lines are shown. Setting it runs a first check at once.
+    /// </summary>
+    public Func<Section, CancellationToken, Task<IReadOnlyList<WhatIfLine>>>? CheckAccess
+    {
+        get => _checkAccess;
+        set
+        {
+            _checkAccess = value;
+            RefreshAccessLines();
+        }
+    }
+    private Func<Section, CancellationToken, Task<IReadOnlyList<WhatIfLine>>>? _checkAccess;
+    private CancellationTokenSource? _accessCancel;
+
+    /// <summary>
+    /// The watches applying the card would change, one line each ("MECH-Y2: would add access to 9 sections"), shown
+    /// above Apply under <see cref="IfAppliedHeading"/>: every watch the draft touches, changed or not ("still 34 full
+    /// slates"). Empty while the card's fields are incomplete or invalid, when no watch covers the section, and while
+    /// an existing section's draft matches it in everything access reads (Greg, 2026-12-03: an opened card with no edit
+    /// shows no "If applied:").
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAccessLines))]
+    private IReadOnlyList<WhatIfLine> _accessLines = [];
+
+    /// <summary>Whether the "If applied:" area shows.</summary>
+    public bool HasAccessLines => AccessLines.Count > 0;
+
+    /// <summary>The heading above the lines.</summary>
+    public string IfAppliedHeading => AccessText.IfAppliedHeading;
+
+    /// <summary>
+    /// Checks the draft again: cancels the check in flight, clears the lines when the fields are incomplete or
+    /// invalid, else starts a new check whose answer is shown only if it is still the newest. The draft is a copy:
+    /// <c>_section</c> is never touched, so Cancel still discards everything.
+    /// </summary>
+    private void RefreshAccessLines()
+    {
+        if (_checkAccess is null) return;
+        _accessCancel?.Cancel();
+        _accessCancel?.Dispose();
+        _accessCancel = null;
+        if (string.IsNullOrEmpty(SelectedCourseId) || Meetings is null
+            || MeetingTimeValidator.Validate(Meetings, "meeting", "meetings") is not null)
+        {
+            AccessLines = [];
+            return;
+        }
+        // Only what the access engine reads is changed on the copy: course, meetings, section type, campus, tags.
+        var draft = SectionListViewModel.CloneSection(_section);
+        draft.CourseId = SelectedCourseId;
+        draft.SectionCode = SectionCode.Trim();
+        draft.Schedule = BuildScheduleFromRows();
+        draft.SectionTypeId = string.IsNullOrEmpty(SelectedSectionTypeId) ? null : SelectedSectionTypeId;
+        draft.CampusId = string.IsNullOrEmpty(SelectedCampusId) ? null : SelectedCampusId;
+        draft.TagIds = TagSelections?.Where(t => t.IsSelected).Select(t => t.Value.Id).ToList() ?? draft.TagIds;
+        if (!IsNew && SameForAccess(draft, _section))
+        {
+            AccessLines = [];
+            return;
+        }
+        var cancel = new CancellationTokenSource();
+        _accessCancel = cancel;
+        _ = RunAccessCheckAsync(draft, cancel);
+    }
+
+    /// <summary>
+    /// Whether a draft matches the section in everything the access engine reads: course, section type, campus, tags
+    /// (as a set) and meetings (day, start, duration, frequency, in order).
+    /// </summary>
+    /// <param name="draft">The card's draft.</param>
+    /// <param name="original">The section as it was when the card opened.</param>
+    /// <returns><c>true</c> when applying the draft could not change any watch.</returns>
+    private static bool SameForAccess(Section draft, Section original) =>
+        draft.CourseId == original.CourseId
+        && draft.SectionTypeId == original.SectionTypeId
+        && draft.CampusId == original.CampusId
+        && draft.TagIds.ToHashSet().SetEquals(original.TagIds)
+        && draft.Schedule.Count == original.Schedule.Count
+        && draft.Schedule.Zip(original.Schedule).All(p =>
+            p.First.Day == p.Second.Day && p.First.StartMinutes == p.Second.StartMinutes
+            && p.First.DurationMinutes == p.Second.DurationMinutes && p.First.Frequency == p.Second.Frequency);
+
+    /// <summary>Runs one check and shows its lines if it is still the newest. Never throws: a failure is logged and clears the lines.</summary>
+    /// <param name="draft">The draft section.</param>
+    /// <param name="cancel">This check's cancellation; it is the newest while it is <see cref="_accessCancel"/>.</param>
+    /// <returns>A task that completes when the lines are shown or dropped.</returns>
+    private async Task RunAccessCheckAsync(Section draft, CancellationTokenSource cancel)
+    {
+        try
+        {
+            var lines = await _checkAccess!(draft, cancel.Token);
+            if (_accessCancel == cancel) AccessLines = lines;
+        }
+        catch (OperationCanceledException) { /* a newer edit superseded it */ }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "SectionEditViewModel.RunAccessCheckAsync");
+            if (_accessCancel == cancel) AccessLines = [];
+        }
     }
 
     [RelayCommand]

@@ -170,6 +170,27 @@ public sealed partial class HelpViewModel : ViewModelBase
             VideoUrl  = "https://youtu.be/SZsPk6b7laA",
         },
 
+        new()
+        {
+            Title        = "Managing Sections",
+            Description  = "Adding, editing, copying and deleting sections",
+            HtmlFileName = "managing-sections.html",
+        },
+
+        new()
+        {
+            Title        = "Section Editing Tips",
+            Description  = "Section codes when copying, block patterns, and meetings that don't run every week",
+            HtmlFileName = "section-editing-tips.html",
+        },
+
+        new()
+        {
+            Title        = "The Schedule View",
+            Description  = "Reading the tiles, moving meetings by dragging, and the right-click menu",
+            HtmlFileName = "schedule-grid.html",
+        },
+
         
 
         

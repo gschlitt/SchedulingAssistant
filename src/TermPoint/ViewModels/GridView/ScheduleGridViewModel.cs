@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
 using TermPoint.ViewModels.Management;
 using System.Threading.Tasks;
 
@@ -37,12 +39,30 @@ public partial class ScheduleGridViewModel : ViewModelBase
     private readonly IInstructorCommitmentRepository _commitmentRepo;
     private readonly WriteLockService _lockService;
     private readonly SharedScheduleService _sharedScheduleService;
+    private readonly ISectionCardState _cardState;
+    private readonly SectionHistory? _history;
+    private readonly ILegalStartTimeRepository _legalStartTimeRepo;
+
+    /// <summary>
+    /// The text of the "finish editing first" message a refused drag put in <see cref="LastErrorMessage"/>, so
+    /// <see cref="OnOpenCardChanged"/> clears exactly that message and never a different error that replaced it.
+    /// Null when no such message is showing.
+    /// </summary>
+    private string? _dragRefusalMessage;
 
     /// <summary>
     /// The subject focus. Pass 1 asks it whether a section is in focus; overlays, meetings, shared
     /// schedules and ghosts never do (see <see cref="BuildFilteredBlocks"/> and <see cref="BuildOverlayBlocks"/>).
     /// </summary>
     private readonly FocusService _focus;
+    private readonly AccessState _accessState;
+
+    /// <summary>
+    /// The open access watch, or null when the grid was built without one (the tests). While a watch is open the grid
+    /// shows its sections and draws each as the watch sees it (<see cref="ApplyAccessPicture"/>); it redraws on
+    /// <see cref="AccessPicture.Changed"/>.
+    /// </summary>
+    private readonly AccessPicture? _picture;
 
     /// <summary>
     /// Subject colours (colour by subject). Every section block is stamped
@@ -101,14 +121,18 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// <summary>Filter state. Exposed so the view can bind to it.</summary>
     public GridFilterViewModel Filter { get; } = new();
 
-    /// <summary>Access panel state (program conflict watches). Exposed so the view can bind to it.</summary>
-    public AccessPanelViewModel Access { get; }
-
     /// <summary>Shared schedule strip state (collapsible info panel above the grid).</summary>
     public SharedScheduleStripViewModel SharedScheduleStrip { get; private set; } = null!;
 
     /// <summary>Header badge text, e.g. "Shared: Chemistry (12) · Biology (8)". Empty when none loaded.</summary>
     [ObservableProperty] private string _sharedScheduleBadge = string.Empty;
+
+    /// <summary>
+    /// The sections marked with a bright frame (never saved). A singleton shared with the Section List (which frames
+    /// the marked cards); it is rebuilt with the service container whenever another database is opened, so marks
+    /// vanish exactly then.
+    /// </summary>
+    public SectionMarks Marks { get; }
 
     /// <summary>State for the right-click context menu on section tiles.</summary>
     public SectionContextMenuViewModel ContextMenu { get; }
@@ -184,11 +208,22 @@ public partial class ScheduleGridViewModel : ViewModelBase
         IInstructorCommitmentRepository commitmentRepo,
         WriteLockService lockService,
         SharedScheduleService sharedScheduleService,
-        AccessPanelViewModel accessPanelViewModel,
         FocusService focus,
         SubjectColorPresenter subjectColors,
-        IBlockPatternRepository blockPatternRepo)
+        IBlockPatternRepository blockPatternRepo,
+        ISectionCardState cardState,
+        ILegalStartTimeRepository legalStartTimeRepo,
+        SectionMarks marks,
+        AccessState accessState,
+        AccessPicture? picture = null,
+        SectionHistory? history = null)
     {
+        _history = history;
+        Marks = marks;
+        _accessState = accessState;
+        _picture = picture;
+        _cardState = cardState;
+        _legalStartTimeRepo = legalStartTimeRepo;
         _sectionRepo = sectionRepo;
         _courseRepo = courseRepo;
         _instructorRepo = instructorRepo;
@@ -208,16 +243,15 @@ public partial class ScheduleGridViewModel : ViewModelBase
         _sharedScheduleService = sharedScheduleService;
         _focus = focus;
         _subjectColors = subjectColors;
-        Access = accessPanelViewModel;
         SharedScheduleStrip = new SharedScheduleStripViewModel(sharedScheduleService);
 
         // After a context-menu save, refresh the shared section cache so all views
         // (including this one via SectionsChanged below) reload in one shot.
-        ContextMenu = new SectionContextMenuViewModel(sectionRepo, () =>
-        {
-            var semIds = _semesterContext.SelectedSemesters.Select(s => s.Semester.Id);
-            _sectionStore.Reload(_sectionRepo, semIds);
-        }, lockService);
+        ContextMenu = new SectionContextMenuViewModel(sectionRepo, ReloadSectionStore, lockService, cardState, Marks, picture, history,
+            Filter.ShowSectionsWithTags);
+
+        // The "finish editing first" message a refused drag shows goes away when the card closes.
+        _cardState.OpenCardChanged += OnOpenCardChanged;
 
         // The day-header menu reads the block patterns each time it opens (so Settings edits show) and calls this
         // view model's fold commands.
@@ -253,6 +287,12 @@ public partial class ScheduleGridViewModel : ViewModelBase
         // one full reload (P5-5). The presenter is a constructor dependency, so it subscribed to SectionsChanged and
         // FocusChanged before this view model did and answers ColorFor from fresh caches in those reloads too.
         _subjectColors.Changed += Reload;
+
+        // The open access watch: opening, closing, a tick, a pin and stepping all redraw the grid.
+        // The picture is a constructor dependency, so it dropped its cache on AccessState.Changed before any reload here.
+        // Subscribed first, so the filter bar is set before this view model reloads for the same change.
+        if (_picture is not null) _ = new AccessWatchFilter(_picture, Filter);
+        if (_picture is not null) _picture.Changed += Reload;
 
         // Keep SelectedSectionIds in sync with the store's single source of truth.
         _sectionStore.SelectionChanged += ids => SelectedSectionIds = ids;
@@ -300,7 +340,11 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// Loads context menu data for the right-clicked tile entry.
     /// Called from the view's PointerPressed handler before opening the popup.
     /// </summary>
-    public void PrepareContextMenu(string sectionId, int day, int startMinutes)
+    /// <param name="sectionId">The section the tile belongs to.</param>
+    /// <param name="day">Day of the clicked meeting.</param>
+    /// <param name="startMinutes">Start of the clicked meeting, in minutes from midnight.</param>
+    /// <param name="meetingIndex">Index of the clicked meeting in the section's schedule, or -1 when unknown.</param>
+    public void PrepareContextMenu(string sectionId, int day, int startMinutes, int meetingIndex = -1)
     {
         var section = _sectionRepo.GetById(sectionId);
         if (section is null) return;
@@ -310,12 +354,236 @@ public partial class ScheduleGridViewModel : ViewModelBase
         var order       = _focus.OrderInstructorsForChooser(_instructorRepo.GetAll());
         var rooms       = _roomRepo.GetAll();
         var tags        = _propertyRepo.GetAll(SchedulingEnvironmentTypes.Tag);
+        var types       = _propertyRepo.GetAll(SchedulingEnvironmentTypes.SectionType);
+        var deliveryTypes = _propertyRepo.GetAll(SchedulingEnvironmentTypes.DeliveryType);
+        var calCode     = section.CourseId is null ? null : _courseRepo.GetById(section.CourseId)?.CalendarCode;
+        var heading     = calCode is null ? section.SectionCode : $"{calCode} {section.SectionCode}";
 
-        ContextMenu.Load(section, day, startMinutes, order.Ordered, rooms, tags, order.OutOfFocusIds);
+        ContextMenu.Load(section, day, startMinutes, order.Ordered, rooms, tags, order.OutOfFocusIds, meetingIndex,
+            heading, types, deliveryTypes);
     }
 
     [RelayCommand]
     public void DismissError() => LastErrorMessage = null;
+
+    /// <summary>
+    /// Refreshes the shared section cache for the selected semesters after a save made from the grid (the context
+    /// menu or a drag), so every view, this one included through <c>SectionsChanged</c>, reloads in one shot.
+    /// Closes an open section card, so callers check <see cref="OpenCardMessages.WhyRefused"/> first.
+    /// </summary>
+    /// <param name="editedSectionId">
+    /// The one existing section the save changed, so the section list replaces just its card instead of rebuilding
+    /// every card (seconds with many subjects in focus).
+    /// </param>
+    private void ReloadSectionStore(string editedSectionId)
+    {
+        var semIds = _semesterContext.SelectedSemesters.Select(s => s.Semester.Id);
+        _sectionStore.Reload(_sectionRepo, semIds, editedSectionId);
+    }
+
+    /// <summary>
+    /// A section card opened or closed. Once none is open, clears the drag-refusal message if it is still the one
+    /// showing (a different error that replaced it stays).
+    /// </summary>
+    private void OnOpenCardChanged()
+    {
+        if (_cardState.OpenCardHeading is not null || _dragRefusalMessage is null) return;
+        if (LastErrorMessage == _dragRefusalMessage) LastErrorMessage = null;
+        _dragRefusalMessage = null;
+    }
+
+    /// <summary>
+    /// Shows the "finish editing first" message for a drag that was refused because a card is open.
+    /// </summary>
+    /// <param name="heading">Heading of the open card.</param>
+    private void ShowDragRefusal(string heading)
+    {
+        _dragRefusalMessage = OpenCardMessages.FinishFirstToDrag(heading);
+        LastErrorMessage = _dragRefusalMessage;
+    }
+
+    /// <summary>
+    /// Starts dragging one meeting of a section tile. Refused (null) in read-only mode, while a section card is open
+    /// (the grid's message bar then says to finish editing first) and when the section or meeting no longer exists.
+    /// </summary>
+    /// <param name="sectionId">The section the tile belongs to.</param>
+    /// <param name="meetingIndex">Index of the dragged meeting in the section's schedule (carried on the tile).</param>
+    /// <returns>The drag session, or null when the tile must not lift.</returns>
+    public MeetingDragSession? TryBeginMeetingDrag(string sectionId, int meetingIndex)
+    {
+        if (!IsWriteEnabled) return null;
+
+        if (_cardState.OpenCardHeading is { } heading)
+        {
+            ShowDragRefusal(heading);
+            return null;
+        }
+
+        var section = _sectionRepo.GetById(sectionId);
+        if (section is null || meetingIndex < 0 || meetingIndex >= section.Schedule.Count) return null;
+
+        var ayId = _semesterContext.SelectedAcademicYear?.Id;
+        IReadOnlyList<LegalStartTime> legal = string.IsNullOrEmpty(ayId) ? [] : _legalStartTimeRepo.GetAll(ayId);
+        return new MeetingDragSession(sectionId, meetingIndex, section.Schedule, legal);
+    }
+
+    /// <summary>
+    /// Saves a drop. Does nothing (false) unless the drop would change the schedule, we hold the write lock, no
+    /// section card is open (re-checked here: one may have opened since the lift) and the section's stored meetings
+    /// still equal the ones the drag started from. The section is edited in place and saved through the repository,
+    /// exactly as the right-click menu does, then the store is reloaded and the section selected.
+    /// </summary>
+    /// <param name="session">The drag that is ending.</param>
+    /// <param name="preview">The preview at the drop position.</param>
+    /// <returns>True when the section was saved.</returns>
+    public bool CommitMeetingDrag(MeetingDragSession session, MeetingDragPreview preview)
+    {
+        if (!preview.CanDrop || !IsWriteEnabled) return false;
+
+        if (_cardState.OpenCardHeading is { } heading)
+        {
+            ShowDragRefusal(heading);
+            return false;
+        }
+
+        var section = _sectionRepo.GetById(session.SectionId);
+        if (section is null || !session.MatchesSnapshot(section.Schedule))
+        {
+            App.Logger.LogWarning(
+                $"Meeting drag dropped without saving: section {session.SectionId} changed (or vanished) after the meeting was lifted.");
+            return false;
+        }
+
+        // The label compares the stored meetings (equal to the drag's snapshot) with the dropped ones, before assigning.
+        var moves = MeetingMove.Between(section.Schedule, preview.Result.Schedule!);
+        var courseCode = section.CourseId is null ? null : _courseRepo.GetById(section.CourseId)?.CalendarCode;
+        var label = HistoryText.Move(HistoryText.Heading(courseCode, section.SectionCode), moves);
+        section.Schedule = preview.Result.Schedule!;
+        _history.RecordOrRun(label, () => _sectionRepo.Update(section));
+        ReloadSectionStore(section.Id);
+        SelectSection(section.Id);
+        return true;
+    }
+
+    // ── The drag line (Access Analyzer piece G, round 7b) ───────────────────────────────────────────
+
+    /// <summary>
+    /// The Access lines for where a held meeting would land ("Access: Enviro Y2 would have no full slate."), shown
+    /// in a box under the drag's time label, by the pointer: one line for every watch covering the section, changed or
+    /// not ("still 34 full slates"), so the box is never silent for a watched section; empty when no watch covers it.
+    /// </summary>
+    [ObservableProperty] private IReadOnlyList<WhatIfLine> _dragAccessLines = [];
+
+    /// <summary>True when <see cref="DragAccessLines"/> holds bad news (the bar gets the attention border); false for good news only.</summary>
+    [ObservableProperty] private bool _dragAccessIsBad;
+
+    /// <summary>The schedule the latest what-if was asked for, so a pointer move to the same snapped spot asks nothing.</summary>
+    private List<SectionDaySchedule>? _dragAccessAsked;
+    /// <summary>Cancels the what-if in flight when the spot changes or the drag ends.</summary>
+    private CancellationTokenSource? _dragAccessCancel;
+
+    /// <summary>
+    /// The held meeting moved to a new spot: works out, off the UI thread, what a drop there would do to the watches
+    /// covering the section, and shows it in <see cref="DragAccessLines"/>. Only the newest spot's answer is shown;
+    /// an older one still running is cancelled or dropped. The drop itself is unchanged (it saves, and the save makes
+    /// the notices). Why a background task: measured on UBC, one what-if is under 2 ms nine times in ten but up to
+    /// 160 ms on a few sections, which would stutter the drag (item notes, "Drag what-if measured").
+    /// </summary>
+    /// <param name="session">The drag.</param>
+    /// <param name="preview">What a drop at the current spot would do.</param>
+    public void UpdateDragAccess(MeetingDragSession session, MeetingDragPreview preview)
+    {
+        var schedule = preview.CanDrop ? preview.Result.Schedule : null;
+        if (schedule is not null && _dragAccessAsked is not null && SameMeetings(schedule, _dragAccessAsked)) return;
+        CancelDragAccess();
+        _dragAccessAsked = schedule;
+        if (schedule is null) { ShowDragAccess([], false); return; }
+
+        SemesterAccess? saved;
+        Section? section;
+        try
+        {
+            saved = _accessState.Current.Semesters.Values
+                .FirstOrDefault(s => s.Inputs.Sections.Any(x => x.Id == session.SectionId));
+            section = saved?.Inputs.Sections.First(x => x.Id == session.SectionId);
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "ScheduleGridViewModel.UpdateDragAccess");
+            return;
+        }
+        if (saved is null || section is null || !saved.Watches.Any(w => section.TagIds.Contains(w.Tag.Id)))
+        {
+            ShowDragAccess([], false);
+            return;
+        }
+
+        var moved = SectionListViewModel.CloneSection(section);
+        moved.Schedule = schedule;
+        var cancel = new CancellationTokenSource();
+        _dragAccessCancel = cancel;
+        _ = RunDragAccessAsync(saved, moved, cancel);
+    }
+
+    /// <summary>
+    /// Runs one what-if on the thread pool and, back on the caller's thread, shows its lines if it is still the
+    /// newest. Never throws: a failure is logged and leaves the bar as it was.
+    /// </summary>
+    /// <param name="saved">The semester's saved results.</param>
+    /// <param name="moved">The dragged section with its meetings where the drop would put them.</param>
+    /// <param name="cancel">This what-if's cancellation; it is the newest while it is <see cref="_dragAccessCancel"/>.</param>
+    /// <returns>A task that completes when the lines are shown or dropped.</returns>
+    private async Task RunDragAccessAsync(SemesterAccess saved, Section moved, CancellationTokenSource cancel)
+    {
+        var token = cancel.Token;
+        try
+        {
+            // No token on Task.Run: a cancelled what-if returns null rather than throwing (AccessChanges.WhatIf says why).
+            var answer = await Task.Run(() =>
+            {
+                if (AccessChanges.WhatIf(saved, new Proposal([moved], []), token) is not var (view, changes)) return null;
+                var names = saved.Watches.ToDictionary(w => w.Tag.Id, w => w.Tag.Name);
+                return new { Lines = AccessText.WhatIfLines(view, changes, id => names[id]), Bad = changes.Any(c => c.HasLoss) };
+            });
+            if (answer is not null && _dragAccessCancel == cancel) ShowDragAccess(answer.Lines, answer.Bad);
+        }
+        catch (OperationCanceledException) { /* a newer spot, or the drag ended */ }
+        catch (Exception ex) { App.Logger.LogError(ex, "ScheduleGridViewModel.RunDragAccessAsync"); }
+    }
+
+    /// <summary>The drag ended (dropped or cancelled): stops any what-if in flight and hides the lines.</summary>
+    public void EndDragAccess()
+    {
+        CancelDragAccess();
+        _dragAccessAsked = null;
+        ShowDragAccess([], false);
+    }
+
+    /// <summary>Cancels the what-if in flight, if any.</summary>
+    private void CancelDragAccess()
+    {
+        _dragAccessCancel?.Cancel();
+        _dragAccessCancel?.Dispose();
+        _dragAccessCancel = null;
+    }
+
+    /// <summary>Sets the lines and their kind.</summary>
+    /// <param name="lines">The lines; empty to hide the bar.</param>
+    /// <param name="bad">True when any line is bad news.</param>
+    private void ShowDragAccess(IReadOnlyList<WhatIfLine> lines, bool bad)
+    {
+        DragAccessIsBad = bad;
+        if (lines.Count != 0 || DragAccessLines.Count != 0) DragAccessLines = lines;
+    }
+
+    /// <summary>Whether two meeting lists put the same meetings at the same days and times.</summary>
+    /// <param name="a">One list.</param>
+    /// <param name="b">The other.</param>
+    /// <returns>True when they match meeting for meeting.</returns>
+    private static bool SameMeetings(IReadOnlyList<SectionDaySchedule> a, IReadOnlyList<SectionDaySchedule> b) =>
+        a.Count == b.Count && a.Zip(b).All(p =>
+            p.First.Day == p.Second.Day && p.First.StartMinutes == p.Second.StartMinutes
+            && p.First.DurationMinutes == p.Second.DurationMinutes);
 
 #if DEBUG
     /// <summary>
@@ -363,7 +631,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
 
     /// <summary>The inputs of the last successful reload, so a fold can rebuild without the database.</summary>
     private (IReadOnlyList<SemesterDisplay> Semesters, IReadOnlyList<GridBlock> Blocks,
-             IReadOnlyList<ProgramConflict> Conflicts)? _gridInputs;
+             GridAccessMarks AccessMarks)? _gridInputs;
 
     /// <summary>Short day names for <see cref="FoldedDaysCaption"/>, by day number.</summary>
     private static readonly string[] ShortDayNames = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -482,7 +750,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
     {
         if (_foldedDays.SetEquals(days) || _gridInputs is not { } inputs) return;
         SetFoldedDays(days);
-        UpdateDisplayProperties(inputs.Semesters, inputs.Blocks, inputs.Conflicts);
+        UpdateDisplayProperties(inputs.Semesters, inputs.Blocks, inputs.AccessMarks);
     }
 
     /// <summary>
@@ -589,6 +857,15 @@ public partial class ScheduleGridViewModel : ViewModelBase
         if (_lastSemesterKey != semesterKey)
         {
             Filter.FilterChanged -= Reload;
+            // A semester switch closes an open access watch too (Greg, 2026-12-02: watch open = its tag ticked, and
+            // the switch clears the tags). Closed here, before the filters clear, with this reload's own redraw
+            // suppressed, so the close never reloads the grid from inside this reload.
+            if (_picture is { IsOpen: true })
+            {
+                _picture.Changed -= Reload;
+                try { _picture.Close(); }
+                finally { _picture.Changed += Reload; }
+            }
             Filter.ClearAll();
             Filter.FilterChanged += Reload;
             _lastSemesterKey = semesterKey;
@@ -624,7 +901,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
         // sections — publishing all section IDs would light up every card in the section list,
         // which would be misleading. The snap.FilterX properties are false for that sentinel.
         bool hasActualFilter = snap.FilterInstructor || snap.FilterRoom || snap.FilterSubject
-                            || snap.FilterCampus    || snap.FilterSectionType || snap.FilterTag
+                            || snap.FilterCampus    || snap.FilterSectionType || snap.FilterDeliveryType || snap.FilterTag
                             || snap.FilterMeetingType || snap.FilterLevel || snap.FilterCourse;
         IReadOnlySet<string>? filteredIds = hasActualFilter
             ? filtered.OfType<SectionMeetingBlock>().Select(b => b.SectionId).ToHashSet()
@@ -642,43 +919,111 @@ public partial class ScheduleGridViewModel : ViewModelBase
 
         var combinedBlocks = filtered.Concat(overlayOnly).Concat(commitments).Concat(meetingBlocks).Concat(sharedBlocks);
         var allBlocks = DeduplicateBlocks(combinedBlocks);
-
-        // ── Program conflict detection ────────────────────────────────────────
-        var enabledWatches = Access.GetEnabledWatches();
-        IReadOnlyList<ProgramConflict> programConflicts = [];
-        if (enabledWatches.Count > 0)
+        // An open access watch filters the grid for real (AccessWatchFilter sets the filter bar to its tag), so the grid
+        // draws what the filters show, as always; the watch only styles it: its own sections by their role, any other
+        // section faded. The legend bar says how many of its sections the filters or the subject focus hide.
+        if (IsAccessPictureOpen())
         {
-            // Program access watches scan only the sections on the grid: Pass 1, which applies the chosen subjects
-            // and then the ordinary filter. Scanning out-of-subject sections
-            // reported clashes with sections the user couldn't see, each one a puzzle to track down. The trade-off,
-            // accepted: a clash with a section in an unchosen subject goes unreported until that subject is chosen.
-            var visibleSectionIds = filtered.OfType<SectionMeetingBlock>()
-                .Select(b => b.SectionId).ToHashSet();
-            var visibleSections = lookups.Sections
-                .Where(s => visibleSectionIds.Contains(s.Id)).ToList();
-            var tagIdsBySectionId = visibleSections
-                .ToDictionary(s => s.Id, s => (IReadOnlyList<string>)s.TagIds);
-            programConflicts = ProgramConflictService.DetectConflicts(
-                enabledWatches, visibleSections, tagIdsBySectionId);
+            allBlocks = StampAccessLooks(allBlocks);
+            UpdateHiddenWatchSections(allBlocks);
         }
-        // Build section-ID-to-label map so the Access panel can show conflict details.
-        var sectionLabels = new Dictionary<string, string>();
-        if (programConflicts.Count > 0)
-        {
-            var involvedIds = new HashSet<string>();
-            foreach (var pc in programConflicts) { involvedIds.Add(pc.MeetingA.SectionId); involvedIds.Add(pc.MeetingB.SectionId); }
-            foreach (var s in lookups.Sections)
-            {
-                if (!involvedIds.Contains(s.Id)) continue;
-                var code = s.CourseId is not null && lookups.Courses.TryGetValue(s.CourseId, out var c)
-                    ? c.CalendarCode : null;
-                sectionLabels[s.Id] = code is not null ? $"{code} {s.SectionCode}" : s.SectionCode;
-            }
-        }
-        Access.UpdateConflictCounts(programConflicts, sectionLabels);
 
-        _gridInputs = (semesters, allBlocks, programConflicts);
-        UpdateDisplayProperties(semesters, allBlocks, programConflicts);
+        // ── Access conflict marks ─────────────────────────────────────────────
+        // Marks come from AccessState over the WHOLE semester, not just the sections on the grid (Access Analyzer
+        // rule 29, Q41): a conflict with a section the filters or the subject focus hide still glows the visible
+        // section, gets no connecting line (its partner has no entry row) and says so in the hover. This supersedes
+        // the old rule of scanning only the visible sections. AccessState was built before this view model (a
+        // constructor dependency), so it already knows the reload that brought us here is stale-marked.
+        var visibleSectionIds = allBlocks.OfType<SectionMeetingBlock>().Select(b => b.SectionId).ToHashSet();
+        var accessMarks = BuildAccessMarks(visibleSectionIds, allBlocks);
+
+        _gridInputs = (semesters, allBlocks, accessMarks);
+        UpdateDisplayProperties(semesters, allBlocks, accessMarks);
+    }
+
+    /// <summary>Whether an access watch is open and its analysis can be had (a failure reading it is logged and counts as closed).</summary>
+    private bool IsAccessPictureOpen()
+    {
+        if (_picture is not { IsOpen: true }) return false;
+        try
+        {
+            return _picture.Analysis is not null;
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "ScheduleGridViewModel.IsAccessPictureOpen");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Tells the picture (and so the Access tab) how many of the open watch's sections that have meeting times are not on the grid, and
+    /// whether the subject focus hides any of them (the filters hide the rest).
+    /// </summary>
+    /// <param name="blocks">The blocks being drawn.</param>
+    private void UpdateHiddenWatchSections(List<GridBlock> blocks)
+    {
+        try
+        {
+            var drawn = blocks.OfType<SectionMeetingBlock>().Select(b => b.SectionId).ToHashSet();
+            var hidden = _picture!.CoveredSections.Where(s => s.Schedule.Count > 0 && !drawn.Contains(s.Id)).ToList();
+            _picture.SetHiddenSections(hidden.Count, hidden.Any(s => !_focus.Matches(s)));
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "ScheduleGridViewModel.UpdateHiddenWatchSections");
+        }
+    }
+
+    /// <summary>
+    /// Stamps every section block with how the open watch draws it: the watch's own sections as
+    /// <see cref="GridAccessPicture"/> says; a section outside the watch is left as drawn (Greg, 2026-11-27: it is on
+    /// screen because the filter bar shows it, so fading it would override that choice).
+    /// </summary>
+    /// <param name="blocks">The blocks to draw.</param>
+    /// <returns>The same blocks with <see cref="SectionMeetingBlock.Access"/> set on the section blocks; unchanged when the looks cannot be built.</returns>
+    private List<GridBlock> StampAccessLooks(List<GridBlock> blocks)
+    {
+        try
+        {
+            var campuses = _campusRepo.GetAll().ToDictionary(c => c.Id, c => c.Name);
+            string CampusName(string? id) => id is not null && campuses.TryGetValue(id, out var n) ? n : "another campus";
+            var looks = GridAccessPicture.Build(_picture!, CampusName);
+            return blocks.Select(b => b is SectionMeetingBlock m
+                ? (looks.TryGetValue(m.SectionId, out var look) ? m with { Access = look } : m)
+                : b).ToList();
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "ScheduleGridViewModel.StampAccessLooks");
+            return blocks;
+        }
+    }
+
+    /// <summary>
+    /// The grid's Access conflict marks for the loaded semesters, from <see cref="AccessState"/>. A failure to compute
+    /// them is logged and the grid is drawn without marks rather than blanked: the marks are an aid, the timetable is
+    /// the page.
+    /// </summary>
+    /// <param name="visibleSectionIds">The sections on the grid; a mark's partner outside it gets the hidden-partner hover line.</param>
+    /// <param name="blocks">The blocks being drawn, stamped with the open watch's looks when one is open.</param>
+    /// <returns>The drawing records and hover lines; <see cref="GridAccessMarks.None"/> when there are none or on failure.</returns>
+    private GridAccessMarks BuildAccessMarks(IReadOnlySet<string> visibleSectionIds, List<GridBlock> blocks)
+    {
+        try
+        {
+            // The open watch's looks, so the marks can tell where a look's hover repeats a mark's line.
+            var looks = new Dictionary<string, AccessTileLook>();
+            foreach (var m in blocks.OfType<SectionMeetingBlock>())
+                if (m.Access is { } look) looks[m.SectionId] = look;
+            return GridAccessMarks.Build(_accessState.Current, visibleSectionIds, _focus.Matches,
+                _picture?.TagId, id => looks.GetValueOrDefault(id), _lockService.IsWriter);
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "ScheduleGridViewModel.BuildAccessMarks");
+            return GridAccessMarks.None;
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -787,6 +1132,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
         var sectionTypes = _propertyRepo.GetAll(SchedulingEnvironmentTypes.SectionType).ToDictionary(v => v.Id);
         var tags         = _propertyRepo.GetAll(SchedulingEnvironmentTypes.Tag).ToDictionary(v => v.Id);
         var meetingTypes = _propertyRepo.GetAll(SchedulingEnvironmentTypes.MeetingType).ToDictionary(v => v.Id);
+        var deliveryTypes = _propertyRepo.GetAll(SchedulingEnvironmentTypes.DeliveryType).ToDictionary(v => v.Id);
 
         // The level "lookup" is a fixed dictionary of all ten level bands mapped to
         // themselves. Levels are now stored as integers-of-hundreds ("0", "100", …,
@@ -805,7 +1151,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
 
         return new GridLookups(
             sections, courses, activeCourses, instructors, activeInstructors, rooms, subjects,
-            campuses, sectionTypes, tags, meetingTypes, levels, semesterIdToName, semesterIdToColor);
+            campuses, sectionTypes, tags, meetingTypes, levels, semesterIdToName, semesterIdToColor, deliveryTypes);
     }
 
     /// <summary>
@@ -862,7 +1208,8 @@ public partial class ScheduleGridViewModel : ViewModelBase
             lookups.Tags,
             lookups.MeetingTypes,
             lookups.Levels,
-            lookups.ActiveCourses);  // Filter shows only active courses
+            lookups.ActiveCourses,   // Filter shows only active courses
+            lookups.DeliveryTypes ?? new Dictionary<string, SchedulingEnvironmentValue>());
     }
 
     /// <summary>
@@ -906,7 +1253,9 @@ public partial class ScheduleGridViewModel : ViewModelBase
             HasOverlay:         Filter.HasOverlay,
             OverlayType:        Filter.OverlayType,
             SelectedOverlayId:  Filter.SelectedOverlayId,
-            TagsMatchAny:       Filter.TagsMatchAny);
+            TagsMatchAny:       Filter.TagsMatchAny,
+            TickedTagsInOrder:  Filter.TickedTagsInOrder,
+            DeliveryTypeIds:    Filter.SelectedDeliveryTypeIds);
     }
 
     /// <summary>
@@ -955,16 +1304,54 @@ public partial class ScheduleGridViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// The hover text of a section line's multi-tag mark. Approved wording (Greg, 2026-11-17); do not change it
+    /// without his OK.
+    /// </summary>
+    /// <param name="multiTagNames">The tags, from <see cref="TileEntry.MultiTagNames"/>, e.g. "BIOY3, CHEMY3".</param>
+    /// <returns>For example "Tagged with more than one of the tags shown: BIOY3, CHEMY3."</returns>
+    internal static string MultiTagHoverText(string multiTagNames) =>
+        $"Tagged with more than one of the tags shown: {multiTagNames}.";
+
+    /// <summary>
     /// Builds the tooltip data for a grid tile.
-    /// The first line is always the time range (e.g. "1015-1145").
-    /// Additional lines can be appended here in the future without changing the view.
+    /// When Access conflict marks or an open watch speak about the tile's entries, the tooltip is their lines alone
+    /// (Greg, 2026-11-25: the time adds nothing there and the hover is dense enough), as InlineFormatter markup.
+    /// Otherwise it is the time range (e.g. "1015-1145").
     /// </summary>
     /// <param name="tile">The tile whose tooltip is being built.</param>
+    /// <param name="conflictLines">The grid's conflict hover lines by (section id, day); null for none.</param>
+    /// <param name="day">The tile's day number, to look the lines up.</param>
+    /// <param name="repeatedLooks">The (section id, day) lines whose open-watch hover repeats a conflict line, so it is left out; null for none.</param>
     /// <returns>A <see cref="TileTooltip"/> whose <c>Lines</c> are ready for display.</returns>
-    internal static TileTooltip BuildTileTooltip(GridTile tile)
+    internal static TileTooltip BuildTileTooltip(
+        GridTile tile, IReadOnlyDictionary<(string SectionId, int Day), IReadOnlyList<string>>? conflictLines = null, int day = 0,
+        IReadOnlySet<(string SectionId, int Day)>? repeatedLooks = null)
     {
         static string Fmt(int minutes) => $"{minutes / 60:D2}{minutes % 60:D2}";
-        var lines = new List<string> { $"{Fmt(tile.StartMinutes)}-{Fmt(tile.EndMinutes)}" };
+        var lines = new List<string>();
+
+        // Access conflict hover lines for the tile's entries (each section's own lines, repeats dropped).
+        if (conflictLines is not null)
+            foreach (var line in tile.Entries
+                         .SelectMany(e => conflictLines.TryGetValue((e.SectionId, day), out var l) ? l : [])
+                         .Distinct())
+                lines.Add(line);
+
+        // While an access watch is open: what it says about each section on the tile (after the conflict lines, as the
+        // mock does), unless a conflict line already says it.
+        foreach (var line in tile.Entries
+                     .Where(e => repeatedLooks is null || !repeatedLooks.Contains((e.SectionId, day)))
+                     .Select(e => e.Access?.Hover)
+                     .Where(h => !string.IsNullOrEmpty(h))
+                     .Distinct())
+            lines.Add(line!);
+
+        // A section with a "Why" list in the Access panel: say so once, on the last line (a hover can't be clicked).
+        if (lines.Count > 0 && tile.Entries.Any(e => e.Access?.HasWhy == true))
+            lines[^1] += " " + AccessText.ClickForWhyText;
+
+        bool access = lines.Count > 0;
+        if (!access) lines.Add($"{Fmt(tile.StartMinutes)}-{Fmt(tile.EndMinutes)}");
 
         // For meeting tiles with more attendees than fit in the tile label, surface the
         // full name list as a wrapped block in the tooltip.
@@ -972,7 +1359,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
             .Select(e => e.AttendeeList)
             .FirstOrDefault(a => !string.IsNullOrEmpty(a));
 
-        return new TileTooltip(lines, attendeeList);
+        return new TileTooltip(lines, attendeeList, Markup: access);
     }
 
     /// <summary>
@@ -1011,11 +1398,10 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// <param name="courses">Course lookup keyed by course ID.</param>
     /// <param name="instructors">Instructor lookup keyed by instructor ID.</param>
     /// <returns>
-    /// A tuple <c>(Label, Initials, InstructorNames)</c>: Label is the tile heading text, Initials is the
-    /// instructor text appended after it on the same line, and InstructorNames is every instructor's full name
-    /// for the hover tooltip — set only when Initials was shortened, empty otherwise (no tooltip needed).
+    /// A tuple <c>(Label, Initials)</c>: Label is the tile heading text and Initials is the instructor text
+    /// appended after it on the same line. Full names, when shortened to "+N", are in the right-click menu.
     /// </returns>
-    internal static (string Label, string Initials, string InstructorNames) BuildSectionLabel(
+    internal static (string Label, string Initials) BuildSectionLabel(
         Section section,
         IReadOnlyDictionary<string, Course> courses,
         IReadOnlyDictionary<string, Instructor> instructors)
@@ -1023,14 +1409,13 @@ public partial class ScheduleGridViewModel : ViewModelBase
         var calCode = section.CourseId is not null && courses.TryGetValue(section.CourseId, out var course)
             ? course.CalendarCode : null;
 
-        var (initials, fullNames, isShortened) =
-            BuildInstructorText(section.InstructorIds, instructors, SectionInitialsShown);
+        var (initials, _, _) = BuildInstructorText(section.InstructorIds, instructors, SectionInitialsShown);
 
         var label = calCode is not null
             ? $"{calCode} {section.SectionCode}"
             : section.SectionCode;
 
-        return (label, initials, isShortened ? fullNames : string.Empty);
+        return (label, initials);
     }
 
     /// <summary>
@@ -1186,12 +1571,15 @@ public partial class ScheduleGridViewModel : ViewModelBase
             if (snap.FilterSectionType && !snap.SectionTypeIds.Contains(section.SectionTypeId ?? string.Empty))
                 continue;
 
+            if (snap.FilterDeliveryType && !snap.DeliveryTypeIds!.Contains(section.DeliveryTypeId ?? string.Empty))
+                continue;
+
             // Tags: by default the section must carry ALL selected tags; with "any" one is enough.
             if (!snap.PassesTagFilter(section.TagIds))
                 continue;
 
             // ── Build display label (DRY helper used by all three passes) ──────────
-            var (label, initials, instructorNames) = BuildSectionLabel(section, lookups.Courses, lookups.Instructors);
+            var (label, initials) = BuildSectionLabel(section, lookups.Courses, lookups.Instructors);
             bool sectionIsOverlay  = overlayMatchedIds.Contains(section.Id);
             // "Emphasize Unstaffed" mode: staffed sections are de-emphasised with a
             // strikethrough in the grid; unstaffed sections are highlighted.
@@ -1199,10 +1587,13 @@ public partial class ScheduleGridViewModel : ViewModelBase
             bool isEmphasized      = snap.EmphasizeUnstaffedSelected && !section.InstructorIds.Any();
             // Subject marker colour (colour by subject); empty when colours are off or the subject has none.
             var subjectColor       = subjectColorFor?.Invoke(section) ?? string.Empty;
+            // The ticked tags it carries when it carries more than one in "any" mode (the multi-tag mark); else empty.
+            var multiTagNames      = snap.MultiTagNames(section.TagIds);
 
             // ── Meeting-level filters and block emission ───────────────────────────
-            foreach (var slot in section.Schedule)
+            for (int meetingIndex = 0; meetingIndex < section.Schedule.Count; meetingIndex++)
             {
+                var slot = section.Schedule[meetingIndex];
                 if (snap.FilterRoom)
                 {
                     // OR within the room dimension: "Unroomed" sentinel → meeting has
@@ -1232,7 +1623,8 @@ public partial class ScheduleGridViewModel : ViewModelBase
                     IsDeemphasized: isDeemphasized,
                     IsEmphasized: isEmphasized,
                     SubjectColor: subjectColor,
-                    InstructorNames: instructorNames));
+                    MultiTagNames: multiTagNames,
+                    MeetingIndex: meetingIndex));
             }
         }
 
@@ -1315,20 +1707,23 @@ public partial class ScheduleGridViewModel : ViewModelBase
                 var section = sections.FirstOrDefault(s => s.Id == sectionId);
                 if (section is null) continue;
 
-                var (label, initials, instructorNames) = BuildSectionLabel(section, lookups.Courses, lookups.Instructors);
+                var (label, initials) = BuildSectionLabel(section, lookups.Courses, lookups.Instructors);
                 var semName = lookups.SemesterIdToName.TryGetValue(section.SemesterId, out var n) ? n : string.Empty;
                 var semColor = lookups.SemesterIdToColor.TryGetValue(section.SemesterId, out var c) ? c : string.Empty;
                 var subjectColor = subjectColorFor?.Invoke(section) ?? string.Empty;
+                var multiTagNames = snap.MultiTagNames(section.TagIds);
 
-                foreach (var slot in section.Schedule)
+                for (int meetingIndex = 0; meetingIndex < section.Schedule.Count; meetingIndex++)
                 {
+                    var slot = section.Schedule[meetingIndex];
                     blocks.Add(new SectionMeetingBlock(
                         slot.Day, slot.StartMinutes, slot.EndMinutes,
                         true, label, initials, section.Id, section.SemesterId, semName, semColor,
                         SectionDaySchedule.FormatFrequency(slot.Frequency),
                         Flag: section.Flag,
                         SubjectColor: subjectColor,
-                        InstructorNames: instructorNames));
+                        MultiTagNames: multiTagNames,
+                    MeetingIndex: meetingIndex));
                 }
             }
         }
@@ -1345,13 +1740,15 @@ public partial class ScheduleGridViewModel : ViewModelBase
 
             foreach (var section in sections)
             {
-                var (label, initials, instructorNames) = BuildSectionLabel(section, lookups.Courses, lookups.Instructors);
+                var (label, initials) = BuildSectionLabel(section, lookups.Courses, lookups.Instructors);
                 var semName = lookups.SemesterIdToName.TryGetValue(section.SemesterId, out var n) ? n : string.Empty;
                 var semColor = lookups.SemesterIdToColor.TryGetValue(section.SemesterId, out var c) ? c : string.Empty;
                 var subjectColor = subjectColorFor?.Invoke(section) ?? string.Empty;
+                var multiTagNames = snap.MultiTagNames(section.TagIds);
 
-                foreach (var slot in section.Schedule)
+                for (int meetingIndex = 0; meetingIndex < section.Schedule.Count; meetingIndex++)
                 {
+                    var slot = section.Schedule[meetingIndex];
                     if (slot.RoomId != overlayRoomId) continue;
                     if (alreadyAdded.Contains((section.Id, slot.Day, slot.StartMinutes, slot.EndMinutes))) continue;
 
@@ -1361,7 +1758,8 @@ public partial class ScheduleGridViewModel : ViewModelBase
                         SectionDaySchedule.FormatFrequency(slot.Frequency),
                         Flag: section.Flag,
                         SubjectColor: subjectColor,
-                        InstructorNames: instructorNames));
+                        MultiTagNames: multiTagNames,
+                    MeetingIndex: meetingIndex));
                 }
             }
         }
@@ -1558,7 +1956,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
     private void UpdateDisplayProperties(
         IReadOnlyList<SemesterDisplay> semesters,
         IReadOnlyList<GridBlock> allBlocks,
-        IReadOnlyList<ProgramConflict>? programConflicts = null)
+        GridAccessMarks? accessMarks = null)
     {
         // Grid end is always 22:00. Grid start is 07:30 when any block starts before 08:00
         // (to accommodate early meetings), otherwise 08:00 to avoid wasting vertical space.
@@ -1628,7 +2026,9 @@ public partial class ScheduleGridViewModel : ViewModelBase
 
         GridData = new GridData(firstRow, lastRow, dayColumns, semesters.Count)
         {
-            ProgramConflicts = programConflicts ?? []
+            ProgramConflicts = accessMarks?.Conflicts ?? [],
+            ConflictHoverLines = accessMarks?.HoverLines ?? new Dictionary<(string SectionId, int Day), IReadOnlyList<string>>(),
+            RepeatedAccessHovers = accessMarks?.RepeatedLooks ?? new HashSet<(string SectionId, int Day)>(),
         };
 
         // ── Semester line and colored segment chips ────────────────────────────
@@ -1682,7 +2082,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// </summary>
     private static TileEntry ToEntry(GridBlock block) => block switch
     {
-        SectionMeetingBlock s => new TileEntry(s.Label, s.Initials, s.SectionId, s.IsOverlay, false, s.FrequencyAnnotation, s.IsDeemphasized, IsEmphasized: s.IsEmphasized, Flag: s.Flag, SubjectColor: s.SubjectColor, InstructorNames: s.InstructorNames),
+        SectionMeetingBlock s => new TileEntry(s.Label, s.Initials, s.SectionId, s.IsOverlay, false, s.FrequencyAnnotation, s.IsDeemphasized, IsEmphasized: s.IsEmphasized, Flag: s.Flag, SubjectColor: s.SubjectColor, MultiTagNames: s.MultiTagNames, MeetingIndex: s.MeetingIndex, Access: s.Access),
         CommitmentBlock c     => new TileEntry(c.Name,  string.Empty, string.Empty, true,  IsCommitment: true),
         // Meeting blocks: carry the MeetingId so double-click can route to the editor.
         // IsCommitment=true is kept so the right-click context menu (section-only) is

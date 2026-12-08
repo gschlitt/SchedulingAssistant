@@ -166,12 +166,12 @@ public sealed class WriteLockReadOnlyTests : IDisposable
             _semesterContext, _sectionStore, _propertyRepo, _campusRepo, _meetingRepo,
             _dialog, _lock,
             FocusTestSupport.AllFocus(_semesterContext, _sectionStore),
-            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore));
+            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore), new TermPoint.ViewModels.GridView.SectionMarks());
 
     /// <summary>Creates the service that owns the empty/delete-semester rules, over the fixture's repositories.</summary>
     private SemesterContentsService CreateContentsService() =>
         new(_db, _sectionRepo, _meetingRepo, _releaseRepo, _commitmentRepo, _noteRepo,
-            new ProgramWatchRepository(_db), _semesterRepo, _ayRepo, _legalStartTimeRepo, _semesterContext);
+            _semesterRepo, _ayRepo, _legalStartTimeRepo, _semesterContext);
 
     /// <summary>Creates a fully-wired <see cref="MeetingListViewModel"/> in reader mode.</summary>
     private MeetingListViewModel CreateMeetingListVm() =>
@@ -188,7 +188,8 @@ public sealed class WriteLockReadOnlyTests : IDisposable
         new(_courseRepo, _subjectRepo, _propertyRepo, _dialog, _sectionRepo,
             _semesterRepo, _ayRepo, _instructorRepo, _lock, _sectionStore,
             new SubjectColorStore(new[] { "#B7E79D" }, () => new AppSettings()),
-            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore));
+            FocusTestSupport.NoColours(_courseRepo, _subjectRepo, _sectionStore),
+            new FakeSectionCardState());
 
     /// <summary>Creates a fully-wired <see cref="InstructorListViewModel"/> in reader mode.</summary>
     private InstructorListViewModel CreateInstructorListVm() =>
@@ -287,7 +288,7 @@ public sealed class WriteLockReadOnlyTests : IDisposable
     [Fact]
     public void SectionContextMenu_ConfirmCommand_CanExecuteIsFalseInReaderMode()
     {
-        var vm = new SectionContextMenuViewModel(_sectionRepo, () => { }, _lock);
+        var vm = new SectionContextMenuViewModel(_sectionRepo, _ => { }, _lock, new FakeSectionCardState(), new SectionMarks());
         Assert.False(vm.ConfirmCommand.CanExecute(null));
     }
 

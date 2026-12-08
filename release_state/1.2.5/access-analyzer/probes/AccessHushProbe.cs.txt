@@ -1,0 +1,103 @@
+using System.IO;
+using TermPoint.Data;
+using TermPoint.Data.Repositories;
+using TermPoint.Models;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
+using TermPoint.ViewModels.Management;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace TermPoint.Tests;
+
+/// <summary>
+/// PROBE (temporary; moved to release_state after running): sorts every conflict inside each watch on the UBC copy
+/// into kinds, to see whether a "hush" would help or the tags are the issue.
+/// </summary>
+public sealed class ZzHushProbe(ITestOutputHelper output)
+{
+    [Fact]
+    public void Probe()
+    {
+        string src = @"C:\ProgramData\TermPoint\UBC\FAS-TT.db";
+        if (!File.Exists(src)) return;
+        string temp = Path.Combine(Path.GetTempPath(), $"hush-{Guid.NewGuid():N}.db");
+        File.Copy(src, temp);
+        var lines = new List<string>();
+        void Say(string s) { lines.Add(s); output.WriteLine(s); }
+        List<Section> sections; Dictionary<string, Course> courses; List<SchedulingEnvironmentValue> types, tags; bool setUp;
+        Dictionary<string, IReadOnlySet<string>> byCourse; string semName;
+        using (var db = new DatabaseContext(temp))
+        {
+            var sectionRepo = new SectionRepository(db);
+            var semester = new SemesterRepository(db).GetAll().OrderByDescending(s => sectionRepo.CountBySemesterId(s.Id)).First();
+            semName = semester.Name;
+            var env = new SchedulingEnvironmentRepository(db);
+            tags = env.GetAll(SchedulingEnvironmentTypes.Tag);
+            types = env.GetAll(SchedulingEnvironmentTypes.SectionType);
+            sections = sectionRepo.GetAll(semester.Id);
+            courses = new CourseRepository(db).GetAll().ToDictionary(c => c.Id);
+            setUp = new AccessChecksSetupRepository(db).IsSetUp();
+            byCourse = sectionRepo.GetSectionTypeIdsByCourse().ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+        string P(string s) => AccessText.Plain(s);
+        var inputs = new AccessInputs(sections, courses, types, setUp, byCourse);
+        string L(Section s) => P(AccessText.SectionLabel(inputs, s));
+        string Times(Section s) => string.Join(",", s.Schedule.Select(m => $"{m.Day}@{m.StartMinutes}+{m.DurationMinutes}").OrderBy(x => x));
+
+        string Kind(Section a, Section b)
+        {
+            if (a.CourseId == b.CourseId) return "1 same course (components overlap)";
+            bool sameTimes = Times(a) == Times(b);
+            bool sharedInstr = a.InstructorAssignments.Select(i => i.InstructorId)
+                .Intersect(b.InstructorAssignments.Select(i => i.InstructorId)).Any();
+            var ta = courses.GetValueOrDefault(a.CourseId ?? "")?.Title?.Trim().ToLowerInvariant();
+            var tb = courses.GetValueOrDefault(b.CourseId ?? "")?.Title?.Trim().ToLowerInvariant();
+            if (sameTimes && sharedInstr) return "2 identical times + same instructor (taught together)";
+            if (sameTimes && ta is { Length: > 0 } && ta == tb) return "3 identical times + same title (cross-listed?)";
+            if (sameTimes) return "4 identical times only";
+            return "5 other";
+        }
+
+        Say($"Semester: {semName}; {sections.Count} sections; {tags.Count} tags; set up: {setUp}");
+        var total = new Dictionary<string, int>();
+        var costly = new Dictionary<string, int>();
+        var examples = new Dictionary<string, List<string>>();
+        foreach (var tag in tags.OrderBy(t => t.Name))
+        {
+            var watch = new AccessWatch(tag.Id, tag.WatchMultiCampus);
+            if (watch.CoveredSections(inputs).Count == 0) continue;
+            var analysis = AccessAnalyzer.Analyze(inputs, watch);
+            var all = ConflictMarks.For(analysis, true);
+            var shown = ConflictMarks.For(analysis, false)
+                .Select(m => (m.A.Id, m.B.Id)).ToHashSet();
+            var per = new Dictionary<string, int>();
+            foreach (var m in all)
+            {
+                var k = Kind(m.A, m.B);
+                per[k] = per.GetValueOrDefault(k) + 1;
+                total[k] = total.GetValueOrDefault(k) + 1;
+                if (shown.Contains((m.A.Id, m.B.Id)) || shown.Contains((m.B.Id, m.A.Id)))
+                    costly[k] = costly.GetValueOrDefault(k) + 1;
+                var ex = examples.TryGetValue(k, out var l) ? l : examples[k] = new();
+                if (ex.Count < 12) ex.Add($"{tag.Name}: {L(m.A)} x {L(m.B)}");
+            }
+            Say($"{tag.Name,-10} {P(AccessText.HealthLine(inputs, analysis, _ => "campus")),-60} conflicts {all.Count,3}: "
+                + string.Join(", ", per.OrderBy(kv => kv.Key).Select(kv => $"[{kv.Key[0]}] {kv.Value}")));
+        }
+        Say("");
+        Say("TOTAL (pairs counted once per watch; 'drawn' = on the grid without the conflict switch):");
+        foreach (var kv in total.OrderBy(kv => kv.Key))
+            Say($"  {kv.Key,-55} {kv.Value,4}   drawn {costly.GetValueOrDefault(kv.Key),3}");
+        Say("");
+        foreach (var kv in examples.OrderBy(kv => kv.Key))
+        {
+            Say($"Examples, {kv.Key}:");
+            foreach (var e in kv.Value) Say("   " + e);
+        }
+
+        File.WriteAllLines(Path.Combine(Path.GetTempPath(), "hush-probe.txt"), lines);
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { File.Delete(temp); } catch { }
+    }
+}

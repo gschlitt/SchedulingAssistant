@@ -1,4 +1,5 @@
 using TermPoint.Services;
+using TermPoint.Services.Access;
 
 namespace TermPoint.ViewModels.GridView;
 
@@ -9,10 +10,20 @@ namespace TermPoint.ViewModels.GridView;
 /// </summary>
 public enum MarkKind
 {
+    /// <summary>
+    /// A marked section's meeting (right-click, Mark Section: a temporary frame, never saved). Outranks
+    /// <see cref="Selection"/>, as the mark frame outranks the selection frame on tiles.
+    /// </summary>
+    Marked,
     /// <summary>A selected section's meeting (single or multi selection).</summary>
     Selection,
     /// <summary>A proposed placement: the Room Browser's ghost slot (later the Slot Browser's).</summary>
     Proposal,
+    /// <summary>
+    /// One end of a suggested move's conflict (Access watch, Show on grid): green, and outranks <see cref="Conflict"/>
+    /// as the green glow wins over the red on tiles (Greg, 2026-12-04). Its tooltip words are the conflict's.
+    /// </summary>
+    Suggestion,
     /// <summary>One end of an Access-watch conflict (two meetings a student cannot attend both of).</summary>
     Conflict,
 }
@@ -34,13 +45,15 @@ public sealed record AttentionMark(MarkKind Kind, int Start, int End, string? Se
 /// <param name="SelectedSectionIds">Ids of the selected sections (the section store's selection).</param>
 /// <param name="Ghosts">Ghost blocks currently shown (Room Browser, later Slot Browser).</param>
 /// <param name="Conflicts">The Access-watch conflicts currently detected.</param>
+/// <param name="MarkedSectionIds">Ids of the marked sections (<c>ScheduleGridViewModel.Marks</c>).</param>
 public sealed record MarkInputs(
     IReadOnlyCollection<string> SelectedSectionIds,
     IReadOnlyList<GhostBlock> Ghosts,
-    IReadOnlyList<ProgramConflict> Conflicts)
+    IReadOnlyList<GridConflict> Conflicts,
+    IReadOnlyCollection<string> MarkedSectionIds)
 {
-    /// <summary>No selection, no ghosts, no conflicts.</summary>
-    public static MarkInputs None { get; } = new([], [], []);
+    /// <summary>No selection, no ghosts, no conflicts, no marked sections.</summary>
+    public static MarkInputs None { get; } = new([], [], [], []);
 }
 
 /// <summary>One row of the kind table: how one <see cref="MarkKind"/> is ranked, coloured and worded.</summary>
@@ -58,12 +71,15 @@ public static class FoldedDayMarks
 {
     /// <summary>
     /// THE kind table, in priority order: when marks overlap in time the one earliest in this list is shown
-    /// (selection, then a proposal, then a conflict). Add a row here to add a kind.
+    /// (a marked section, then selection, then a proposal, then a suggested move's conflict, then a conflict). Add a row here to add a kind.
+    /// The Marked lines are approved wording (Greg, 2026-11-16), mirroring the Selection lines.
     /// </summary>
     public static IReadOnlyList<MarkKindInfo> Kinds { get; } =
     [
+        new(MarkKind.Marked,    "FoldedDayMarkMarked",    "{0} marked at {1}",        "{2} sections marked, first at {1}"),
         new(MarkKind.Selection, "FoldedDayMarkSelection", "{0} selected at {1}",      "{2} sections selected, first at {1}"),
         new(MarkKind.Proposal,  "FoldedDayMarkProposal",  "Room Browser slot at {1}", "{2} Room Browser slots, first at {1}"),
+        new(MarkKind.Suggestion, "FoldedDayMarkSuggestion", "Access conflict at {1}", "{2} access conflicts, first at {1}"),
         new(MarkKind.Conflict,  "FoldedDayMarkConflict",  "Access conflict at {1}",   "{2} access conflicts, first at {1}"),
     ];
 
@@ -87,7 +103,7 @@ public static class FoldedDayMarks
     }
 
     /// <summary>
-    /// Works out the marks of one folded day: its selected section meetings, the ghosts on that day and the ends of
+    /// Works out the marks of one folded day: its marked and selected section meetings, the ghosts on that day and the ends of
     /// conflicts on that day, with overlapping marks resolved to the most important one (<see cref="Resolve"/>).
     /// A selected section that is not on this day (or is hidden by a filter, so not in the summary) gives nothing.
     /// </summary>
@@ -99,6 +115,12 @@ public static class FoldedDayMarks
     {
         var raw = new List<AttentionMark>();
         var meetings = summary?.SectionMeetings ?? [];
+
+        // Marked sections: each meeting of a marked section on this day.
+        if (inputs.MarkedSectionIds.Count > 0)
+            foreach (var m in meetings.Where(m => inputs.MarkedSectionIds.Contains(m.SectionId)))
+                raw.Add(new AttentionMark(MarkKind.Marked, m.StartMinutes, m.EndMinutes, m.SectionId,
+                                          m.Label.Length > 0 ? m.Label : "A section"));
 
         // Selection: each meeting of a selected section on this day.
         if (inputs.SelectedSectionIds.Count > 0)
@@ -115,7 +137,7 @@ public static class FoldedDayMarks
             foreach (var end in new[] { pc.MeetingA, pc.MeetingB }.Where(e => e.Day == day))
             {
                 string label = meetings.FirstOrDefault(m => m.SectionId == end.SectionId)?.Label ?? "";
-                raw.Add(new AttentionMark(MarkKind.Conflict, end.StartMinutes, end.EndMinutes, end.SectionId, label));
+                raw.Add(new AttentionMark(pc.IsSuggestion ? MarkKind.Suggestion : MarkKind.Conflict, end.StartMinutes, end.EndMinutes, end.SectionId, label));
             }
 
         return Resolve(raw);

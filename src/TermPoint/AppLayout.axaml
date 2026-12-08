@@ -43,6 +43,15 @@
     <x:Double x:Key="TileFlagIconSize">12</x:Double>
     <!--  Margin around that flag icon (left, top, right, bottom)  -->
     <Thickness x:Key="TileFlagIconMargin">3,2,0,0</Thickness>
+    <!--  Multi-tag mark (two upright tags, before the flag): its size, its margin, and the transparent padding around
+          it that also answers its hover (so the gap between the tags and the holes count too). Keep the height plus
+          the hit padding at or under a text line's height, or marked lines grow taller. Keep width:height equal to
+          the icon's own shape (12.5:9): it is stretched to fit and drawn from the top, so a box taller than it needs
+          leaves it sitting high on the line (Greg saw this with the earlier rings).  -->
+    <x:Double x:Key="TileMultiTagMarkWidth">12.5</x:Double>
+    <x:Double x:Key="TileMultiTagMarkHeight">9</x:Double>
+    <Thickness x:Key="TileMultiTagMarkMargin">1,0,0,0</Thickness>
+    <Thickness x:Key="TileMultiTagHitPadding">2,1</Thickness>
     <!--  Small allowance, in pixels, added to every tile's width for rounding in text measurement  -->
     <x:Double x:Key="TileMeasuringMargin">1</x:Double>
 
@@ -95,5 +104,48 @@
     <x:Double x:Key="FoldDayIconStrokeThickness">1.5</x:Double>
     <!--  Space between the fold icon and the right edge of the day header  -->
     <x:Double x:Key="FoldDayIconRightMargin">2</x:Double>
+
+    <!--  ── Meeting drag (Schedule View: dragging a meeting to a new day or time)  ──  -->
+    <!--  Pixels the pointer must move with the button down before a tile lifts; smaller moves stay clicks  -->
+    <x:Double x:Key="MeetingDragThreshold">5</x:Double>
+    <!--  Opacity of the ghost that follows the pointer  -->
+    <x:Double x:Key="MeetingDragGhostOpacity">0.8</x:Double>
+    <!--  Opacity of the dragged line in its original tile while the drag lasts  -->
+    <x:Double x:Key="MeetingDragSourceOpacity">0.4</x:Double>
+
+    <!--  Access Analyzer: an open watch's picture on the grid  -->
+    <!--  Opacity of a line outside the open watch's ticked courses, or not in the slate being stepped to  -->
+    <x:Double x:Key="AccessFadedOpacity">0.3</x:Double>
+    <!--  Opacity of a stranded line (no slate can use it): dimmed, but still readable  -->
+    <x:Double x:Key="AccessStrandedOpacity">0.55</x:Double>
+    <!--  Outline of a line every slate uses (essential by timing)  -->
+    <x:Double x:Key="AccessEssentialBorderThickness">2</x:Double>
+    <!--  Outline of a line in the slate being stepped to: half again as thick, so it isn't lost (Greg, 2026-12-02)  -->
+    <x:Double x:Key="AccessSlateBorderThickness">3</x:Double>
+    <!--  Width a long Access hover wraps at, so it doesn't run off the screen  -->
+    <x:Double x:Key="AccessTipMaxWidth">320</x:Double>
+    <!--  The box of a CheckBox.small: about the height of the text beside it  -->
+    <x:Double x:Key="SmallCheckBoxSize">11</x:Double>
+    <!--  The ▲ ◆ ● mark and the pin after a line's label  -->
+    <x:Double x:Key="AccessTileMarkSize">8</x:Double>
+    <Thickness x:Key="AccessTileMarkMargin">3,0,0,0</Thickness>
+    <!--  The legend bar above the grid while a watch is open  -->
+    <Thickness x:Key="AccessLegendPadding">6,3</Thickness>
+    <!--  Space between the sentences of a tile's Access hover (each conflict line is a notice of its own)  -->
+    <x:Double x:Key="TileTooltipNoticeSpacing">6</x:Double>
+    <!--  Thickness of the ghost's frame  -->
+    <x:Double x:Key="MeetingDragGhostBorderThickness">2</x:Double>
+    <!--  Gap between the pointer and the time label (to the right and below)  -->
+    <x:Double x:Key="MeetingDragLabelOffset">14</x:Double>
+    <!--  Padding inside the time label (left/right, top/bottom)  -->
+    <Thickness x:Key="MeetingDragLabelPadding">4,1</Thickness>
+    <!--  Width of the band along each edge of the grid where a drag scrolls it (slow at the inner side, fastest at the edge)  -->
+    <x:Double x:Key="MeetingDragAutoScrollBand">32</x:Double>
+    <!--  Auto-scroll speed at and past the grid's edge, in pixels per second  -->
+    <x:Double x:Key="MeetingDragAutoScrollSpeed">1200</x:Double>
+
+    <!--  The large eye before the open access watch's tag in Schedule View's "Filtered by:" header  -->
+    <x:Double x:Key="FilterSummaryEyeWidth">22</x:Double>
+    <x:Double x:Key="FilterSummaryEyeHeight">14</x:Double>
 
 </ResourceDictionary>

@@ -85,7 +85,10 @@ public static class MinimumVersionToWrite
     ///
     /// <para>A test pins this to its current value; if you set it deliberately, update that test.</para>
     /// </summary>
-    public const string? ThisReleaseRequires = null;
+    // 1.2.5 (Greg, 2026-12-02): the Access Analyzer's stored data, which 1.2.4 can't edit correctly: old program watches
+    // converted to watched tags (1.2.4 would keep editing the old ones), the Multi-campus box, components on section
+    // types and courses, the set-up mark, delivery types, and permitted overlaps (Section.PermittedOverlaps).
+    public const string? ThisReleaseRequires = "1.2.5";
 
     /// <summary>
     /// One-line, plain-English reason stored beside the stamp when it is raised (see
@@ -93,7 +96,8 @@ public static class MinimumVersionToWrite
     /// <see cref="ThisReleaseRequires"/> it is changed only when a release raises the stamp again,
     /// never cleared. Null until a release first raises it.
     /// </summary>
-    public const string? ThisReleaseReason = null;
+    // approved wording (Greg, 2026-12-03)
+    public const string? ThisReleaseReason = "Access watches are now stored on tags, with course components, delivery types and overlaps students may take together.";
 
     // ── Store deep link ───────────────────────────────────────────────────────
 
