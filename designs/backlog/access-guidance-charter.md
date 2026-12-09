@@ -57,14 +57,43 @@ concern.
 </details>
 
 <details>
-<summary><b>The problem:</b> <i>to be written</i></summary>
+<summary><b>The problem:</b> moving one section can quietly break another program's week, and nothing shows where a
+section could go or what a move would knock on to.</summary>
+
+Each section serves several programs' students, and a move that helps one can leave another with no workable week.
+Fixing that may take a second move, and the second move can cause harm of its own. Today TermPoint can say after the
+fact that a watch has no full slate. It can't say where a section could go, or what a move would knock on to.
+Schedulers carry this in their heads, or find out at registration (first draft, Greg, 2026-12-09).
+
+</details>
+
+<details>
+<summary><b>The loop:</b> problem, guideposts, move, the problem that move creates, guideposts again, until nothing is
+worse than when the route began.</summary>
+
+(Greg, 2026-12-09.) A problem names the sections whose move would fix it. TP answers with guideposts: those sections'
+spots, each with its one-step cost (principle 6). The user makes a move, which creates the problem the cost predicted,
+and the loop goes round. "A route, as a conversation" (under Purpose) is an example.
+
+- **Two ways in, one engine.**
+  - *TP finds the problem* in a watch, as the code already does: it may name several sections that could move.
+  - *The user declares it* by saying "I need to move this" about one section, without saying why. That is a problem
+    naming exactly one section, with its current spot ruled out.
+- **Only these start a route.** A plain drag starts nothing and opens no guidance: at timetable construction most
+  moves need none, and guidance popping up after each would distract.
+- **A declared problem lasts until it's resolved.** Once the section has moved, it's gone; dragging it back later
+  raises nothing. Nothing is stored (principles 4 and 5).
+- **The user declares a section, not a rule.** "Never on Tuesdays" or "not before 10" are soft constraints the user
+  applies by eye to the guideposts (principle 1).
+- **The finish line** is that nothing is worse than when the route began. The baseline is taken when the route
+  starts (a detected problem picked, or a section declared), the same moment the trail starts (principle 7).
 
 </details>
 
 <details>
 <summary><b>Principles:</b> show implications, never choose a time; a program is a tag; flag, don't forbid;
 fewest moves within what the user rules out; nothing hidden; one step ahead, walked; always know where you are on
-the route; a route is a draft; costs are honest.</summary>
+the route; a route is ordinary edits; costs are honest; health is per watch.</summary>
 
 1. **Show implications, never choose a time.** The user carries soft constraints that can't be coded. The tool shows
    what each choice would do. It may name the sections that could move; times are the user's.
@@ -83,13 +112,30 @@ the route; a route is a draft; costs are honest.</summary>
    every option shows its likely cost (its spots and what each would leave to fix), so the user can judge whether
    "move MANU330 L0A" is easy before trying it.
 7. **Always know where you are on the route.** The steps so far are shown as a trail, and the user can back out to
-   any step. This is separate from the app's undo. The trail is state, but visible by its nature, so it keeps to
-   principle 5. A branch the user backs out of is forgotten, not kept for comparison (Greg, 2026-12-09).
-8. **A route is a draft.** No section is written until the user decides: they apply the whole route as one change
-   (one step in the app's undo), or abandon it. Backing out costs nothing, and nobody sees a half-walked route
-   (Greg, 2026-12-09).
+   any step. The trail is the part of the app's undo history since the route began, shown in the guidance panel;
+   backing out to a step is undoing to that point. Edits made elsewhere during a route are steps too, so they show in
+   the trail. Save empties the undo history, so the trail ends at a save. A branch the user backs out of is
+   forgotten, not kept for comparison: a new move clears redo, as it already does (Greg, 2026-12-09).
+8. **A route is ordinary edits.** Each move is one step in the app's undo, saved only when the user saves; backing
+   out is undo. 1.2.5's undo already keeps unsaved moves from colleagues and makes backing out free, so there is no
+   separate draft of the schedule: a second copy would need its own answer for card edits, saves, exit, crash
+   recovery and reloads, all under the four rules (Greg, 2026-12-09, replacing "a route is a draft"). So:
+   - Working out a spot's cost happens in memory and writes nothing. Moves take the same path as a drag: no new write
+     path (rules 1 and 2), and an unsaved route is unsaved work like any other, covered by crash recovery and the
+     close prompt (rule 3).
+   - No new messages (rule 4): a move from the panel while a section card is open is refused with the grid's
+     existing "Finish editing … first".
+   - The panel always recalculates from the sections as they are now, after any undo, card Apply or reload, never
+     from what it remembers.
+   - Only the lock holder writes; a reader sees changes when the writer saves. In read-only mode guidance is
+     look-only: spots are shown, nothing can be moved.
 9. **Costs are honest.** A spot's cost says only what one step ahead can show: clean, one more move, or more. Never a
-   number we can't stand behind (Greg, 2026-12-09).
+   number we can't stand behind (Greg, 2026-12-09). A section no watch covers can't be judged: its cost says "no
+   watch covers this", never "clean".
+10. **Health is per watch.** Watches stand in for students, and students outside every watch are invisible. We accept
+    that rather than guess at programs nobody tagged (principle 2). Health is always said per watch ("MECH-Y3:
+    healthy"), never "the timetable is healthy", and what isn't covered is said plainly, e.g. "42 sections are in no
+    watch" (principle 5) (Greg, 2026-12-09).
 
 </details>
 
@@ -102,11 +148,8 @@ the route; a route is a draft; costs are honest.</summary>
 </details>
 
 <details>
-<summary><b>Open questions:</b> the rest of the app while a draft is open; the watch as the unit of
-health.</summary>
+<summary><b>Open questions:</b> none at the moment.</summary>
 
-1. **While a draft is open:** what happens to a section card edit, a save, or another user's changes arriving? Those
-   paths fall under the four rules for the shared database, so the design must say how each is met.
-2. **Unit of health:** watches stand in for students. Students outside every watch are invisible.
+Settled 2026-12-09: the rest of the app during a route (principle 8); the watch as the unit of health (principle 10).
 
 </details>
