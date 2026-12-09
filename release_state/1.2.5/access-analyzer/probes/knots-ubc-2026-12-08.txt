@@ -1,0 +1,525 @@
+Semester: Winter Term 1; 562 sections; 43 watches (every tag)
+
+===== FEWEST MOVES, every watch with no full slate (today's search stops at 2; this one at 6)
+BMEG-Y4   9 courses; today 1 ; branching 1    2 best plans;    506 checks,    24 ms; knots now: BMEG400Q + BMEG456
+CHBE-Y3   4 courses; today 1 ; branching 1    2 best plans;     68 checks,     0 ms; knots now: CHBE346 + CHBE352
+CHBE-Y4  11 courses; today 3+; branching 3    4 best plans;   3346 checks,    14 ms; knots now: CHBE453 | CHBE411 + CHBE476 | CHBE431 + CHBE476
+CHML-Y3   4 courses; today 1 ; branching 1    2 best plans;     68 checks,     0 ms; knots now: CHBE346 + CHBE352
+CHML-Y4  11 courses; today 3+; branching 3    4 best plans;   3346 checks,    11 ms; knots now: CHBE454 | CHBE411 + CHBE476 | CHBE431 + CHBE476
+CIVL-Y3   6 courses; today 1 ; branching 1    2 best plans;    423 checks,    20 ms; knots now: CIVL303 + CIVL315
+CIVL-Y4  10 courses; today 1 ; branching 1    2 best plans;    854 checks,     2 ms; knots now: CIVL435 + CIVL498D
+CPEN-Y2   4 courses; today 1 ; branching 1    2 best plans;    178 checks,     1 ms; knots now: CPEN211 + ELEC201
+CPEN-Y3   5 courses; today 1 ; branching 1    4 best plans;    307 checks,     8 ms; knots now: CPEN311 + CPEN331 + CPEN391
+CPEN-Y4  10 courses; today 1 ; branching 1    2 best plans;    910 checks,     3 ms; knots now: CPEN416 + CPEN442
+ELEC-Y2   4 courses; today 1 ; branching 1    2 best plans;    178 checks,     1 ms; knots now: CPEN211 + ELEC201
+ELEC-Y4  20 courses; today 3+; branching >6   0 best plans;  22143 checks,   231 ms; knots now: ELEC400O + ELEC451 | ELEC401 + ELEC453 | ELEC401 + ELEC473 | ELEC402 + ELEC442 | ELEC402 + ELEC457 | ELEC421 + ELEC453 | ELEC421 + ELEC471 | ELEC421 + ELEC491F | ELEC421 + ELEC494 | ELEC431 + ELEC453 | ELEC442 + ELEC457 | ELEC451 + ELEC462 | ELEC453 + ELEC471 | ELEC453 + ELEC473 | ELEC453 + ELEC491F | ELEC453 + ELEC494 | ELEC457 + ELEC462 | ELEC471 + ELEC491F | ELEC471 + ELEC494 | ELEC491F + ELEC494
+ENVE-Y3   6 courses; today 1 ; branching 1    2 best plans;    159 checks,     1 ms; knots now: CHBE370 + CHBE485
+ENVE-Y4   5 courses; today 1 ; branching 1    1 best plans;    184 checks,     0 ms; knots now: ENVE401 + EOSC329
+GEOE-Y3   7 courses; today 2 ; branching 2   60+ best plans;  13963 checks,   189 ms; knots now: CIVL311 + EOSC321 + EOSC330 + EOSC331 + EOSC350 | CIVL311 + EOSC321 + EOSC323 + EOSC329 + EOSC330 + EOSC331 | CIVL311 + EOSC321 + EOSC323 + EOSC329 + EOSC331 + EOSC350
+GEOE-Y4   9 courses; today 2 ; branching 2    4 best plans;    699 checks,     3 ms; knots now: CIVL410 + MECH431 | CPEN481 + ELEC481
+IGEN-Y3   5 courses; today 0 ; branching 1    2 best plans;     89 checks,     0 ms; knots now: ELEC341 + MECH375
+IGEN-Y4   9 courses; today 3+; branching 3    4 best plans;   1236 checks,     9 ms; knots now: CPEN481 + ELEC481 | IGEN430 + MTRL455 | IGEN450 + MECH431 | IGEN450 + MINE465
+MANU-Y2   5 courses; today 1 ; branching 1    2 best plans;    121 checks,     1 ms; knots now: MANU231 + MANU261
+MANU-Y4   5 courses; today 2 ; branching 2    4 best plans;    255 checks,     2 ms; knots now: MANU430 + MECH491 | MANU453 + MECH467 | MANU480 + MECH467
+MECH-Y3   8 courses; today 3+; branching 3   16 best plans;  10859 checks,    83 ms; knots now: MECH328 + MECH368 | MECH366 + MECH375
+MINE-Y4   7 courses; today 1 ; branching 1    1 best plans;    226 checks,     1 ms; knots now: MINE402 + MINE491 | MINE432 + MINE491
+MTRL-Y4  11 courses; today 3+; branching 3    4 best plans;   2473 checks,    19 ms; knots now: MTRL434 + MTRL455 | MTRL466 + MTRL467 | MTRL472 + MTRL497F
+All: 761 ms
+
+===== MECH-Y3: No full slate · best partial covers 6 of 8 · 2 of MECH328, MECH366, MECH368 and MECH375 can't fit · 1 section without times · 15 conflicts
+   [MECH325 Lecture] MECH325 101 Tue 09:30-11:00 Thu 09:30-11:00
+   [MECH325 Discussion] MECH325 T1A Tue 14:00-15:30 Thu 14:00-15:30; MECH325 T1B Tue 14:00-15:30 Thu 14:00-15:30; MECH325 T1C Tue 14:00-15:30 Thu 14:00-15:30; MECH325 T1D Tue 14:00-15:30 Thu 14:00-15:30
+   [MECH327 Lecture] MECH327 101 Mon 08:30-10:00 Wed 08:30-10:00
+   [MECH327 Discussion] MECH327 T1A Thu 13:00-14:00; MECH327 T1B Tue 13:00-14:00
+   [MECH328 Lecture] MECH328 101 Fri 12:00-13:00
+   [MECH328 Discussion] MECH328 T1A Fri 13:00-14:00
+   [MECH328 Laboratory] MECH328 L1A Mon 12:00-14:00 Wed 13:00-15:00
+   [MECH360 Lecture] MECH360 101 Mon 09:30-11:00 Wed 09:30-11:00; MECH360 102 Tue 17:00-18:30 Thu 17:00-18:30
+   [MECH360 Discussion] MECH360 T1A Tue 08:00-09:00; MECH360 T1B Fri 10:00-11:00; MECH360 T1C Mon 10:00-11:00
+   [MECH366 Lecture] MECH366 101 Mon 16:00-18:00
+   [MECH366 Discussion] MECH366 T1A 
+   [MECH366 Laboratory] MECH366 L1A Fri 15:00-17:00
+   [MECH368 Lecture] MECH368 101 Mon 13:00-14:00 Wed 17:00-18:00
+   [MECH368 Discussion] MECH368 T1A Thu 16:00-17:00
+   [MECH368 Laboratory] MECH368 L1A Mon 09:00-12:00; MECH368 L1B Wed 09:00-12:00; MECH368 L1C Fri 11:00-14:00
+   [MECH375 Lecture] MECH375 101 Mon 15:00-16:00 Wed 16:00-17:00 Fri 15:00-16:00
+   [MECH375 Discussion] MECH375 T1A Thu 13:00-14:00
+   [MECH392] MECH392 101 Wed 10:00-11:00 Fri 10:00-11:00
+   Fewest moves: 3; best plans: 16
+      MECH327 101 + MECH328 L1A + MECH366 L1A
+      MECH328 L1A + MECH366 L1A + MECH368 L1A
+      MECH328 L1A + MECH366 L1A + MECH368 L1B
+      MECH328 L1A + MECH366 L1A + MECH368 L1C
+      MECH327 101 + MECH366 L1A + MECH368 101
+      MECH366 L1A + MECH368 101 + MECH368 L1A
+      MECH366 L1A + MECH368 101 + MECH368 L1B
+      MECH366 L1A + MECH368 101 + MECH368 L1C
+      MECH327 101 + MECH328 L1A + MECH375 101
+      MECH328 L1A + MECH368 L1A + MECH375 101
+      MECH328 L1A + MECH368 L1B + MECH375 101
+      MECH328 L1A + MECH368 L1C + MECH375 101
+   Problem 1: MECH366 + MECH375 can't be taken together
+      critical conflicts: MECH366 L1A x MECH375 101
+      moves that keep to the fewest: MECH366 L1A, MECH375 101
+   Problem 2: MECH328 + MECH368 can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: MECH328 L1A x MECH368 101
+      moves that keep to the fewest: MECH328 L1A, MECH368 101, MECH368 L1A, MECH368 L1B, MECH368 L1C
+   Problem 3: MECH327 + MECH328 + MECH368 can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: none single
+      moves that keep to the fewest: MECH327 101, MECH368 L1A, MECH368 L1B, MECH368 L1C
+   Conflicts not critical to any problem on this path (12): MECH327 101 x MECH360 101; MECH327 101 x MECH368 L1A; MECH327 101 x MECH368 L1B; MECH327 T1A x MECH375 T1A; MECH328 101 x MECH368 L1C; MECH328 T1A x MECH368 L1C; MECH360 101 x MECH368 L1A; MECH360 101 x MECH368 L1B; MECH360 101 x MECH392 101; MECH360 T1B x MECH392 101; MECH360 T1C x MECH368 L1A; MECH368 L1B x MECH392 101
+   PLACEMENTS for MECH327 101 (now Mon 08:30-10:00 Wed 08:30-10:00; also in: no other watch)
+      digit = fewest moves left here (now 3); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon/Wed  
+      08:00  3        
+      08:30  3*       
+      09:00  3        
+      09:30  3        
+      10:00  3        
+      10:30  3        
+      11:00  3        
+      11:30  3        
+      12:00  3        
+      12:30  3        
+      13:00  3        
+      13:30  3        
+      14:00  2        
+      14:30  2        
+      15:00  3        
+      15:30  3        
+      16:00  3        
+      16:30  3        
+      17:00  3        
+      17:30  3        
+      18:00  2        
+      18:30  2        
+      19:00  2        
+      19:30  2        
+      24 placements: 6 leave fewer moves, 6 of them with no harm and no instructor clash; 266 ms
+   PLACEMENTS for MECH328 L1A (now Mon 12:00-14:00 Wed 13:00-15:00; also in: no other watch)
+      digit = fewest moves left here (now 3); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon/Wed  
+      08:00  3I       
+      08:30  3I       
+      09:00  3I       
+      09:30  3I       
+      10:00  2I       
+      10:30  2I       
+      11:00  2I       
+      11:30  3I       
+      12:00  3I*      
+      12:30  3        
+      13:00  3        
+      13:30  3        
+      14:00  2        
+      14:30  3        
+      15:00  3        
+      15:30  3        
+      16:00  3        
+      16:30  3        
+      17:00  3        
+      17:30  3        
+      18:00  2        
+      18:30  2        
+      19:00  2        
+      23 placements: 7 leave fewer moves, 4 of them with no harm and no instructor clash; 197 ms
+   PLACEMENTS for MECH366 L1A (now Fri 15:00-17:00; also in: no other watch)
+      digit = fewest moves left here (now 3); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon      Tue      Wed      Thu      Fri      
+      08:00  3        3        2        3        2        
+      08:30  3        3        3        3        3        
+      09:00  3        3        3        3        3        
+      09:30  3        3        3        3        3        
+      10:00  2        3        3        3        3        
+      10:30  2        3        3        3        3        
+      11:00  2        2        2        2        3        
+      11:30  3        3        2        3        3        
+      12:00  3        3        2        3        3        
+      12:30  3        3        2        3        3        
+      13:00  3        3        2        3        3        
+      13:30  3        3        2        3        3        
+      14:00  3        3        2        3        3        
+      14:30  3I       3        3        3        3        
+      15:00  3I       3        3        3        3*       
+      15:30  3I       3        3        3        3        
+      16:00  3I       3        3        3        2        
+      16:30  3I       3        3        3        2        
+      17:00  3I       3        2        3        2        
+      17:30  3I       3        2        3        2        
+      18:00  2        3        2        3        2        
+      18:30  2        2        2        2        2        
+      19:00  2        2        2        2        2        
+      115 placements: 33 leave fewer moves, 33 of them with no harm and no instructor clash; 1835 ms
+   PLACEMENTS for MECH368 101 (now Mon 13:00-14:00 Wed 17:00-18:00; also in: MANU-Y3 (full slate))
+      digit = fewest moves left here (now 3); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon/Wed  
+      08:00  2!       
+      08:30  3!I      
+      09:00  3!I      
+      09:30  3!I      
+      10:00  3!I      
+      10:30  3!I      
+      11:00  2!I      
+      11:30  3!I      
+      12:00  3!       
+      12:30  3!       
+      13:00  3*       
+      13:30  3!       
+      14:00  2!       
+      14:30  2!       
+      15:00  2!       
+      15:30  3!       
+      16:00  3!       
+      16:30  3!       
+      17:00  3!       
+      17:30  3!       
+      18:00  2!       
+      18:30  2!       
+      19:00  2!       
+      19:30  2        
+      20:00  2        
+      25 placements: 10 leave fewer moves, 2 of them with no harm and no instructor clash; 299 ms
+         harm 08:00 Mon/Wed: MANU-Y3 loses its full slate
+         harm 08:30 Mon/Wed: MANU-Y3 loses its full slate
+         harm 09:00 Mon/Wed: MANU-Y3 loses its full slate
+         harm 09:30 Mon/Wed: MANU-Y3 loses its full slate
+         harm 10:00 Mon/Wed: MANU-Y3 loses its full slate
+         harm 10:30 Mon/Wed: MANU-Y3 loses its full slate
+         harm 11:00 Mon/Wed: MANU-Y3 loses its full slate
+         harm 11:30 Mon/Wed: MANU-Y3 loses its full slate
+         … 14 more
+   PLACEMENTS for MECH368 L1A (now Mon 09:00-12:00; also in: MANU-Y3 (full slate))
+      digit = fewest moves left here (now 3); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon      Tue      Wed      Thu      Fri      
+      08:00  3        3        3I       3!       3!       
+      08:30  3        3        3I       3!       3!I      
+      09:00  3*       3        3I       3!       3!I      
+      09:30  3!       3        3!I      3!       3!I      
+      10:00  2!       3        3!I      3!       3I       
+      10:30  3!I      3        3!I      3!       3I       
+      11:00  3!I      3        2!I      3        3I       
+      11:30  3!I      3        2!I      3        3!I      
+      12:00  3!I      3        2!       3        3!I      
+      12:30  3!I      3!       2!       3        3!I      
+      13:00  3!I      3!       2!       3        3!I      
+      13:30  3!I      3!       2!       3!I      3!I      
+      14:00  3!       3!       2!       3!I      3!       
+      14:30  3!       3!       3!I      3!I      3!       
+      15:00  3!       3!       2!I      3!I      3!       
+      15:30  3!       3!       2!I      3!I      3!       
+      16:00  3!       3!       2!I      3!I      2!       
+      16:30  3!       3!       2!I      3!I      2        
+      17:00  3!       3!       2!I      3!       2        
+      17:30  3!       3!       2!I      3!       2        
+      18:00  2!       3!       2!       3!       2        
+      105 placements: 21 leave fewer moves, 4 of them with no harm and no instructor clash; 1257 ms
+         harm 08:00 Fri: MANU-Y3 stranded 0 -> 1
+         harm 08:00 Thu: MANU-Y3 stranded 0 -> 1
+         harm 08:30 Fri: MANU-Y3 stranded 0 -> 1
+         harm 08:30 Thu: MANU-Y3 stranded 0 -> 1
+         harm 09:00 Fri: MANU-Y3 stranded 0 -> 1
+         harm 09:00 Thu: MANU-Y3 stranded 0 -> 1
+         harm 09:30 Fri: MANU-Y3 stranded 0 -> 1
+         harm 09:30 Mon: MANU-Y3 stranded 0 -> 1
+         … 70 more
+   PLACEMENTS for MECH368 L1B (now Wed 09:00-12:00; also in: MANU-Y3 (full slate))
+      digit = fewest moves left here (now 3); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon      Tue      Wed      Thu      Fri      
+      08:00  3I       3        3        3!       3!       
+      08:30  3I       3        3        3!       3!I      
+      09:00  3I       3        3*       3!       3!I      
+      09:30  3!I      3        3!       3!       3!I      
+      10:00  2!I      3        3!       3!       3I       
+      10:30  3!I      3        3!       3!       3I       
+      11:00  3!I      3        2!       3        3I       
+      11:30  3!I      3        2!       3        3!I      
+      12:00  3!I      3        2!       3        3!I      
+      12:30  3!I      3!       2!       3        3!I      
+      13:00  3!I      3!       2!       3        3!I      
+      13:30  3!I      3!       2!       3!I      3!I      
+      14:00  3!       3!       2!       3!I      3!       
+      14:30  3!       3!       3!I      3!I      3!       
+      15:00  3!       3!       2!I      3!I      3!       
+      15:30  3!       3!       2!I      3!I      3!       
+      16:00  3!       3!       2!I      3!I      2!       
+      16:30  3!       3!       2!I      3!I      2        
+      17:00  3!       3!       2!I      3!       2        
+      17:30  3!       3!       2!I      3!       2        
+      18:00  2!       3!       2!       3!       2        
+      105 placements: 21 leave fewer moves, 4 of them with no harm and no instructor clash; 1162 ms
+         harm 08:00 Fri: MANU-Y3 stranded 0 -> 1
+         harm 08:00 Thu: MANU-Y3 stranded 0 -> 1
+         harm 08:30 Fri: MANU-Y3 stranded 0 -> 1
+         harm 08:30 Thu: MANU-Y3 stranded 0 -> 1
+         harm 09:00 Fri: MANU-Y3 stranded 0 -> 1
+         harm 09:00 Thu: MANU-Y3 stranded 0 -> 1
+         harm 09:30 Fri: MANU-Y3 stranded 0 -> 1
+         harm 09:30 Mon: MANU-Y3 stranded 0 -> 1
+         … 70 more
+   PLACEMENTS for MECH368 L1C (now Fri 11:00-14:00; also in: MANU-Y3 (full slate))
+      digit = fewest moves left here (now 3); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon      Tue      Wed      Thu      Fri      
+      08:00  3I       3        3I       3!       3!       
+      08:30  3I       3        3I       3!       3!       
+      09:00  3I       3        3I       3!       3!       
+      09:30  3!I      3        3!I      3!       3!       
+      10:00  2!I      3        3!I      3!       3        
+      10:30  3!I      3        3!I      3!       3        
+      11:00  3!I      3        2!I      3        3*       
+      11:30  3!I      3        2!I      3        3!       
+      12:00  3!I      3        2!       3        3!       
+      12:30  3!I      3!       2!       3        3!       
+      13:00  3!I      3!       2!       3        3!       
+      13:30  3!I      3!       2!       3!I      3!       
+      14:00  3!       3!       2!       3!I      3!       
+      14:30  3!       3!       3!I      3!I      3!       
+      15:00  3!       3!       2!I      3!I      3!       
+      15:30  3!       3!       2!I      3!I      3!       
+      16:00  3!       3!       2!I      3!I      2!       
+      16:30  3!       3!       2!I      3!I      2        
+      17:00  3!       3!       2!I      3!       2        
+      17:30  3!       3!       2!I      3!       2        
+      18:00  2!       3!       2!       3!       2        
+      105 placements: 21 leave fewer moves, 4 of them with no harm and no instructor clash; 1029 ms
+         harm 08:00 Fri: MANU-Y3 stranded 0 -> 1
+         harm 08:00 Thu: MANU-Y3 stranded 0 -> 1
+         harm 08:30 Fri: MANU-Y3 stranded 0 -> 1
+         harm 08:30 Thu: MANU-Y3 stranded 0 -> 1
+         harm 09:00 Fri: MANU-Y3 stranded 0 -> 1
+         harm 09:00 Thu: MANU-Y3 stranded 0 -> 1
+         harm 09:30 Fri: MANU-Y3 stranded 0 -> 1
+         harm 09:30 Mon: MANU-Y3 stranded 0 -> 1
+         … 70 more
+   PLACEMENTS for MECH375 101 (now Mon 15:00-16:00 Wed 16:00-17:00 Fri 15:00-16:00; also in: IGEN-Y3 (1 moves))
+      digit = fewest moves left here (now 3); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon/Wed/Fri
+      08:00  2        
+      08:30  3        
+      09:00  3        
+      09:30  3        
+      10:00  3        
+      10:30  3        
+      11:00  2        
+      11:30  3        
+      12:00  3        
+      12:30  3        
+      13:00  3        
+      13:30  3        
+      14:00  2        
+      14:30  3        
+      15:00  3*       
+      15:30  3        
+      16:00  3        
+      16:30  3        
+      17:00  3        
+      17:30  3        
+      18:00  2        
+      18:30  2        
+      19:00  2        
+      19:30  2        
+      20:00  2        
+      25 placements: 8 leave fewer moves, 8 of them with no harm and no instructor clash; 217 ms
+
+===== MANU-Y4: No full slate · 2 separate problems · 1 section without times · 5 conflicts
+   Fewest moves: 2; best plans: 4
+      MANU430 001 + MECH467 101
+      MANU430 L0A + MECH467 101
+      MANU430 L0B + MECH467 101
+      MECH467 101 + MECH491 101
+   Problem 1: MANU453 + MECH467 can't be taken together
+      critical conflicts: MANU453 L1A x MECH467 101
+      moves that keep to the fewest: MECH467 101
+   Problem 2: MANU430 + MECH491 can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: MANU430 001 x MANU430 L0B; MANU430 L0A x MECH491 101
+      moves that keep to the fewest: MANU430 001, MANU430 L0A, MANU430 L0B, MECH491 101
+   Conflicts not critical to any problem on this path (2): MANU430 L0A x MECH491 L1A; MANU480 101 x MECH467 101
+   PLACEMENTS for MANU430 001 (now Fri 11:00-12:00; also in: no other watch)
+      digit = fewest moves left here (now 2); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon      Tue      Wed      Thu      Fri      
+      08:00  1        1        1        2I       1        
+      08:30  1        1I       1        2I       1        
+      09:00  1        1I       1        2I       1        
+      09:30  1I       1I       1        2I       1        
+      10:00  1I       2I       1        2I       1        
+      10:30  1I       2I       1        1I       2I       
+      11:00  1        2I       1        1I       2I*      
+      11:30  2        2I       1        1I       2I       
+      12:00  2        2I       1        2I       2I       
+      12:30  2        1I       1I       2I       2I       
+      13:00  2        2I       1I       2I       1I       
+      13:30  2I       2I       1I       2I       1I       
+      14:00  1I       2I       1I       2I       1I       
+      14:30  1I       2I       1I       2I       1I       
+      15:00  1I       2I       1I       2I       1I       
+      15:30  1I       1I       2I       1I       1I       
+      16:00  1        1I       2I       1I       1I       
+      16:30  1        1I       2        1I       1        
+      17:00  1        1        2        1I       1        
+      17:30  1        1        2        1I       1        
+      18:00  1        1        1        1        1        
+      18:30  1        1        1        1        1        
+      19:00  1        1        1        1        1        
+      19:30  1        1        1        1        1        
+      20:00  1        1        1        1        1        
+      125 placements: 88 leave fewer moves, 53 of them with no harm and no instructor clash; 100 ms
+   PLACEMENTS for MANU430 L0A (now Wed 14:30-16:30 Fri 14:30-16:30; also in: no other watch)
+      digit = fewest moves left here (now 2); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Wed/Fri  
+      08:00  1        
+      08:30  1        
+      09:00  1        
+      09:30  2I       
+      10:00  2I       
+      10:30  2I       
+      11:00  2I       
+      11:30  2I       
+      12:00  1I       
+      12:30  1I       
+      13:00  1I       
+      13:30  1I       
+      14:00  1I       
+      14:30  2I*      
+      15:00  2        
+      15:30  2        
+      16:00  2        
+      16:30  2        
+      17:00  2        
+      17:30  2        
+      18:00  1        
+      18:30  1        
+      19:00  1        
+      23 placements: 11 leave fewer moves, 6 of them with no harm and no instructor clash; 19 ms
+   PLACEMENTS for MANU430 L0B (now Fri 11:00-13:00; also in: no other watch)
+      digit = fewest moves left here (now 2); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon      Tue      Wed      Thu      Fri      
+      08:00  1        1I       1        2I       1        
+      08:30  1I       1I       1        2I       1        
+      09:00  1I       2I       1        2I       1        
+      09:30  1I       2I       1        2I       2I       
+      10:00  1I       2I       1        2I       2I       
+      10:30  2I       2I       1        1I       2I       
+      11:00  2        2I       1        2I       2I*      
+      11:30  2        2I       1I       2I       2I       
+      12:00  2        2I       1I       2I       1I       
+      12:30  2I       2I       1I       2I       1I       
+      13:00  2I       2I       1I       2I       1I       
+      13:30  2I       2I       1I       2I       1I       
+      14:00  1I       2I       1I       2I       1I       
+      14:30  1I       2I       2I       2I       1I       
+      15:00  1I       2I       2I       2I       1I       
+      15:30  1I       1I       2I       1I       1I       
+      16:00  1        1I       2I       1I       1I       
+      16:30  1        1I       2        1I       1        
+      17:00  1        1        2        1I       1        
+      17:30  1        1        2        1I       1        
+      18:00  1        1        1        1        1        
+      18:30  1        1        1        1        1        
+      19:00  1        1        1        1        1        
+      115 placements: 69 leave fewer moves, 35 of them with no harm and no instructor clash; 114 ms
+   PLACEMENTS for MECH467 101 (now Tue 09:30-11:00 Thu 09:30-11:00; also in: MECH-Y4 (full slate))
+      digit = fewest moves left here (now 2); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Tue/Thu  
+      08:00  2        
+      08:30  2        
+      09:00  2        
+      09:30  2*       
+      10:00  2        
+      10:30  2        
+      11:00  2        
+      11:30  2        
+      12:00  2        
+      12:30  2        
+      13:00  2        
+      13:30  2        
+      14:00  2        
+      14:30  2        
+      15:00  2        
+      15:30  1        
+      16:00  1        
+      16:30  1        
+      17:00  1        
+      17:30  1        
+      18:00  1        
+      18:30  1        
+      19:00  1        
+      19:30  1        
+      24 placements: 9 leave fewer moves, 9 of them with no harm and no instructor clash; 24 ms
+   PLACEMENTS for MECH491 101 (now Wed 16:00-18:00; also in: MECH-Y4 (full slate))
+      digit = fewest moves left here (now 2); ! = harms another watch; I = instructor busy; * = where it is now
+      start  Mon      Tue      Wed      Thu      Fri      
+      08:00  1        1        1        2        1        
+      08:30  1        1        1        2        1        
+      09:00  1        2        1        2        1        
+      09:30  1        2        1        2        2        
+      10:00  1        2        1        2        2        
+      10:30  2        2        1        1        2        
+      11:00  2        2        1        2        2        
+      11:30  2        2        1        2        2        
+      12:00  2        2        1        2        1        
+      12:30  2        2        1        2        1        
+      13:00  2        2        2        2        2        
+      13:30  2        2        2        2        2        
+      14:00  1        2        2        2        2        
+      14:30  1        2        2        2        2I       
+      15:00  1        2        2        2        2I       
+      15:30  1        1        2        2I       2I       
+      16:00  1        1        2*       2I       2I       
+      16:30  1        1        1        2I       1I       
+      17:00  1        1        1        2I       1I       
+      17:30  1        1        1        2I       1I       
+      18:00  1        1        1        2I       1        
+      18:30  1        1        1        2I       1        
+      19:00  1        1        1        1        1        
+      115 placements: 55 leave fewer moves, 52 of them with no harm and no instructor clash; 120 ms
+
+===== IGEN-Y4: CPEN481 101 conflicts with ELEC481 101 · 3 more conflicts
+   Fewest moves: 3; best plans: 4
+      CPEN481 101 + IGEN430 001 + IGEN450 101
+      CPEN481 101 + IGEN450 101 + MTRL455 101
+      ELEC481 101 + IGEN430 001 + IGEN450 101
+      ELEC481 101 + IGEN450 101 + MTRL455 101
+   Problem 1: CPEN481 + ELEC481 can't be taken together
+      critical conflicts: CPEN481 101 x ELEC481 101
+      moves that keep to the fewest: CPEN481 101, ELEC481 101
+   Problem 2: IGEN450 + MECH431 can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: IGEN450 101 x MECH431 101
+      moves that keep to the fewest: IGEN450 101
+   Problem 3: IGEN430 + MTRL455 can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: IGEN430 001 x MTRL455 101
+      moves that keep to the fewest: IGEN430 001, MTRL455 101
+   Conflicts not critical to any problem on this path (1): IGEN450 101 x MINE465 101
+
+===== MTRL-Y4: No full slate · best partial covers 8 of 11 · 3 of MTRL434, MTRL455, MTRL466, MTRL467, MTRL472 and MTRL497F can't fit · 5 sections without times · 5 conflicts
+   Fewest moves: 3; best plans: 4
+      MTRL434 101 + MTRL466 101 + MTRL497F F_101
+      MTRL434 101 + MTRL467 101 + MTRL497F F_101
+      MTRL455 101 + MTRL466 101 + MTRL497F F_101
+      MTRL455 101 + MTRL467 101 + MTRL497F F_101
+   Problem 1: MTRL434 + MTRL455 can't be taken together
+      critical conflicts: MTRL434 101 x MTRL455 101
+      moves that keep to the fewest: MTRL434 101, MTRL455 101
+   Problem 2: MTRL472 + MTRL497F can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: none single
+      moves that keep to the fewest: MTRL497F F_101
+   Problem 3: MTRL466 + MTRL467 can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: MTRL466 101 x MTRL467 101
+      moves that keep to the fewest: MTRL466 101, MTRL467 101
+   Conflicts not critical to any problem on this path (3): MTRL434 101 x MTRL451 L1B; MTRL472 101 x MTRL497F F_101; MTRL472 L1A x MTRL497F F_101
+
+===== CHBE-Y4: CHBE411 101 conflicts with CHBE476 101 · 3 more conflicts · 3 sections without times
+   Fewest moves: 3; best plans: 4
+      CHBE431 L1A + CHBE453 001 + CHBE476 101
+      CHBE453 001 + CHBE476 101 + CHBE476 T1A
+      CHBE431 L1A + CHBE453 T0A + CHBE476 101
+      CHBE453 T0A + CHBE476 101 + CHBE476 T1A
+   Problem 1: CHBE453 can't be taken together
+      critical conflicts: CHBE453 001 x CHBE453 T0A
+      moves that keep to the fewest: CHBE453 001, CHBE453 T0A
+   Problem 2: CHBE411 + CHBE476 can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: CHBE411 101 x CHBE476 101
+      moves that keep to the fewest: CHBE476 101, CHBE476 T1A
+   Problem 3: CHBE431 + CHBE476 can't be taken together (shows once the problems before it are fixed)
+      critical conflicts: none single
+      moves that keep to the fewest: CHBE431 L1A, CHBE476 T1A
+   Conflicts not critical to any problem on this path (2): CHBE431 101 x CHBE476 101; CHBE431 L1A x CHBE476 T1A
+

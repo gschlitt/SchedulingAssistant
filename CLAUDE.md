@@ -92,7 +92,7 @@ We use the **Release Ledger development pattern**: the state of all work lives i
 
 | Place | Holds | Never holds |
 |---|---|---|
-| `designs/<release>/` | Specs for new features and substantial redesigns (what to build) | Progress, bug fixes, maintenance |
+| `designs/<release>/` | Specs for new features and substantial redesigns (what to build); `designs/backlog/` holds speculative ones not yet slated, and they move to their release folder when slated | Progress, bug fixes, maintenance |
 | `release_state/README.md` | One line: the current release | Anything else |
 | `release_state/<release>/RELEASE_<release>.md` | **The ledger**: the release's single source of truth, one collapsed entry per piece of work | Detail of any kind |
 | `release_state/<release>/<item-slug>/NOTES.md` | **Item notes**: decisions and why, dead ends, files to read first, technical issues (plus logs or probes the item needs) | Copies of the spec |

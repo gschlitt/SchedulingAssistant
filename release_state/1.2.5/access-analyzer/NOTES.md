@@ -1305,6 +1305,119 @@ program, joint across watches that share sections). That gives one headline numb
 program size, and the bottleneck sections that limit it, which are the natural ones to suggest moving or enlarging.
 It is an upper bound, so a shortfall is real. Slate share could serve only as a hint where capacities are blank.
 
+**Balance without capacities: even spread vs today's cautions (Greg and Opus, 2026-12-08; proposed, not decided).**
+Note: slate share already shipped in 1.2.5 as the yellow ◆ cautions (round 3 point 5: hard to reach under ⅓ of fair
+share, heavy load over 2x in a component of 3+). Greg's premise: the user has resourced each watch (enough sections
+per component for the intake), so the question is only whether the timetable lets students reach the seats. Sister
+sections (same course and component) are assumed equal, so no capacities and no program size are needed.
+- **Even spread (within a watch):** for each pair of components, each section's students spread evenly over the
+  sections of the other component they can take (pairs that share some full slate); a section's expected load is
+  compared with its share of the usable sisters. Flag when it is over a threshold AND some students can take nothing
+  else there (captive students). Doesn't compound across courses (slate share does), needs no slate count or cap.
+- **Lopsided sharing (across watches):** a section is the only choice of some students of watch W, and students of
+  watch V can take it but have other choices. Sharing as such is not flagged (it would flood UBC's first-year courses).
+- Not covered: how much trouble (needs cohort sizes, the seats item); students outside any watch; joint fits
+  across three components; the coordinated "smallest overfill" (the backlog's measure), which needs no program size
+  under Greg's premise either.
+
+**Probe, UBC copy (2026-12-08; every tag treated as a watch, T = 1.25):**
+[probes/balance-ubc-2026-12-08.txt](probes/balance-ubc-2026-12-08.txt) (code beside it, 134 ms for all watches).
+UFV BIOL could not take part (its 3 tags cover no sections of its main semester; not set up).
+- 24 of 43 tags have no full slate, so neither check applies there; 19 judged.
+- Today: 6 cautions in 2 watches (0 hard to reach anywhere). New: 7 flags in 4 watches, plus 1 across watches; 11
+  overloaded sections without captive students were rightly left alone. Agreement: 1 (BMEG-Y2 CPEN221B B_L1C).
+- **Today only (5, all GEOE-Y2): an artifact.** Fair share counts stranded sisters (EOSC210 has 10 labs, 4 stranded),
+  so the usable labs that fit everything read 2.14x "heavy load". The real problem is the stranded labs, already
+  flagged; among the usable ones nobody is captive.
+- **New only (6), the kind Greg described.** MANU-Y3 (56 slates, nothing stranded, no caution): MANU330 L0A students
+  can take only CPEN223 L1C, and CPEN223 L1A/L1B students only MANU330 L0B. With equal sisters even perfectly
+  coordinated registration needs at least 20% overfill: impossible, not just fragile. MECH-Y2: MECH221 T1D can take only
+  L1A (2.00x; today's heavy load needs over 2x, so it just missed); coordinated it fits, so fragile. Also BMEG-Y2
+  CPEN223 L1C, ENPH-Y2 ENPH259 L1A, MANU-Y3 MECH360 T1B (1.33-1.5x).
+- Across: 1 (CPEN221B B_L1C: the only lab for 4 BMEG-Y2 sections; ENPH-Y2 can take it and has others).
+- Thresholds: over 1.0: 9, 1.25: 7, 1.5: 3, 2.0: 0. A handful, not a flood.
+
+**Guidance past two moves: plans, problem lines, placement maps (Greg and Opus, 2026-12-08; proposed, not
+decided).** Greg, playing the user on MECH-Y3: "too many moves" ends the guidance just where it's needed; with Mark
+all conflicts on, the critical conflicts aren't singled out. Asked: what general analysis would guide the user?
+- **Knot:** a smallest set of courses that can't be taken together (MECH366 + MECH375). Cheap: subsets of courses by
+  size, `ExistsForCourses`, skipping supersets of knots found. Any fix must move a section of a knot's courses, so
+  **"smallest knot first" branching** (free one of its sections, recurse, iterative deepening, pruned by knots that
+  share no course) gives the exact fewest moves and every best plan.
+- **Knots alone mislead:** fixing MECH328 + MECH368 uncovers MECH327 + MECH328 + MECH368 (MECH368's labs: L1A and L1B
+  clash with MECH327 101, L1C with MECH328 101 and T1A), hidden because it contains the smaller knot. The plan
+  (branching) sees it; a count of knots does not. "Critical" as "ignoring one conflict fixes it" also fails there
+  (no single conflict does): draw all of a problem's conflicts among its courses instead.
+- **Proposed for the user:** (1) the plan as separate problems, each with the options that keep to the fewest moves
+  (MANU-Y4: only MECH467 101 for its first problem, since that one move also clears a second clash); (2) on the grid,
+  only the problems' conflicts, like today's suggestion lines (MECH-Y3: 6 lines of 15; MECH360 101's triangle goes,
+  since MECH360 102 makes it harmless); (3) progress you can see: "3 problems left" ticks down per fix, where today
+  "3+ moves" never moves; (4) when a section is picked up to drag, a **placement map** shading every slot: fewer
+  problems / no change / worse / harms another watch (named) / instructor busy. Never names a time (Greg's rule);
+  shows the landscape. Options could be ordered by how many clean places they have.
+- Not covered: moving other sections out of the way (chains; the map's "busy" and "harms" cells are where one would
+  start), rooms, legal start times (the probe used a 30-minute grid), changing a meeting pattern.
+
+**Probe, UBC copy (2026-12-08):** [probes/knots-ubc-2026-12-08.txt](probes/knots-ubc-2026-12-08.txt) (code beside it).
+- Branching finds the exact fewest moves for every watch where today says 3+ (MECH-Y3, IGEN-Y4, MTRL-Y4, CHBE-Y4,
+  CHML-Y4: 3 each) in 9-83 ms; all 24 no-slate watches in 0.8 s. ELEC-Y4: over 6 (20 two-course knots, at least 8
+  moves), where a summary is the honest answer. Agrees with today's 1 and 2 everywhere; IGEN-Y3 (today 0, "doesn't
+  apply") branches to 1, unexplained.
+- MECH-Y3: 3 moves, 16 best plans: MECH366 L1A or MECH375 101; MECH328 L1A or MECH368 101 (or a MECH368 lab); and
+  MECH327 101 or a MECH368 lab.
+- Placement maps (every 30-minute start; single-meeting sections on every day): MECH366 L1A has 33 of 115 slots that
+  leave 2 moves, all clean; MECH375 101 8 of 25; MECH327 101 6 of 24; MECH328 L1A 7 of 23 (mornings: instructor
+  busy). Every MECH368 section is shared with MANU-Y3: most of its better slots strand a MANU-Y3 section or end its
+  full slate (MECH368 101: 2 clean of 25). The map steers the user off MECH368 without being told.
+- Cost: 1-1.8 s per single-meeting section for MECH-Y3 (full analysis of this and every other watch per slot), 0.2-0.3 s
+  for multi-day ones, about 0.1 s per section for MANU-Y4. Fine on pickup in the background; could be cut a lot.
+
+**Wireframe, round 1 (built 2026-12-08, awaiting Greg):** [designs/wireframes/access-plan-r1.html](../../../designs/wireframes/access-plan-r1.html).
+Real MECH-Y3 data with MANU-Y3 and IGEN-Y3 (the watches sharing its sections); instructors replaced by invented
+initials, their busy times kept. Its own JS engine (knots, branching, factoring best plans into problems), so drags
+recompute everything; Undo and Back to the real timetable.
+- **Problems** come from factoring the best plans (a section's class = the sections that can replace it in every
+  best plan; MECH-Y3's 16 plans = 2 x 2 x 4). When plans don't factor, the panel lists them instead.
+- **A problem's lines** = every conflict that belongs to some minimal cause (a set of conflicts that alone keeps the
+  courses apart, none spare): order-independent. "Ignoring one conflict fixes it" left out L1C's half of problem 3.
+- **Map:** per meeting (any day, any start), Alt for same-start meetings (start only). A watch's result depends only
+  on which of its sections the moved meeting clashes with, so slots share answers: 0.25-0.6 s per uncached pickup in
+  the browser. "Good times" per option computed in the background.
+- Solved by hand in three drags guided by the map (MECH366 L1A to Wed 11:00, MECH328 L1A's Monday meeting to 18:00,
+  MECH327 101's Monday meeting to Tue 11:00): 4 full slates, 6 stranded, no other watch harmed.
+- **Greg's first look (2026-12-08), playing a user** who won't move labs or use evenings and early mornings (soft
+  rules, not to build): only amber slots were left for MECH368 101; how much harm? "Could no longer be used" =
+  stranded in the other watch; "loses its full slate" = none of its 56 left (and in every such slot one more move,
+  sometimes of another section, would bring one back: a chain the map can't show yet). By slate count Tue 12:00
+  looked least bad (56 -> 42), but every instructor-free daytime option takes 1 of 2 labs from MANU-Y3.
+- **Revised the same day (Greg: points 1 and 2):** harm in seat terms, per watch in one sentence ("MANU-Y3 would lose
+  MANU330 L0A, 1 of its 2 MANU330 labs"; "MANU-Y3 would have no full slate (it has 56 now); one more move would fix it:
+  MECH463 101"), and two ambers: light = under half of every component lost; dark = half or more of one, no full slate
+  left, or more moves needed. MECH368 101's map is now 38 dark amber, 3 light amber (Wed 9:00 among them, where its
+  instructor is busy) and 19 green (mostly early and late).
+- **Look one move further (Greg, 2026-12-08):** an amber move hides a second move (with cross-listed sections, every
+  daytime slot for MECH368 101 harms MANU-Y3), so the map should follow it through. Built the same day:
+  - Moves only within scheduling hours, 8:00-18:00 (a meeting ends by 18:00); good times count only those.
+  - Each amber cell carries "n repairs" / "no repair": single moves of another section's meeting, within hours, that
+    put the harmed watch back, keep MECH-Y3's gain, harm nothing else, instructor free. One step only, so the cascade
+    stops by construction (a repair must itself be clean). Pruned first: a section that wouldn't fix the harm even
+    moved to a free time is skipped. All 32 amber cells for MECH368 101 take about 0.3 s in the browser.
+  - MECH368 101's Monday meeting: 19 of its 32 amber cells have a repair (Tue 12:00: MANU330 L0A, 12 ways; Mon 14:00:
+    MECH463 101, 5; Wed 9:00: MECH368 L1B, 14), 13 have none.
+  - After a harmful drop the panel shows "Harm to other watches" (vs the real timetable) with the repair sections and
+    their good times, and puts those sections on the grid (dashed) so they can be dragged. The look-ahead's count
+    matched the follow-up map (MANU330 L0A: 12 both ways); Tue 12:00 then MANU330 L0A to Mon 8:00 = MECH-Y3 down to 2
+    problems with MANU-Y3 back as it was.
+- **Instructor clashes switched off (Greg, 2026-12-08), kept for later:** one switch in the script
+  (`CHECK_INSTRUCTORS`); while off, no hatching, and good times and repairs ignore who teaches when. Good times rose
+  (MECH328 L1A 3 -> 11, MECH366 L1A -> 15, MECH327 101 -> 24, MECH375 101 -> 38); MECH368 101 still has 4, and
+  19 of its 32 amber cells still have a repair (Wed 9:00: MECH368 L1B, 14 -> 20 ways).
+- **Written up as a speculative design (Greg, 2026-12-09), not slated for a release:**
+  [designs/backlog/access-guidance.md](../../../designs/backlog/access-guidance.md). What the user sees, the rules
+  and the open questions now live there (first among them: stranded sections still left when the panel says "All
+  problems are solved"); this section keeps the history.
+
+
 **Program size per watch (Greg, 2026-12-01; proposed, not decided).** Bad news: without capacities the analyzer can
 mislead badly: 4 watches sharing a course with one tutorial can each show dozens of slates, all through that one
 tutorial (today each shows only fragile). Greg's fix: the user gives each watch a program size; for each course, each

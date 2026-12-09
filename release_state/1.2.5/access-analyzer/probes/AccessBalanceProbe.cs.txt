@@ -1,0 +1,311 @@
+using System.IO;
+using TermPoint.Data;
+using TermPoint.Data.Repositories;
+using TermPoint.Models;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
+using TermPoint.ViewModels.Management;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace TermPoint.Tests;
+
+/// <summary>
+/// PROBE (temporary; moved to release_state after running): compares today's slate-share cautions (hard to reach,
+/// heavy load) with the proposed even-spread check (within a watch) and the lopsided-sharing check (across watches),
+/// on a copy of the UBC database, treating every tag as a watch. Sister sections are assumed equal in size.
+/// </summary>
+public sealed class ZzBalanceProbe(ITestOutputHelper output)
+{
+    private static readonly double[] Thresholds = [1.0, 1.25, 1.5, 2.0];
+    private const double T = 1.25;
+
+    /// <summary>One watch's facts for the checks.</summary>
+    private sealed class W
+    {
+        public string Name = "";
+        public Analysis A = null!;
+        public List<ComponentGroup> Groups = [];
+        public HashSet<string> Usable = [];
+        public HashSet<(string, string)> Fits = [];
+        public Dictionary<string, int> GroupOf = [];
+        public bool Enumerated;
+        public bool PairFits(Section a, Section b) => Fits.Contains((a.Id, b.Id));
+        public List<Section> U(ComponentGroup g) => g.Candidates.Where(s => Usable.Contains(s.Id)).ToList();
+        public int Reach(Section x, ComponentGroup y) => U(y).Count(s => PairFits(x, s));
+    }
+
+    [Fact]
+    public void ProbeUbc() => Run(@"C:\ProgramData\TermPoint\UBC\FAS-TT.db", "balance-probe.txt");
+
+    [Fact]
+    public void ProbeUfv() => Run(@"C:\ProgramData\TermPoint\UFV\BIOL\BIOL-TT.db", "balance-probe-ufv.txt");
+
+    private void Run(string src, string outName)
+    {
+        if (!File.Exists(src)) return;
+        string temp = Path.Combine(Path.GetTempPath(), $"balance-{Guid.NewGuid():N}.db");
+        File.Copy(src, temp);
+        var lines = new List<string>();
+        void Say(string s) { lines.Add(s); output.WriteLine(s); }
+        List<Section> sections; Dictionary<string, Course> courses; List<SchedulingEnvironmentValue> types, tags; bool setUp;
+        Dictionary<string, IReadOnlySet<string>> byCourse; string semName;
+        using (var db = new DatabaseContext(temp))
+        {
+            var sectionRepo = new SectionRepository(db);
+            var semester = new SemesterRepository(db).GetAll().OrderByDescending(s => sectionRepo.CountBySemesterId(s.Id)).First();
+            semName = semester.Name;
+            var env = new SchedulingEnvironmentRepository(db);
+            tags = env.GetAll(SchedulingEnvironmentTypes.Tag);
+            types = env.GetAll(SchedulingEnvironmentTypes.SectionType);
+            sections = sectionRepo.GetAll(semester.Id);
+            courses = new CourseRepository(db).GetAll().ToDictionary(c => c.Id);
+            setUp = new AccessChecksSetupRepository(db).IsSetUp();
+            byCourse = sectionRepo.GetSectionTypeIdsByCourse().ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+        var inputs = new AccessInputs(sections, courses, types, setUp, byCourse);
+        string L(Section s) => AccessText.Plain(AccessText.SectionLabel(inputs, s)) ?? s.Id;
+        string G(ComponentGroup g) => inputs.CourseCode(g.CourseId)
+            + (g.ComponentTypeId is null ? "" : " " + (types.FirstOrDefault(t => t.Id == g.ComponentTypeId)?.Name ?? "?"));
+        bool Timed(Section s) => s.Schedule.Count > 0;
+
+        Say($"Semester: {semName}; {sections.Count} sections; {tags.Count} tags (every tag treated as a watch); set up: {setUp}");
+        Say($"Sister sections assumed equal. Primary threshold T = {T} (a section's expected load over its share).");
+        Say("");
+
+        // ---- Build every watch's facts
+        var watches = new List<W>();
+        var noSlate = new List<string>();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var tag in tags.OrderBy(t => t.Name))
+        {
+            var watch = new AccessWatch(tag.Id, tag.WatchMultiCampus);
+            if (watch.CoveredSections(inputs).Count == 0) continue;
+            var a = AccessAnalyzer.Analyze(inputs, watch);
+            if (!a.HasSlate || a.HasNoGroups)
+            {
+                noSlate.Add($"{tag.Name} (today's cautions: {Cautions.For(a).Count})");
+                continue;
+            }
+            var w = new W { Name = tag.Name, A = a, Groups = a.Groups.ToList() };
+            for (int i = 0; i < w.Groups.Count; i++)
+                foreach (var s in w.Groups[i].Candidates) w.GroupOf[s.Id] = i;
+            var search = new SlateSearch(w.Groups, a.OneCampusRule);
+            if (!a.SlateCountCapped)
+            {
+                w.Enumerated = true;
+                foreach (var slate in search.List(AccessAnalyzer.DefaultCap))
+                {
+                    foreach (var s in slate) w.Usable.Add(s.Id);
+                    foreach (var x in slate)
+                        foreach (var y in slate)
+                            if (x.Id != y.Id) w.Fits.Add((x.Id, y.Id));
+                }
+            }
+            else
+            {
+                foreach (var s in w.Groups.SelectMany(g => g.Candidates))
+                    if (search.ExistsWith(s)) w.Usable.Add(s.Id);
+                var us = w.Groups.SelectMany(g => g.Candidates).Where(s => w.Usable.Contains(s.Id)).ToList();
+                for (int i = 0; i < us.Count; i++)
+                    for (int j = i + 1; j < us.Count; j++)
+                    {
+                        var x = us[i]; var y = us[j];
+                        if (w.GroupOf[x.Id] == w.GroupOf[y.Id]) continue;
+                        if (SectionOverlap.Conflicts(x, y)) continue;
+                        var pins = new HashSet<string> { x.Id, y.Id };
+                        var pinned = w.Groups.Select(g => new ComponentGroup(g.CourseId, g.ComponentTypeId, g.Candidates, pins)).ToList();
+                        if (new SlateSearch(pinned, a.OneCampusRule).Exists())
+                        {
+                            w.Fits.Add((x.Id, y.Id));
+                            w.Fits.Add((y.Id, x.Id));
+                        }
+                    }
+            }
+            watches.Add(w);
+        }
+        Say($"Built {watches.Count} watches with a full slate in {sw.ElapsedMilliseconds} ms. Without a full slate (not judged by the new checks): {noSlate.Count}");
+        foreach (var n in noSlate) Say("   " + n);
+        Say("");
+
+        // ---- Per watch: today vs even spread
+        int totHtr = 0, totHl = 0, totNew = 0, totCaptiveX = 0;
+        var totAt = Thresholds.ToDictionary(t => t, _ => 0);
+        int totOverNoCaptive = 0;
+        var todayOnly = new List<string>();
+        var newOnly = new List<string>();
+        var both = new List<string>();
+        foreach (var w in watches)
+        {
+            var a = w.A;
+            var cautions = Cautions.For(a);
+            var htr = cautions.Where(c => c.Kind == CautionKind.HardToReach).ToList();
+            var hl = cautions.Where(c => c.Kind == CautionKind.HeavyLoad).ToList();
+            totHtr += htr.Count; totHl += hl.Count;
+
+            // Even spread, every ordered pair of groups
+            var best = new Dictionary<string, (double Ratio, ComponentGroup From, List<Section> Captives)>();
+            var bestAny = new Dictionary<string, double>();
+            foreach (var gx in w.Groups)
+            {
+                var ux = w.U(gx);
+                if (ux.Count == 0) continue;
+                foreach (var gy in w.Groups)
+                {
+                    if (ReferenceEquals(gx, gy)) continue;
+                    var uy = w.U(gy);
+                    if (uy.Count < 2) continue;
+                    var reach = ux.ToDictionary(x => x.Id, x => w.Reach(x, gy));
+                    foreach (var y in uy)
+                    {
+                        double load = 0;
+                        var captives = new List<Section>();
+                        foreach (var x in ux)
+                        {
+                            if (!w.PairFits(x, y)) continue;
+                            load += 1.0 / ux.Count / reach[x.Id];
+                            if (reach[x.Id] == 1 && Timed(x)) captives.Add(x);
+                        }
+                        double ratio = load * uy.Count;
+                        if (!bestAny.TryGetValue(y.Id, out var r0) || ratio > r0) bestAny[y.Id] = ratio;
+                        if (captives.Count > 0 && (!best.TryGetValue(y.Id, out var b) || ratio > b.Ratio))
+                            best[y.Id] = (ratio, gx, captives);
+                    }
+                }
+            }
+            var flagged = best.Where(kv => kv.Value.Ratio > T && Timed(sections.First(s => s.Id == kv.Key)))
+                .OrderByDescending(kv => kv.Value.Ratio).ToList();
+            foreach (var t in Thresholds)
+                totAt[t] += best.Count(kv => kv.Value.Ratio > t && Timed(sections.First(s => s.Id == kv.Key)));
+            totOverNoCaptive += bestAny.Count(kv => kv.Value > T && !best.ContainsKey(kv.Key));
+            totNew += flagged.Count;
+            var captiveX = flagged.SelectMany(kv => kv.Value.Captives).Select(s => s.Id).ToHashSet();
+            totCaptiveX += captiveX.Count;
+
+            string slates = a.SlateCountCapped ? ">10000" : a.SlateCount.ToString();
+            Say($"===== {w.Name}: {slates} slates, {w.Groups.Count} components, {w.Usable.Count} usable sections"
+                + $"{(w.Enumerated ? "" : " (pairs by pinned search)")}");
+            Say($"   today: {htr.Count} hard to reach, {hl.Count} heavy load{(a.CountingSlatesCapped ? " (capped: cautions off)" : "")}");
+            Say($"   new:   {flagged.Count} overloaded with captive students (T={T}); {captiveX.Count} captive sections behind them");
+
+            Section S(string id) => sections.First(s => s.Id == id);
+            double Share(Section s)
+            {
+                int gi = w.GroupOf[s.Id];
+                int n = gi < a.SlatesFillingGroup.Count ? a.SlatesFillingGroup[gi] : 0;
+                return n == 0 ? 0 : a.SlatesPerSection.GetValueOrDefault(s.Id) / (double)n * w.Groups[gi].Candidates.Count;
+            }
+            string Reaches(Section x) => string.Join(", ", w.Groups.Where(g => !ReferenceEquals(g, w.Groups[w.GroupOf[x.Id]]) && w.U(g).Count >= 2)
+                .Select(g => (g, r: w.Reach(x, g), n: w.U(g).Count)).Where(t => t.r < t.n).Select(t => $"{G(t.g)} {t.r}/{t.n}"));
+            string Fair(double share) => a.CountingSlatesCapped ? "n/a" : $"{share:0.00}x fair";
+
+            // Detail: every multi-section component, each section's slate share, usable or stranded, and what it fits
+            foreach (var g in w.Groups.Where(g => g.Candidates.Count >= 2))
+            {
+                Say($"   [{G(g)}] {g.Candidates.Count} sections, {w.U(g).Count} usable");
+                foreach (var s in g.Candidates)
+                {
+                    string fits = string.Join("; ", w.Groups.Where(h => !ReferenceEquals(h, g) && w.U(h).Count >= 2)
+                        .Select(h => (h, f: w.U(h).Where(t => w.PairFits(s, t)).ToList()))
+                        .Where(t => t.f.Count < w.U(t.h).Count)
+                        .Select(t => $"{G(t.h)}: {(t.f.Count == 0 ? "none" : string.Join(",", t.f.Select(L)))}"));
+                    Say($"      {L(s),-18} {(w.Usable.Contains(s.Id) ? "usable  " : "STRANDED")} {Fair(Share(s)),-10} {(Timed(s) ? "" : "(no times) ")}fits only: {fits}");
+                }
+            }
+
+            foreach (var c in htr)
+            {
+                var x = c.Section;
+                bool caught = captiveX.Contains(x.Id) || flagged.Any(kv => kv.Key == x.Id);
+                string line = $"{w.Name}: {L(x)} hard to reach ({Fair(Share(x))}); misses: {Reaches(x)}";
+                Say($"   HTR  {L(x)} share {Fair(Share(x))}; misses: {Reaches(x)}{(caught ? "  [new: captive behind an overload]" : "")}");
+                (caught ? both : todayOnly).Add(line);
+            }
+            foreach (var c in hl)
+            {
+                var y = c.Section;
+                double r = best.TryGetValue(y.Id, out var b) ? b.Ratio : 0;
+                double ra = bestAny.GetValueOrDefault(y.Id);
+                bool caught = flagged.Any(kv => kv.Key == y.Id);
+                string line = $"{w.Name}: {L(y)} heavy load ({Fair(Share(y))}); even spread {ra:0.00}x, leaners {c.Leaners.Count}";
+                Say($"   HL   {L(y)} share {Fair(Share(y))}; even spread {ra:0.00}x (with captives {r:0.00}x); leaners: {string.Join(", ", c.Leaners.Select(L))}{(caught ? "  [new: flagged]" : "")}");
+                (caught ? both : todayOnly).Add(line);
+            }
+            var todayIds = cautions.Select(c => c.Section.Id).ToHashSet();
+            foreach (var kv in flagged)
+            {
+                var y = S(kv.Key);
+                string line = $"{w.Name}: {L(y)} {kv.Value.Ratio:0.00}x from {G(kv.Value.From)}; only choice of {string.Join(", ", kv.Value.Captives.Select(L))}; slate share {Fair(Share(y))}";
+                Say($"   NEW  {L(y)} {kv.Value.Ratio:0.00}x its share (from {G(kv.Value.From)}); only choice of {string.Join(", ", kv.Value.Captives.Select(L))}; slate share {Fair(Share(y))}");
+                bool todaySawIt = todayIds.Contains(y.Id) || kv.Value.Captives.Any(x => todayIds.Contains(x.Id));
+                if (!todaySawIt) newOnly.Add(line);
+            }
+        }
+
+        // ---- Across watches
+        Say("");
+        Say("===== ACROSS WATCHES: s is the only choice for some students of W; students of V can take s and have other choices");
+        var acrossStrict = new List<string>();
+        var acrossLenient = 0;
+        var bySection = watches.SelectMany(w => w.Usable.Select(id => (id, w))).GroupBy(t => t.id);
+        foreach (var grp in bySection)
+        {
+            var s = sections.First(x => x.Id == grp.Key);
+            if (!Timed(s)) continue;
+            var ws = grp.Select(t => t.w).ToList();
+            if (ws.Count < 2) continue;
+            var captiveIn = new Dictionary<W, List<Section>>();
+            var optionalIn = new HashSet<W>();
+            foreach (var w in ws)
+            {
+                var gy = w.Groups[w.GroupOf[s.Id]];
+                if (w.U(gy).Count < 2) continue;
+                var cap = new List<Section>();
+                bool opt = false;
+                foreach (var gx in w.Groups)
+                {
+                    if (ReferenceEquals(gx, gy)) continue;
+                    foreach (var x in w.U(gx))
+                    {
+                        if (!w.PairFits(x, s)) continue;
+                        int r = w.Reach(x, gy);
+                        if (r == 1 && Timed(x)) cap.Add(x);
+                        else if (r >= 2) opt = true;
+                    }
+                }
+                if (cap.Count > 0) captiveIn[w] = cap.DistinctBy(x => x.Id).ToList();
+                if (opt) optionalIn.Add(w);
+            }
+            foreach (var (w, cap) in captiveIn)
+                foreach (var v in optionalIn)
+                {
+                    if (v == w) continue;
+                    acrossLenient++;
+                    if (captiveIn.ContainsKey(v)) continue;
+                    acrossStrict.Add($"{L(s)}: only choice of {w.Name}'s {string.Join(", ", cap.Select(L))}; {v.Name} can take it and has others");
+                }
+        }
+        foreach (var l in acrossStrict) Say("   " + l);
+        Say($"   strict (V has no captives on it): {acrossStrict.Count} pairs, {acrossStrict.Select(l => l.Split(':')[0]).Distinct().Count()} sections; lenient: {acrossLenient}");
+
+        // ---- Totals and disagreements
+        Say("");
+        Say("===== TOTALS");
+        Say($"   today: {totHtr} hard to reach, {totHl} heavy load");
+        Say($"   new within: {totNew} overloaded sections with captives at T={T} ({totCaptiveX} captive sections behind them); "
+            + string.Join(", ", Thresholds.Select(t => $">{t}: {totAt[t]}")));
+        Say($"   overloaded over T with no captive students (not flagged): {totOverNoCaptive}");
+        Say($"   new across: {acrossStrict.Count} strict pairs");
+        Say("");
+        Say($"===== TODAY ONLY ({todayOnly.Count}): flagged by today's cautions, not by even spread");
+        foreach (var l in todayOnly) Say("   " + l);
+        Say($"===== BOTH ({both.Count})");
+        foreach (var l in both) Say("   " + l);
+        Say($"===== NEW ONLY ({newOnly.Count}): flagged by even spread; neither the section nor its captives had a caution");
+        foreach (var l in newOnly) Say("   " + l);
+
+        File.WriteAllLines(Path.Combine(Path.GetTempPath(), outName), lines);
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { File.Delete(temp); } catch { }
+    }
+}

@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Access plan wireframe, round 1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Access plan, round 1 (2026-12-08). A watch with no full slate shows its fewest moves as separate problems, draws
+   only those problems' conflicts, and shades the grid while a meeting is dragged. Real data: MECH-Y3 from the UBC
+   copy (Winter Term 1), with the two watches that share its sections (MANU-Y3, IGEN-Y3). Instructors are replaced by
+   invented initials; who teaches what, and when they are busy elsewhere, are kept (the instructor check is switched
+   off for now: CHECK_INSTRUCTORS in the script). Every number is computed live in
+   the page by a small slate search (see the script), so moves you make here change everything. Nothing is saved. */
+:root {
+  --page-bg: #eef1f5; --page-fg: #1c2430; --page-muted: #5b6676; --page-card: #ffffff; --page-line: #d3dae3;
+  --page-accent: #2f6db5;
+  --font: "Inter", "Segoe UI", system-ui, sans-serif;
+  --app-bg: #f3f4f7; --app-panel: #ffffff; --app-line: #c8d5e4; --app-split: #e0e8f0; --app-text: #000000;
+  --app-faint: #475569; --app-ghost: #9aa5b4; --app-attn: #c03030; --app-tile: #d6eaf6; --app-tile-line: #9fb8cc;
+  --app-hover: #e8eef6; --app-tab-on: #ffffff; --app-tab-off: #e4e9ef; --app-select: #2f6db5; --app-select-bg: #dce8f7;
+  --app-watch: #1f6f4a; --app-watch-bg: #e7f3ec;
+  --map-good: rgba(46, 140, 87, .30); --map-mixed: rgba(232, 190, 60, .30); --map-harm: rgba(205, 110, 20, .45);
+  --map-worse: rgba(192, 48, 48, .20);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page-bg: #151a21; --page-fg: #e3e8ef; --page-muted: #9aa6b6; --page-card: #1e252e; --page-line: #2f3945;
+    --page-accent: #7fb0ea; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { background: var(--page-bg); color: var(--page-fg); font-family: var(--font); font-size: 14px; margin: 0;
+  padding: 20px max(16px, env(safe-area-inset-left, 0px)) 40px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 22px 0 6px; }
+.lede { color: var(--page-muted); margin: 0 0 14px; max-width: 80ch; line-height: 1.45; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; background: var(--page-card);
+  border: 1px solid var(--page-line); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
+.toolbar label { display: flex; gap: 6px; align-items: center; color: var(--page-muted); }
+.pagebtn { font: inherit; font-size: 12px; padding: 3px 9px; border: 1px solid var(--page-line); border-radius: 4px;
+  background: var(--page-bg); color: var(--page-fg); cursor: pointer; }
+.pagebtn:disabled { opacity: .45; cursor: default; }
+#status { color: var(--page-muted); font-size: 12px; margin-left: auto; }
+.stage { overflow: auto; border: 1px solid var(--page-line); border-radius: 6px; background: var(--page-card); }
+.stage-inner { width: 1280px; height: 760px; position: relative; transform-origin: 0 0; }
+.notes { max-width: 90ch; line-height: 1.5; }
+.notes li { margin-bottom: 6px; }
+
+/* ---------- The mock app ---------- */
+.app { position: absolute; inset: 0; background: var(--app-bg); color: var(--app-text); font-family: var(--font);
+  font-size: 12px; display: grid; grid-template-rows: 30px 1fr; grid-template-columns: 410px 1fr; user-select: none; }
+.menubar { grid-column: 1 / 3; display: flex; align-items: center; gap: 18px; padding: 0 12px; background: var(--app-panel);
+  border-bottom: 1px solid var(--app-line); font-size: 13px; color: var(--app-faint); }
+.menubar b { color: var(--app-text); font-weight: 600; }
+.left { border-right: 1px solid var(--app-line); display: grid; grid-template-rows: 1fr 26px auto; min-height: 0; }
+.sectionlist { background: var(--app-panel); color: var(--app-ghost); display: flex; align-items: center;
+  justify-content: center; font-size: 12px; border-bottom: 1px solid var(--app-line); }
+.tabs { display: flex; align-items: flex-end; gap: 2px; padding: 0 6px; background: var(--app-bg); border-bottom: 1px solid var(--app-line); }
+.tab { padding: 4px 12px; background: var(--app-tab-off); border: 1px solid var(--app-line); border-bottom: 0;
+  border-radius: 4px 4px 0 0; font-size: 12px; color: var(--app-faint); }
+.tab.on { background: var(--app-tab-on); color: var(--app-text); font-weight: 600; position: relative; top: 1px; }
+.access { background: var(--app-panel); height: 470px; overflow: auto; padding: 8px 10px 10px; }
+.access .head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.access .back { color: var(--app-select); font-size: 12px; }
+.access .wname { font-weight: 700; font-size: 13px; }
+.eye { width: 14px; height: 14px; fill: var(--app-watch); }
+.health { font-size: 12px; margin: 2px 0 8px; line-height: 1.4; }
+.health.attn { color: var(--app-attn); }
+.ph { font-size: 11px; font-weight: 600; color: var(--app-faint); margin: 8px 0 4px; }
+.problem { display: grid; grid-template-columns: 20px 1fr; gap: 0 6px; padding: 5px 4px 6px; border-radius: 4px;
+  line-height: 1.4; font-size: 11.5px; }
+.problem:hover, .problem.hot { background: var(--app-hover); }
+.num { width: 17px; height: 17px; border-radius: 50%; background: var(--app-attn); color: #fff; font-size: 10px;
+  font-weight: 700; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+.problem .why { color: var(--app-text); }
+.problem .opts { color: var(--app-faint); margin-top: 2px; }
+.sec { color: var(--app-select); cursor: pointer; white-space: nowrap; }
+.sec:hover { text-decoration: underline; }
+.count { color: var(--app-faint); font-size: 10.5px; }
+.later { color: var(--app-faint); font-style: italic; padding-right: 2px; }
+.foot { color: var(--app-faint); font-size: 11px; margin-top: 10px; line-height: 1.45; }
+.check { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 11.5px; color: var(--app-text); }
+.solved { color: var(--app-watch); font-weight: 600; }
+.plans { font-size: 11px; color: var(--app-faint); margin: 2px 0 0 26px; }
+
+.right { display: grid; grid-template-rows: 28px 1fr; min-height: 0; position: relative; }
+.filterbar { display: flex; align-items: center; gap: 14px; padding: 0 10px; background: var(--app-panel);
+  border-bottom: 1px solid var(--app-line); color: var(--app-faint); font-size: 12px; }
+.filterbar b { color: var(--app-filter-on, #1f4f8f); }
+.grid { position: relative; background: var(--app-bg); overflow: hidden; }
+.dayhead { position: absolute; top: 0; height: 22px; text-align: center; font-weight: 600; font-size: 13px; line-height: 22px; }
+.hline { position: absolute; left: 40px; right: 0; height: 0; border-top: 1px solid var(--app-split); }
+.hline.hour { border-top-color: #d3dde8; }
+.tlabel { position: absolute; left: 2px; width: 34px; font-size: 9.5px; color: var(--app-faint); transform: translateY(-6px); }
+.vline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid #b9c6d4; }
+.tile { position: absolute; background: var(--app-tile); border: 1px solid var(--app-tile-line); border-radius: 3px;
+  overflow: hidden; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.tile.faded { opacity: .42; }
+.entry { height: 16px; display: flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 10.5px; white-space: nowrap;
+  cursor: grab; overflow: hidden; }
+.entry b, .entry .ini { flex: none; }   /* one line: never shrink a label (it would wrap out of sight) */
+.tile.stack .entry { display: block; height: auto; white-space: normal; font-size: inherit; line-height: 1.15;
+  padding: 1px 2px 2px 4px; box-shadow: inset 2px 0 0 #d4a72c; }
+.tile.stack .entry.guest { box-shadow: inset 2px 0 0 #c77a12; }
+.tile.stack .entry .tag { display: none; }
+.tile.stack .entry .ini { white-space: nowrap; }
+.entry .tag { width: 7px; height: 7px; background: #d4a72c; border: 1px solid #a07c18; border-radius: 1px; flex: none; }
+.entry.hot { background: rgba(192, 48, 48, .14); }
+.entry.lifted { opacity: .35; }
+.tile.guest { border-style: dashed; border-color: #c77a12; background: #fff7ea; }
+.entry.guest .tag { background: #c77a12; border-color: #8a5208; border-radius: 50%; }
+svg.lines { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.mapcell { position: absolute; pointer-events: none; }
+.ghost { position: absolute; border: 2px dashed var(--app-select); background: rgba(47,109,181,.10); border-radius: 3px;
+  pointer-events: none; font-size: 10.5px; padding: 1px 4px; color: var(--app-select); font-weight: 600; }
+.msgbar { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); max-width: 92%; background: #fffbe6;
+  border: 1px solid #e3c766; border-radius: 4px; padding: 5px 10px; font-size: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.15);
+  pointer-events: none; z-index: 5; line-height: 1.4; }
+.legend { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); background: var(--app-panel);
+  border: 1px solid var(--app-line); border-radius: 4px; padding: 4px 10px; font-size: 11px; display: flex; gap: 3px 12px;
+  z-index: 5; pointer-events: none; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 94%; }
+.legend span { white-space: nowrap; }
+.legend i { display: inline-block; width: 14px; height: 10px; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.15); }
+.busyhatch { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.18) 0 2px, transparent 2px 6px); }
+.mapcell .rep, .rep-key { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 9.5px;
+  color: #6b5a3a; background: rgba(255,255,255,.8); border-radius: 3px; padding: 0 4px; line-height: 13px; font-weight: 400; }
+.mapcell .rep.ok, .rep-key { color: #1f6b43; font-weight: 700; }
+.rep-key { position: static; transform: none; display: inline-block; margin-right: 4px; border: 1px solid rgba(0,0,0,.12); }
+.offhours { position: absolute; pointer-events: none; border-top: 1px dashed rgba(0,0,0,.3);
+  background: repeating-linear-gradient(135deg, rgba(0,0,0,.06) 0 3px, transparent 3px 9px); }
+.offhours span { position: absolute; right: 8px; top: 3px; font-size: 10px; color: var(--app-faint); }
+.problem.harmed .num { background: #c77a12; }
+</style>
+</head>
+<body>
+<h1>Access plan, round 1: problems, problem lines and a placement map</h1>
+<p class="lede">MECH-Y3 from the UBC copy (Winter Term 1), as the app would show it with the watch open. Today the app
+says only that 3 or more moves are needed. Here the Access panel lists the fewest moves as separate problems, the grid
+draws only those problems' conflicts, and dragging a meeting shades where it could go. Drag tiles to try to solve it:
+everything is recomputed from the real sections, including the effect on MANU-Y3 and IGEN-Y3, which share sections
+with MECH-Y3. Hold <b>Alt</b> while dragging to bring along the section's other meetings at the same start, as in the app.
+All wording is draft.</p>
+
+<div class="toolbar">
+  <button class="pagebtn" id="undo" disabled>Undo last move</button>
+  <button class="pagebtn" id="reset">Back to the real timetable</button>
+  <label><input type="checkbox" id="fit"> Fit to window</label>
+  <span id="status"></span>
+</div>
+
+<div class="stage" id="stage"><div class="stage-inner" id="inner">
+  <div class="app">
+    <div class="menubar"><b>TermPoint</b><span>File</span><span>Edit</span><span>View</span><span>Help</span>
+      <span style="margin-left:auto">Winter Term 1</span></div>
+    <div class="left">
+      <div class="sectionlist">Section List</div>
+      <div class="tabs"><div class="tab">Workload</div><div class="tab on">Access</div></div>
+      <div class="access" id="access"></div>
+    </div>
+    <div class="right">
+      <div class="filterbar"><span>Instructor ▾</span><span>Room ▾</span><span>Subject ▾</span>
+        <b>Tags and Watches (1) ▾</b><span>Section Type ▾</span><span>Level ▾</span></div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </div>
+</div></div>
+
+<h2>For this round</h2>
+<ol class="notes">
+  <li><b>The problem list.</b> Each problem needs one section moved, and the list names the sections whose move keeps
+    to the fewest moves. Problem 3 (MECH368's labs) only appears once problem 2 is fixed, because it includes the same
+    two courses; it is shown from the start, marked "after that". Is that clear, or confusing?</li>
+  <li><b>Problem lines.</b> Only the conflicts that make up a problem are drawn (6 of MECH-Y3's 15). MECH360 101's
+    triangle goes, because MECH360 102 makes it harmless; it is faded, since no full slate could use it.
+    <b>Mark all conflicts</b> still draws all 15. Hover a problem to see its lines.</li>
+  <li><b>"Good times".</b> The number beside each section counts the slots (meeting by meeting, every day, every
+    half hour) where moving it fixes its problem and harms no other watch. Useful, or noise?</li>
+  <li><b>The placement map.</b> Press on a meeting: green = fewer problems; light amber = fewer, with small harm to
+    another watch (it loses under half of a component, e.g. 1 of its 3 labs); dark amber = fewer, with serious harm
+    (half or more of a component, e.g. 1 of its 2 labs, or no full slate left);
+    red = more problems; blank = no change. The bar at the top says what the slot under the pointer would do, in
+    seat terms: "MANU-Y3 would lose MANU330 L0A, 1 of its 2 MANU330 labs", or "MANU-Y3 would have no full slate
+    (it has 56 now)". It never picks a time for you.</li>
+  <li><b>Scheduling hours.</b> Moves are only offered between 8:00 and 18:00 (a meeting must end by 18:00); the
+    rest of the grid is hatched while dragging, and "good times" count only those hours.</li>
+  <li><b>One move further.</b> Every amber slot says how hard the harm would be to put right: "5 repairs" means 5
+    single moves (another section's meeting, within scheduling hours) would undo the harm, keep MECH-Y3's gain and
+    harm nothing else; "no repair" means none does. The bar names them: "One more move
+    would put MANU-Y3 right: MANU330 L0A (12 good times)". It looks one move ahead only; a repair that itself needs
+    a repair is not counted.</li>
+  <li><b>After a harmful move.</b> The panel lists "Harm to other watches" (compared with the real timetable) with
+    the moves that would put it right, and those sections appear on the grid (dashed, amber marker) so you can drag
+    them. Their map shows green where the other watch gets back what it had.</li>
+  <li><b>Not modelled:</b> rooms, legal start times (a 30-minute grid here), moving other sections out of the way.
+    Instructor clashes are switched off for now (the check is still in the script, behind one switch).</li>
+</ol>
+
+<script>
+const DATA = {"watches":[{"name":"MECH-Y3","groups":[{"course":"MECH325","comp":"Lecture","ids":["s20"]},{"course":"MECH325","comp":"Discussion","ids":["s21","s22","s23","s24"]},{"course":"MECH327","comp":"Lecture","ids":["s25"]},{"course":"MECH327","comp":"Discussion","ids":["s26","s27"]},{"course":"MECH328","comp":"Lecture","ids":["s28"]},{"course":"MECH328","comp":"Discussion","ids":["s30"]},{"course":"MECH328","comp":"Laboratory","ids":["s29"]},{"course":"MECH360","comp":"Lecture","ids":["s31","s32"]},{"course":"MECH360","comp":"Discussion","ids":["s33","s34","s35"]},{"course":"MECH366","comp":"Lecture","ids":["s36"]},{"course":"MECH366","comp":"Discussion","ids":["s38"]},{"course":"MECH366","comp":"Laboratory","ids":["s37"]},{"course":"MECH368","comp":"Lecture","ids":["s39"]},{"course":"MECH368","comp":"Discussion","ids":["s43"]},{"course":"MECH368","comp":"Laboratory","ids":["s40","s41","s42"]},{"course":"MECH375","comp":"Lecture","ids":["s44"]},{"course":"MECH375","comp":"Discussion","ids":["s45"]},{"course":"MECH392","comp":"","ids":["s46"]}]},{"name":"IGEN-Y3","groups":[{"course":"CHBE344","comp":"Lecture","ids":["s1"]},{"course":"CHBE344","comp":"Discussion","ids":["s2"]},{"course":"ELEC341","comp":"","ids":["s7"]},{"course":"IGEN330","comp":"Lecture","ids":["s8"]},{"course":"IGEN330","comp":"Laboratory","ids":["s9"]},{"course":"MECH360","comp":"Lecture","ids":["s31"]},{"course":"MECH360","comp":"Discussion","ids":["s33"]},{"course":"MECH375","comp":"Lecture","ids":["s44"]},{"course":"MECH375","comp":"Discussion","ids":["s45"]}]},{"name":"MANU-Y3","groups":[{"course":"CPEN223","comp":"Lecture","ids":["s3"]},{"course":"CPEN223","comp":"Laboratory","ids":["s4","s5","s6"]},{"course":"MANU270","comp":"","ids":["s10"]},{"course":"MANU330","comp":"Lecture","ids":["s11"]},{"course":"MANU330","comp":"Laboratory","ids":["s12","s13"]},{"course":"MANU380","comp":"Lecture","ids":["s14"]},{"course":"MANU380","comp":"Discussion","ids":["s15"]},{"course":"MANU386","comp":"Lecture","ids":["s16"]},{"course":"MANU386","comp":"Discussion","ids":["s19"]},{"course":"MANU386","comp":"Laboratory","ids":["s17","s18"]},{"course":"MECH360","comp":"Lecture","ids":["s32"]},{"course":"MECH360","comp":"Discussion","ids":["s34","s35"]},{"course":"MECH368","comp":"Lecture","ids":["s39"]},{"course":"MECH368","comp":"Discussion","ids":["s43"]},{"course":"MECH368","comp":"Laboratory","ids":["s40","s41","s42"]},{"course":"MECH463","comp":"Lecture","ids":["s47"]},{"course":"MECH463","comp":"Discussion","ids":["s49","s50"]},{"course":"MECH463","comp":"Laboratory","ids":["s48"]},{"course":"MTRL455","comp":"Lecture","ids":["s51"]},{"course":"MTRL455","comp":"Discussion","ids":["s52"]}]}],"sections":[{"id":"s1","course":"CHBE344","code":"101","meets":[[1,660,60],[3,660,60],[5,660,60]],"instr":[0],"watches":["IGEN-Y3"]},{"id":"s2","course":"CHBE344","code":"T1A","meets":[[4,840,60]],"instr":[0],"watches":["IGEN-Y3"]},{"id":"s3","course":"CPEN223","code":"101","meets":[[1,960,90],[5,900,90]],"instr":[1],"watches":["MANU-Y3"]},{"id":"s4","course":"CPEN223","code":"L1A","meets":[[2,780,120]],"instr":[1],"watches":["MANU-Y3"]},{"id":"s5","course":"CPEN223","code":"L1B","meets":[[2,780,120]],"instr":[1],"watches":["MANU-Y3"]},{"id":"s6","course":"CPEN223","code":"L1C","meets":[[5,1020,120]],"instr":[1],"watches":["MANU-Y3"]},{"id":"s7","course":"ELEC341","code":"101","meets":[[3,900,120],[5,780,120]],"instr":[2],"watches":["IGEN-Y3"]},{"id":"s8","course":"IGEN330","code":"001","meets":[[1,780,60],[2,780,60]],"instr":[3,4],"watches":["IGEN-Y3"]},{"id":"s9","course":"IGEN330","code":"L0A","meets":[[1,720,60],[2,720,60]],"instr":[3,4],"watches":["IGEN-Y3"]},{"id":"s10","course":"MANU270","code":"101","meets":[[1,1080,90],[3,1080,90]],"instr":[5],"watches":["MANU-Y3"]},{"id":"s11","course":"MANU330","code":"001","meets":[[4,540,60]],"instr":[6],"watches":["MANU-Y3"]},{"id":"s12","course":"MANU330","code":"L0A","meets":[[2,750,120]],"instr":[6],"watches":["MANU-Y3"]},{"id":"s13","course":"MANU330","code":"L0B","meets":[[4,840,120]],"instr":[6],"watches":["MANU-Y3"]},{"id":"s14","course":"MANU380","code":"102","meets":[[1,900,60],[3,960,60]],"instr":[5],"watches":["MANU-Y3"]},{"id":"s15","course":"MANU380","code":"T1A","meets":[[2,900,120]],"instr":[5],"watches":["MANU-Y3"]},{"id":"s16","course":"MANU386","code":"101","meets":[[3,780,120]],"instr":[7],"watches":["MANU-Y3"]},{"id":"s17","course":"MANU386","code":"L1A","meets":[[2,540,180]],"instr":[7],"watches":["MANU-Y3"]},{"id":"s18","course":"MANU386","code":"L1B","meets":[[4,660,180]],"instr":[7],"watches":["MANU-Y3"]},{"id":"s19","course":"MANU386","code":"T1A","meets":[[4,600,60]],"instr":[7],"watches":["MANU-Y3"]},{"id":"s20","course":"MECH325","code":"101","meets":[[2,570,90],[4,570,90]],"instr":[8],"watches":["MECH-Y3"]},{"id":"s21","course":"MECH325","code":"T1A","meets":[[2,840,90],[4,840,90]],"instr":[8],"watches":["MECH-Y3"]},{"id":"s22","course":"MECH325","code":"T1B","meets":[[2,840,90],[4,840,90]],"instr":[8],"watches":["MECH-Y3"]},{"id":"s23","course":"MECH325","code":"T1C","meets":[[2,840,90],[4,840,90]],"instr":[8],"watches":["MECH-Y3"]},{"id":"s24","course":"MECH325","code":"T1D","meets":[[2,840,90],[4,840,90]],"instr":[8],"watches":["MECH-Y3"]},{"id":"s25","course":"MECH327","code":"101","meets":[[1,510,90],[3,510,90]],"instr":[9],"watches":["MECH-Y3"]},{"id":"s26","course":"MECH327","code":"T1A","meets":[[4,780,60]],"instr":[9],"watches":["MECH-Y3"]},{"id":"s27","course":"MECH327","code":"T1B","meets":[[2,780,60]],"instr":[9],"watches":["MECH-Y3"]},{"id":"s28","course":"MECH328","code":"101","meets":[[5,720,60]],"instr":[10,11],"watches":["MECH-Y3"]},{"id":"s29","course":"MECH328","code":"L1A","meets":[[1,720,120],[3,780,120]],"instr":[10,11],"watches":["MECH-Y3"]},{"id":"s30","course":"MECH328","code":"T1A","meets":[[5,780,60]],"instr":[10,11],"watches":["MECH-Y3"]},{"id":"s31","course":"MECH360","code":"101","meets":[[1,570,90],[3,570,90]],"instr":[12],"watches":["MECH-Y3","IGEN-Y3"]},{"id":"s32","course":"MECH360","code":"102","meets":[[2,1020,90],[4,1020,90]],"instr":[13],"watches":["MECH-Y3","MANU-Y3"]},{"id":"s33","course":"MECH360","code":"T1A","meets":[[2,480,60]],"instr":[12],"watches":["MECH-Y3","IGEN-Y3"]},{"id":"s34","course":"MECH360","code":"T1B","meets":[[5,600,60]],"instr":[13],"watches":["MECH-Y3","MANU-Y3"]},{"id":"s35","course":"MECH360","code":"T1C","meets":[[1,600,60]],"instr":[13],"watches":["MECH-Y3","MANU-Y3"]},{"id":"s36","course":"MECH366","code":"101","meets":[[1,960,120]],"instr":[14],"watches":["MECH-Y3"]},{"id":"s37","course":"MECH366","code":"L1A","meets":[[5,900,120]],"instr":[14],"watches":["MECH-Y3"]},{"id":"s38","course":"MECH366","code":"T1A","meets":[],"instr":[14],"watches":["MECH-Y3"]},{"id":"s39","course":"MECH368","code":"101","meets":[[1,780,60],[3,1020,60]],"instr":[15],"watches":["MECH-Y3","MANU-Y3"]},{"id":"s40","course":"MECH368","code":"L1A","meets":[[1,540,180]],"instr":[15],"watches":["MECH-Y3","MANU-Y3"]},{"id":"s41","course":"MECH368","code":"L1B","meets":[[3,540,180]],"instr":[15],"watches":["MECH-Y3","MANU-Y3"]},{"id":"s42","course":"MECH368","code":"L1C","meets":[[5,660,180]],"instr":[15],"watches":["MECH-Y3","MANU-Y3"]},{"id":"s43","course":"MECH368","code":"T1A","meets":[[4,960,60]],"instr":[15],"watches":["MECH-Y3","MANU-Y3"]},{"id":"s44","course":"MECH375","code":"101","meets":[[1,900,60],[3,960,60],[5,900,60]],"instr":[16],"watches":["MECH-Y3","IGEN-Y3"]},{"id":"s45","course":"MECH375","code":"T1A","meets":[[4,780,60]],"instr":[16],"watches":["MECH-Y3","IGEN-Y3"]},{"id":"s46","course":"MECH392","code":"101","meets":[[3,600,60],[5,600,60]],"instr":[17],"watches":["MECH-Y3"]},{"id":"s47","course":"MECH463","code":"101","meets":[[1,840,60],[3,900,60],[5,840,60]],"instr":[18],"watches":["MANU-Y3"]},{"id":"s48","course":"MECH463","code":"L1A","meets":[],"instr":[18],"watches":["MANU-Y3"]},{"id":"s49","course":"MECH463","code":"T1A","meets":[[1,660,60]],"instr":[18],"watches":["MANU-Y3"]},{"id":"s50","course":"MECH463","code":"T1B","meets":[[3,660,60]],"instr":[18],"watches":["MANU-Y3"]},{"id":"s51","course":"MTRL455","code":"101","meets":[[1,720,60],[3,720,60]],"instr":[19],"watches":["MANU-Y3"]},{"id":"s52","course":"MTRL455","code":"T1A","meets":[[5,480,120]],"instr":[19],"watches":["MANU-Y3"]}],"busy":[[11,1,600,60],[6,1,600,60],[7,5,660,60],[6,5,660,60],[11,4,960,60],[11,4,960,60],[11,4,960,60],[11,4,960,60],[11,4,960,60],[11,4,960,60],[11,4,960,60],[11,4,960,60],[0,1,540,60],[0,3,540,60],[0,5,540,60],[4,3,600,60],[4,3,600,60],[12,1,570,180],[12,2,570,180],[12,3,570,180],[12,4,570,180],[12,5,570,180],[11,1,570,180],[11,2,570,180],[11,3,570,180],[11,4,570,180],[11,5,570,180],[3,1,780,60],[3,2,780,60],[3,3,780,60],[3,4,780,60],[3,5,780,60],[12,1,780,60],[12,2,780,60],[12,3,780,60],[12,4,780,60],[12,5,780,60],[12,1,660,60],[12,3,660,60],[12,1,780,90],[12,3,780,90],[17,1,1020,90],[17,3,1020,90],[13,2,660,90],[13,4,660,90],[6,4,660,120],[11,4,660,120],[7,3,870,120],[7,5,870,120],[6,3,870,120],[6,5,870,120],[11,2,840,120],[11,2,840,120],[11,2,840,120],[11,2,840,120],[11,2,840,120],[11,2,840,120],[11,2,840,120],[6,2,900,120],[11,2,900,120],[6,5,660,120],[7,5,660,120],[3,1,900,60],[3,5,900,60],[12,1,900,60],[12,5,900,60],[3,2,840,240],[3,5,840,240],[12,2,840,240],[12,5,840,240],[3,3,840,240],[3,5,840,240],[12,3,840,240],[12,5,840,240],[12,4,840,240],[12,5,840,240],[3,4,840,240],[3,5,840,240],[11,4,840,120],[11,4,840,120],[11,4,840,120],[11,4,840,120],[11,4,840,120],[11,4,840,120],[11,4,840,120],[0,3,840,120],[3,2,660,60],[3,3,660,60],[3,4,660,60],[12,2,660,60],[12,3,660,60],[12,4,660,60],[12,5,780,60],[12,1,660,60],[12,2,660,60],[12,3,660,60],[12,4,660,60],[3,1,660,60],[3,2,660,60],[3,3,660,60],[3,4,660,60],[12,1,840,60],[12,2,840,60],[12,4,840,60],[3,1,840,60],[3,2,840,60],[3,4,840,60],[3,1,960,60],[3,2,960,60],[3,3,960,60],[3,4,960,60],[12,1,960,60],[12,2,960,60],[12,3,960,60],[12,4,960,60]]};
+const DAYS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const DAY3 = ["", "Mon", "Tue", "Wed", "Thu", "Fri"];
+const START = 8 * 60, END = 21 * 60, STEP = 30, PX = 23 / 30;   // 23 px per half hour
+const WATCH = "MECH-Y3";
+
+// ---------- Data ----------
+const INITIALS = ["PK", "CL", "GH", "SP", "JM", "MH", "MS", "RN", "PO", "TW", "AB", "DE", "FV", "KR", "LY", "NQ", "OT",
+  "UW", "VZ", "BX", "CY", "DH", "EJ", "FL", "GM", "HN", "IP", "JQ", "KS", "LT"].reverse();
+const SEC = {};
+for (const s of DATA.sections) SEC[s.id] = { ...s, label: s.course + " " + s.code };
+const ini = i => INITIALS[i % INITIALS.length];
+const WATCHES = DATA.watches;
+const MAIN = WATCHES.find(w => w.name === WATCH);
+const REAL = Object.fromEntries(DATA.sections.map(s => [s.id, s.meets.map(m => m.slice())]));
+let meets = structuredClone(REAL);
+const history = [];
+let version = 0;
+
+const overlapM = (a, b) => a.some(m => b.some(n => m[0] === n[0] && m[1] < n[1] + n[2] && n[1] < m[1] + m[2]));
+
+// ---------- Engine: a watch's search under given meetings, with some sections freed (moved to a free time) ----------
+function ctx(w, mf, freed = new Set()) {
+  const ids = [...new Set(w.groups.flatMap(g => g.ids))];
+  const ix = new Map(ids.map((id, i) => [id, i]));
+  const n = ids.length;
+  const conf = Array.from({ length: n }, () => new Uint8Array(n));
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++)
+    if (!freed.has(ids[i]) && !freed.has(ids[j]) && overlapM(mf(ids[i]), mf(ids[j]))) conf[i][j] = conf[j][i] = 1;
+  const groups = w.groups.map(g => g.ids.map(id => ix.get(id)));
+  const courses = [...new Set(w.groups.map(g => g.course))];
+  const groupCourse = w.groups.map(g => courses.indexOf(g.course));
+  const groupOf = new Int32Array(n); groups.forEach((g, gi) => g.forEach(x => groupOf[x] = gi));
+  return { w, ids, ix, conf, groups, courses, groupCourse, groupOf, freed, memo: new Map() };
+}
+function exists(c, gsel, fixed = -1, ign = null) {
+  const order = gsel.slice().sort((a, b) => c.groups[a].length - c.groups[b].length);
+  const pick = [];
+  const ok = x => pick.every(y => !c.conf[x][y] || (ign && ((x === ign[0] && y === ign[1]) || (x === ign[1] && y === ign[0]))));
+  const dfs = k => {
+    if (k === order.length) return true;
+    const g = order[k];
+    for (const x of c.groups[g]) {
+      if (fixed >= 0 && c.groupOf[fixed] === g && x !== fixed) continue;
+      if (!ok(x)) continue;
+      pick.push(x); if (dfs(k + 1)) return true; pick.pop();
+    }
+    return false;
+  };
+  return dfs(0);
+}
+const allGroups = c => c.groups.map((_, i) => i);
+const groupsOfMask = (c, mask) => c.groups.map((_, i) => i).filter(i => mask & (1 << c.groupCourse[i]));
+function existsCourses(c, mask) {
+  if (!c.memo.has(mask)) c.memo.set(mask, exists(c, groupsOfMask(c, mask)));
+  return c.memo.get(mask);
+}
+function* combos(n, k, from = 0, acc = []) {
+  if (acc.length === k) { yield acc.slice(); return; }
+  for (let i = from; i <= n - (k - acc.length); i++) { acc.push(i); yield* combos(n, k, i + 1, acc); acc.pop(); }
+}
+const maskOf = arr => arr.reduce((m, i) => m | (1 << i), 0);
+// The smallest knot: fewest courses that can't be taken together (then fewest sections); null with a full slate.
+function smallestKnot(c) {
+  const nc = c.courses.length, all = (1 << nc) - 1;
+  if (existsCourses(c, all)) return null;
+  for (let k = 1; k <= nc; k++) {
+    let best = null, bestSize = Infinity;
+    for (const cs of combos(nc, k)) {
+      const m = maskOf(cs);
+      if (existsCourses(c, m)) continue;
+      const size = groupsOfMask(c, m).reduce((t, g) => t + c.groups[g].length, 0);
+      if (size < bestSize) { best = m; bestSize = size; }
+    }
+    if (best !== null) return best;
+  }
+  return all;
+}
+function smallKnots(c) {   // knots of one or two courses, for the lower bound
+  const nc = c.courses.length, out = [];
+  for (let i = 0; i < nc; i++) if (!existsCourses(c, 1 << i)) out.push(1 << i);
+  for (let i = 0; i < nc; i++) for (let j = i + 1; j < nc; j++) {
+    const m = (1 << i) | (1 << j);
+    if (out.some(k => (k & m) === k)) continue;
+    if (!existsCourses(c, m)) out.push(m);
+  }
+  return out;
+}
+const timed = (mf, id) => mf(id).length > 0;
+// Fewest moves: smallest knot first; any fix must move a section of one of its courses. Iterative deepening.
+function fewest(w, mf, limit = 5, maxPlans = 200) {
+  const cache = new Map();
+  const getCtx = freed => {
+    const key = [...freed].sort().join(",");
+    if (!cache.has(key)) cache.set(key, ctx(w, mf, new Set(freed)));
+    return cache.get(key);
+  };
+  for (let d = 0; d <= limit; d++) {
+    const plans = [], seen = new Set();
+    const dfs = (freed, left) => {
+      if (plans.length >= maxPlans) return;
+      const c = getCtx(freed);
+      const knot = smallestKnot(c);
+      if (knot === null) { const k = [...freed].sort().join(","); if (!seen.has(k)) { seen.add(k); plans.push([...freed].sort()); } return; }
+      if (left === 0) return;
+      let used = 0, disjoint = 0;
+      for (const k of smallKnots(c)) if (!(k & used)) { disjoint++; used |= k; }
+      if (disjoint > left) return;
+      for (const g of groupsOfMask(c, knot)) for (const x of c.groups[g]) {
+        const id = c.ids[x];
+        if (freed.includes(id) || !timed(mf, id)) continue;
+        dfs([...freed, id], left - 1);
+      }
+    };
+    dfs([], d);
+    if (plans.length) return { moves: d, plans };
+  }
+  return { moves: null, plans: [] };
+}
+function slateCount(c, cap = 10000) {
+  let n = 0;
+  const order = allGroups(c).sort((a, b) => c.groups[a].length - c.groups[b].length), pick = [];
+  const dfs = k => {
+    if (n >= cap) return;
+    if (k === order.length) { n++; return; }
+    for (const x of c.groups[order[k]]) if (pick.every(y => !c.conf[x][y])) { pick.push(x); dfs(k + 1); pick.pop(); }
+  };
+  dfs(0);
+  return n;
+}
+// Sections with times in no full slate (with the given sections freed)
+function stranded(c) {
+  const all = allGroups(c);
+  return c.ids.map((id, i) => i).filter(i => !c.freed.has(c.ids[i]) && timedNow(c.ids[i]) && !exists(c, all, i)).map(i => c.ids[i]);
+}
+let mfNow = id => meets[id];
+const timedNow = id => meets[id].length > 0;
+
+// ---------- The plan as separate problems ----------
+// Classes of interchangeable sections: t replaces s when every best plan with s stays a best plan with t instead.
+function factor(plans) {
+  if (!plans.length || !plans[0].length) return null;
+  const keys = new Set(plans.map(p => p.join(",")));
+  const U = [...new Set(plans.flat())];
+  const left = new Set(U), classes = [];
+  while (left.size) {
+    const s = [...left][0];
+    const withS = plans.filter(p => p.includes(s));
+    const cls = U.filter(t => t === s || withS.every(p => !p.includes(t) && keys.has(p.map(x => x === s ? t : x).sort().join(","))));
+    cls.forEach(t => left.delete(t));
+    classes.push(cls);
+  }
+  const product = classes.reduce((t, c) => t * c.length, 1);
+  return classes.length === plans[0].length && product === plans.length ? classes : null;
+}
+function problemConflicts(w, classes, k) {
+  const freed = new Set(classes.filter((_, i) => i !== k).map(c => c[0]));
+  const c = ctx(w, mfNow, freed);
+  const knot = smallestKnot(c);
+  if (knot === null) return { courses: [], pairs: [], hidden: false };
+  const gsel = groupsOfMask(c, knot);
+  const secs = gsel.flatMap(g => c.groups[g]);
+  const pairs = [];
+  for (let a = 0; a < secs.length; a++) for (let b = a + 1; b < secs.length; b++) {
+    const x = secs[a], y = secs[b];
+    if (c.conf[x][y] && c.groupOf[x] !== c.groupOf[y]) pairs.push([x, y]);
+  }
+  // The conflicts that belong to some minimal cause: a set of conflicts that alone keeps these courses apart, while
+  // dropping any one of them doesn't. Their union is the same whatever order the conflicts are looked at in.
+  let shownPairs = pairs;
+  if (pairs.length <= 12) {
+    const n = c.ids.length, satisfiable = new Map();
+    const sat = mask => {
+      if (!satisfiable.has(mask)) {
+        const conf = Array.from({ length: n }, () => new Uint8Array(n));
+        pairs.forEach(([x, y], i) => { if (mask & (1 << i)) conf[x][y] = conf[y][x] = 1; });
+        satisfiable.set(mask, exists({ ...c, conf }, gsel));
+      }
+      return satisfiable.get(mask);
+    };
+    let inCause = 0;
+    for (let mask = 1; mask < (1 << pairs.length); mask++)
+      if (!sat(mask) && pairs.every((_, i) => !(mask & (1 << i)) || sat(mask & ~(1 << i)))) inCause |= mask;
+    shownPairs = pairs.filter((_, i) => inCause & (1 << i));
+  }
+  const shown = shownPairs.map(([x, y]) => [c.ids[x], c.ids[y]]);
+  // Hidden today: its knot is not a knot of the current timetable (it contains a smaller one)
+  const c0 = ctx(w, mfNow);
+  const hidden = existsCourses(c0, knot) ? false : [...Array(c.courses.length).keys()].some(i =>
+    (knot & (1 << i)) && !existsCourses(c0, knot & ~(1 << i)));
+  return { courses: [...Array(c.courses.length).keys()].filter(i => knot & (1 << i)).map(i => c.courses[i]), pairs: shown, hidden };
+}
+
+// ---------- Placement evaluation ----------
+// Scheduling hours: moves are only offered, counted and looked ahead to between these times.
+const WIN_START = 8 * 60, WIN_END = 18 * 60;
+const WIDS = new Map(WATCHES.map(w => [w.name, [...new Set(w.groups.flatMap(g => g.ids))]]));
+const inWatch = (w, id) => SEC[id].watches.includes(w.name);
+// Instructor clashes: switched off for now (Greg, 2026-12-08), kept for later. While off, no slot is marked busy,
+// nothing is hatched, and good times and repairs ignore who teaches when.
+const CHECK_INSTRUCTORS = false;
+function busyInstructors(id, newMeets, mf = mfNow) {
+  if (!CHECK_INSTRUCTORS) return [];
+  const out = new Set();
+  for (const i of SEC[id].instr) {
+    for (const o of DATA.sections) if (o.id !== id && o.instr.includes(i) && overlapM(newMeets, mf(o.id))) out.add(ini(i));
+    for (const b of DATA.busy) if (b[0] === i && overlapM(newMeets, [[b[1], b[2], b[3]]])) out.add(ini(i));
+  }
+  return [...out];
+}
+// A watch's facts in some timetable
+function factsOf(w, mf) {
+  const c = ctx(w, mf);
+  const full = existsCourses(c, (1 << c.courses.length) - 1);
+  return { full, stranded: full ? stranded(c) : [], slates: full ? slateCount(c) : 0, moves: full ? 0 : fewest(w, mf, 5, 1).moves };
+}
+// Worse off under mf than in the reference facts: its full slates gone, a section newly stranded, or more moves needed
+function worseThan(w, mf, ref) {
+  const c = ctx(w, mf);
+  const full = existsCourses(c, (1 << c.courses.length) - 1);
+  if (ref.full) {
+    if (!full) return true;
+    const all = allGroups(c);
+    return c.ids.some((x, i) => timedNow(x) && !ref.stranded.includes(x) && !exists(c, all, i));
+  }
+  if (full || ref.moves === null) return false;
+  return fewest(w, mf, ref.moves, 1).moves === null;
+}
+let before = null, REF = null, debts = [];   // facts now and in the real timetable; watches now worse off than there
+function computeBefore() {
+  before = Object.fromEntries(WATCHES.map(w => [w.name, factsOf(w, mfNow)]));
+  REF ??= before;   // the first call is on the real timetable
+  debts = WATCHES.filter(w => w !== MAIN && worseThan(w, mfNow, REF[w.name]));
+}
+// A watch's result depends only on its conflict graph: the current one with the moved sections' clashes replaced. So
+// the moved sections' partners (with the version) key every cached result, and most slots share one.
+const memoCache = new Map();
+function memo(key, fn) { if (!memoCache.has(key)) memoCache.set(key, fn()); return memoCache.get(key); }
+function sig(w, mf, moved) {
+  const ids = WIDS.get(w.name);
+  return moved.filter(id => inWatch(w, id)).map(id => id + ":" + ids.filter(x => x !== id && overlapM(mf(id), mf(x))).join(",")).join("|");
+}
+const improvedMain = (e, cur) => e.moves !== null && (cur === null || e.moves < cur);
+function evaluate(id, newMeets) {
+  const mf = x => x === id ? newMeets : meets[x];
+  const cur = before[WATCH].moves, v = version, lim = (cur ?? 5) + 1;
+  const moves = inWatch(MAIN, id) ? memo(`${v}|M${lim}|${sig(MAIN, mf, [id])}`, () => fewest(MAIN, mf, lim, 1).moves) : cur;
+  const harm = [], repaired = [];
+  for (const w of WATCHES) {
+    if (w === MAIN || !inWatch(w, id)) continue;
+    const r = memo(`${v}|H|${w.name}|${sig(w, mf, [id])}`, () => ({
+      harm: harmItems(w, mf, before[w.name], true),
+      repaired: debts.includes(w) && !worseThan(w, mf, REF[w.name]),
+    }));
+    harm.push(...r.harm);
+    if (r.repaired) repaired.push(w.name);
+  }
+  return { moves, harm, repaired, busy: busyInstructors(id, newMeets) };
+}
+// Harm to another watch, in seat terms: which sections it could no longer use, as a share of their component (sister
+// sections assumed equal), or that it has no full slate left. Severe: half or more of a component lost, no full slate
+// left, or more moves needed. `would`: as the outcome of a move ("would lose"), else as a state ("has lost").
+const NOUNS = { Laboratory: "labs", Lecture: "lectures", Discussion: "discussions", Tutorial: "tutorials", Seminar: "seminars" };
+const compNoun = g => NOUNS[g.comp] ?? (g.comp ? g.comp.toLowerCase() + "s" : "sections");
+const fmtSlates = n => n >= 10000 ? "more than 10,000" : String(n);
+function compactLabels(ids, word = "and") {
+  return joinOr(compactList(ids).map(g => joinOr(g.map((x, i) => i ? SEC[x].code : SEC[x].label), word)), word);
+}
+function harmItems(w, mf, ref, would) {
+  const c = ctx(w, mf);
+  const full = existsCourses(c, (1 << c.courses.length) - 1);
+  if (ref.full && !full)
+    return [{ severe: true, text: would ? `${w.name} would have no full slate (it has ${fmtSlates(ref.slates)} now)`
+      : `${w.name} has no full slate (it had ${fmtSlates(ref.slates)})` }];
+  if (ref.full) {
+    const st = stranded(c).filter(x => !ref.stranded.includes(x));
+    const parts = [];
+    let severe = false;
+    for (const g of w.groups) {
+      const lost = g.ids.filter(x => st.includes(x));
+      if (!lost.length) continue;
+      const n = g.ids.length;
+      parts.push({ secs: compactLabels(lost), share: n === 1 ? `its only ${g.course} section` : `${lost.length} of its ${n} ${g.course} ${compNoun(g)}` });
+      severe ||= lost.length * 2 >= n;
+    }
+    const lose = would ? "would lose" : "has lost";
+    if (parts.length === 1) return [{ text: `${w.name} ${lose} ${parts[0].secs}, ${parts[0].share}`, severe }];
+    if (parts.length) return [{ text: `${w.name} ${lose} ${joinOr(parts.map(p => `${p.secs} (${p.share})`), "and")}`, severe }];
+    return [];
+  }
+  if (full) return [];
+  const m = fewest(w, mf, (ref.moves ?? 5) + 1, 1).moves;
+  if ((m ?? 99) > (ref.moves ?? 99))
+    return [{ severe: true, text: `${w.name} ${would ? "would need" : "needs"} ${m ?? "more"} moves instead of ${ref.moves}` }];
+  return [];
+}
+// green: fewer problems for MAIN, or a harmed watch put right, with no harm and the instructor free (when checked)
+function kind(e, cur) {
+  if ((e.moves === null && cur !== null) || (cur !== null && e.moves > cur)) return "worse";
+  if (!improvedMain(e, cur) && !e.repaired.length) return "same";
+  return e.harm.some(h => h.severe) ? "harm" : e.harm.length || e.busy.length ? "mixed" : "good";
+}
+// Candidate placements for one meeting (any day, any start within scheduling hours), or with Alt for its same-start
+// meetings (start only)
+function placements(id, mi, alt) {
+  const ms = meets[id], m = ms[mi], out = [];
+  const together = alt ? ms.map((x, i) => i).filter(i => ms[i][1] === m[1]) : [mi];
+  for (let d = 1; d <= 5; d++) {
+    if (alt && d !== m[0]) continue;
+    for (let t = WIN_START; t + m[2] <= WIN_END; t += STEP) {
+      const nm = ms.map((x, i) => together.includes(i) ? [i === mi ? d : x[0], t, x[2]] : x.slice());
+      if (nm.some((a, i) => nm.some((b, j) => j > i && overlapM([a], [b])))) continue;   // onto its own other meeting
+      out.push({ day: d, start: t, meets: nm, now: d === m[0] && t === m[1] });
+    }
+  }
+  return out;
+}
+const mapCache = new Map();
+function mapFor(id, mi, alt) {
+  const key = `${version}|${id}|${mi}|${alt}`;
+  if (!mapCache.has(key)) mapCache.set(key, placements(id, mi, alt).map(p => ({ ...p, e: p.now ? null : evaluate(id, p.meets) })));
+  return mapCache.get(key);
+}
+// One step further, for a move that harms other watches: the single clean moves that would put them right. Another
+// section's meeting to a time within scheduling hours that leaves every watch it touches no worse than now, keeps
+// MAIN's gain, and finds its instructor free (when checked). Candidates are pruned first: a section whose move to a free time (no
+// clashes at all) would not put the watches right can't do it at any real time either.
+// Returns null when no other watch is harmed, else { harmed, found: [{ x, mi, day, start }] }.
+function repairsFor(id, nm, e) {
+  const mf1 = x => x === id ? nm : meets[x], v = version;
+  const key = `${v}|R|${id}|` + WATCHES.filter(w => inWatch(w, id)).map(w => sig(w, mf1, [id])).join("/");
+  return memo(key, () => {
+    const H = WATCHES.filter(w => w !== MAIN && inWatch(w, id) && worseThan(w, mf1, before[w.name]));
+    if (!H.length) return null;
+    const cand = WIDS.get(H[0].name).filter(x => x !== id && timedNow(x) && H.every(w => inWatch(w, x))
+      && H.every(w => !worseThan(w, y => y === x ? [] : mf1(y), before[w.name])));
+    const found = [];
+    for (const x of cand) {
+      const touched = WATCHES.filter(w => w !== MAIN && (inWatch(w, id) || inWatch(w, x)));
+      for (let mi = 0; mi < meets[x].length; mi++) for (const p of placements(x, mi, false)) {
+        if (p.now) continue;
+        const mf2 = y => y === x ? p.meets : mf1(y);
+        if (inWatch(MAIN, x)) {
+          const lim = e.moves ?? 5;
+          const m2 = memo(`${v}|M${lim}|${sig(MAIN, mf2, [id, x])}`, () => fewest(MAIN, mf2, lim, 1).moves);
+          if (m2 === null || m2 > lim) continue;
+        }
+        if (touched.some(w => memo(`${v}|W|${w.name}|${sig(w, mf2, [id, x])}`, () => worseThan(w, mf2, before[w.name])))) continue;
+        if (busyInstructors(x, p.meets, mf1).length) continue;
+        found.push({ x, mi, day: p.day, start: p.start });
+      }
+    }
+    return { harmed: H.map(w => w.name), found };
+  });
+}
+const needsLook = (p, cur) => p.e && p.e.harm.length > 0 && ["harm", "mixed"].includes(kind(p.e, cur));
+// Background work: first the open map's look-ahead (the slot under the pointer first), then "good times" per section
+const goodTimes = new Map();     // `${version}|${id}` -> clean slots that fix one of MAIN's problems
+const repairTimes = new Map();   // `${version}|${watch}|${id}` -> clean slots that put that watch right
+let bgQueue = [], gtPartial = new Map(), bgTimer = 0;
+function queueGoodTimes(ids) {
+  gtPartial = new Map();
+  bgQueue = ids.flatMap(id => meets[id].map((_, mi) => ({ id, mi, v: version })));
+  kickBg();
+}
+function kickBg() { if (!bgTimer) bgTimer = setTimeout(runBg, 30); }
+function runBg() {
+  bgTimer = 0;
+  const t0 = performance.now(), cur = before[WATCH].moves;
+  while (performance.now() - t0 < 40) {
+    if (drag?.look?.length) {
+      const hot = drag.hot ?? -1;
+      const i = hot >= 0 && drag.map[hot].rep === undefined && needsLook(drag.map[hot], cur) ? hot : drag.look.shift();
+      const p = drag.map[i];
+      if (p.rep !== undefined) continue;
+      p.rep = repairsFor(drag.id, p.meets, p.e);
+      document.querySelectorAll(`.mapcell[data-i="${i}"] .rep`).forEach(el => { el.className = repClass(p.rep); el.innerHTML = repBadge(p.rep); });
+      if (i === hot) updateSlot();
+      continue;
+    }
+    if (!bgQueue.length) break;
+    const job = bgQueue.shift();
+    if (job.v !== version) continue;
+    const cells = mapFor(job.id, job.mi, false).filter(p => p.e && kind(p.e, cur) === "good");
+    const acc = gtPartial.get(job.id) ?? { main: 0 };
+    acc.main += cells.filter(p => improvedMain(p.e, cur)).length;
+    for (const w of debts) acc[w.name] = (acc[w.name] ?? 0) + cells.filter(p => p.e.repaired.includes(w.name)).length;
+    gtPartial.set(job.id, acc);
+    if (!bgQueue.some(j => j.id === job.id)) {
+      goodTimes.set(`${version}|${job.id}`, acc.main);
+      for (const w of debts) repairTimes.set(`${version}|${w.name}|${job.id}`, acc[w.name] ?? 0);
+      if (!drag) renderPanel();
+    }
+  }
+  if (drag?.look?.length || bgQueue.length) bgTimer = setTimeout(runBg, 0);
+}
+const repClass = rep => "rep" + (rep?.found.length ? " ok" : "");
+const repBadge = rep => rep === undefined ? "…" : !rep ? "" : rep.found.length ? `${plural(rep.found.length, "repair", "repairs")}` : "no repair";
+
+// ---------- Wording (draft) ----------
+function compactList(ids) {   // "MECH368 L1A, L1B or L1C"
+  const byCourse = new Map();
+  for (const id of ids) { const s = SEC[id]; if (!byCourse.has(s.course)) byCourse.set(s.course, []); byCourse.get(s.course).push(id); }
+  return [...byCourse.values()];
+}
+const listSecs = ids => joinOr(ids.map(id => SEC[id].label), "and");
+function joinOr(arr, word = "or") { return arr.length <= 1 ? arr.join("") : arr.slice(0, -1).join(", ") + ` ${word} ` + arr.at(-1); }
+const secLink = (id, short) => `<span class="sec" data-sec="${id}">${short ? SEC[id].code : SEC[id].label}</span>`;
+function linkGroup(ids, word = "or") {
+  return joinOr(compactList(ids).map(g => g.map((id, i) => secLink(id, i > 0)).join(", ").replace(/, ([^,]*)$/, ` ${word} $1`)), word);
+}
+function conflictSentence(pairs) {
+  // Group by the section with the most conflicts: "MECH327 101 conflicts with MECH368 L1A and L1B"
+  const left = pairs.slice(), parts = [];
+  while (left.length) {
+    const deg = new Map();
+    for (const [a, b] of left) { deg.set(a, (deg.get(a) ?? 0) + 1); deg.set(b, (deg.get(b) ?? 0) + 1); }
+    const hub = [...deg.entries()].sort((x, y) => y[1] - x[1] || SEC[x[0]].label.localeCompare(SEC[y[0]].label))[0][0];
+    const others = left.filter(p => p.includes(hub)).map(p => p[0] === hub ? p[1] : p[0]);
+    parts.push(`${secLink(hub)} conflicts with ${linkGroup(others, "and")}`);
+    for (let i = left.length - 1; i >= 0; i--) if (left[i].includes(hub)) left.splice(i, 1);
+  }
+  return parts.join("; ");
+}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// ---------- State per render ----------
+let plan = null, classes = null, problems = [], repairs = [], fadedIds = new Set(), solvedCount = 0;
+let hotProblem = -1, markAll = false;
+function recompute() {
+  version++;
+  memoCache.clear(); mapCache.clear();
+  mfNow = id => meets[id];
+  computeBefore();
+  // other watches now worse off than in the real timetable, and the sections whose move could put each right
+  repairs = debts.map(w => ({ w, items: harmItems(w, mfNow, REF[w.name], false),
+    options: WIDS.get(w.name).filter(x => timedNow(x) && !worseThan(w, y => y === x ? [] : mfNow(y), REF[w.name])) }));
+  const c = ctx(MAIN, mfNow);
+  if (before[WATCH].full) {
+    plan = { moves: 0, plans: [] }; classes = []; problems = [];
+    solvedCount = slateCount(c);
+    fadedIds = new Set(stranded(c));
+  } else {
+    plan = fewest(MAIN, mfNow, 5, 200);
+    classes = factor(plan.plans);
+    problems = (classes ?? []).map((cls, k) => ({ options: cls, ...problemConflicts(MAIN, classes, k) }));
+    // order: visible problems first, then the hidden ones; within each, fewest courses first
+    problems.sort((a, b) => (a.hidden - b.hidden) || (a.courses.length - b.courses.length));
+    const first = plan.plans[0] ?? [];
+    fadedIds = new Set(stranded(ctx(MAIN, mfNow, new Set(first))));
+  }
+  queueGoodTimes([...new Set([...problems.flatMap(p => p.options), ...repairs.flatMap(r => r.options)])]);
+}
+
+// ---------- Rendering ----------
+const hhmm = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+// Other watches the moves so far have left worse off than in the real timetable, with the moves that put each right
+function repairHtml() {
+  if (!repairs.length) return "";
+  let h = `<div class="ph">Harm to other watches</div>`;
+  for (const r of repairs) {
+    const n = id => repairTimes.get(`${version}|${r.w.name}|${id}`);
+    const opts = r.options.slice().sort((a, b) => (n(b) ?? -1) - (n(a) ?? -1));
+    const optHtml = joinOr(opts.map(id => `${secLink(id)} <span class="count">(${n(id) === undefined ? "…" : plural(n(id), "good time", "good times")})</span>`));
+    h += `<div class="problem harmed"><div class="num">!</div><div>` +
+      `<div class="why">Compared with the real timetable, ${r.items.map(i => i.text).join("; ")}.</div>` +
+      `<div class="opts">${opts.length ? `To put it right, move ${optHtml}.` : "No single move puts it right."}</div></div></div>`;
+  }
+  return h;
+}
+const EYE = `<svg class="eye" viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>`;
+function renderPanel() {
+  const el = document.getElementById("access");
+  let h = `<div class="head"><span class="back">‹ All watches</span>${EYE}<span class="wname">${WATCH}</span></div>`;
+  if (plan.moves === 0) {
+    h += `<div class="health solved">${solvedCount >= 10000 ? "More than 10,000" : solvedCount} full slate${solvedCount === 1 ? "" : "s"}` +
+      `${fadedIds.size ? ` · ${plural(fadedIds.size, "section", "sections")} stranded` : ""}</div>`;
+    h += repairHtml();
+    h += `<div class="foot">All problems are solved. ${history.length ? `It took ${plural(history.length, "move", "moves")}.` : ""}</div>`;
+  } else if (plan.moves === null) {
+    h += `<div class="health attn">No full slate · more than 5 moves needed</div>`;
+    h += repairHtml();
+  } else if (!classes) {
+    h += `<div class="health attn">No full slate · ${plan.moves} moves needed, in ${plan.plans.length} possible ways</div>`;
+    h += repairHtml();
+    h += `<div class="ph">Sections that could move</div><div class="plans">${plan.plans.slice(0, 8).map(p => listSecs(p)).join("<br>")}</div>`;
+  } else {
+    h += `<div class="health attn">No full slate · ${problems.length === 1 ? "1 problem" : `${problems.length} separate problems, one move each`}</div>`;
+    h += repairHtml();
+    h += `<div class="ph">Problems to solve</div>`;
+    problems.forEach((p, k) => {
+      const opts = p.options.slice().sort((a, b) => (goodTimes.get(`${version}|${b}`) ?? -1) - (goodTimes.get(`${version}|${a}`) ?? -1));
+      const optHtml = joinOr(opts.map(id => {
+        const g = goodTimes.get(`${version}|${id}`);
+        const also = SEC[id].watches.filter(n => n !== WATCH);
+        return `${secLink(id)} <span class="count">(${g === undefined ? "…" : plural(g, "good time", "good times")}` +
+          `${also.length ? `; also in ${also.join(", ")}` : ""})</span>`;
+      }));
+      h += `<div class="problem${hotProblem === k ? " hot" : ""}" data-p="${k}"><div class="num">${k + 1}</div><div>` +
+        `<div class="why">${p.hidden ? `<span class="later">After that:</span> ` : ""}${joinOr(p.courses, "and")} can't be taken together: ${conflictSentence(p.pairs)}.</div>` +
+        `<div class="opts">Move ${optHtml}.</div></div></div>`;
+    });
+    h += `<div class="foot">A good time fixes the problem, harms no other watch${CHECK_INSTRUCTORS ? ", doesn't clash with the instructor" : ""} and is
+      between ${hhmm(WIN_START)} and ${hhmm(WIN_END)}. Drag a meeting on the grid to see where it could go.</div>`;
+  }
+  h += `<label class="check"><input type="checkbox" id="markall" ${markAll ? "checked" : ""}> Mark all conflicts</label>`;
+  el.innerHTML = h;
+  el.querySelectorAll(".problem[data-p]").forEach(p => {
+    p.onmouseenter = () => { hotProblem = +p.dataset.p; drawLines(); p.classList.add("hot"); };
+    p.onmouseleave = () => { hotProblem = -1; drawLines(); p.classList.remove("hot"); };
+  });
+  el.querySelectorAll(".sec").forEach(s => {
+    s.onmouseenter = () => highlight([s.dataset.sec]);
+    s.onmouseleave = () => highlight([]);
+  });
+  document.getElementById("markall").onchange = e => { markAll = e.target.checked; drawLines(); };
+}
+
+let entryRects = new Map();   // "id|day" -> {x,y,w,h}
+const GX = 40, GTOP = 24;
+let colW = 0;
+const yOf = t => GTOP + (t - START) * PX;
+function renderGrid() {
+  const g = document.getElementById("grid");
+  const W = g.clientWidth || 870;
+  colW = (W - GX) / 5;
+  let h = "";
+  for (let d = 1; d <= 5; d++) h += `<div class="dayhead" style="left:${GX + (d - 1) * colW}px;width:${colW}px">${DAYS[d]}</div>`;
+  for (let t = START; t <= END; t += STEP) {
+    h += `<div class="hline${t % 60 === 0 ? " hour" : ""}" style="top:${yOf(t)}px"></div>`;
+    if (t % 60 === 0 && t < END) h += `<div class="tlabel" style="top:${yOf(t)}px">${String(t / 60).padStart(2, "0")}00</div>`;
+  }
+  for (let d = 1; d <= 6; d++) h += `<div class="vline" style="left:${GX + (d - 1) * colW}px;top:0"></div>`;
+  entryRects = new Map();
+  // the watch's sections, plus any section that could put a harmed watch right (shown so it can be dragged)
+  const ids = [...new Set([...WIDS.get(MAIN.name), ...repairs.flatMap(r => r.options)])];
+  for (let d = 1; d <= 5; d++) {
+    // tiles: co-scheduled meetings (same start and length) share one tile
+    const tiles = new Map();
+    for (const id of ids) meets[id].forEach((m, mi) => {
+      if (m[0] !== d) return;
+      const k = `${m[1]}|${m[2]}`;
+      if (!tiles.has(k)) tiles.set(k, { start: m[1], dur: m[2], rows: [] });
+      tiles.get(k).rows.push({ id, mi });
+    });
+    const list = [...tiles.values()].sort((a, b) => a.start - b.start || b.dur - a.dur);
+    list.forEach(t => t.rows.sort((a, b) => SEC[a.id].label.localeCompare(SEC[b.id].label)));
+    // lanes: overlapping tiles side by side
+    const clusters = [];
+    for (const t of list) {
+      const last = clusters.at(-1);
+      if (last && t.start < last.end) { last.tiles.push(t); last.end = Math.max(last.end, t.start + t.dur); }
+      else clusters.push({ tiles: [t], end: t.start + t.dur });
+    }
+    for (const cl of clusters) {
+      const laneEnd = [];
+      for (const t of cl.tiles) {
+        let lane = laneEnd.findIndex(e => e <= t.start);
+        if (lane < 0) { lane = laneEnd.length; laneEnd.push(0); }
+        laneEnd[lane] = t.start + t.dur; t.lane = lane;
+      }
+      const lanes = laneEnd.length;
+      for (const t of cl.tiles) {
+        const x = GX + (d - 1) * colW + 3 + t.lane * (colW - 6) / lanes, w = (colW - 6) / lanes - 3;
+        const y = yOf(t.start) + 1, hgt = Math.max(t.dur * PX - 2, 16);
+        const faded = t.rows.every(r => fadedIds.has(r.id));
+        const guest = t.rows.every(r => !inWatch(MAIN, r.id));
+        h += `<div class="tile${faded ? " faded" : ""}${guest ? " guest" : ""}" data-d="${d}" style="left:${x}px;top:${y}px;width:${w}px;height:${hgt}px">`;
+        t.rows.forEach((r, ri) => {
+          const s = SEC[r.id];
+          h += `<div class="entry${inWatch(MAIN, r.id) ? "" : " guest"}" data-id="${r.id}" data-mi="${r.mi}" style="${fadedIds.has(r.id) && !faded ? "opacity:.45" : ""}">` +
+            `<span class="tag"></span><b style="font-weight:600">${s.course.replace(/^([A-Za-z]+)(?=\d)/, "$1<wbr>")} ${s.code}</b> <span class="ini">${s.instr.map(ini).join(" ")}</span></div>`;
+        });
+        h += `</div>`;
+      }
+    }
+  }
+  h += `<svg class="lines" id="lines"></svg><div id="overlay"></div>`;
+  g.innerHTML = h;
+  fitTiles(g);
+  for (const t of g.querySelectorAll(".tile")) for (const e of t.querySelectorAll(".entry"))
+    entryRects.set(`${e.dataset.id}|${t.dataset.d}`, { x: t.offsetLeft, y: t.offsetTop + 1 + e.offsetTop, w: t.clientWidth, h: e.offsetHeight,
+      a: t.classList.contains("stack") ? Math.min(8, e.offsetHeight / 2) : 8 });
+  g.querySelectorAll(".entry").forEach(e => e.addEventListener("mousedown", startDrag));
+  drawLines();
+}
+// Tiles too narrow for one line per section (side-by-side lanes) stack each label: "MECH327 101" breaks into
+// "MECH" / "327 101" / initials as needed, the tag becomes a left stripe, and the font shrinks until it all fits.
+function fitTiles(g) {
+  for (const t of g.querySelectorAll(".tile")) {
+    const entries = [...t.querySelectorAll(".entry")];
+    const over = () => entries.some(e => e.scrollWidth > e.clientWidth + 0.5 || e.scrollHeight > e.clientHeight + 0.5)
+      || t.scrollHeight > t.clientHeight + 0.5;
+    if (!over()) continue;
+    t.classList.add("stack");
+    for (let f = 10.5; f >= 7.5; f -= 0.5) { t.style.fontSize = `${f}px`; if (!over()) break; }
+  }
+}
+function conflictPairs(ids) {
+  const out = [];
+  for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
+    const x = ids[a], y = ids[b];
+    if (SEC[x].course === SEC[y].course && MAIN.groups.find(gr => gr.ids.includes(x)) === MAIN.groups.find(gr => gr.ids.includes(y))) continue;
+    if (overlapM(meets[x], meets[y])) out.push([x, y]);
+  }
+  return out;
+}
+function drawLines() {
+  const svg = document.getElementById("lines");
+  if (!svg) return;
+  let h = "";
+  const line = (a, b, cls) => {
+    for (let d = 1; d <= 5; d++) {
+      const ma = meets[a].filter(m => m[0] === d), mb = meets[b].filter(m => m[0] === d);
+      if (!overlapM(ma, mb)) continue;
+      const ra = entryRects.get(`${a}|${d}`), rb = entryRects.get(`${b}|${d}`);
+      if (!ra || !rb) continue;
+      const [p, q] = ra.x <= rb.x ? [ra, rb] : [rb, ra];
+      const stroke = cls === "hot" ? 3 : cls === "dim" ? 1 : 1.8;
+      const color = cls === "plain" ? "rgba(192,48,48,.45)" : cls === "dim" ? "rgba(192,48,48,.25)" : "#c03030";
+      if (Math.abs(p.x - q.x) < 2) {   // same tile: a bracket on the right edge
+        const xr = p.x + p.w - 3;
+        h += `<path d="M${xr - 6},${p.y + p.a} H${xr} V${q.y + q.a} H${xr - 6}" fill="none" stroke="${color}" stroke-width="${stroke}"/>`;
+      } else {
+        h += `<line x1="${p.x + p.w}" y1="${p.y + p.a}" x2="${q.x}" y2="${q.y + q.a}" stroke="${color}" stroke-width="${stroke}"/>`;
+      }
+    }
+  };
+  const ids = [...new Set(MAIN.groups.flatMap(gr => gr.ids))];
+  const probPairs = problems.flatMap((p, k) => p.pairs.map(pr => ({ pr, k })));
+  if (markAll) for (const [a, b] of conflictPairs(ids))
+    if (!probPairs.some(x => (x.pr[0] === a && x.pr[1] === b) || (x.pr[0] === b && x.pr[1] === a))) line(a, b, "plain");
+  for (const { pr, k } of probPairs) line(pr[0], pr[1], hotProblem < 0 ? "norm" : hotProblem === k ? "hot" : "dim");
+  svg.innerHTML = h;
+  document.querySelectorAll(".entry.hot").forEach(e => e.classList.remove("hot"));
+  if (hotProblem >= 0) highlight(problems[hotProblem].pairs.flat());
+}
+function highlight(ids) {
+  document.querySelectorAll(".entry").forEach(e => e.classList.toggle("hot", ids.includes(e.dataset.id)));
+}
+function renderAll() {
+  renderPanel(); renderGrid();
+  document.getElementById("undo").disabled = !history.length;
+  document.getElementById("status").textContent = history.length
+    ? "Moved: " + history.map(hh => hh.what).join("; ") : "The real timetable";
+}
+
+// ---------- Dragging ----------
+let drag = null;
+function scale() { return document.getElementById("fit").checked ? document.getElementById("inner").getBoundingClientRect().width / 1280 : 1; }
+function gridPoint(ev) {
+  const r = document.getElementById("grid").getBoundingClientRect(), s = scale();
+  return { x: (ev.clientX - r.left) / s, y: (ev.clientY - r.top) / s };
+}
+function startDrag(ev) {
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  const id = ev.currentTarget.dataset.id, mi = +ev.currentTarget.dataset.mi;
+  drag = { id, mi, alt: ev.altKey, slot: null };
+  document.querySelectorAll(`.entry[data-id="${id}"]`).forEach(e => e.classList.add("lifted"));
+  showMap();
+  moveDrag(ev);
+  window.addEventListener("mousemove", moveDrag);
+  window.addEventListener("mouseup", endDrag);
+  window.addEventListener("keydown", keyDrag);
+  window.addEventListener("keyup", keyDrag);
+}
+function keyDrag(ev) {
+  if (!drag) return;
+  if (ev.key === "Escape") { cancelDrag(); return; }
+  if (ev.key === "Alt") { ev.preventDefault(); const a = ev.type === "keydown"; if (a !== drag.alt) { drag.alt = a; showMap(); updateSlot(); } }
+}
+function showMap() {
+  const t0 = performance.now();
+  drag.map = mapFor(drag.id, drag.mi, drag.alt);
+  drag.ms = Math.round(performance.now() - t0);
+  drag.look = []; drag.hot = null;
+  const cur = before[WATCH].moves;
+  const m = meets[drag.id][drag.mi];
+  let h = `<div class="offhours" style="left:${GX}px;top:${yOf(WIN_END)}px;width:${5 * colW}px;height:${yOf(END) - yOf(WIN_END)}px">` +
+    `<span>Outside scheduling hours</span></div>`;
+  const days = drag.alt ? [...new Set(meets[drag.id].filter(x => x[1] === m[1]).map(x => x[0]))] : null;
+  drag.map.forEach((p, i) => {
+    if (!p.e) return;
+    const k = kind(p.e, cur);
+    if (k === "same") return;
+    const bg = k === "good" ? "var(--map-good)" : k === "mixed" ? "var(--map-mixed)" : k === "harm" ? "var(--map-harm)" : "var(--map-worse)";
+    const hatch = (k === "mixed" || k === "harm") && p.e.busy.length ? " busyhatch" : "";
+    const look = needsLook(p, cur);
+    if (look && p.rep === undefined) drag.look.push(i);
+    const badge = look ? `<span class="${repClass(p.rep)}">${repBadge(p.rep)}</span>` : "";
+    for (const d of days ?? [p.day])
+      h += `<div class="mapcell${hatch}" data-i="${i}" style="left:${GX + (d - 1) * colW + 1}px;top:${yOf(p.start)}px;width:${colW - 2}px;height:${STEP * PX}px;background:${bg}">${badge}</div>`;
+  });
+  h += `<div class="legend"><span><i style="background:var(--map-good)"></i>fewer problems, or a repair</span>` +
+    `<span><i style="background:var(--map-mixed)"></i>fewer, small harm elsewhere</span>` +
+    `<span><i style="background:var(--map-harm)"></i>fewer, serious harm elsewhere</span>` +
+    (CHECK_INSTRUCTORS ? `<span><i class="busyhatch" style="background-color:var(--map-mixed)"></i>instructor busy</span>` : "") +
+    `<span><i style="background:var(--map-worse)"></i>more problems</span><span>blank: no change</span>` +
+    `<span><b class="rep-key">2 repairs</b>one more move puts the harm right, 2 ways</span>` +
+    `<span style="color:var(--app-faint)">${drag.alt ? "Alt: all meetings at this start" : "this meeting only"} · ${drag.ms} ms</span></div>` +
+    `<div class="msgbar" id="msg"></div><div class="ghost" id="ghost" style="display:none"></div>`;
+  document.getElementById("overlay").innerHTML = h;
+  if (drag.look.length) kickBg();
+}
+function moveDrag(ev) {
+  if (!drag) return;
+  if (ev.altKey !== drag.alt) { drag.alt = ev.altKey; showMap(); }
+  const pt = gridPoint(ev);
+  const m = meets[drag.id][drag.mi];
+  let day = Math.floor((pt.x - GX) / colW) + 1;
+  day = Math.max(1, Math.min(5, day));
+  if (drag.alt) day = m[0];
+  let t = START + Math.round(((pt.y - GTOP) / PX - m[2] / 2) / STEP) * STEP;
+  t = Math.max(START, Math.min(END - m[2], t));
+  drag.slot = { day, start: t };
+  updateSlot();
+}
+function updateSlot() {
+  if (!drag?.slot) return;
+  const { day, start } = drag.slot;
+  const i = drag.map.findIndex(x => x.day === day && x.start === start);
+  const p = drag.map[i];
+  drag.hot = i >= 0 ? i : null;
+  if (p && p.rep === undefined && needsLook(p, before[WATCH].moves)) kickBg();
+  const m = meets[drag.id][drag.mi];
+  const ghost = document.getElementById("ghost");
+  ghost.style.display = "block";
+  ghost.style.left = `${GX + (day - 1) * colW + 4}px`; ghost.style.top = `${yOf(start) + 1}px`;
+  ghost.style.width = `${colW - 10}px`; ghost.style.height = `${m[2] * PX - 2}px`;
+  ghost.textContent = `${SEC[drag.id].label} ${DAY3[day]} ${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
+  document.getElementById("msg").innerHTML = day === m[0] && start === m[1] ? "Where it is now."
+    : p ? slotText(p) : `Outside scheduling hours (${hhmm(WIN_START)} to ${hhmm(WIN_END)}).`;
+}
+function slotText(p) {
+  const cur = before[WATCH].moves, e = p.e, out = [];
+  const better = improvedMain(e, cur), worse = kind(e, cur) === "worse", gain = better || e.repaired.length > 0;
+  if (better) out.push(e.moves === 0 ? `Here ${WATCH} gets a full slate.` : `Here ${WATCH} goes from ${cur} problems to ${e.moves}.`);
+  else if (worse) out.push(e.moves === null ? `Here ${WATCH} would need more than 5 moves.`
+    : cur === 0 ? `Here ${WATCH} would lose its full slate.` : `Here ${WATCH} would need ${e.moves} moves instead of ${cur}.`);
+  if (e.repaired.length) out.push(`${better ? "And" : "Here"} ${joinOr(e.repaired, "and")} ${e.repaired.length === 1 ? "gets" : "get"} back what ` +
+    `${e.repaired.length === 1 ? "it" : "they"} had in the real timetable.`);
+  if (!gain && !worse) out.push(cur ? `Here ${WATCH} still has ${plural(cur, "problem", "problems")}.` : `Here ${WATCH} keeps its full slate.`);
+  if (e.harm.length) out.push(`${gain ? "But" : "And"} ${e.harm.map(h => h.text).join("; ")}.`);
+  else if (gain) out.push("No other watch is harmed.");
+  if (e.harm.length && gain) out.push(repairText(p.rep));
+  if (e.busy.length) out.push(`${joinOr(e.busy, "and")} already ${e.busy.length === 1 ? "teaches" : "teach"} at this time.`);
+  return out.join(" ");
+}
+// The look-ahead in words: which sections could put the harm right in one more clean move, and in how many ways
+function repairText(rep) {
+  if (rep === undefined) return `<span class="count">Looking one move further…</span>`;
+  if (!rep) return "";
+  const who = joinOr(rep.harmed, "and");
+  if (!rep.found.length) return `<b>No single move</b> between ${hhmm(WIN_START)} and ${hhmm(WIN_END)} would put ${who} right without other harm.`;
+  const by = new Map();
+  for (const f of rep.found) by.set(f.x, (by.get(f.x) ?? 0) + 1);
+  const opts = [...by].sort((a, b) => b[1] - a[1]).map(([x, n]) => `${SEC[x].label} (${plural(n, "good time", "good times")})`);
+  return `<b>One more move</b> would put ${who} right: ${joinOr(opts)}.`;
+}
+function endDrag() {
+  if (!drag) return;
+  const { id, mi, alt, slot } = drag;
+  const p = slot && drag.map.find(x => x.day === slot.day && x.start === slot.start);
+  cleanupDrag();
+  if (p && !p.now) {
+    history.push({ meets: structuredClone(meets), what: `${SEC[id].label} to ${DAY3[slot.day]} ${String(Math.floor(slot.start / 60)).padStart(2, "0")}:${String(slot.start % 60).padStart(2, "0")}${alt ? " (with Alt)" : ""}` });
+    meets[id] = p.meets;
+    recompute();
+  }
+  renderAll();
+}
+function cancelDrag() { cleanupDrag(); renderAll(); }
+function cleanupDrag() {
+  drag = null;
+  window.removeEventListener("mousemove", moveDrag);
+  window.removeEventListener("mouseup", endDrag);
+  window.removeEventListener("keydown", keyDrag);
+  window.removeEventListener("keyup", keyDrag);
+}
+
+// ---------- Toolbar ----------
+document.getElementById("undo").onclick = () => { const h = history.pop(); if (h) { meets = h.meets; recompute(); renderAll(); } };
+document.getElementById("reset").onclick = () => { history.length = 0; meets = structuredClone(REAL); recompute(); renderAll(); };
+function fit() {
+  const on = document.getElementById("fit").checked, stage = document.getElementById("stage"), inner = document.getElementById("inner");
+  const s = on ? Math.min(1, (stage.clientWidth - 2) / 1280) : 1;
+  inner.style.transform = on ? `scale(${s})` : ""; stage.style.height = on ? `${760 * s + 2}px` : "";
+  stage.style.overflow = on ? "hidden" : "";
+}
+document.getElementById("fit").onchange = fit;
+window.addEventListener("resize", fit);
+window.__plan = { fewest, factor, problems: () => problems, evaluate, MAIN, SEC, meets: () => meets };
+
+recompute();
+renderAll();
+document.fonts?.ready.then(() => { if (!drag) renderGrid(); });
+</script>
+</body>
+</html>

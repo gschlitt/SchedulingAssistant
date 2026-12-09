@@ -1,0 +1,335 @@
+using System.Diagnostics;
+using System.IO;
+using TermPoint.Data;
+using TermPoint.Data.Repositories;
+using TermPoint.Models;
+using TermPoint.Services.Access;
+using TermPoint.ViewModels.Access;
+using TermPoint.ViewModels.Management;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace TermPoint.Tests;
+
+/// <summary>
+/// PROBE (temporary; moved to release_state after running): for watches with no full slate, finds the fewest moves
+/// by "smallest knot first" branching (a knot = a smallest set of courses that can't be taken together; any fix must
+/// move a section of one of its courses), the plan of separate problems along a best branch with each problem's
+/// critical conflicts, and a placement map for the sections that appear in some best plan (every start time, judged
+/// by the fewest moves left here and by harm to every other watch). UBC copy, every tag treated as a watch. A move to
+/// a "free time" is simulated by a section with no meetings (fine here: no UBC watch uses the campus rule's mixing).
+/// </summary>
+public sealed class ZzKnotProbe(ITestOutputHelper output)
+{
+    private static readonly string[] DayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    private static readonly string[] Focus = ["MECH-Y3", "MANU-Y4", "IGEN-Y4", "MTRL-Y4", "CHBE-Y4"];
+    private const int Limit = 6;
+
+    /// <summary>A watch's groups with some sections freed (given no meetings).</summary>
+    private sealed class State(IReadOnlyList<ComponentGroup> groups, bool oneCampus)
+    {
+        public readonly IReadOnlyList<ComponentGroup> Groups = groups;
+        public readonly bool OneCampus = oneCampus;
+        public readonly List<string> CourseIds = groups.Select(g => g.CourseId).Distinct().ToList();
+        private readonly Dictionary<string, SlateSearch> _cache = [];
+        public int Checks;
+
+        public SlateSearch Search(IReadOnlySet<string> freed)
+        {
+            string key = string.Join(",", freed.OrderBy(x => x));
+            if (_cache.TryGetValue(key, out var s)) return s;
+            var gs = Groups.Select(g => new ComponentGroup(g.CourseId, g.ComponentTypeId,
+                g.Candidates.Select(c => freed.Contains(c.Id) ? NoTimes(c) : c).ToList(), new HashSet<string>())).ToList();
+            return _cache[key] = new SlateSearch(gs, OneCampus);
+        }
+
+        private static Section NoTimes(Section c)
+        {
+            var x = SectionListViewModel.CloneSection(c);
+            x.Schedule = [];
+            return x;
+        }
+
+        /// <summary>The smallest knot (fewest courses, then fewest sections), or null when a slate exists.</summary>
+        public List<string>? SmallestKnot(IReadOnlySet<string> freed)
+        {
+            var search = Search(freed);
+            Checks++;
+            if (search.Exists()) return null;
+            for (int k = 1; k <= CourseIds.Count; k++)
+            {
+                List<string>? best = null; int bestSize = int.MaxValue;
+                foreach (var subset in Combinations(CourseIds, k))
+                {
+                    Checks++;
+                    if (search.ExistsForCourses(subset)) continue;
+                    int size = Groups.Where(g => subset.Contains(g.CourseId)).Sum(g => g.Candidates.Count);
+                    if (size < bestSize) { best = subset; bestSize = size; }
+                }
+                if (best is not null) return best;
+            }
+            return CourseIds;
+        }
+
+        /// <summary>Every knot (minimal set of courses with no slate) up to a size.</summary>
+        public List<List<string>> AllKnots(IReadOnlySet<string> freed, int maxSize)
+        {
+            var search = Search(freed);
+            var knots = new List<List<string>>();
+            for (int k = 1; k <= Math.Min(maxSize, CourseIds.Count); k++)
+                foreach (var subset in Combinations(CourseIds, k))
+                {
+                    if (knots.Any(kn => kn.All(subset.Contains))) continue;
+                    Checks++;
+                    if (!search.ExistsForCourses(subset)) knots.Add(subset);
+                }
+            return knots;
+        }
+
+        public IEnumerable<Section> KnotSections(List<string> knot) =>
+            Groups.Where(g => knot.Contains(g.CourseId)).SelectMany(g => g.Candidates).Where(c => c.Schedule.Count > 0);
+
+        /// <summary>Fewest moves from this state (iterative deepening; null over the limit), and every best set of moves (capped).</summary>
+        public (int? Moves, List<HashSet<string>> Plans) Fewest(int limit, int maxPlans = 60)
+        {
+            for (int d = 0; d <= limit; d++)
+            {
+                var plans = new List<HashSet<string>>();
+                Dfs(new HashSet<string>(), d, plans, maxPlans);
+                if (plans.Count > 0) return (d, plans);
+            }
+            return (null, []);
+        }
+
+        private void Dfs(HashSet<string> freed, int left, List<HashSet<string>> plans, int maxPlans)
+        {
+            if (plans.Count >= maxPlans) return;
+            var knot = SmallestKnot(freed);
+            if (knot is null)
+            {
+                if (!plans.Any(p => p.SetEquals(freed))) plans.Add([.. freed]);
+                return;
+            }
+            if (left == 0) return;
+            // Lower bound: knots of one or two courses that share no course each need their own move
+            var small = AllKnots(freed, 2);
+            var used = new HashSet<string>();
+            int disjoint = 0;
+            foreach (var kn in small.OrderBy(k => k.Count))
+                if (!kn.Any(used.Contains)) { disjoint++; foreach (var c in kn) used.Add(c); }
+            if (disjoint > left) return;
+            foreach (var s in KnotSections(knot))
+            {
+                if (freed.Contains(s.Id)) continue;
+                freed.Add(s.Id);
+                Dfs(freed, left - 1, plans, maxPlans);
+                freed.Remove(s.Id);
+            }
+        }
+    }
+
+    [Fact]
+    public void Probe()
+    {
+        string src = @"C:\ProgramData\TermPoint\UBC\FAS-TT.db";
+        if (!File.Exists(src)) return;
+        string temp = Path.Combine(Path.GetTempPath(), $"knot-{Guid.NewGuid():N}.db");
+        File.Copy(src, temp);
+        var lines = new List<string>();
+        void Say(string s) { lines.Add(s); output.WriteLine(s); }
+        List<Section> sections; Dictionary<string, Course> courses; List<SchedulingEnvironmentValue> types, tags; bool setUp;
+        Dictionary<string, IReadOnlySet<string>> byCourse; string semName;
+        using (var db = new DatabaseContext(temp))
+        {
+            var sectionRepo = new SectionRepository(db);
+            var semester = new SemesterRepository(db).GetAll().OrderByDescending(s => sectionRepo.CountBySemesterId(s.Id)).First();
+            semName = semester.Name;
+            var env = new SchedulingEnvironmentRepository(db);
+            tags = env.GetAll(SchedulingEnvironmentTypes.Tag);
+            types = env.GetAll(SchedulingEnvironmentTypes.SectionType);
+            sections = sectionRepo.GetAll(semester.Id);
+            courses = new CourseRepository(db).GetAll().ToDictionary(c => c.Id);
+            setUp = new AccessChecksSetupRepository(db).IsSetUp();
+            byCourse = sectionRepo.GetSectionTypeIdsByCourse().ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+        var inputs = new AccessInputs(sections, courses, types, setUp, byCourse);
+        var byId = sections.ToDictionary(s => s.Id);
+        string L(Section s) => AccessText.Plain(AccessText.SectionLabel(inputs, s)) ?? s.Id;
+        string Li(string id) => L(byId[id]);
+        string C(string courseId) => inputs.CourseCode(courseId);
+        string Hm(int m) => $"{m / 60:00}:{m % 60:00}";
+        string Times(Section s) => string.Join(" ", s.Schedule.OrderBy(m => m.Day).ThenBy(m => m.StartMinutes)
+            .Select(m => $"{DayNames[m.Day % 7]} {Hm(m.StartMinutes)}-{Hm(m.EndMinutes)}"));
+        var watches = tags.OrderBy(t => t.Name).Select(t => (Tag: t, Watch: new AccessWatch(t.Id, t.WatchMultiCampus)))
+            .Where(x => x.Watch.CoveredSections(inputs).Count > 0).ToList();
+        Say($"Semester: {semName}; {sections.Count} sections; {watches.Count} watches (every tag)");
+        Say("");
+
+        // ---- Every watch with no full slate: fewest moves, today vs smallest-knot branching
+        Say($"===== FEWEST MOVES, every watch with no full slate (today's search stops at 2; this one at {Limit})");
+        var swAll = Stopwatch.StartNew();
+        foreach (var (tag, watch) in watches)
+        {
+            var a = AccessAnalyzer.Analyze(inputs, watch);
+            if (a.HasSlate || a.HasNoGroups) continue;
+            var st = new State(a.Groups, a.OneCampusRule);
+            var sw = Stopwatch.StartNew();
+            var (moves, plans) = st.Fewest(Limit);
+            var knots = st.AllKnots(new HashSet<string>(), 6);
+            Say($"{tag.Name,-8} {st.CourseIds.Count,2} courses; today {(a.FewestMoves.MovesNeeded?.ToString() ?? "3+"),-2}; branching {(moves?.ToString() ?? $">{Limit}"),-3}"
+                + $"{plans.Count,3}{(plans.Count >= 60 ? "+" : "")} best plans; {st.Checks,6} checks, {sw.ElapsedMilliseconds,5} ms; knots now: "
+                + string.Join(" | ", knots.Select(k => string.Join(" + ", k.Select(C)))));
+        }
+        Say($"All: {swAll.ElapsedMilliseconds} ms");
+        Say("");
+
+        foreach (var name in Focus)
+        {
+            var hit = watches.FirstOrDefault(w => w.Tag.Name == name);
+            if (hit.Tag is null) continue;
+            var (tag, watch) = hit;
+            var a = AccessAnalyzer.Analyze(inputs, watch);
+            Say($"===== {name}: {AccessText.Plain(AccessText.HealthLine(inputs, a, _ => "campus"))}");
+            if (name == "MECH-Y3")
+                foreach (var g in a.Groups)
+                {
+                    string type = g.ComponentTypeId is null ? "" : " " + (types.FirstOrDefault(t => t.Id == g.ComponentTypeId)?.Name ?? "?");
+                    Say($"   [{C(g.CourseId)}{type}] " + string.Join("; ", g.Candidates.Select(s => $"{L(s)} {Times(s)}")));
+                }
+            if (a.HasSlate) { Say(""); continue; }
+            var st = new State(a.Groups, a.OneCampusRule);
+            var (moves, plans) = st.Fewest(Limit, 200);
+            Say($"   Fewest moves: {moves?.ToString() ?? $">{Limit}"}; best plans: {plans.Count}");
+            foreach (var p in plans.Take(12)) Say("      " + string.Join(" + ", p.Select(Li).OrderBy(x => x)));
+            if (moves is null) { Say(""); continue; }
+
+            // The plan as separate problems: follow one best plan, smallest knot first; at each knot, the options that
+            // still complete a best plan, and the knot's critical conflicts.
+            var inPlan = plans.SelectMany(p => p).ToHashSet();
+            var freed = new HashSet<string>();
+            int step = 0;
+            var criticalAll = new HashSet<(string, string)>();
+            while (true)
+            {
+                var knot = st.SmallestKnot(freed);
+                if (knot is null) break;
+                step++;
+                var kGroups = st.Groups.Where(g => knot.Contains(g.CourseId)).ToList();
+                var kSearch = st.Search(freed);
+                var kSec = kGroups.SelectMany(g => g.Candidates).ToList();
+                var critical = new List<string>();
+                for (int i = 0; i < kSec.Count; i++)
+                    for (int j = i + 1; j < kSec.Count; j++)
+                    {
+                        var x = kSec[i]; var y = kSec[j];
+                        if (freed.Contains(x.Id) || freed.Contains(y.Id)) continue;
+                        if (!SectionOverlap.Conflicts(x, y)) continue;
+                        var sub = new SlateSearch(st.Search(freed) == kSearch ? kGroups : kGroups, st.OneCampus);
+                        if (new SlateSearch(kGroups.Select(g => new ComponentGroup(g.CourseId, g.ComponentTypeId,
+                                g.Candidates.Where(c => !freed.Contains(c.Id)).ToList(), new HashSet<string>())).ToList(), st.OneCampus).Exists(x, y))
+                        { critical.Add($"{L(x)} x {L(y)}"); criticalAll.Add((x.Id, y.Id)); }
+                    }
+                var options = st.KnotSections(knot).Where(s => !freed.Contains(s.Id)
+                    && plans.Any(p => freed.All(p.Contains) && p.Contains(s.Id))).ToList();
+                Say($"   Problem {step}: {string.Join(" + ", knot.Select(C))} can't be taken together"
+                    + $"{(step > 1 ? " (shows once the problems before it are fixed)" : "")}");
+                Say($"      critical conflicts: {(critical.Count == 0 ? "none single" : string.Join("; ", critical))}");
+                Say($"      moves that keep to the fewest: {string.Join(", ", options.Select(L))}");
+                if (options.Count == 0) break;
+                freed.Add(options[0].Id);
+            }
+            var allConf = a.Groups.SelectMany(g => g.Candidates).ToList();
+            var noise = new List<string>();
+            for (int i = 0; i < allConf.Count; i++)
+                for (int j = i + 1; j < allConf.Count; j++)
+                    if (allConf[i].CourseId != allConf[j].CourseId && SectionOverlap.Conflicts(allConf[i], allConf[j])
+                        && !criticalAll.Contains((allConf[i].Id, allConf[j].Id)) && !criticalAll.Contains((allConf[j].Id, allConf[i].Id)))
+                        noise.Add($"{L(allConf[i])} x {L(allConf[j])}");
+            Say($"   Conflicts not critical to any problem on this path ({noise.Count}): {string.Join("; ", noise)}");
+
+            // ---- Placement maps for every section that appears in a best plan
+            if (name != "MECH-Y3" && name != "MANU-Y4") { Say(""); continue; }
+            var others = watches.Where(w => w.Tag.Id != tag.Id).ToList();
+            foreach (var s in inPlan.Select(id => byId[id]).OrderBy(L))
+            {
+                var sw = Stopwatch.StartNew();
+                var otherBefore = others.Where(o => s.TagIds.Contains(o.Tag.Id)).Select(o =>
+                {
+                    var oa = AccessAnalyzer.Analyze(inputs, o.Watch);
+                    int? om = oa.HasSlate ? 0 : new State(oa.Groups, oa.OneCampusRule).Fewest(4, 1).Moves;
+                    return (o.Tag.Name, o.Watch, A: oa, Moves: om);
+                }).ToList();
+                var instructors = s.InstructorAssignments.Select(i => i.InstructorId).ToHashSet();
+                int dur = s.Schedule.Max(m => m.DurationMinutes);
+                bool single = s.Schedule.Count == 1;
+                var dayOptions = single ? new[] { 1, 2, 3, 4, 5 }.Select(d => new[] { d }).ToList() : [s.Schedule.Select(m => m.Day).ToArray()];
+                Say($"   PLACEMENTS for {L(s)} (now {Times(s)}; also in: {(otherBefore.Count == 0 ? "no other watch" : string.Join(", ", otherBefore.Select(o => $"{o.Name} ({(o.Moves == 0 ? "full slate" : $"{o.Moves?.ToString() ?? "4+"} moves")})")))})");
+                Say($"      digit = fewest moves left here (now {moves}); ! = harms another watch; I = instructor busy; * = where it is now");
+                Say($"      {"start",-7}" + string.Join("", dayOptions.Select(d => $"{string.Join("/", d.Select(x => DayNames[x])),-9}")));
+                var harmNotes = new SortedSet<string>();
+                int placements = 0, better = 0, betterClean = 0;
+                for (int start = 8 * 60; start + dur <= 21 * 60; start += 30)
+                {
+                    var row = $"      {Hm(start),-7}";
+                    foreach (var days in dayOptions)
+                    {
+                        placements++;
+                        var moved = SectionListViewModel.CloneSection(s);
+                        if (single) { moved.Schedule[0].Day = days[0]; moved.Schedule[0].StartMinutes = start; }
+                        else
+                        {
+                            int shift = start - s.Schedule.Min(m => m.StartMinutes);
+                            foreach (var m in moved.Schedule) m.StartMinutes += shift;
+                        }
+                        bool isNow = s.Schedule.Zip(moved.Schedule).All(p => p.First.Day == p.Second.Day && p.First.StartMinutes == p.Second.StartMinutes);
+                        var inp = new AccessInputs(sections.Select(x => x.Id == s.Id ? moved : x).ToList(), courses, types, setUp, byCourse);
+                        var a2 = AccessAnalyzer.Analyze(inp, watch);
+                        int? m2 = a2.HasSlate ? 0 : new State(a2.Groups, a2.OneCampusRule).Fewest(Limit, 1).Moves;
+                        bool harm = false;
+                        foreach (var (oname, ow, oa, om) in otherBefore)
+                        {
+                            var oa2 = AccessAnalyzer.Analyze(inp, ow);
+                            string at = $"{Hm(start)} {string.Join("/", days.Select(x => DayNames[x]))}";
+                            if (oa.HasSlate && !oa2.HasSlate) { harm = true; harmNotes.Add($"{at}: {oname} loses its full slate"); }
+                            else if (oa.HasSlate && oa2.StrandedSections.Count > oa.StrandedSections.Count) { harm = true; harmNotes.Add($"{at}: {oname} stranded {oa.StrandedSections.Count} -> {oa2.StrandedSections.Count}"); }
+                            else if (!oa.HasSlate)
+                            {
+                                int? om2 = oa2.HasSlate ? 0 : new State(oa2.Groups, oa2.OneCampusRule).Fewest(4, 1).Moves;
+                                if ((om2 ?? 99) > (om ?? 99)) { harm = true; harmNotes.Add($"{at}: {oname} {om} -> {om2?.ToString() ?? "5+"} moves"); }
+                            }
+                        }
+                        bool busy = sections.Any(o => o.Id != s.Id && o.InstructorAssignments.Any(i => instructors.Contains(i.InstructorId))
+                            && SectionOverlap.Conflicts(o, moved));
+                        if (m2 < moves) { better++; if (!harm && !busy) betterClean++; }
+                        row += $"{(m2?.ToString() ?? "+") + (harm ? "!" : "") + (busy ? "I" : "") + (isNow ? "*" : ""),-9}";
+                    }
+                    Say(row);
+                }
+                Say($"      {placements} placements: {better} leave fewer moves, {betterClean} of them with no harm and no instructor clash; {sw.ElapsedMilliseconds} ms");
+                foreach (var h in harmNotes.Take(8)) Say("         harm " + h);
+                if (harmNotes.Count > 8) Say($"         … {harmNotes.Count - 8} more");
+            }
+            Say("");
+        }
+
+        File.WriteAllLines(Path.Combine(Path.GetTempPath(), "knot-probe.txt"), lines);
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { File.Delete(temp); } catch { }
+    }
+
+    /// <summary>All k-element subsets of a list, in order.</summary>
+    private static IEnumerable<List<string>> Combinations(IReadOnlyList<string> items, int k)
+    {
+        if (k > items.Count) yield break;
+        var idx = Enumerable.Range(0, k).ToArray();
+        while (true)
+        {
+            yield return idx.Select(i => items[i]).ToList();
+            int p = k - 1;
+            while (p >= 0 && idx[p] == items.Count - k + p) p--;
+            if (p < 0) yield break;
+            idx[p]++;
+            for (int q = p + 1; q < k; q++) idx[q] = idx[q - 1] + 1;
+        }
+    }
+}

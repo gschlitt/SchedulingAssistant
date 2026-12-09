@@ -1,0 +1,28 @@
+Hello everyone,
+
+TermPoint 1.2.5 is now available on the Microsoft Store. It's one of our biggest updates so far. Here's what's new.
+
+DRAG AND DROP IN SCHEDULE VIEW
+You can now move a section meeting by clicking it in Schedule View and dragging it to a new day and time.
+- Hold Alt to move all of that section's meetings together, when they start at the same time.
+- Hold Shift to move in 5-minute steps. Otherwise meetings snap to the start times you set under Configuration > Scheduling.
+
+MULTI-STEP UNDO
+Press Ctrl+Z to undo most edits. To undo several at once, open the list of edits next to Save. It shows everything you've changed since your last save, and you can undo all of it or just part of it.
+
+CHANGED BEHAVIOUR: SAVING
+To make undo possible, TermPoint no longer saves automatically, and it doesn't save on exit. When you close with unsaved changes, it asks whether to save, like most other programs. Remember to press Save when you're happy with your changes.
+
+IMPROVED ACCESS WATCHES: A TOOL FOR THOSE EDITING COMPLEX SCHEDULES
+Access watches have significantly improved in functionality. They can check that students can take every course in a program together without time conflicts. They also point out sections no student in the program can use, and suggest which section to move to resolve issues. To set one up, tag the program's courses, then click the eye beside the tag under Access watch. TermPoint's Help has a page that walks through it. Your existing access watches carry over automatically. Some may now appear as a tag named after the watch.
+
+Watch the video: https://youtu.be/motW5auSg_A
+
+SMALLER IMPROVEMENTS
+- Right-click a section and choose Show sections with same tags to see its tag context at a glance.
+- Week ranges in Custom frequency.
+- A mark on sections that carry more than one of the tags you're showing.
+
+Please update everyone who shares a database together. Once someone saves with 1.2.5, older versions of TermPoint can open that database read-only but can't edit it. They'll be prompted to update.
+
+As always, questions and feedback are welcome. Just reply to this email.

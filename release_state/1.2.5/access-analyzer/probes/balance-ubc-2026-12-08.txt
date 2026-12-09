@@ -1,0 +1,304 @@
+Semester: Winter Term 1; 562 sections; 43 tags (every tag treated as a watch); set up: True
+Sister sections assumed equal. Primary threshold T = 1.25 (a section's expected load over its share).
+
+Built 19 watches with a full slate in 113 ms. Without a full slate (not judged by the new checks): 24
+   BMEG-Y4 (today's cautions: 0)
+   CHBE-Y3 (today's cautions: 0)
+   CHBE-Y4 (today's cautions: 0)
+   CHML-Y3 (today's cautions: 0)
+   CHML-Y4 (today's cautions: 0)
+   CIVL-Y3 (today's cautions: 0)
+   CIVL-Y4 (today's cautions: 0)
+   CPEN-Y2 (today's cautions: 0)
+   CPEN-Y3 (today's cautions: 0)
+   CPEN-Y4 (today's cautions: 0)
+   ELEC-Y2 (today's cautions: 0)
+   ELEC-Y4 (today's cautions: 0)
+   ENVE-Y3 (today's cautions: 0)
+   ENVE-Y4 (today's cautions: 0)
+   GEOE-Y3 (today's cautions: 0)
+   GEOE-Y4 (today's cautions: 0)
+   IGEN-Y3 (today's cautions: 0)
+   IGEN-Y4 (today's cautions: 0)
+   MANU-Y2 (today's cautions: 0)
+   MANU-Y4 (today's cautions: 0)
+   MECH-Y3 (today's cautions: 0)
+   MECH-Y4 (today's cautions: 0)
+   MINE-Y4 (today's cautions: 0)
+   MTRL-Y4 (today's cautions: 0)
+
+===== BMEG-Y2: 134 slates, 12 components, 24 usable sections
+   today: 0 hard to reach, 1 heavy load
+   new:   2 overloaded with captive students (T=1.25); 3 captive sections behind them
+   [BMEG230 Discussion] 4 sections, 4 usable
+      BMEG230 T1A        usable   1.07x fair fits only: BMEG230 Laboratory: BMEG230 L1B,BMEG230 L1C,BMEG230 L1D
+      BMEG230 T1B        usable   0.84x fair fits only: BMEG230 Laboratory: BMEG230 L1A,BMEG230 L1C,BMEG230 L1D; CPEN221B Laboratory: CPEN221B B_L1C
+      BMEG230 T1C        usable   1.61x fair fits only: 
+      BMEG230 T1D        usable   0.48x fair fits only: BMEG230 Laboratory: BMEG230 L1A,BMEG230 L1B,BMEG230 L1C; CPEN223 Laboratory: CPEN223 L1C
+   [BMEG230 Laboratory] 4 sections, 4 usable
+      BMEG230 L1A        usable   1.07x fair fits only: BMEG230 Discussion: BMEG230 T1B,BMEG230 T1C,BMEG230 T1D
+      BMEG230 L1B        usable   0.84x fair fits only: BMEG230 Discussion: BMEG230 T1A,BMEG230 T1C,BMEG230 T1D; CPEN221B Laboratory: CPEN221B B_L1C
+      BMEG230 L1C        usable   1.61x fair fits only: 
+      BMEG230 L1D        usable   0.48x fair fits only: BMEG230 Discussion: BMEG230 T1A,BMEG230 T1B,BMEG230 T1C; CPEN223 Laboratory: CPEN223 L1C
+   [BMEG245 Laboratory] 4 sections, 4 usable
+      BMEG245 L1A        usable   1.19x fair fits only: 
+      BMEG245 L1B        usable   1.19x fair fits only: 
+      BMEG245 L1C        usable   0.81x fair fits only: CPEN221B Laboratory: CPEN221B B_L1C
+      BMEG245 L1D        usable   0.81x fair fits only: CPEN221B Laboratory: CPEN221B B_L1C
+   [CPEN221B Laboratory] 3 sections, 2 usable
+      CPEN221B B_L1A     STRANDED 0.00x fair fits only: BMEG230 Discussion: none; BMEG230 Laboratory: none; BMEG245 Laboratory: none; CPEN223 Laboratory: none
+      CPEN221B B_L1B     usable   0.58x fair fits only: BMEG230 Discussion: BMEG230 T1A,BMEG230 T1C,BMEG230 T1D; BMEG230 Laboratory: BMEG230 L1A,BMEG230 L1C,BMEG230 L1D; BMEG245 Laboratory: BMEG245 L1A,BMEG245 L1B
+      CPEN221B B_L1C     usable   2.42x fair fits only: 
+   [CPEN223 Laboratory] 3 sections, 3 usable
+      CPEN223 L1A        usable   0.76x fair fits only: BMEG230 Discussion: BMEG230 T1A,BMEG230 T1B,BMEG230 T1C; BMEG230 Laboratory: BMEG230 L1A,BMEG230 L1B,BMEG230 L1C
+      CPEN223 L1B        usable   0.76x fair fits only: BMEG230 Discussion: BMEG230 T1A,BMEG230 T1B,BMEG230 T1C; BMEG230 Laboratory: BMEG230 L1A,BMEG230 L1B,BMEG230 L1C
+      CPEN223 L1C        usable   1.48x fair fits only: 
+   HL   CPEN221B B_L1C share 2.42x fair; even spread 1.50x (with captives 1.50x); leaners:   [new: flagged]
+   NEW  CPEN221B B_L1C 1.50x its share (from BMEG245 Laboratory); only choice of BMEG245 L1C, BMEG245 L1D; slate share 2.42x fair
+   NEW  CPEN223 L1C 1.50x its share (from BMEG230 Discussion); only choice of BMEG230 T1D; slate share 1.48x fair
+===== BMEG-Y3: 1 slates, 7 components, 7 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+===== CHBE-Y2: 24 slates, 6 components, 12 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [CHBE201] 3 sections, 3 usable
+      CHBE201 101        usable   1.00x fair fits only: 
+      CHBE201 102        usable   1.00x fair fits only: 
+      CHBE201 103        usable   1.00x fair fits only: 
+   [CHBE241 Discussion] 4 sections, 4 usable
+      CHBE241 T1A        usable   1.00x fair fits only: 
+      CHBE241 T1B        usable   1.00x fair fits only: 
+      CHBE241 T1C        usable   1.00x fair fits only: 
+      CHBE241 T1D        usable   1.00x fair fits only: 
+   [CHBE263] 2 sections, 2 usable
+      CHBE263 101        usable   1.00x fair fits only: 
+      CHBE263 102        usable   1.00x fair fits only: 
+===== CHML-Y2: 24 slates, 6 components, 12 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [CHBE201] 3 sections, 3 usable
+      CHBE201 101        usable   1.00x fair fits only: 
+      CHBE201 102        usable   1.00x fair fits only: 
+      CHBE201 103        usable   1.00x fair fits only: 
+   [CHBE241 Discussion] 4 sections, 4 usable
+      CHBE241 T1A        usable   1.00x fair fits only: 
+      CHBE241 T1B        usable   1.00x fair fits only: 
+      CHBE241 T1C        usable   1.00x fair fits only: 
+      CHBE241 T1D        usable   1.00x fair fits only: 
+   [CHBE263] 2 sections, 2 usable
+      CHBE263 101        usable   1.00x fair fits only: 
+      CHBE263 102        usable   1.00x fair fits only: 
+===== CIVL-Y2: 12 slates, 8 components, 14 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [CIVL215 Discussion] 2 sections, 2 usable
+      CIVL215 T1A        usable   1.00x fair fits only: 
+      CIVL215 T1B        usable   1.00x fair fits only: 
+   [EOSC210 Laboratory] 6 sections, 6 usable
+      EOSC210 L1A        usable   1.00x fair fits only: 
+      EOSC210 L1B        usable   1.00x fair fits only: 
+      EOSC210 L1C        usable   1.00x fair fits only: 
+      EOSC210 L1D        usable   1.00x fair fits only: 
+      EOSC210 L1F        usable   1.00x fair fits only: 
+      EOSC210 L1G        usable   1.00x fair fits only: 
+===== ELEC-Y3: 5 slates, 12 components, 16 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [ELEC342 Laboratory] 5 sections, 5 usable
+      ELEC342 L1A        usable   1.00x fair fits only: 
+      ELEC342 L1B        usable   1.00x fair fits only: 
+      ELEC342 L1C        usable   1.00x fair fits only: 
+      ELEC342 L1D        usable   1.00x fair fits only: 
+      ELEC342 L1E        usable   1.00x fair fits only: 
+===== ENPH-Y2: 5 slates, 8 components, 11 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   1 overloaded with captive students (T=1.25); 1 captive sections behind them
+   [CPEN221B Laboratory] 3 sections, 3 usable
+      CPEN221B B_L1A     usable   1.20x fair fits only: 
+      CPEN221B B_L1B     usable   0.60x fair fits only: ENPH259 Laboratory: ENPH259 L1A
+      CPEN221B B_L1C     usable   1.20x fair fits only: 
+   [ENPH259 Laboratory] 2 sections, 2 usable
+      ENPH259 L1A        usable   1.20x fair fits only: 
+      ENPH259 L1B        usable   0.80x fair fits only: CPEN221B Laboratory: CPEN221B B_L1A,CPEN221B B_L1C
+   NEW  ENPH259 L1A 1.33x its share (from CPEN221B Laboratory); only choice of CPEN221B B_L1B; slate share 1.20x fair
+===== ENPH-Y3: 1 slates, 6 components, 6 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+===== ENPH-Y4: 1 slates, 3 components, 3 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [ENPH459 Lecture] 2 sections, 1 usable
+      ENPH459 001        usable   2.00x fair fits only: 
+      ENPH459 002        STRANDED 0.00x fair fits only: 
+===== ENPH-Y5: 3 slates, 6 components, 8 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [ENPH352] 3 sections, 3 usable
+      ENPH352 L1A        usable   1.00x fair fits only: 
+      ENPH352 L1B        usable   1.00x fair fits only: 
+      ENPH352 L1C        usable   1.00x fair fits only: 
+===== ENVE-Y2: 8 slates, 8 components, 12 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [CHBE241 Discussion] 4 sections, 4 usable
+      CHBE241 T1A        usable   1.00x fair fits only: 
+      CHBE241 T1B        usable   1.00x fair fits only: 
+      CHBE241 T1C        usable   1.00x fair fits only: 
+      CHBE241 T1D        usable   1.00x fair fits only: 
+   [CIVL215 Discussion] 2 sections, 2 usable
+      CIVL215 T1A        usable   1.00x fair fits only: 
+      CIVL215 T1B        usable   1.00x fair fits only: 
+===== GEOE-Y2: 28 slates, 8 components, 16 usable sections
+   today: 0 hard to reach, 5 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [CIVL215 Discussion] 2 sections, 2 usable
+      CIVL215 T1A        usable   1.00x fair fits only: 
+      CIVL215 T1B        usable   1.00x fair fits only: 
+   [EOSC210 Laboratory] 10 sections, 6 usable
+      EOSC210 L1A        usable   2.14x fair fits only: 
+      EOSC210 L1B        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; EOSC220 Laboratory: none
+      EOSC210 L1C        usable   0.71x fair fits only: EOSC220 Laboratory: EOSC220 L1D
+      EOSC210 L1D        usable   2.14x fair fits only: 
+      EOSC210 L1E        usable   2.14x fair fits only: 
+      EOSC210 L1F        usable   1.43x fair fits only: EOSC220 Laboratory: EOSC220 L1C,EOSC220 L1F
+      EOSC210 L1G        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; EOSC220 Laboratory: none
+      EOSC210 L1H        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; EOSC220 Laboratory: none
+      EOSC210 L1I        usable   1.43x fair fits only: EOSC220 Laboratory: EOSC220 L1D,EOSC220 L1F
+      EOSC210 L1J        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; EOSC220 Laboratory: none
+   [EOSC220 Laboratory] 6 sections, 3 usable
+      EOSC220 L1A        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; EOSC210 Laboratory: none
+      EOSC220 L1B        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; EOSC210 Laboratory: none
+      EOSC220 L1C        usable   1.71x fair fits only: EOSC210 Laboratory: EOSC210 L1A,EOSC210 L1D,EOSC210 L1E,EOSC210 L1F
+      EOSC220 L1D        usable   2.14x fair fits only: EOSC210 Laboratory: EOSC210 L1A,EOSC210 L1C,EOSC210 L1D,EOSC210 L1E,EOSC210 L1I
+      EOSC220 L1E        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; EOSC210 Laboratory: none
+      EOSC220 L1F        usable   2.14x fair fits only: EOSC210 Laboratory: EOSC210 L1A,EOSC210 L1D,EOSC210 L1E,EOSC210 L1F,EOSC210 L1I
+   HL   EOSC210 L1A share 2.14x fair; even spread 1.30x (with captives 0.00x); leaners: 
+   HL   EOSC210 L1D share 2.14x fair; even spread 1.30x (with captives 0.00x); leaners: 
+   HL   EOSC210 L1E share 2.14x fair; even spread 1.30x (with captives 0.00x); leaners: 
+   HL   EOSC220 L1D share 2.14x fair; even spread 1.25x (with captives 1.25x); leaners: 
+   HL   EOSC220 L1F share 2.14x fair; even spread 1.00x (with captives 0.00x); leaners: 
+===== IGEN-Y2: 4 slates, 9 components, 11 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [CIVL215 Discussion] 2 sections, 2 usable
+      CIVL215 T1A        usable   1.00x fair fits only: 
+      CIVL215 T1B        usable   1.00x fair fits only: 
+   [ELEC205] 2 sections, 2 usable
+      ELEC205 L1C        usable   1.00x fair fits only: 
+      ELEC205 L1D        usable   1.00x fair fits only: 
+===== MANU-Y3: 56 slates, 20 components, 28 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   3 overloaded with captive students (T=1.25); 4 captive sections behind them
+   [CPEN223 Laboratory] 3 sections, 3 usable
+      CPEN223 L1A        usable   0.75x fair fits only: MANU330 Laboratory: MANU330 L0B
+      CPEN223 L1B        usable   0.75x fair fits only: MANU330 Laboratory: MANU330 L0B
+      CPEN223 L1C        usable   1.50x fair fits only: 
+   [MANU330 Laboratory] 2 sections, 2 usable
+      MANU330 L0A        usable   0.50x fair fits only: CPEN223 Laboratory: CPEN223 L1C
+      MANU330 L0B        usable   1.50x fair fits only: 
+   [MANU386 Laboratory] 2 sections, 2 usable
+      MANU386 L1A        usable   1.00x fair fits only: 
+      MANU386 L1B        usable   1.00x fair fits only: 
+   [MECH360 Discussion] 2 sections, 2 usable
+      MECH360 T1B        usable   1.14x fair fits only: 
+      MECH360 T1C        usable   0.86x fair fits only: MECH368 Laboratory: MECH368 L1B,MECH368 L1C
+   [MECH368 Laboratory] 3 sections, 3 usable
+      MECH368 L1A        usable   0.43x fair fits only: MECH360 Discussion: MECH360 T1B; MECH463 Discussion: MECH463 T1B
+      MECH368 L1B        usable   0.86x fair fits only: MECH463 Discussion: MECH463 T1A
+      MECH368 L1C        usable   1.71x fair fits only: 
+   [MECH463 Discussion] 2 sections, 2 usable
+      MECH463 T1A        usable   1.14x fair fits only: MECH368 Laboratory: MECH368 L1B,MECH368 L1C
+      MECH463 T1B        usable   0.86x fair fits only: MECH368 Laboratory: MECH368 L1A,MECH368 L1C
+   NEW  CPEN223 L1C 2.00x its share (from MANU330 Laboratory); only choice of MANU330 L0A; slate share 1.50x fair
+   NEW  MANU330 L0B 1.67x its share (from CPEN223 Laboratory); only choice of CPEN223 L1A, CPEN223 L1B; slate share 1.50x fair
+   NEW  MECH360 T1B 1.33x its share (from MECH368 Laboratory); only choice of MECH368 L1A; slate share 1.14x fair
+===== MECH-Y2: 160 slates, 9 components, 22 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   1 overloaded with captive students (T=1.25); 1 captive sections behind them
+   [MECH220 Laboratory] 4 sections, 4 usable
+      MECH220 L1A        usable   1.00x fair (no times) fits only: 
+      MECH220 L1B        usable   1.00x fair (no times) fits only: 
+      MECH220 L1C        usable   1.00x fair (no times) fits only: 
+      MECH220 L1D        usable   1.00x fair (no times) fits only: 
+   [MECH221 Discussion] 4 sections, 4 usable
+      MECH221 T1A        usable   1.30x fair fits only: MECH224: MECH224 1RM
+      MECH221 T1B        usable   1.30x fair fits only: MECH224: MECH224 1RM
+      MECH221 T1C        usable   0.60x fair fits only: MECH221 Laboratory: MECH221 L1A,MECH221 L1C; MECH226 Discussion: MECH226 T0A,MECH226 T0B
+      MECH221 T1D        usable   0.80x fair fits only: MECH221 Laboratory: MECH221 L1A
+   [MECH221 Laboratory] 4 sections, 4 usable
+      MECH221 L1A        usable   2.00x fair fits only: 
+      MECH221 L1B        usable   0.60x fair fits only: MECH221 Discussion: MECH221 T1A,MECH221 T1B; MECH224: MECH224 1RM; MECH226 Discussion: MECH226 T0A,MECH226 T0B,MECH226 T0C
+      MECH221 L1C        usable   0.80x fair fits only: MECH221 Discussion: MECH221 T1A,MECH221 T1B,MECH221 T1C; MECH226 Discussion: MECH226 T0B,MECH226 T0C,MECH226 T0D
+      MECH221 L1D        usable   0.60x fair fits only: MECH221 Discussion: MECH221 T1A,MECH221 T1B; MECH224: MECH224 1RM; MECH226 Discussion: MECH226 T0A,MECH226 T0C,MECH226 T0D
+   [MECH224] 2 sections, 2 usable
+      MECH224 101        usable   0.35x fair fits only: MECH221 Discussion: MECH221 T1C,MECH221 T1D; MECH221 Laboratory: MECH221 L1A,MECH221 L1C
+      MECH224 1RM        usable   1.65x fair (no times) fits only: 
+   [MECH226 Discussion] 4 sections, 4 usable
+      MECH226 T0A        usable   1.00x fair fits only: MECH221 Laboratory: MECH221 L1A,MECH221 L1B,MECH221 L1D
+      MECH226 T0B        usable   1.20x fair fits only: MECH221 Laboratory: MECH221 L1A,MECH221 L1B,MECH221 L1C
+      MECH226 T0C        usable   1.00x fair fits only: MECH221 Discussion: MECH221 T1A,MECH221 T1B,MECH221 T1D
+      MECH226 T0D        usable   0.80x fair fits only: MECH221 Discussion: MECH221 T1A,MECH221 T1B,MECH221 T1D; MECH221 Laboratory: MECH221 L1A,MECH221 L1C,MECH221 L1D
+   NEW  MECH221 L1A 2.00x its share (from MECH221 Discussion); only choice of MECH221 T1D; slate share 2.00x fair
+===== MINE-Y2: 22 slates, 10 components, 17 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [CIVL215 Discussion] 2 sections, 2 usable
+      CIVL215 T1A        usable   1.00x fair fits only: 
+      CIVL215 T1B        usable   1.00x fair fits only: 
+   [EOSC210 Laboratory] 10 sections, 6 usable
+      EOSC210 L1A        usable   1.82x fair fits only: 
+      EOSC210 L1B        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; MINE202 Laboratory: none
+      EOSC210 L1C        usable   1.82x fair fits only: 
+      EOSC210 L1D        usable   1.82x fair fits only: 
+      EOSC210 L1E        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; MINE202 Laboratory: none
+      EOSC210 L1F        usable   0.91x fair fits only: MINE202 Laboratory: MINE202 L1A
+      EOSC210 L1G        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; MINE202 Laboratory: none
+      EOSC210 L1H        usable   1.82x fair fits only: 
+      EOSC210 L1I        STRANDED 0.00x fair fits only: CIVL215 Discussion: none; MINE202 Laboratory: none
+      EOSC210 L1J        usable   1.82x fair fits only: 
+   [MINE202 Laboratory] 2 sections, 2 usable
+      MINE202 L1A        usable   1.09x fair fits only: 
+      MINE202 L1B        usable   0.91x fair fits only: EOSC210 Laboratory: EOSC210 L1A,EOSC210 L1C,EOSC210 L1D,EOSC210 L1H,EOSC210 L1J
+===== MINE-Y3: 2 slates, 10 components, 11 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [ELEC203 Laboratory] 2 sections, 2 usable
+      ELEC203 L1A        usable   1.00x fair fits only: 
+      ELEC203 L1C        usable   1.00x fair fits only: 
+===== MTRL-Y2: 1 slates, 4 components, 4 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+===== MTRL-Y3: 3 slates, 9 components, 11 usable sections
+   today: 0 hard to reach, 0 heavy load
+   new:   0 overloaded with captive students (T=1.25); 0 captive sections behind them
+   [MTRL359] 3 sections, 3 usable
+      MTRL359 L1A        usable   1.00x fair fits only: 
+      MTRL359 L1B        usable   1.00x fair fits only: 
+      MTRL359 L1C        usable   1.00x fair fits only: 
+
+===== ACROSS WATCHES: s is the only choice for some students of W; students of V can take s and have other choices
+   CPEN221B B_L1C: only choice of BMEG-Y2's BMEG230 T1B, BMEG230 L1B, BMEG245 L1C, BMEG245 L1D; ENPH-Y2 can take it and has others
+   strict (V has no captives on it): 1 pairs, 1 sections; lenient: 3
+
+===== TOTALS
+   today: 0 hard to reach, 6 heavy load
+   new within: 7 overloaded sections with captives at T=1.25 (9 captive sections behind them); >1: 9, >1.25: 7, >1.5: 3, >2: 0
+   overloaded over T with no captive students (not flagged): 11
+   new across: 1 strict pairs
+
+===== TODAY ONLY (5): flagged by today's cautions, not by even spread
+   GEOE-Y2: EOSC210 L1A heavy load (2.14x fair); even spread 1.30x, leaners 0
+   GEOE-Y2: EOSC210 L1D heavy load (2.14x fair); even spread 1.30x, leaners 0
+   GEOE-Y2: EOSC210 L1E heavy load (2.14x fair); even spread 1.30x, leaners 0
+   GEOE-Y2: EOSC220 L1D heavy load (2.14x fair); even spread 1.25x, leaners 0
+   GEOE-Y2: EOSC220 L1F heavy load (2.14x fair); even spread 1.00x, leaners 0
+===== BOTH (1)
+   BMEG-Y2: CPEN221B B_L1C heavy load (2.42x fair); even spread 1.50x, leaners 0
+===== NEW ONLY (6): flagged by even spread; neither the section nor its captives had a caution
+   BMEG-Y2: CPEN223 L1C 1.50x from BMEG230 Discussion; only choice of BMEG230 T1D; slate share 1.48x fair
+   ENPH-Y2: ENPH259 L1A 1.33x from CPEN221B Laboratory; only choice of CPEN221B B_L1B; slate share 1.20x fair
+   MANU-Y3: CPEN223 L1C 2.00x from MANU330 Laboratory; only choice of MANU330 L0A; slate share 1.50x fair
+   MANU-Y3: MANU330 L0B 1.67x from CPEN223 Laboratory; only choice of CPEN223 L1A, CPEN223 L1B; slate share 1.50x fair
+   MANU-Y3: MECH360 T1B 1.33x from MECH368 Laboratory; only choice of MECH368 L1A; slate share 1.14x fair
+   MECH-Y2: MECH221 L1A 2.00x from MECH221 Discussion; only choice of MECH221 T1D; slate share 2.00x fair
