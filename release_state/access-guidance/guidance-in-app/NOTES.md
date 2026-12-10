@@ -35,6 +35,10 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
   `AccessFewestMovesTests.cs`, `AccessEngineMeasurementTests.cs` (times the engine on a copy of the UBC demo database).
 - `release_state/1.2.5/access-analyzer/NOTES.md`: the 1.2.5 engine's shape ("Piece C: engine shape"), and the history
   behind guidance ("Balance without capacities", "Enough seats", the placement-map section near the end).
+- **For the engine steps** (after the engine plan below): `Services/MeetingMover.cs` (which meetings move, legal
+  starts), `Services/RoomConflictService.cs`, `Services/InstructorConflictService.cs` and `Services/DraftConflictCheck.cs`
+  (what counts as a clash), and the knot probe `release_state/1.2.5/access-analyzer/probes/AccessKnotProbe.cs.txt`
+  (a C# start on the deeper fewest moves).
 
 </details>
 
@@ -79,6 +83,128 @@ shared database are unchanged: a route is unsaved work like any other.
 </details>
 
 <details>
+<summary>Engine plan (step 1, Opus, 2026-12-10; approved as proposed by Greg the same day)</summary>
+
+**Shape.** New classes go in `Services/Access/Guidance/` (namespace `TermPoint.Services.Access.Guidance`), so the
+trial stays in one folder and can be dropped or merged whole. They follow the 1.2.5 engine's rules (D29): pure and
+static or immutable records, data only (sections, ids, kinds), no sentences. Wording goes in a UI-side
+`ViewModels/Access/GuidanceText*.cs` at the map and panel steps, with Greg approving it. Everything works on immutable
+`AccessInputs`, so a press's map can run on the thread pool with a cancellation token, like today's drag what-if.
+
+**Reused as they are:** `AccessInputs` with `Proposal` (a spot is a proposal: the moved section's copy with its new
+meetings); `SectionOverlap.Conflicts` (weeks and permits); `CampusRule`; `ComponentGrouping.Build` (a missing component
+makes a watch Incomplete); `AccessWatch.FromTag` (an unwatched tag's "check this too"); `SlateSearch`'s `Exists`,
+`ExistsWith`, `ExistsForCourses` and `Count`; `StrandedReasons` and `AccessReasons` for why a section is stranded;
+`MeetingMover` (which meetings move together, legal starts); `AccessEngineMeasurementTests`' pattern for real data.
+1.2.5's `FewestMoves`, `MoveRanking` and `AccessChanges` are left alone: the Access tab keeps working as it does, and
+`AccessChanges.Compare` is the model for "worse than at the start", not the code.
+
+**Extended (shared 1.2.5 code, additions only, its own tests guard it):**
+- `SlateSearch`: several sections freed at once (today one), a section replaced by its moved copy (recomputes that
+  section's row of the compatibility matrix only, which is what makes a spot cheap), and a slate holding several fixed
+  sections (the wireframe's `existsFix`, for narrowing). A freed section keeps its campus, as `WithFree` does today.
+- `InstructorConflictService` and `RoomConflictService`: a structured pair test beside the existing text, so the map,
+  the section cards and the editor's `DraftConflictCheck` agree on what a clash is.
+- `SectionListViewModel.CloneSection` moves to a shared static the engine can call (a spot needs a copy of the section
+  with new meetings; the engine must not reach into view models). Copies are judged and dropped, never saved.
+
+**New, mapped from the wireframe** (functions between `==ENGINE==` and `==UI==`):
+
+| Wireframe | App class | What it does |
+|---|---|---|
+| `smallestKnot`, `smallKnots`, `fewest`, `combos` | `DeepFewestMoves` | Fewest moves past two (smallest knot first, deepening to 5, every best plan up to a cap). A port of the wireframe and the 2026-12-08 knot probe (`release_state/1.2.5/access-analyzer/probes/AccessKnotProbe.cs.txt`), freeing sections with the campus rule kept |
+| `factsOf`, `baseFacts`, `everyFixStranded`, `usableAfterFix` | `WatchFacts` | One watch at one state: full slate or not, stranded, moves needed, sections every fix strands, narrowing. The route's starting facts are this at the route's start |
+| `narrowings`, `newNarrow` | `Narrowing` | Fair share per pair of parts, sister sections together. Max flow instead of trying every subset: exact for any part size, so the 12-section limit goes |
+| `worseThanRaw`, `harmItems`, `newLatent` | `WatchHarm` | What a state has that the start didn't: no full slate, newly stranded, more moves, a new every-fix section, new or deeper narrowing. Compared with both the start and now, so "worse still" shows |
+| `judgedWatches`, `worseList`, joining in `record` | `RouteScope` | The route's watches plus every watch of a section changed since the route began, found by comparing the start with now (no hook on edits, so it survives undo, card edits and reloads) |
+| `declaredProblem` … `lostProblem`, `watchProblems`, `factor`, `problemConflicts`, `fixedOf` | `RouteProblem`, `WatchProblems` | The flat problem list per watch, each with the sections that could move, and whether a state fixes it |
+| `analyze` | `RouteAnalysis` | The route as the timetable is now: what is worse, whether the root is fixed, the current problem, the finish line. Recomputed from scratch after any change |
+| `placementsOf` | `Placements` | The spots a pressed meeting can go: the app's drag rules (meetings sharing a start move together and keep their days; one meeting alone may change day) at the legal start times for its length |
+| `stage1`, `stage2`, `cleanAfter` | `SpotJudge` → `SpotVerdict` | A spot's rank (solved, swap, one more move, fixes with new problems, worse, harms nothing) and the facts behind it |
+| `swapCands`, `findSwap` | `Swaps` | Trading one meeting with any section's meeting at the same day, start and length, checked against every watch of both |
+| `repairFor`, `roomFor`, `solvingNow`, `roomMovers` | `Repairs`, `MakingRoom` | "One more move": a single further move that puts it right, or that opens a new solved spot for another section |
+| `newIClash`, `iclashSince` | `NewClashes` | Instructors (and rooms, if Greg agrees) newly double-booked by a move |
+| `graphKey`, `graphMemo`, `memo`, `sig` | `SpotCache` | Results keyed by the moved section's clash row in each watch. One cache per press and state, never carried across states (the wireframe's cross-step cache gave one of its three bugs) |
+| `promiseOf`, `verdictCheck`, `noCache` | `VerdictCheck` | After a drop, everything worked out again with no cache, compared with what the map promised; the differences as data |
+| `blockersOf`, `whyApart`, `narrowWhy`, `noHelpWhy` | `GuidanceReasons` | The "Why" facts; stranded sections reuse `StrandedReasons` |
+
+Not engine: the route's trail and back-to-here are `SectionHistory` (the route panel step); the background order,
+time budget and "not worked out" are the map's scheduler (the map step); wording helpers (`narrowText`, `compactLabels`) are `GuidanceText`.
+
+**Fixes to the wireframe built in:** the campus rule; no bit masks over sections or parts (course sets stay within
+`AccessAnalyzer.MaxCourses`, 30, and a larger watch is "not checked"); worse still; spots as the app's drag makes
+them; an Incomplete or too-large watch is "not checked", never counted as harmless (principle 9).
+
+**The thirteen hand-built cases become `GuidanceCaseTests`** (layer 1), one test per case. Each builds a small
+timetable with `AccessTestKit` (plus new builders for instructors, rooms, permits and a route), asserts the engine's
+data (ranks, harm kinds, sections named), never wording, and also runs `VerdictCheck` to confirm the promise holds.
+1. *Two lectures, six labs:* one lecture reaching 2 labs gets a narrowing (needs 3); with one lecture, an unreached lab
+   is stranded, not narrowing.
+2. *Shared labs:* three lectures, six labs; 101 and 102 reach the same three. Each passes alone; together they're short.
+3. *Un-stranding a lab:* freeing a stranded lab harms nothing and adds no narrowing (the GEOE-Y3 bug), and its seat counts.
+4. *A swap:* moving A alone clashes, trading with B fixes it, so the spot is a swap; not offered when it harms B's watch.
+5. *An instructor clash:* a spot that fixes it but double-books the instructor is never solved; one that doesn't fix it
+   is worse, never blank; a clash that already existed blocks nothing.
+6. *Every-fix stranding:* with no full slate, a lab every fix strands is listed at the start and blamed on no spot; a
+   spot adding another such lab is harm (the CIVL301 101 case).
+7. *Odd and even weeks:* odd and even meetings at one time don't clash; a moved meeting keeps its weeks.
+8. *No time:* a section with no time is never moved or stranded by time, and counts as a seat.
+9. *Permitted overlaps:* a spot that overlaps only a permitted partner is harmless; taking the permit away during a
+   route shows as a problem.
+10. *The campus rule:* a move that clears the time clash but leaves the campus split doesn't fix it.
+11. *A part of more than 12 sections:* two lectures and fourteen labs; the narrowing is found.
+12. *A watch the route didn't start with:* moving a section also in W2 ends W2's full slate, so the spot is worse, not
+    blank, and W2 is checked from then on, measured from the route's start.
+13. *Worse still:* a watch already worse (one lab stranded) gets a second lab stranded; that spot shows harm.
+
+**Written 2026-12-10** (the hand-built cases step): `src/TermPoint.Tests/GuidanceCaseTests.cs`, sixteen tests (cases 1,
+4, 5, 6, 9 and 10 have an a and a b), each skipped with the name of the step that makes it pass (`GuidanceSteps`); the
+timetables and expected answers in that file are now the spec, and each test's doc comment says the idea in a sentence.
+`GuidanceKit.cs` holds the builders (watch, instructors, room, permit, route, spot) and `Judge`, which always runs
+`VerdictCheck` after a verdict, so every spot a case judges also tests the promise. The engine's outlines (records,
+enums and signatures, every body throwing "Not built yet") are in `src/TermPoint/Services/Access/Guidance/`. Exact ranks
+are asserted only where the rank is the point (swap, solved, an instructor clash, worse vs. harms nothing); elsewhere
+the tests assert what is fixed and which harms appear, so the one-more-move search can rank as it finds.
+**Starting facts built 2026-12-10** (Opus brief, Sonnet code, Opus review): `WatchSearch` (one watch grouped and
+searchable, with sections freed), `DeepFewestMoves`, `WatchFacts` (narrowings left empty for the narrowing step),
+`WatchHarm` (`Since`, and `New` for "worse still"), `WatchProblems` (with `IsFixed`), `RouteScope`, `RouteStart`,
+`RouteAnalysis`, `RouteProblem.Declared`, `PlacementGrid.Weekdays`; `SlateSearch` gained `WithFreed`, `ExistsForGroups`
+and `GroupCount` (additions only). Cases 6a and 9b run and pass; `GuidanceFactsTests` (62 tests) covers each rule,
+including agreement with 1.2.5's `FewestMoves` on 300 seeded random timetables. Outline changes: `RouteProblem` has
+`MovesNeeded` (for "fewer moves" fixes); `RouteAnalysis` has `WorseProblems` and takes the watch the user picked when
+several are worse (none picked: `Current` is null and the panel asks, as in the wireframe).
+**Layer 2:** `GuidanceOracle`, a slow and obvious version in the test project (list every slate, try every set of
+moves, every subset for narrowing, work everything out after each move), against `SpotJudge` on seeded random
+timetables shaped to reach what real data lacks (big parts, odd weeks, no times, permits, two campuses, shared
+instructors). A failure prints its seed. **Layer 3:** `GuidanceRuleTests` on the same timetables: undo restores the
+facts exactly, a solved drop leaves no new problem, un-stranding never adds narrowing, the order spots are worked out
+changes nothing, renaming sections or shifting every time changes nothing. **Layer 4:** `GuidanceRealDataTests`, one
+per institution's database under `C:\ProgramData\TermPoint\<school>\`, skipped where missing: every spot of every
+problem's sections is dropped and checked from scratch (the wireframe's 1,423-drop sweep), times are reported, and a
+test fails only on a disagreement, an exception or a runaway press.
+
+**The ledger's engine steps in these terms:** *starting facts* = the `SlateSearch` additions, `DeepFewestMoves`,
+`WatchFacts` (without narrowing), `WatchHarm`, `RouteScope`, `WatchProblems`, `RouteAnalysis`; *narrowing* =
+`Narrowing` and its harm, problem and reasons; *spot verdicts* = `Placements`, `NewClashes`, `SpotJudge`, `Swaps`,
+`Repairs`, `MakingRoom`, `SpotCache`; *from-scratch check* = `VerdictCheck`, the oracle and the rule tests; *real
+data* = the real-data tests. Sonnet codes each from an Opus brief; Opus reviews.
+
+**Settled with the plan** (Greg approved all four as proposed, 2026-12-10):
+- **Rooms count.** The app flags a room booked twice on the section cards, and principle 11 lists rooms among what
+  TermPoint checks, but the wireframe never looked at them. If a spot could put two sections in one room and still say
+  "nothing TermPoint checks got worse", the verdict would be false. So a new room clash counts like a new instructor
+  clash.
+- **Gaps closed in the engine:** parts over 12, worse still and the campus rule. **Two stay as stated limits** that the
+  wording says plainly: narrowing is checked between pairs of parts only, and not for a watch that started with no
+  full slate.
+- **Spots are the legal start times** for the meeting's length, as a normal drag snaps, with no separate scheduling
+  hours; a free (Shift) drop off those times gets its verdict from the check after the drop.
+- **Shared 1.2.5 code is extended, additions only** (`SlateSearch`, the two conflict services, the section copy),
+  rather than copied; their existing tests guard the 1.2.5 behaviour.
+
+</details>
+
+<details>
 <summary>Decisions and why</summary>
 
 - **Not a release yet** (Greg, 2026-12-10): Greg has other plans for 1.2.6, so this is a trial kept in the ledger
@@ -96,6 +222,11 @@ shared database are unchanged: a route is unsaved work like any other.
   saved under `C:\ProgramData\TermPoint\<school>\`, never in the repo, which is public.
 - **The charter is the design.** Its principles decide; the wireframe shows one way to meet them; the older
   speculative design is evidence only.
+- **Engine plan approved as proposed** (Greg, 2026-12-10), with its four answers: rooms count as harm; parts over 12,
+  worse still and the campus rule close in the engine, while pairs-only and no-full-slate narrowing stay as stated
+  limits; spots are the legal start times; shared 1.2.5 code is extended, additions only. Why: principle 12 (the
+  verdict must be true) needs everything TermPoint checks, rooms included, and one definition of each rule shared by
+  the cards, the editor and the map. The plan is under "Engine plan" above.
 
 </details>
 
@@ -109,6 +240,11 @@ None yet in the app.
 <details>
 <summary>Technical issues</summary>
 
+- **A swap can hide the harm a case means to show** (found writing the cases, 2026-12-10). In the wireframe, a spot is
+  a swap when another section's meeting sits there with the same day, start *and length* and trading fixes the
+  problem cleanly; the verdict then describes both moves together, so it has no harm. Cases 7 and 9 first moved a
+  meeting onto a same-length meeting and expected harm; they now use Tuesday 10 (case 7) and a longer PHIL 101 (case 9).
+  Check any new case for an accidental swap.
 - **Known gaps in the wireframe** (2026-12-10): no narrowing check for a watch with no full slate; narrowing looks at
   pairs of parts only; it skips a part of more than 12 sections; a watch already worse isn't checked for getting worse
   still; few swaps were tried.
@@ -117,5 +253,25 @@ None yet in the app.
   watch. Don't carry that over.
 - **Three wireframe bugs were found by luck,** not by tests (a cache key, un-stranding counted as harm, a problem
   counted twice): the reason for the charter's four test layers.
+- **The wireframe never checked rooms** (found 2026-12-10, engine plan): the app flags a room booked twice
+  (`RoomConflictService`, shown on section cards and in the editor through `DraftConflictCheck`), so a verdict that
+  ignores rooms can claim "nothing TermPoint checks got worse" when that's false. Settled: a new room clash counts
+  as harm (Greg, 2026-12-10).
+- **The wireframe's drag differs from the app's** (2026-12-10): it moved one meeting to any day, and Alt moved the
+  meetings sharing a start. The app does the reverse (`MeetingMover.MovingIndices`: meetings sharing a start move
+  together and keep their days; moving one alone may change day), and snaps to legal start times, not every 30 minutes.
+  The map must judge exactly what a drop would write.
+- **The route's start doesn't drift** (checked 2026-12-10): the route keeps the `AccessInputs` it began with and copies
+  nothing, which is safe because the app never changes a `Section` in place. Every save reloads fresh copies:
+  `SectionRepository.GetById` deserialises, the editor works on a clone, and the drag and the permit toggle change
+  repository copies. Recorded in `RouteStart`'s doc; a new code path that changes store sections in place would break it.
+- **Possibly slow on big watches** (to measure in the real-data step): a WorseThanStart problem's options, and an
+  every-fix problem's options, work out the watch's facts (or fewest moves) once per section of the watch. Caching per
+  freed set in `WatchSearch` is the fix if it shows. Every-fix stranding is judged on the first 200 plans found.
+- **"Worse still" when the moves were unknown** (settled in review, 2026-12-10): when a watch needs more than five moves
+  now, a spot can't be compared with it, so no MoreMoves or every-fix harm is claimed (as with an unknown start).
+- **1.2.5's fewest moves works by component, not by section** (`FewestMoves` leaves whole groups out). That is enough
+  to say whether a full slate exists, but not which sections every fix strands, which needs the section actually
+  freed: one reason the route gets its own deeper search rather than extending it.
 
 </details>
