@@ -21,7 +21,7 @@
   --app-faint: #475569; --app-ghost: #9aa5b4; --app-attn: #c03030; --app-tile: #d6eaf6; --app-tile-line: #9fb8cc;
   --app-hover: #e8eef6; --app-tab-on: #ffffff; --app-tab-off: #e4e9ef; --app-select: #2f6db5; --app-select-bg: #dce8f7;
   --app-watch: #1f6f4a; --app-watch-bg: #e7f3ec;
-  --map-solved: rgba(46, 140, 87, .38); --map-one: rgba(232, 190, 60, .45); --map-cost: rgba(236, 128, 36, .42); --map-worse: rgba(192, 48, 48, .30);
+  --map-solved: rgba(46, 140, 87, .38); --map-one: rgba(232, 190, 60, .45); --map-cost: rgba(236, 128, 36, .42); --mark: rgb(236, 128, 36); --map-worse: rgba(192, 48, 48, .30);
 }
 @media (prefers-color-scheme: dark) {
   :root { --page-bg: #151a21; --page-fg: #e3e8ef; --page-muted: #9aa6b6; --page-card: #1e252e; --page-line: #2f3945;
@@ -77,7 +77,9 @@ h2 { font-size: 16px; margin: 22px 0 6px; }
 .access .wname { font-weight: 700; font-size: 13px; }
 .draftnote { color: var(--app-ghost); font-size: 10.5px; }
 .eye { width: 14px; height: 14px; fill: var(--app-watch); flex: none; }
-.wchips { display: flex; gap: 6px; margin-bottom: 6px; }
+.wchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+/* Diagnostic only, never for production (Greg, 2026-12-10): full-slate counts, in a colour no product text uses. */
+.diag { font-size: 10px; font-weight: 400; color: #8a4fbf; }
 .wchip { display: flex; align-items: center; gap: 4px; border: 1px solid var(--app-line); border-radius: 10px; padding: 1px 8px;
   font-size: 11.5px; cursor: pointer; color: var(--app-faint); }
 .wchip.on { border-color: var(--app-select); color: var(--app-text); font-weight: 600; background: var(--app-select-bg); }
@@ -88,6 +90,11 @@ h2 { font-size: 16px; margin: 22px 0 6px; }
 .problem { padding: 5px 6px 6px; border-radius: 4px; line-height: 1.4; font-size: 11.5px; border: 1px solid var(--app-split);
   margin-bottom: 5px; }
 .problem .opts { color: var(--app-faint); margin-top: 2px; }
+.checkfail { border: 2px solid var(--app-attn); background: rgba(192, 48, 48, .10); border-radius: 4px; padding: 5px 7px; margin: 6px 0;
+  font-size: 11.5px; line-height: 1.4; color: var(--app-attn); font-weight: 600; }
+.why { margin-top: 3px; color: var(--app-faint); font-size: 11px; line-height: 1.4; }
+.why summary { cursor: pointer; width: fit-content; }
+.why div { margin-left: 13px; }
 .btn { font: inherit; font-size: 11.5px; padding: 2px 9px; border: 1px solid var(--app-select); border-radius: 4px;
   background: var(--app-panel); color: var(--app-select); cursor: pointer; margin-top: 4px; }
 .btn:hover:not(:disabled) { background: var(--app-select-bg); }
@@ -139,6 +146,10 @@ h2 { font-size: 16px; margin: 22px 0 6px; }
 .entry.hot { background: rgba(47, 109, 181, .18); }
 .entry.lifted { opacity: .35; }
 /* .tile.stack .entry's gold bar outranks a plain .entry.ruled, so this names .tile.stack too. */
+/* Marked meetings (right-click, Mark): a bold orange frame, drawn inside so a tile's clipping can't hide it. A meeting
+   alone in its tile frames the whole tile. */
+.tile.marked { outline: 3px solid var(--mark); outline-offset: -1px; z-index: 2; }
+.entry.marked, .tile.stack .entry.marked { outline: 3px solid var(--mark); outline-offset: -3px; }
 .entry.ruled, .tile.stack .entry.ruled { box-shadow: inset 0 0 0 2px var(--app-attn); background: rgba(192, 48, 48, .12); }
 .tile.guest { border-style: dashed; border-color: #c77a12; background: #fff7ea; }
 .mc { position: absolute; pointer-events: none; }
@@ -248,11 +259,21 @@ programs ("Time varies", the "-TE" electives tags). Things to try:</p>
     CIVL-Y3 clash, CIVL315 101's Friday meeting, not Monday's or Wednesday's). Pressing another meeting of the same
     section says so in the bar.</li>
   <li><b>Instructor clashes.</b> A spot where the move would put an instructor in two sections at once is never Solved
-    or amber: orange if it fixes the problem, blank if it doesn't (the bar names the clash), unless a checked swap is available there. Clashes that
+    or amber: orange if it fixes the problem, red if it doesn't (the bar names the clash), unless a checked swap is available there. Clashes that
     exist already block nothing. Instructors are real people in the data, shown with invented initials.</li>
   <li><b>Red split in two.</b> "Two or more" counted moves nobody had looked for. Orange: fixes it, but leaves new
     problems no single move puts right. Red: makes things worse (doesn't fix it, and harms something). Blank: doesn't
     help, harms nothing.</li>
+  <li><b>The verdict must be true</b> (charter principle 12). A move is judged against every watch the moved section is
+    in, not only the route's; such a watch joins Checking (marked "a moved section is in it"). After a drop on a Solved,
+    swap or blank spot, the verdict is worked out again from scratch with every cache off; a disagreement shows in red
+    at the top of the route. A new instructor clash on a spot that doesn't fix the problem is red, not blank. A sweep of
+    1,423 such drops over 8 routes found no disagreement.</li>
+  <li><b>Narrowing</b> (first try, wording not approved). A section still fits, but reaches too few of another part's
+    sections for its fair share, assuming sister sections are the same size (MECH-Y2 has some: try its chip). It is
+    listed as a problem, and a move that narrows a part, or narrows it further, is not Solved. A move is judged only on
+    sections usable both before and after it; one it un-strands adds seats but no demand. Not checked while a watch has
+    no full slate.</li>
   <li><b>The slow case.</b> Moving a section of a watch that already needs two moves is slow: showing that a spot makes
     such a watch worse means checking every two-move fix. No watch in this data needs two moves (the earlier import's
     GEOE-Y3 did, and about half its spots ran out of time); the watches here finish in well under a second.</li>
@@ -430,6 +451,69 @@ function stranded(c) {
   const all = allGroups(c);
   return c.ids.map((id, i) => i).filter(i => !c.freed.has(c.ids[i]) && c.mf(c.ids[i]).length > 0 && !exists(c, all, i)).map(i => c.ids[i]);
 }
+// A full slate holding every section in fx (indices).
+function existsFix(c, fx) {
+  for (let i = 0; i < fx.length; i++) for (let j = i + 1; j < fx.length; j++) if (c.conf[fx[i]][fx[j]]) return false;
+  const fg = new Map(fx.map(x => [c.groupOf[x], x]));
+  const cand = g => fg.has(g) ? [fg.get(g)] : c.groups[g];
+  const order = allGroups(c).sort((a, b) => cand(a).length - cand(b).length), pick = [];
+  const dfs = k => {
+    if (k === order.length) return true;
+    for (const x of cand(order[k])) if (pick.every(y => !c.conf[x][y])) { pick.push(x); if (dfs(k + 1)) return true; pick.pop(); }
+    return false;
+  };
+  return dfs(0);
+}
+// ---------- Narrowing (Greg, 2026-12-10; charter, Kinds of problem) ----------
+// A section still fits, but goes with too few of another part's sections. Sister sections are assumed the same size, so
+// each section of part A needs its fair share of part B: |B|/|A| sections. Checked jointly (Hall's condition): every set
+// S of A's sections must reach at least |S|·|B|/|A| of B's, so two lectures that each reach the same 3 labs fail
+// together. Only usable sections count (in some full slate, with a time or none): stranded ones are a problem of their
+// own. Parts with one section are skipped: there, anything unreached is stranded.
+// skip: judging a move, the sections stranded when the route began. A part's demand, and its size (the fair-share
+// denominator), are its sections usable both then and now; its seats are those usable now. So a section the move
+// un-strands adds seats others can reach, but no demand: counting it would raise everyone's fair share and make a fix
+// look like narrowing (GEOE-Y3, CIVL311 L1A, 2026-12-10); leaving its seats out made "reach only 0" (CIVL311 L1E). A
+// section the move strands leaves its part's size too: it is reported as stranded, not again as everyone else's
+// narrowing (ENVE-Y3). Demand and seats then differ, so each pair is checked both ways.
+function narrowings(c, skip = []) {
+  const all = allGroups(c);
+  if (!existsCourses(c, allMask(c))) return [];
+  const usable = new Set(c.ids.map((_, i) => i).filter(i => exists(c, all, i)));
+  const sk = new Set(skip);
+  const parts = c.groups.map((g, gi) => {
+    const m = g.filter(x => usable.has(x));                                // seats: usable now
+    const d = m.filter(x => !sk.has(c.ids[x]));                             // demand: usable at the start
+    return { gi, m, d, size: d.length };
+  }).filter(g => g.size >= 2 && g.d.length);
+  const pop = v => { let n = 0; while (v) { v &= v - 1; n++; } return n; };
+  const out = [];
+  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+    let worst = null;
+    for (const [X, Y] of [[parts[i], parts[j]], [parts[j], parts[i]]]) {
+      if (X.d.length > 12 || Y.m.length > 30) continue;
+      const reach = X.d.map(a => Y.m.reduce((bits, y, k) => existsFix(c, [a, y]) ? bits | (1 << k) : bits, 0));
+      for (let mask = 1; mask < (1 << X.d.length); mask++) {
+        let N = 0, s = 0;
+        for (let k = 0; k < X.d.length; k++) if (mask & (1 << k)) { N |= reach[k]; s++; }
+        const deficit = s / X.size - pop(N) / Y.size;
+        if (deficit > 1e-9 && (!worst || deficit > worst.deficit + 1e-9 || (Math.abs(deficit - worst.deficit) < 1e-9 && s < worst.s)))
+          worst = { deficit, s, X, Y, S: X.d.filter((_, k) => mask & (1 << k)), N: Y.m.filter((_, k) => N & (1 << k)) };
+      }
+    }
+    if (!worst) continue;
+    const { X, Y } = worst;
+    out.push({ key: Math.min(X.gi, Y.gi) + "-" + Math.max(X.gi, Y.gi), A: X.gi, B: Y.gi, nA: X.size, nB: Y.size, seatsB: Y.m.length,
+      deficit: worst.deficit, S: worst.S.map(x => c.ids[x]), N: worst.N.map(x => c.ids[x]),
+      out: Y.m.filter(x => !worst.N.includes(x)).map(x => c.ids[x]) });
+  }
+  return out;
+}
+const narrowOf = (w, mf, skip = []) => graphMemo("N|" + skip.join("."), w, mf, () => narrowings(ctx(w, mf), skip));
+// Narrowing a move would add: a pair of parts newly short, or short by more than at the start of the route. The
+// shortfall is the share of a part's students who can't be seated; a pair already short at the start counts again once
+// it gets worse (MECH-Y2 started with every pair that could narrow already narrowed, so nothing new could show).
+const newNarrow = (w, mf, ref) => narrowOf(w, mf, ref.stranded).filter(n => !(n.key in (ref.narrowDef ?? {})) || n.deficit > ref.narrowDef[n.key] + 1e-9);
 // Classes of interchangeable sections: t replaces s when every best plan with s stays a best plan with t instead.
 function factor(plans) {
   if (!plans.length || !plans[0].length) return null;
@@ -505,7 +589,8 @@ function baseFacts(w, mf) {
 function factsOf(w, mf) {
   const c = ctx(w, mf);
   const full = existsCourses(c, (1 << c.courses.length) - 1);
-  return { full, stranded: full ? stranded(c) : [], slates: full ? slateCount(c) : 0, moves: full ? 0 : fewest(w, mf, 5, 1).moves };
+  return { full, stranded: full ? stranded(c) : [], slates: full ? slateCount(c) : 0, moves: full ? 0 : fewest(w, mf, 5, 1).moves,
+    narrowDef: full ? Object.fromEntries(narrowOf(w, mf).map(n => [n.key, n.deficit])) : {} };
 }
 // Worse off under mf than in the reference facts: its full slates gone, a section newly stranded, or more moves needed
 // A watch's searches depend only on its clash graph (which of its sections overlap, and which have no time), so they are
@@ -521,12 +606,13 @@ function graphKey(w, mf) {
   return k;
 }
 function graphMemo(tag, w, mf, fn) {
+  if (noCache) return fn();
   const key = tag + "|" + graphKey(w, mf);
   if (!graphCache.has(key)) { if (graphCache.size > 50000) graphCache.clear(); graphCache.set(key, fn()); }
   return graphCache.get(key);
 }
 function worseThan(w, mf, ref) {
-  return graphMemo("W" + ref.full + "/" + ref.moves + "/" + ref.stranded.join("."), w, mf, () => worseThanRaw(w, mf, ref));
+  return graphMemo("W" + ref.full + "/" + ref.moves + "/" + ref.stranded.join(".") + "/" + Object.entries(ref.narrowDef ?? {}).map(([k, d]) => k + ":" + d.toFixed(4)).join("."), w, mf, () => worseThanRaw(w, mf, ref));
 }
 function worseThanRaw(w, mf, ref) {
   const c = ctx(w, mf);
@@ -536,7 +622,10 @@ function worseThanRaw(w, mf, ref) {
   // to count, so once it has one, every stranded section is new.
   if (full) {
     const all = allGroups(c);
-    return c.ids.some((x, i) => mf(x).length > 0 && !ref.stranded.includes(x) && !exists(c, all, i));
+    if (c.ids.some((x, i) => mf(x).length > 0 && !ref.stranded.includes(x) && !exists(c, all, i))) return true;
+    // A part newly narrowed, or narrowed further. Not counted when the watch started with no full slate (nothing to
+    // compare with): a known gap of this first try (2026-12-10).
+    return ref.full && newNarrow(w, mf, ref).length > 0;
   }
   if (ref.moves === null) return false;
   if (fewest(w, mf, ref.moves, 1).moves === null) return true;
@@ -547,6 +636,52 @@ function worseThanRaw(w, mf, ref) {
 const newLatent = (w, mf, ref) => everyFixStranded(w, mf, fewest(w, mf, ref.moves, 50).plans).filter(x => !(ref.latent ?? []).includes(x));
 const NOUNS = { Laboratory: "labs", Lecture: "lectures", Discussion: "discussions", Tutorial: "tutorials", Seminar: "seminars" };
 const compNoun = g => NOUNS[g.comp] ?? (g.comp ? g.comp.toLowerCase() + "s" : "sections");
+// "CIVL311 101 can reach only 2 of the 6 CIVL311 labs; as 1 of 2 CIVL311 lectures, its students need about 3"
+// (trial wording, not yet approved). "Can reach", never "won't fit": the program may be only part of a course's students.
+function narrowText(w, n, would) {
+  const gA = w.groups[n.A], gB = w.groups[n.B], one = n.S.length === 1;
+  const need = Math.ceil(n.S.length * n.nB / n.nA - 1e-9);
+  // Name what it reaches when that's short (Greg, 2026-12-10: "only 1 of the 4 labs" left him asking which, and why
+  // not the others).
+  const reached = n.N.length <= 3 ? joinOr(n.N.map(x => SEC[x].code), "and") : String(n.N.length);
+  // "of the 4": every section of the part, as the grid shows them; "Why" accounts for the ones in no full slate.
+  return `${w.name}: ${compactLabels(n.S)} ${would ? "would reach" : "can reach"} only ${reached} of the ${gB.ids.length} ${gB.course} ` +
+    `${compNoun(gB)}${one ? "" : " between them"}; as ${n.S.length} of ${n.nA} ${gA.course} ${compNoun(gA)}, ` +
+    `${one ? "its" : "their"} students need about ${need}`;
+}
+// Why each section a narrowed part can't reach is out, one line each (Greg, 2026-12-10; shown behind "Why" in the
+// Access panel). A direct clash says on which days; otherwise the part that has no section fitting both, and what rules
+// each of its sections out; otherwise only a combination blocks it (null: the caller words it).
+const SING = { Laboratory: "lab", Lecture: "lecture", Discussion: "discussion", Tutorial: "tutorial", Seminar: "seminar" };
+const singNoun = g => SING[g.comp] ?? (g.comp ? g.comp.toLowerCase() : "section");
+function clashDays(a, b, mf) {
+  const ds = new Set();
+  for (const m of mf(a)) for (const k of mf(b)) if (overlapM([m], [k])) ds.add(m[0]);
+  return joinOr([...ds].sort().map(d => DAYS[d]), "and");
+}
+function whyApart(w, mf, a, b) {
+  if (clash(a, b, mf(a), mf(b))) return `clashes with ${SEC[a].label} on ${clashDays(a, b, mf)}`;
+  const own = new Set([w.groups.find(g => g.ids.includes(a)), w.groups.find(g => g.ids.includes(b))]);
+  const parts = w.groups.filter(g => !own.has(g) && g.ids.every(x => clash(x, a, mf(x), mf(a)) || clash(x, b, mf(x), mf(b))));
+  if (!parts.length) return null;
+  return parts.map(g => {
+    const byA = g.ids.filter(x => clash(x, a, mf(x), mf(a))), byB = g.ids.filter(x => !byA.includes(x));
+    const list = ids => joinOr(ids.map(x => SEC[x].code), "and");
+    return `with ${SEC[a].label}, no ${g.course} ${singNoun(g)} fits (${byA.length ? `${list(byA)} clash${byA.length === 1 ? "es" : ""} with ${SEC[a].code}` : ""}` +
+      `${byA.length && byB.length ? "; " : ""}${byB.length ? `${list(byB)} with ${SEC[b].code}` : ""})`;
+  }).join("; ");
+}
+function narrowWhy(w, n, mf = mfNow) {
+  const gone = w.groups[n.B].ids.filter(x => !n.N.includes(x) && !n.out.includes(x));   // in no full slate at all
+  const combo = who => `with ${who}, every way of fitting the rest of the week around both runs into a clash`;
+  return n.out.map(b => {
+    const rs = n.S.map(a => whyApart(w, mf, a, b));
+    if (n.S.length > 1 && rs.every(t => t === null)) return `${SEC[b].code}: ${combo("any of them")}.`;   // said once
+    return `${SEC[b].code}: ` + rs.map((t, i) => t ?? combo(SEC[n.S[i]].label)).join("; ") + ".";
+  })
+    .concat(gone.map(x => `${SEC[x].code}: ${mf(x).length ? "in no full slate, so no one can take it" : "has no time"}.`));
+}
+const whyHtml = lines => lines?.length ? `<details class="why"><summary>Why</summary>${lines.map(l => `<div>${l}</div>`).join("")}</details>` : "";
 const fmtSlates = n => n >= 10000 ? "more than 10,000" : String(n);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function joinOr(arr, word = "or") { return arr.length <= 1 ? arr.join("") : arr.slice(0, -1).join(", ") + ` ${word} ` + arr.at(-1); }
@@ -583,9 +718,13 @@ function harmItems(w, mf, ref, would) {
       const n = g.ids.length;
       parts.push({ secs: compactLabels(lost), share: n === 1 ? `its only ${g.course} section` : `${lost.length} of its ${n} ${g.course} ${compNoun(g)}` });
     }
-    if (!parts.length) return [];
-    return [{ text: `${w.name} ${lose} ` + joinOr(parts.map(p => parts.length === 1 ? `${p.secs}, ${p.share}` : `${p.secs} (${p.share})`), "and"),
-      short: `${w.name} ${lose} ${joinOr(parts.map(p => p.secs), "and")}` }];
+    const items = parts.length ? [{ text: `${w.name} ${lose} ` + joinOr(parts.map(p => parts.length === 1 ? `${p.secs}, ${p.share}` : `${p.secs} (${p.share})`), "and"),
+      short: `${w.name} ${lose} ${joinOr(parts.map(p => p.secs), "and")}` }] : [];
+    for (const n of newNarrow(w, mf, ref)) {
+      const t = narrowText(w, n, would);
+      items.push({ text: t, short: t, why: narrowWhy(w, n, mf) });
+    }
+    return items;
   }
   if (full) return [];
   const m = fewest(w, mf, (ref.moves ?? 5) + 1, 1).moves;
@@ -664,6 +803,15 @@ function strandedProblem(w, s, mf = mfNow) {
   return { kind: "stranded", key: `stranded|${w.name}|${s}`, w, s, options,
     text: `${w.name}: ${l} is in no full slate`, html: `${w.name}: ${secLink(s)} is in no full slate`, past: `${w.name}: ${l} was in no full slate`, short: `${w.name}: ${l} is in no full slate` };
 }
+// narrow: a part of a watch with a full slate reaches too few of another part's sections (see narrowings). Sections that
+// could move: the narrowed ones, the ones they can't reach, and any other whose move alone would put it right.
+function narrowProblem(w, n, mf = mfNow) {
+  const text = narrowText(w, n, false);
+  const fixers = w.idList.filter(x => mf(x).length > 0 && !n.S.includes(x) && !n.out.includes(x) &&
+    !narrowings(ctx(w, mf, new Set([x]))).some(m => m.key === n.key));
+  return { kind: "narrow", key: `narrow|${w.name}|${n.key}`, w, n, secs: n.S, options: [...n.S, ...n.out, ...fixers], why: narrowWhy(w, n, mf),
+    text, html: text, short: text, past: text.replace(" can reach ", " could reach ").replace(" students need ", " students needed ") };
+}
 // Problems that exist whichever way a no-full-slate watch is fixed (Greg, 2026-12-09: one flat list, no levels).
 // While a watch has no full slate, "in no full slate" is true of every section, so these sections are found by applying
 // each of its fewest-move fixes and keeping those stranded under all of them.
@@ -717,7 +865,8 @@ function watchProblems(w) {
   const c = ctx(w, mfNow);
   const full = existsCourses(c, (1 << c.courses.length) - 1);
   let out;
-  if (full) out = { full: true, slates: slateCount(c), problems: stranded(c).map(s => strandedProblem(w, s)) };
+  if (full) out = { full: true, slates: slateCount(c), problems: stranded(c).map(s => strandedProblem(w, s))
+    .concat(narrowOf(w, mfNow).map(n => narrowProblem(w, n))) };
   else {
     const plan = fewest(w, mfNow, 5, 200);
     if (plan.moves === null) out = { full: false, moves: null, problems: [] };
@@ -738,7 +887,9 @@ let route = null;      // { root, checked, base, startMeets, startUndo, steps, p
 let an = null;         // analysis of the route as the timetable is now
 const undo = [];       // the app's undo history: { what, before, after }
 const memoCache = new Map();
-function memo(key, fn) { if (!memoCache.has(key)) memoCache.set(key, fn()); return memoCache.get(key); }
+// noCache: set while a verdict is checked again from scratch after a drop (principle 12); every cache steps aside.
+let noCache = false;
+function memo(key, fn) { if (noCache) return fn(); if (!memoCache.has(key)) memoCache.set(key, fn()); return memoCache.get(key); }
 function bump() { version++; memoCache.clear(); }
 // A watch's result depends only on its conflict graph: the current one with the moved sections' clashes replaced. So
 // the moved sections' partners key every cached result, and most spots share one.
@@ -746,10 +897,14 @@ function sig(w, mf, moved) {
   return moved.filter(id => w.set.has(id)).map(id => id + ":" + w.idList.filter(x => x !== id && clash(id, x, mf(id), mf(x))).join(",")).join("|");
 }
 function worseW(w, mf, moved) {
-  if (!moved.some(i => w.set.has(i))) return an.worseNow.get(w.name);
-  return memo(`${version}|W|${w.name}|${sig(w, mf, moved)}`, () => worseThan(w, mf, route.base[w.name]));
+  if (!moved.some(i => w.set.has(i))) return an.worseNow.get(w.name) ?? false;
+  return memo(`${version}|W|${w.name}|${sig(w, mf, moved)}`, () => worseThan(w, mf, baseOf(w)));
 }
-const worseList = (mf, moved) => route.checked.filter(w => worseW(w, mf, moved));
+// The watches a move is judged against: the route's, and every real watch a moved section is in, measured from where the
+// route began (principle 12, Greg, 2026-12-10: during a MECH-Y2 route, CHBE364 101 to Mon 8:00 took ENVE-Y3 from 60 full
+// slates to none, and the map showed blank). Only watches holding a moved section can change, so this stays cheap.
+const judgedWatches = moved => route.checked.concat(REALW.filter(w => !route.checked.includes(w) && moved.some(id => w.set.has(id))));
+const worseList = (mf, moved) => judgedWatches(moved).filter(w => worseW(w, mf, moved));
 
 // Is problem p fixed under mf? (Direct, no cache.)
 //   declared: the ruled-out spot is empty. nofull: the watch needs fewer moves (fewest() bounded one below, so a watch
@@ -762,6 +917,7 @@ function fixedOf(p, mf) {
     case "stranded": { const c = ctx(p.w, mf); return exists(c, allGroups(c), c.ix.get(p.s)); }
     case "lost": return !worseThan(p.w, mf, route.base[p.w.name]);
     case "everyfix": return p.secs.every(s => usableAfterFix(p.w, mf, s));
+    case "narrow": { const c = ctx(p.w, mf); return existsCourses(c, allMask(c)) && !narrowOf(p.w, mf).some(m => m.key === p.n.key); }
   }
 }
 // Fixed after moving the sections `moved` (cached; a move outside the problem's watch can't fix it)
@@ -793,7 +949,7 @@ function lostProblem(w) {
   const h = harmItems(w, mfNow, route.base[w.name], false)[0];
   const short = h?.short ?? `${w.name} is worse than at the start`;
   const options = w.idList.filter(x => timedNow(x) && !worseThan(w, y => y === x ? [] : mfNow(y), route.base[w.name]));
-  return { kind: "lost", key: "lost|" + w.name, w, options, text: h?.text ?? short, html: h?.text ?? short, short,
+  return { kind: "lost", key: "lost|" + w.name, w, options, text: h?.text ?? short, html: h?.text ?? short, short, why: h?.why,
     past: short.replace(" has lost ", " lost ").replace(" has no ", " lost its ").replace(" are in no full slate", " were in no full slate") };
 }
 // Recompute everything about the route as the timetable is now.
@@ -813,7 +969,8 @@ function watchesOfSections(ids, extra = []) {
   return REALW.filter(w => extra.includes(w) || ids.some(id => w.set.has(id)));
 }
 function startRoute(problem, checked) {
-  route = { root: problem, checked: checked.slice(), startMeets: structuredClone(meets), startPerm: [...permits], startUndo: undo.length, base: {}, steps: [], picked: null };
+  route = { root: problem, checked: checked.slice(), startMeets: structuredClone(meets), startPerm: [...permits], startUndo: undo.length, base: {}, steps: [], picked: null,
+    joined: new Set(), checkFail: null };
   for (const w of route.checked) route.base[w.name] = baseFacts(w, id => route.startMeets[id]);
   bump(); analyze();
 }
@@ -844,7 +1001,13 @@ function record(what, change) {
   const after = structuredClone(meets), pAfter = [...permits];
   undo.push({ what, before, after, pBefore, pAfter });
   bump();
-  if (route) { analyze(); route.steps.push({ problem: past, what, left: leftText(), after, afterPerm: pAfter }); }
+  if (route) {
+    // Watches of the sections this step changed join Checking for the rest of the route (principle 12).
+    const changed = Object.keys(after).filter(id => JSON.stringify(after[id]) !== JSON.stringify(before[id]))
+      .concat([...new Set([...pBefore, ...pAfter])].filter(k => pBefore.includes(k) !== pAfter.includes(k)).flatMap(k => k.split("|")));
+    for (const w of REALW) if (!route.checked.includes(w) && changed.some(id => w.set.has(id))) { route.checked.push(w); baseOf(w); route.joined.add(w.name); }
+    route.checkFail = null;
+    analyze(); route.steps.push({ problem: past, what, left: leftText(), after, afterPerm: pAfter }); }
 }
 function applyMove(id, nm, what) { record(what, () => { meets[id] = nm; }); }
 function togglePermit(a, b) {
@@ -855,13 +1018,13 @@ function togglePermit(a, b) {
 function undoLast() {
   const u = undo.pop(); if (!u) return;
   meets = structuredClone(u.before); permits = new Set(u.pBefore);
-  if (route) route.steps.pop();
+  if (route) { route.steps.pop(); route.checkFail = null; }
   bump(); if (route) { route.picked = null; analyze(); }
 }
 function backTo(n) {   // n = index of the step to go back to (state just after it); -1 = the start
   meets = structuredClone(n < 0 ? route.startMeets : route.steps[n].after);
   permits = new Set(n < 0 ? route.startPerm : route.steps[n].afterPerm);
-  route.steps.length = n + 1; undo.length = route.startUndo + n + 1; route.picked = null;
+  route.steps.length = n + 1; undo.length = route.startUndo + n + 1; route.picked = null; route.checkFail = null;
   bump(); analyze();
 }
 
@@ -900,8 +1063,9 @@ function stage1(view, p) {
   p.fixed = fixedAfter(mf, moved);
   p.worse = worseList(mf, moved);
   p.iclash = newIClash(mf, moved);
-  // A spot that doesn't fix the problem stays blank: an instructor clash only spoils a spot that would otherwise help.
-  if (p.iclash.length) { p.rank1 = p.fixed ? "cost" : "none"; if (!swapCands(view, p).length) p.rank = p.rank1; return; }
+  // A new instructor clash: orange if the spot fixes the problem, red if it doesn't. Never blank, which means it harms
+  // nothing (principle 12, 2026-12-10).
+  if (p.iclash.length) { p.rank1 = p.fixed ? "cost" : "worse"; if (!swapCands(view, p).length) p.rank = p.rank1; return; }
   if (p.fixed && !p.worse.length) { p.rank = "solved"; return; }
   // A spot with a verified swap outranks one more move, so it always goes on to stage 2.
   p.rank1 = p.fixed ? undefined : (!roomMovers(view, p).length ? (p.worse.length ? "worse" : "none") : undefined);
@@ -941,10 +1105,8 @@ function baseOf(w) {
 function findSwap(view, p) {
   for (const c of swapCands(view, p)) {
     const mf2 = x => x === view.id ? p.meets : x === c.b ? c.meets : meets[x], moved = [view.id, c.b];
-    if (!cleanAfter(mf2, moved)) continue;
-    const extra = REALW.filter(w => w.set.has(c.b) && !route.checked.includes(w));
-    if (extra.some(w => worseThan(w, mf2, baseOf(w)))) continue;
-    return { ...c, extra };
+    if (!cleanAfter(mf2, moved)) continue;   // the partner's watches are judged too (judgedWatches)
+    return c;
   }
   return null;
 }
@@ -957,7 +1119,7 @@ function repairFor(view, p, first) {
   return memo(key, () => {
     const found = [];
     const cand = H[0].idList.filter(x => x !== id && mf1(x).length > 0 && H.every(w => w.set.has(x))
-      && H.every(w => !worseThan(w, y => y === x ? [] : mf1(y), route.base[w.name])));   // pruned: freeing x must help
+      && H.every(w => !worseThan(w, y => y === x ? [] : mf1(y), baseOf(w))));   // pruned: freeing x must help
     for (const x of cand) for (let mi = 0; mi < meets[x].length; mi++) for (const q of placementsOf(meets[x], mi, false)) {
       if (q.now) continue;
       const mf2 = y => y === x ? q.meets : mf1(y), moved = [id, x];
@@ -1022,7 +1184,7 @@ function makeView(id, mi, alt) {
 // Plain-words text for a spot (the bar under the grid).
 function harmTexts(view, p) {
   const mf = slotMf(view, p);
-  return p.worse.map(w => harmItems(w, mf, route.base[w.name], w.set.has(view.id))[0]?.short).filter(Boolean);
+  return p.worse.flatMap(w => harmItems(w, mf, baseOf(w), w.set.has(view.id)).map(h => h.short));
 }
 // The meetings of section o that are part of the current problem: those clashing with a meeting of another section
 // the problem involves. Null for a declared problem (its meeting is marked already) or when none clash, as in a
@@ -1052,11 +1214,17 @@ function blockersOf(w, mf, s) {
     const timed = g.ids.filter(x => mf(x).length > 0);
     if (!timed.length || !timed.every(x => clash(s, x, mf(s), mf(x)))) return [];
     const comp = (g.comp || "section").toLowerCase();
-    return [timed.length === 1 && g.ids.length === 1 ? `${SEC[timed[0]].label}, ${g.course}'s only ${comp}` : `every ${g.course} ${compNoun(g)}`];
+    return [timed.length === 1 && g.ids.length === 1 ? `${SEC[timed[0]].label}, ${g.course}'s only ${comp}` : `every ${g.course} ${singNoun(g)}`];
   });
 }
 function noHelpWhy(view, p) {
   const c = an.cur, mf = slotMf(view, p);
+  // Say first why the pressed section can't fix it at all, if so (Greg, 2026-12-10: pressing an ENVE-Y3 section in a
+  // MECH-Y2 route explained the blank with a MECH221 clash).
+  if (c.kind === "declared") return view.id === c.id ? "" : ` Only moving ${SEC[c.id].label} itself can fix this.`;
+  if (!c.w.set.has(view.id)) return ` ${SEC[view.id].label} isn't in ${c.w.name}, so moving it can't fix this problem.`;
+  if (!c.options.includes(view.id)) return ` ${SEC[view.id].label} isn't one of the sections whose move could fix this.`;
+  if (c.kind === "narrow") return ` ${compactLabels(c.n.S)} would still reach too few ${c.w.groups[c.n.B].course} ${compNoun(c.w.groups[c.n.B])}.`;
   const s = c.kind === "stranded" ? c.s : c.kind === "everyfix" ? c.secs[0] : c.w?.set.has(view.id) ? view.id : null;
   if (!s) return "";
   const b = blockersOf(c.w, mf, s);
@@ -1073,7 +1241,7 @@ function detailFor(view, p) {
   if (p.rank === "late") return "Not worked out in time, so no cost is shown for this spot.";
   const harm = harmTexts(view, p).join("; ");
   if (p.iclash?.length) return p.fixed ? `Fixes it, but leaves new problems: ${iclashText(p.iclash)}.${harm ? ` Also, ${harm}.` : ""}` :
-    `Doesn't help.${offMeetingNote(view) || noHelpWhy(view, p)} Also, ${iclashText(p.iclash)}.`;
+    `Makes things worse: it doesn't fix the problem, and ${iclashText(p.iclash)}${harm ? `; ${harm}` : ""}.${offMeetingNote(view) || noHelpWhy(view, p)}`;
   if (p.rank === "none") return "Doesn't help." + (offMeetingNote(view) || noHelpWhy(view, p));
   if (p.fixed) {
     const rep = repairFor(view, p, false);
@@ -1098,6 +1266,7 @@ function detailFor(view, p) {
 // ---------- State per render ----------
 const EYE = `<svg class="eye" viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-2.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>`;
 let selWatch = REALW[0];
+const marks = new Set();   // "id|mi": meetings the user marked (right-click, Mark); a marked meeting keeps it when moved
 let shownProblems = [];
 let view = null;
 let note = "";
@@ -1118,15 +1287,26 @@ function renderList() {
   el.innerHTML = h; el.scrollTop = top;
 }
 
+// ---------- Diagnostic: full-slate counts (Greg, 2026-12-10; not for production) ----------
+// Counted up to slateCount's cap. Cached by the watch's clash graph, so re-rendering doesn't recount.
+function slatesNow(w) {
+  return graphMemo("SC", w, mfNow, () => { const c = ctx(w, mfNow); return existsCourses(c, allMask(c)) ? slateCount(c) : 0; });
+}
+const diagN = n => n >= 10000 ? ">10k" : String(n);
+const diagTip = `title="Diagnostic, not for production: the watch's number of full slates"`;
+
 // ---------- Panels ----------
 function renderAccess() {
   const el = document.getElementById("access");
   if (route) { el.innerHTML = routeHtml(); return; }
   const wp = watchProblems(selWatch);
-  let h = `<div class="wchips">${REALW.map(w => `<span class="wchip${w === selWatch ? " on" : ""}" data-act="selwatch" data-w="${w.name}">${EYE}${w.name}</span>`).join("")}</div>`;
+  let h = `<div class="wchips">${REALW.map(w => `<span class="wchip${w === selWatch ? " on" : ""}" data-act="selwatch" data-w="${w.name}">${EYE}${w.name}` +
+    `<span class="diag" ${diagTip}>${diagN(slatesNow(w))}</span></span>`).join("")}</div>`;
   shownProblems = wp.problems;
   if (wp.full) {
-    h += `<div class="health solved">${fmtSlates(wp.slates)} full slate${wp.slates === 1 ? "" : "s"}${wp.problems.length ? ` · <span class="health attn" style="font-weight:600">${plural(wp.problems.length, "section", "sections")} in no full slate</span>` : ""}</div>`;
+    const nSt = wp.problems.filter(q => q.kind === "stranded").length, nNa = wp.problems.length - nSt;
+    const bad = [nSt ? `${plural(nSt, "section", "sections")} in no full slate` : "", nNa ? `${plural(nNa, "part", "parts")} narrowed` : ""].filter(Boolean);
+    h += `<div class="health solved">${fmtSlates(wp.slates)} full slate${wp.slates === 1 ? "" : "s"}${bad.length ? ` · <span class="health attn" style="font-weight:600">${bad.join(" · ")}</span>` : ""}</div>`;
     if (!wp.problems.length) h += `<div class="foot">Nothing to fix in ${selWatch.name}.</div>`;
   } else if (wp.moves === null) {
     h += `<div class="health attn">No full slate · more than 5 moves needed</div>`;
@@ -1134,7 +1314,7 @@ function renderAccess() {
     h += `<div class="health attn">No full slate · ${plural(wp.problems.length, "problem", "problems")}</div>`;
   }
   wp.problems.forEach((p, k) => {
-    h += `<div class="problem"><div>${p.html}.</div>` +
+    h += `<div class="problem"><div>${p.html}.</div>${whyHtml(p.why)}` +
       `<div class="opts">Sections that could move: ${p.options.length ? linkGroup(p.options, "or") : "none found"}.</div>` +
       `<button class="btn" data-act="fix" data-k="${k}" ${p.options.length ? "" : "disabled"}>I want to fix this</button></div>`;
   });
@@ -1148,20 +1328,24 @@ function renderAccess() {
 }
 function routeHtml() {
   const r = route;
-  const watchHtml = w => `<span class="w">${w.pseudo ? "" : EYE}${w.name}${w.pseudo ? ` <span class="draftnote">(tag, this route only)</span> <button class="btn small" data-act="tag" data-t="${w.name}">Stop checking</button>` : ""}</span>`;
+  // Diagnostic: slates now, and at the route's start when different.
+  const diag = w => { const n = slatesNow(w), s = r.base[w.name]?.slates;
+    return `<span class="diag" ${diagTip}>${diagN(n)}${s !== undefined && s !== n ? ` (${diagN(s)} at start)` : ""}</span>`; };
+  const watchHtml = w => `<span class="w">${w.pseudo ? "" : EYE}${w.name}${diag(w)}${r.joined.has(w.name) ? ` <span class="draftnote">(a moved section is in it)</span>` : ""}${w.pseudo ? ` <span class="draftnote">(tag, this route only)</span> <button class="btn small" data-act="tag" data-t="${w.name}">Stop checking</button>` : ""}</span>`;
   const nw = notWatched();
   let h = `<div class="head"><b class="wname">Fixing a problem</b><span class="draftnote">(draft title)</span></div>`;
   h += `<div class="strip"><div><span class="k">Checking</span>${r.checked.length ? r.checked.map(watchHtml).join("") : `<span style="color:var(--app-attn)">No watch covers this section</span>`}</div>` +
     (nw.length ? `<div><span class="k">Not watched</span>${nw.map(t => `<span class="nw">${t}<button class="btn small" data-act="tag" data-t="${t}">Check this too</button></span>`).join("")}</div>` : "") + `</div>`;
+  if (r.checkFail) h += `<div class="checkfail">${r.checkFail}</div>`;
   const n = r.steps.length + 1;
   if (an.finish) {
     h += `<div class="cur"><div class="t">At the finish line</div><div class="fin">${r.root.kind === "declared" ? `${SEC[r.root.id].label} has a new time` : "The problem is fixed"}, and nothing checked has a problem it didn't start with.</div></div>`;
   } else if (!an.cur) {
     h += `<div class="cur"><div class="t">Step ${n}: several things got worse. Pick one to work on first.</div>` +
-      an.lost.map(p => `<div class="pick" data-act="pick" data-w="${p.w.name}">${p.html}.<div class="opts" style="color:var(--app-faint)">Could be put right by moving: ${linkGroup(p.options, "or")}.</div></div>`).join("") + `</div>`;
+      an.lost.map(p => `<div class="pick" data-act="pick" data-w="${p.w.name}">${p.html}.${whyHtml(p.why)}<div class="opts" style="color:var(--app-faint)">Could be put right by moving: ${linkGroup(p.options, "or")}.</div></div>`).join("") + `</div>`;
   } else {
     const c = an.cur;
-    h += `<div class="cur"><div class="t">Step ${n}${c === r.root ? "" : ": a new problem"}</div><div>${c.html}.${c.detail ? " " + c.detail : ""}</div>` +
+    h += `<div class="cur"><div class="t">Step ${n}${c === r.root ? "" : ": a new problem"}</div><div>${c.html}.${c.detail ? " " + c.detail : ""}</div>${whyHtml(c.why)}` +
       `<div class="opts" style="margin-top:4px">${c.kind === "declared" ? "Press its meeting on the grid to see where it could go." :
         `Sections that could move: ${c.options.length ? linkGroup(c.options, "or", "preview") : "none"}. Click one to see its map.`}</div>` +
       (an.lost.length > 1 ? `<div class="opts"><span class="sec" data-act="unpick">Work on a different problem</span></div>` : "") + `</div>`;
@@ -1229,11 +1413,13 @@ function renderGrid() {
         const x = GX + (d - 1) * colW + 3 + t.lane * (colW - 6) / lanes, w = (colW - 6) / lanes - 3;
         const y = yOf(t.start) + 1, hgt = Math.max(t.dur * PX - 2, 16);
         const guest = t.rows.every(r => !covered.has(r.id));
-        h += `<div class="tile${guest ? " guest" : ""}" data-d="${d}" style="left:${x}px;top:${y}px;width:${w}px;height:${hgt}px">`;
+        const alone = t.rows.length === 1 && marks.has(t.rows[0].id + "|" + t.rows[0].mi);
+        h += `<div class="tile${guest ? " guest" : ""}${alone ? " marked" : ""}" data-d="${d}" style="left:${x}px;top:${y}px;width:${w}px;height:${hgt}px">`;
         for (const r of t.rows) {
           const s = SEC[r.id], isRuled = ruled ? r.id === ruled.id && d === ruled.rd && meets[r.id][r.mi][1] === ruled.rs :
             !!(route && an.cur?.options.includes(r.id) && problemMeetings(r.id)?.includes(r.mi));
-          h += `<div class="entry${isRuled ? " ruled" : ""}" data-id="${r.id}" data-mi="${r.mi}">` +
+          const marked = !alone && marks.has(r.id + "|" + r.mi);
+          h += `<div class="entry${isRuled ? " ruled" : ""}${marked ? " marked" : ""}" data-id="${r.id}" data-mi="${r.mi}">` +
             `<span class="tag"></span><b style="font-weight:600">${s.course.replace(/^([A-Za-z]+)(?=\d)/, "$1<wbr>")} ${s.code}</b><span class="ini">${wkLabel(meets[r.id][r.mi])}</span> <span class="ini">${s.instr.map(ini).join(" ")}</span></div>`;
         }
         h += `</div>`;
@@ -1301,7 +1487,7 @@ function renderLegend() {
     `<span><i style="background:var(--map-one)"></i>One more move</span>` +
     `<span><i style="background:var(--map-cost)"></i>Fixes it, leaves new problems</span><span><i style="background:var(--map-worse)"></i>Makes things worse</span>` +
     `<span><i style="background:repeating-linear-gradient(135deg, rgba(0,0,0,.25) 0 2px, transparent 2px 5px)"></i>Outside scheduling hours</span>` +
-    `<span>blank: doesn't help</span><span><b>Colours show start times:</b> read the colour at the meeting's top edge. The outline you drag takes that colour.</span>` +
+    `<span>blank: doesn't help, harms nothing</span><span><b>Colours show start times:</b> read the colour at the meeting's top edge. The outline you drag takes that colour.</span>` +
     (pend ? `<span><i style="background:repeating-linear-gradient(90deg, rgba(0,0,0,.25) 0 2px, transparent 2px 6px)"></i>still working out (${view.pending.length} spots)</span>` : "") +
     (view?.overlay && view.late ? `<span><i style="background:repeating-linear-gradient(45deg, rgba(0,0,0,.3) 0 2px, transparent 2px 6px)"></i>not worked out in ${MAP_BUDGET / 1000} s (${view.late} spots)</span>` : "") +
     (view?.overlay && !view.blocked ? `<span>${view.alt ? "Alt: all meetings at this start" : "this meeting only"} · ${pend ? "working out" : `finished in ${view.total} ms`}</span>` : "");
@@ -1401,6 +1587,39 @@ function moveView(ev) {
   view.slot = { day, start: t };
   updateSlot();
 }
+// Principle 12: after a drop on a spot the map called solved, a swap or blank ("harms nothing"), work the verdict out
+// again from scratch, with every cache off, and compare. pr: what was promised, and the state just before the drop.
+function promiseOf(v, p) {
+  if (!route || !an.cur || !["solved", "swap", "none"].includes(p.rank)) return null;
+  return { rank: p.rank, cur: an.cur, before: structuredClone(meets), moved: p.rank === "swap" ? [v.id, p.swap.b] : [v.id],
+    worse: new Set(route.checked.filter(w => an.worseNow.get(w.name)).map(w => w.name)) };
+}
+function iclashSince(before, moved) {   // instructors now teaching two sections at once who weren't before
+  const out = [], seen = new Set();
+  for (const a of moved) for (const i of SEC[a].instr) for (const b of BY_INSTR.get(i)) {
+    const k = [a, b].sort().join("|") + "|" + i;
+    if (b === a || seen.has(k)) continue;
+    seen.add(k);
+    if (overlapM(meets[a], meets[b]) && !overlapM(before[a], before[b])) out.push({ a, b, i });
+  }
+  return out;
+}
+function verdictCheck(pr) {
+  noCache = true;
+  try {
+    const out = [], fixed = fixedOf(pr.cur, mfNow);
+    if (pr.rank !== "none" && !fixed) out.push("the problem isn't fixed");
+    if (pr.rank === "none" && fixed) out.push("it fixed the problem, though the map said it wouldn't help");
+    for (const w of route.checked) if (!pr.worse.has(w.name) && worseThanRaw(w, mfNow, baseOf(w)))
+      out.push(harmItems(w, mfNow, baseOf(w), false).map(h => h.short).join("; ") || `${w.name} is worse than at the start`);
+    for (const c of iclashSince(pr.before, pr.moved)) out.push(`${ini(c.i)} is teaching ${SEC[c.a].label} and ${SEC[c.b].label} at the same time`);
+    if (!out.length) return null;
+    const said = { solved: "Solved", swap: "a clean swap", none: "harms nothing" }[pr.rank];
+    console.warn("Verdict check failed", pr.rank, out);
+    return `The map said “${said}” here, but checked again from scratch after the move: ${out.join("; ")}. ` +
+      `That is a fault in the map. The move is in the Undo list.`;
+  } finally { noCache = false; }
+}
 function endDrag() {
   window.removeEventListener("mouseup", endDrag);
   if (!view?.dragging) return;
@@ -1409,6 +1628,7 @@ function endDrag() {
   clearTimeout(bgTimer); bgTimer = 0;
   const i = slot ? v.index.get(slot.day + "|" + slot.start) : undefined, p = i === undefined ? null : v.cells[i];
   if (p && !p.now) {
+    const pr = promiseOf(v, p);
     const m = meets[v.id][v.mi];
     if (p.rank === "swap") {
       const sw = p.swap;
@@ -1416,6 +1636,7 @@ function endDrag() {
         () => { meets[v.id] = p.meets; meets[sw.b] = sw.meets; });
     } else
     applyMove(v.id, p.meets, `${SEC[v.id].label} ${DAY3[m[0]]} ${hhmm(m[1])} → ${DAY3[slot.day]} ${hhmm(slot.start)}${v.alt ? " (with Alt)" : ""}`);
+    if (pr && route) route.checkFail = verdictCheck(pr);
     setNote("");
   }
   renderAll();
@@ -1453,11 +1674,14 @@ function openMenu(ev, id, mi, fromGrid = false) {
   menu.innerHTML = route ? `<div class="dis">I need to move this<br><span style="font-size:10.5px">Finish or stop the current route first</span></div>`
     : `<div data-go="1">I need to move this</div>`;
   if (fromGrid && overlapPartners(id).length) menu.innerHTML += `<div data-ov="1">Overlaps with…</div>`;
+  const mk = id + "|" + mi;
+  menu.innerHTML += `<div data-mark="1">${marks.has(mk) ? "Unmark" : "Mark"}</div>`;
   menu.style.display = "block";
   menu.onclick = e => {
     const pm = e.target.closest("[data-pm]");
     if (pm) { e.preventDefault(); togglePermit(id, pm.dataset.pm); view = null; renderAll(); menu.innerHTML = menuChecklist(id); return; }
     if (e.target.closest("[data-ov]")) { menu.innerHTML = menuChecklist(id); return; }
+    if (e.target.closest("[data-mark]")) { if (!marks.delete(mk)) marks.add(mk); closeMenu(); renderAll(); return; }
     if (!e.target.closest("[data-go]")) return;
     closeMenu(); view = null; startDeclared(id, mi); setNote(""); renderAll();
   };
@@ -1478,6 +1702,7 @@ document.getElementById("inner").addEventListener("contextmenu", ev => { if (!ev
 // ---------- Panel actions ----------
 const accessEl = document.getElementById("access");
 accessEl.addEventListener("click", ev => {
+  if (ev.target.closest(".why")) return;   // opening "Why" picks nothing
   const t = ev.target.closest("[data-act]"); if (!t) return;
   const d = t.dataset;
   switch (d.act) {

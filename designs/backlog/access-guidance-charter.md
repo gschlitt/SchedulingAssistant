@@ -135,7 +135,8 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
   be the partner. For now a swap trades one meeting, not a whole meeting pattern.
 - **Instructor clashes** (Greg, 2026-12-09). A spot that would newly put an instructor in two sections at once is
   never solved or one more move, unless a checked swap is available there; clashes that exist already block nothing
-  (the Section List shows them). Per principle 3 the drop is still allowed.
+  (the Section List shows them). Per principle 3 the drop is still allowed. One that doesn't fix the problem is red,
+  not blank: blank means it harms nothing (principle 12, 2026-12-10).
 - **Making room:** pressing another section shows its map against the current problem: a spot is "one more move"
   where moving it there opens a *new* solved spot for a *different* section, never the pressed section itself, which
   would only be moving it twice (Greg, 2026-12-09).
@@ -156,7 +157,7 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
 <details>
 <summary><b>Principles:</b> show implications, never choose a time; a program is a tag; flag, don't forbid;
 fewest moves within what the user rules out; nothing hidden; one step ahead, walked; always know where you are on
-the route; a route is ordinary edits; costs are honest; health is per watch; check only what the user has entered.</summary>
+the route; a route is ordinary edits; costs are honest; health is per watch; check only what the user has entered; the verdict must be true.</summary>
 
 1. **Show implications, never choose a time.** The user carries soft constraints that can't be coded. The tool shows
    what each choice would do. It may name the sections that could move; times are the user's.
@@ -206,6 +207,43 @@ the route; a route is ordinary edits; costs are honest; health is per watch; che
     Checking those would mean the user entering many more constraints, and TermPoint is meant to stay simple, not
     become a student records system (Greg, 2026-12-10). Because of that line, the wording never claims more than was
     checked: a solved spot "fixes it, and nothing TermPoint checks got worse", never "your problems are over".
+12. **The verdict must be true.** Most use won't be rescuing a broken timetable but adjusting one that already ran in an
+    earlier term. There the map is the value, and above all "nothing checked got worse": if users can trust it, they
+    are free to play, moving sections well beyond the ones suggested (Greg, 2026-12-10). So:
+    - A move is judged against every watch the moved section is in, not only the watches the route started with; such
+      a watch joins "Checking" for the rest of the route, measured from where the route began. (The wireframe judged
+      only the route's own watches: during a MECH-Y2 route, moving CHBE364 101 to Mon 8:00 took ENVE-Y3 from 60 full
+      slates to none, and the map showed blank.)
+    - After every drop, the verdict is worked out again from scratch, without cached results, and compared with what
+      the map promised. A disagreement is shown plainly, never hidden.
+    - Every colour means exactly what the legend says. Blank is "harms nothing", so a spot that harms anything, an
+      instructor's clash included, is never blank.
+
+</details>
+
+<details>
+<summary><b>How we'll know it's right:</b> tests built from the charter, not from one institution's data: small
+hand-built cases, a slow obvious version to check against, rules that must always hold, and several institutions' data
+for shape.</summary>
+
+(Greg, 2026-12-10.) The wireframe ran on UBC data only, and three of the bugs found while building it (a cache key,
+un-stranding counted as harm, a problem counted twice) turned up by luck, not by design. Built for real, it is tested in
+four layers:
+
+1. **Hand-built cases, one per idea, with a known answer.** Two lectures and six labs; two lectures sharing the same
+   three labs; un-stranding a lab; a swap; an instructor clash; every-fix stranding; odd and even weeks; sections with
+   no time; permitted overlaps. They come from this charter, not from any institution, and act as the spec.
+2. **A slow, obvious version to check against.** On small random timetables the fast engine (caches, pruning,
+   shortcuts) must agree with brute force: list every slate, make the move, work everything out again.
+3. **Rules that must always hold,** on random timetables: undo restores exactly; dropping on a solved spot leaves no new
+   problem when everything is worked out again; un-stranding never adds narrowing; a verdict doesn't depend on the
+   order spots are worked out; renaming sections or shifting the whole week changes nothing.
+4. **Several institutions' real data, for shape, not answers:** a small college, a large lab-heavy program, many
+   lecture sections, online sections, courses shared by several programs. They are looked at for surprises and
+   slowness, never tuned to.
+
+Random timetables deliberately take shapes the real data lacks. The wireframe already has one overfit: narrowing skips
+a part of more than 12 sections, because none at UBC came close.
 
 </details>
 
