@@ -1413,7 +1413,8 @@ recompute everything; Undo and Back to the real timetable.
   (MECH328 L1A 3 -> 11, MECH366 L1A -> 15, MECH327 101 -> 24, MECH375 101 -> 38); MECH368 101 still has 4, and
   19 of its 32 amber cells still have a repair (Wed 9:00: MECH368 L1B, 14 -> 20 ways).
 - **Written up as a speculative design (Greg, 2026-12-09), not slated for a release:**
-  [designs/backlog/access-guidance.md](../../../designs/backlog/access-guidance.md). What the user sees, the rules
+  [designs/access-guidance/access-guidance.md](../../../designs/access-guidance/access-guidance.md) (moved out of
+  `designs/backlog/` on 2026-12-10, when Access guidance got its own trial ledger). What the user sees, the rules
   and the open questions now live there (first among them: stranded sections still left when the panel says "All
   problems are solved"); this section keeps the history.
 

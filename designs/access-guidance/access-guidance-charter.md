@@ -232,7 +232,9 @@ four layers:
 
 1. **Hand-built cases, one per idea, with a known answer.** Two lectures and six labs; two lectures sharing the same
    three labs; un-stranding a lab; a swap; an instructor clash; every-fix stranding; odd and even weeks; sections with
-   no time; permitted overlaps. They come from this charter, not from any institution, and act as the spec.
+   no time; permitted overlaps; the campus rule; a part of more than 12 sections; a move that harms a watch the route
+   didn't start with; a watch already worse getting worse still (the last four added by Greg, 2026-12-10). They come
+   from this charter, not from any institution, and act as the spec.
 2. **A slow, obvious version to check against.** On small random timetables the fast engine (caches, pruning,
    shortcuts) must agree with brute force: list every slate, make the move, work everything out again.
 3. **Rules that must always hold,** on random timetables: undo restores exactly; dropping on a solved spot leaves no new
