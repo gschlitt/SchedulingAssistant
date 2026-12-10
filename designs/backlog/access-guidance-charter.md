@@ -29,7 +29,7 @@ go (and where anything it displaces can go), whether the reason to move it is ou
 - **User:** moves MATH 101.
 - **TermPoint:** now here's what needs fixing, with the sections that could move, and the estimated cost of each.
 - **User:** has a look, and decides to back out and find MATH 101 a different home.
-- …and so on, until the move is made and nothing is worse than at the start.
+- …and so on, until the move is made and no problem is left that wasn't there at the start.
 
 </details>
 
@@ -68,8 +68,8 @@ Schedulers carry this in their heads, or find out at registration (first draft, 
 </details>
 
 <details>
-<summary><b>The loop:</b> problem, guideposts, move, the problem that move creates, guideposts again, until nothing is
-worse than when the route began.</summary>
+<summary><b>The loop:</b> problem, guideposts, move, the problem that move creates, guideposts again, until no problem is
+left that the route didn't start with.</summary>
 
 (Greg, 2026-12-09.) A problem names the sections whose move would fix it. TP answers with guideposts: those sections'
 spots, each with its one-step cost (principle 6). The user makes a move, which creates the problem the cost predicted,
@@ -85,8 +85,38 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
   raises nothing. Nothing is stored (principles 4 and 5).
 - **The user declares a section, not a rule.** "Never on Tuesdays" or "not before 10" are soft constraints the user
   applies by eye to the guideposts (principle 1).
-- **The finish line** is that nothing is worse than when the route began. The baseline is taken when the route
-  starts (a detected problem picked, or a section declared), the same moment the trail starts (principle 7).
+- **The finish line** is that no checked watch has a problem the route didn't start with ("no worse" isn't
+  enough: Greg, 2026-12-09). A watch with no full slate has no stranded sections to count, so a fix can uncover some.
+  Those that *every* fix uncovers were there from the start, only hidden: the route names them as it begins ("whichever
+  way it's fixed, CIVL315 L1M and L1N will still be in no full slate; CIVL332 T1A clashes with them"), no spot is
+  blamed for them, and they stay as the watch's next problem. A section stranded by some fixes and not others is a
+  new problem of the fixes that strand it (Greg, 2026-12-09). The baseline is taken when
+  the route starts (a detected problem picked, or a section declared), the same moment the trail starts (principle 7).
+- **Solved means this problem is fixed and nothing new appears**, not just "nothing worse". A spot that fixes the
+  problem but creates others is "one more move" (or more), and the bar names what it creates; after the move, those
+  problems are the next step at once, never first seen after Done (Greg, 2026-12-09, from CIVL303 T1A to Thu 15:00,
+  which fixed CIVL-Y3's clash but stranded CIVL315 L1M and L1N).
+
+<details>
+<summary><b>First shape for the wireframe</b> (Greg, 2026-12-09)</summary>
+
+- **Ways in:** right-click a section (grid or section list), "I need to move this"; or "I want to fix this" on a
+  problem a watch shows.
+- **Tags that aren't programs:** no watches are created and no dialog asks. The route checks the watches the
+  section is in, and lists its other tags as not watched, each with a "check this too" that lasts for the route
+  only.
+- **The map ranks each spot by what it leaves** (categories may be revised): solved (fixed, no new problem
+  anywhere checked), one more move (fixed, but creates problems one more move would fix), two or more, blank (doesn't help), hatched (outside scheduling hours).
+- **Making room:** pressing another section shows its map against the current problem: a spot is "one more move"
+  where moving it there opens a solved spot for the problem's section.
+- **Chaining:** a move that creates a problem makes it the next step; if it creates several, the step lists them
+  and the user picks one.
+- **A route panel** shows the chain: the current step open (its problem, the sections that could move), earlier
+  steps one line each (problem, move, what it left), "back to here" on each. It's a view of the undo history plus
+  which problem each step was for, kept in memory and forgotten when the route ends. Ways out: done (at the finish
+  line), stop here (the moves stay), back to start (undo the route); a save also ends it.
+
+</details>
 
 </details>
 
@@ -148,7 +178,11 @@ the route; a route is ordinary edits; costs are honest; health is per watch.</su
 </details>
 
 <details>
-<summary><b>Open questions:</b> none at the moment.</summary>
+<summary><b>Open questions:</b> 1 open.</summary>
+
+- **How to measure a watch's health beyond yes/no.** "No new problem" ignores a drop in full slates. 60 to 2 is
+  probably serious, 400 to 200 probably isn't, and a raw slate count means little to a user (the app's count is crude).
+  Needs discussing (pinned 2026-12-09).
 
 Settled 2026-12-09: the rest of the app during a route (principle 8); the watch as the unit of health (principle 10).
 
