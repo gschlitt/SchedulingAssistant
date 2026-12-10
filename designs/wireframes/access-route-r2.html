@@ -21,7 +21,7 @@
   --app-faint: #475569; --app-ghost: #9aa5b4; --app-attn: #c03030; --app-tile: #d6eaf6; --app-tile-line: #9fb8cc;
   --app-hover: #e8eef6; --app-tab-on: #ffffff; --app-tab-off: #e4e9ef; --app-select: #2f6db5; --app-select-bg: #dce8f7;
   --app-watch: #1f6f4a; --app-watch-bg: #e7f3ec;
-  --map-solved: rgba(46, 140, 87, .38); --map-one: rgba(232, 190, 60, .45); --map-two: rgba(192, 48, 48, .24);
+  --map-solved: rgba(46, 140, 87, .38); --map-one: rgba(232, 190, 60, .45); --map-cost: rgba(236, 128, 36, .42); --map-worse: rgba(192, 48, 48, .30);
 }
 @media (prefers-color-scheme: dark) {
   :root { --page-bg: #151a21; --page-fg: #e3e8ef; --page-muted: #9aa6b6; --page-card: #1e252e; --page-line: #2f3945;
@@ -129,7 +129,7 @@ h2 { font-size: 16px; margin: 22px 0 6px; }
 .tile { position: absolute; background: var(--app-tile); border: 1px solid var(--app-tile-line); border-radius: 3px;
   overflow: hidden; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
 .entry { height: 16px; display: flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 10.5px; white-space: nowrap;
-  cursor: grab; overflow: hidden; }
+  cursor: default; overflow: hidden; }
 .entry b, .entry .ini { flex: none; }   /* one line: never shrink a label (it would wrap out of sight) */
 .tile.stack .entry { display: block; height: auto; white-space: normal; font-size: inherit; line-height: 1.15;
   padding: 1px 2px 2px 4px; box-shadow: inset 2px 0 0 #d4a72c; }
@@ -146,7 +146,9 @@ h2 { font-size: 16px; margin: 22px 0 6px; }
 .mc.swap { background: var(--map-solved); outline: 1px dashed rgba(20, 90, 50, .9); outline-offset: -2px; }
 .mc.swap::after { content: "⇄"; position: absolute; right: 3px; top: -1px; font-size: 11px; color: rgba(20, 90, 50, .95); }
 .mc.one { background: var(--map-one); }
-.mc.two { background: var(--map-two); }
+/* "Two or more" split by what the spot does (Greg, 2026-12-09): it counted moves nobody had looked for. */
+.mc.cost { background: var(--map-cost); }
+.mc.worse { background: var(--map-worse); }
 .mc.late { background-image: repeating-linear-gradient(45deg, rgba(0,0,0,.18) 0 2px, transparent 2px 6px); }
 .mc.pend { background-image: repeating-linear-gradient(90deg, rgba(0,0,0,.13) 0 2px, transparent 2px 6px); }
 .ghost { position: absolute; border: 2px dashed var(--app-select); background: rgba(47,109,181,.10); border-radius: 3px;
@@ -155,7 +157,8 @@ h2 { font-size: 16px; margin: 22px 0 6px; }
    the bands colour start times, so an hour-long meeting would otherwise sit on two verdicts (Greg, 2026-12-09). */
 .ghost.r-solved, .ghost.r-swap { background: rgb(160, 205, 178); border-color: rgb(30, 110, 65); }
 .ghost.r-one { background: rgb(243, 222, 150); border-color: rgb(170, 125, 20); }
-.ghost.r-two { background: rgb(236, 186, 186); border-color: rgb(160, 40, 40); }
+.ghost.r-cost { background: rgb(246, 200, 160); border-color: rgb(190, 95, 10); }
+.ghost.r-worse { background: rgb(236, 186, 186); border-color: rgb(160, 40, 40); }
 .ghost.r-none, .ghost.r-late, .ghost.r-pend { background: rgba(255, 255, 255, .93); }
 .offhours { position: absolute; pointer-events: none; border-top: 1px dashed rgba(0,0,0,.3);
   background: repeating-linear-gradient(135deg, rgba(0,0,0,.10) 0 3px, transparent 3px 9px); }
@@ -241,12 +244,15 @@ programs ("Time varies", the "-TE" electives tags). Things to try:</p>
     times with it is checked to fix the problem and give no watch a new problem. Dropping there makes both moves as one
     step. Any section can be the partner, watched or not; partners outside the shown watches aren't drawn on the grid,
     only named in the bar. Single meetings only, not with Alt.</li>
-  <li><b>Which meeting to press.</b> In a route, the meetings that are part of the problem are outlined (for the
-    CIVL-Y3 clash, CIVL315 101's Friday meeting, not Monday's or Wednesday's). Pressing another meeting of the same
-    section says so in the bar.</li>
-  <li><b>Instructor clashes.</b> A spot where the move would put an instructor in two sections at once is red
-    ("Instructor clash: …" in the bar), whatever else it does, unless a checked swap is available there. Clashes that
-    exist already block nothing. Instructors are real people in the data, shown with invented initials.</li>
+  <li><b>Which meeting to press.</b> In a route, the meetings that are part of the problem are outlined (for the
+    CIVL-Y3 clash, CIVL315 101's Friday meeting, not Monday's or Wednesday's). Pressing another meeting of the same
+    section says so in the bar.</li>
+  <li><b>Instructor clashes.</b> A spot where the move would put an instructor in two sections at once is never Solved
+    or amber: orange if it fixes the problem, blank if it doesn't (the bar names the clash), unless a checked swap is available there. Clashes that
+    exist already block nothing. Instructors are real people in the data, shown with invented initials.</li>
+  <li><b>Red split in two.</b> "Two or more" counted moves nobody had looked for. Orange: fixes it, but leaves new
+    problems no single move puts right. Red: makes things worse (doesn't fix it, and harms something). Blank: doesn't
+    help, harms nothing.</li>
   <li><b>The slow case.</b> Moving a section of a watch that already needs two moves is slow: showing that a spot makes
     such a watch worse means checking every two-move fix. No watch in this data needs two moves (the earlier import's
     GEOE-Y3 did, and about half its spots ran out of time); the watches here finish in well under a second.</li>
@@ -895,17 +901,17 @@ function stage1(view, p) {
   p.worse = worseList(mf, moved);
   p.iclash = newIClash(mf, moved);
   // A spot that doesn't fix the problem stays blank: an instructor clash only spoils a spot that would otherwise help.
-  if (p.iclash.length) { p.rank1 = p.fixed ? "two" : "none"; if (!swapCands(view, p).length) p.rank = p.rank1; return; }
+  if (p.iclash.length) { p.rank1 = p.fixed ? "cost" : "none"; if (!swapCands(view, p).length) p.rank = p.rank1; return; }
   if (p.fixed && !p.worse.length) { p.rank = "solved"; return; }
   // A spot with a verified swap outranks one more move, so it always goes on to stage 2.
-  p.rank1 = p.fixed ? undefined : (!roomMovers(view, p).length ? (p.worse.length ? "two" : "none") : undefined);
+  p.rank1 = p.fixed ? undefined : (!roomMovers(view, p).length ? (p.worse.length ? "worse" : "none") : undefined);
   if (p.rank1 !== undefined && !swapCands(view, p).length) p.rank = p.rank1;
 }
 function stage2(view, p) {
   if ((p.swap = findSwap(view, p))) { p.rank = "swap"; return; }
   if (p.rank1 !== undefined) p.rank = p.rank1;
-  else if (p.fixed) p.rank = repairFor(view, p, true).length ? "one" : "two";
-  else p.rank = roomFor(view, p, true).length ? "one" : (p.worse.length ? "two" : "none");
+  else if (p.fixed) p.rank = repairFor(view, p, true).length ? "one" : "cost";
+  else p.rank = roomFor(view, p, true).length ? "one" : (p.worse.length ? "worse" : "none");
 }
 // ---------- Swaps (Greg, 2026-12-09): a user's first move is often to trade times with another section ----------
 // A swap: the pressed meeting goes to a spot where another section's meeting sits (same day, start and length), and that
@@ -945,7 +951,9 @@ function findSwap(view, p) {
 // Single further moves that leave no checked watch worse and keep the problem fixed. first: stop at the first one.
 function repairFor(view, p, first) {
   const id = view.id, mf1 = slotMf(view, p), H = p.worse;
-  const key = `${version}|R${first ? 1 : 0}|${an.cur.key}|${id}|` + route.checked.map(w => sig(w, mf1, [id])).join("/");
+  // Keyed by the exact new times: a further move's verdict depends on when the pressed section meets, not only on whom
+  // it clashes with (instructor clashes, and which spots it leaves free), so spots can't share it (2026-12-09).
+  const key = `${version}|R${first ? 1 : 0}|${an.cur.key}|${id}|` + JSON.stringify(p.meets);
   return memo(key, () => {
     const found = [];
     const cand = H[0].idList.filter(x => x !== id && mf1(x).length > 0 && H.every(w => w.set.has(x))
@@ -976,7 +984,7 @@ function solvingNow(o) {
 }
 function roomFor(view, p, first) {
   const id = view.id;
-  const key = `${version}|K${first ? 1 : 0}|${an.cur.key}|${id}|` + route.checked.map(w => sig(w, slotMf(view, p), [id])).join("/");
+  const key = `${version}|K${first ? 1 : 0}|${an.cur.key}|${id}|` + JSON.stringify(p.meets);   // exact times: see repairFor
   return memo(key, () => {
     const found = [];
     for (const o of roomMovers(view, p)) {
@@ -1064,7 +1072,7 @@ function detailFor(view, p) {
   }
   if (p.rank === "late") return "Not worked out in time, so no cost is shown for this spot.";
   const harm = harmTexts(view, p).join("; ");
-  if (p.iclash?.length) return p.fixed ? `Fixes it, but: ${iclashText(p.iclash)}.${harm ? ` Also, ${harm}.` : ""}` :
+  if (p.iclash?.length) return p.fixed ? `Fixes it, but leaves new problems: ${iclashText(p.iclash)}.${harm ? ` Also, ${harm}.` : ""}` :
     `Doesn't help.${offMeetingNote(view) || noHelpWhy(view, p)} Also, ${iclashText(p.iclash)}.`;
   if (p.rank === "none") return "Doesn't help." + (offMeetingNote(view) || noHelpWhy(view, p));
   if (p.fixed) {
@@ -1076,14 +1084,14 @@ function detailFor(view, p) {
       const more = by.size > 3 ? ` (and ${by.size - 3} other sections)` : "";
       return `One more move: ${harm}; moving ${joinOr(opts)}${more} puts ${p.worse.length === 1 ? "it" : "them"} right.`;
     }
-    return `Two or more: ${harm}; no single move puts ${p.worse.length === 1 ? "it" : "them"} right.`;
+    return `Fixes it, but leaves new problems: ${harm}. No single move puts ${p.worse.length === 1 ? "it" : "them"} right.`;
   }
   const room = roomFor(view, p, false);
   if (p.rank === "one") {
     const opts = room.slice(0, 3).map(r => `${SEC[r.o].label} could then go to ${r.n === 1 ? "1 new time" : `one of ${r.n} new times`}`);
     return `One more move: this makes room. ${joinOr(opts, "and")} that solve${room.length === 1 && room[0].n === 1 ? "s" : ""} the problem${harm ? `. Until then, ${harm}` : ""}.`;
   }
-  return `Two or more: it doesn't make room for a solved spot, and ${harm}.`;
+  return `Makes things worse: it doesn't fix the problem or make room for a fix, and ${harm}.${noHelpWhy(view, p)}`;
 }
 // ==UI==
 
@@ -1291,7 +1299,7 @@ function renderLegend() {
   el.innerHTML = `<span><i style="background:var(--map-solved)"></i>Solved</span>` +
     `<span><i style="background:var(--map-solved);outline:1px dashed rgba(20,90,50,.9);outline-offset:-2px"></i>⇄ Swap (two moves, checked)</span>` +
     `<span><i style="background:var(--map-one)"></i>One more move</span>` +
-    `<span><i style="background:var(--map-two)"></i>Two or more</span>` +
+    `<span><i style="background:var(--map-cost)"></i>Fixes it, leaves new problems</span><span><i style="background:var(--map-worse)"></i>Makes things worse</span>` +
     `<span><i style="background:repeating-linear-gradient(135deg, rgba(0,0,0,.25) 0 2px, transparent 2px 5px)"></i>Outside scheduling hours</span>` +
     `<span>blank: doesn't help</span><span><b>Colours show start times:</b> read the colour at the meeting's top edge. The outline you drag takes that colour.</span>` +
     (pend ? `<span><i style="background:repeating-linear-gradient(90deg, rgba(0,0,0,.25) 0 2px, transparent 2px 6px)"></i>still working out (${view.pending.length} spots)</span>` : "") +
@@ -1373,19 +1381,22 @@ function startDrag(ev) {
   const id = ev.currentTarget.dataset.id, mi = +ev.currentTarget.dataset.mi;
   view = makeView(id, mi, ev.altKey);
   view.dragging = true;
+  // Keep the point where the meeting was grabbed, so letting go without moving puts it back where it was (Greg, 2026-12-09).
+  const m0 = meets[id][mi];
+  view.grab = (gridPoint(ev).y - GTOP) / PX - (m0[1] - START);
   document.querySelectorAll(`.entry[data-id="${id}"]`).forEach(e => e.classList.add("lifted"));
   showMap(); renderLegend(); moveView(ev);
   window.addEventListener("mouseup", endDrag);
 }
 function moveView(ev) {
   if (!view) return;
-  if (ev.altKey !== view.alt && view.dragging) { const s = view.slot; view = Object.assign(makeView(view.id, view.mi, ev.altKey), { dragging: true, slot: s }); showMap(); renderLegend(); }
+  if (ev.altKey !== view.alt && view.dragging) { const s = view.slot, g = view.grab; view = Object.assign(makeView(view.id, view.mi, ev.altKey), { dragging: true, slot: s, grab: g }); showMap(); renderLegend(); }
   const pt = gridPoint(ev);
   if (!view.dragging && !pt.inside) { view.slot = null; updateSlot(); return; }
   const m = meets[view.id][view.mi];
   let day = Math.max(1, Math.min(5, Math.floor((pt.x - GX) / colW) + 1));
   if (view.alt) day = m[0];
-  let t = START + Math.round(((pt.y - GTOP) / PX - m[2] / 2) / STEP) * STEP;
+  let t = START + Math.round(((pt.y - GTOP) / PX - (view.grab ?? m[2] / 2)) / STEP) * STEP;
   t = Math.max(START, Math.min(END - m[2], t));
   view.slot = { day, start: t };
   updateSlot();

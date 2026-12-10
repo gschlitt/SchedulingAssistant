@@ -38,7 +38,18 @@ go (and where anything it displaces can go), whether the reason to move it is ou
 
 - **Possibility** (certain without seat data): no full slate; stranded section. Reported today.
 - **Capacity** (needs sizes or an even-spread assumption): a section every slate uses; slates crowding into a few
-  sections; watches competing for shared sections.
+  sections; watches competing for shared sections; narrowing (below).
+- **Narrowing** (Greg, 2026-12-10): a section still fits, but now goes with fewer of another part's sections. Before a
+  move, CIVL311 101's students had 6 labs that fit their week; after it, only 2 do. The other 4 still fit someone, so
+  nothing is stranded, but 101's students must all fit into 2 labs. It needs no enrolment: assuming sister sections
+  (all of CIVL311's labs) are the same size, a section needs its *fair share* of the other part. With 2 lectures and 6
+  labs, each lecture's students need about 3 labs; with one lecture, it needs all 6. Entered capacities replace the
+  assumption where they exist. Two catches:
+  - **Shared labs.** 101 and 102 may each reach 3 labs, but the same 3: each passes alone, yet together they need 6.
+    The test looks at sister sections together, not one at a time.
+  - **Program share.** The test assumes the watched program is most of the course's students. If it is a small slice
+    of CIVL311, 2 labs may be plenty, and without enrolment we can't tell. So the wording says "can reach", never
+    "won't fit".
 - **Robustness:** few slates; a watch one move away from having no full slate.
 - **Quality** (out of bounds): students can attend, but badly (long days, big gaps). No safe assumptions hold across
   institutions and users.
@@ -87,15 +98,22 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
   applies by eye to the guideposts (principle 1).
 - **The finish line** is that no checked watch has a problem the route didn't start with ("no worse" isn't
   enough: Greg, 2026-12-09). A watch with no full slate has no stranded sections to count, so a fix can uncover some.
-  Those that *every* fix uncovers were there from the start, only hidden: the route names them as it begins ("whichever
-  way it's fixed, CIVL315 L1M and L1N will still be in no full slate; CIVL332 T1A clashes with them"), no spot is
-  blamed for them, and they stay as the watch's next problem. A section stranded by some fixes and not others is a
-  new problem of the fixes that strand it (Greg, 2026-12-09). The baseline is taken when
+  Those that *every* fix uncovers were there from the start, only hidden, and no spot is blamed for them. A section
+  stranded by some fixes and not others is a new problem of the fixes that strand it (Greg, 2026-12-09). The baseline is taken when
   the route starts (a detected problem picked, or a section declared), the same moment the trail starts (principle 7).
 - **Solved means this problem is fixed and nothing new appears**, not just "nothing worse". A spot that fixes the
   problem but creates others is "one more move" (or more), and the bar names what it creates; after the move, those
   problems are the next step at once, never first seen after Done (Greg, 2026-12-09, from CIVL303 T1A to Thu 15:00,
-  which fixed CIVL-Y3's clash but stranded CIVL315 L1M and L1N).
+  which fixed CIVL-Y3's clash but stranded CIVL315 L1M and L1N). "New" includes a section that every fix of a watch
+  with no full slate would now strand (CIVL301 101 to Wed 14:00 did that, and was wrongly called Solved), and an
+  instructor newly teaching two sections at once. Not yet counted: fewer full slates and narrowing (see Open
+  questions).
+- **One flat list of problems.** A watch lists every problem it has, the inevitable ones included: those that every
+  fix of its other problems would leave are listed up front, worded on their own terms, not as a second level
+  (Greg, 2026-12-09). Each is one section ("CIVL315 L1M clashes with CIVL332 T1A, CIVL332's only discussion"), with
+  that section and its blocker as the sections that could move. Bundling two sections meant only their shared blocker
+  could fix them, and moving one of them (real progress) showed a blank map. Sections with the same cause sit
+  together. Problems that depend on how something is fixed appear only in a route.
 
 <details>
 <summary><b>First shape for the wireframe</b> (Greg, 2026-12-09)</summary>
@@ -106,9 +124,24 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
   section is in, and lists its other tags as not watched, each with a "check this too" that lasts for the route
   only.
 - **The map ranks each spot by what it leaves** (categories may be revised): solved (fixed, no new problem
-  anywhere checked), one more move (fixed, but creates problems one more move would fix), two or more, blank (doesn't help), hatched (outside scheduling hours).
+  anywhere checked), swap, one more move (fixed, but creates problems one more move would fix), two or more, blank (doesn't help), hatched (outside scheduling hours).
+- **Colours mark start times.** Each band is the verdict for starting there, so an hour-long meeting covers two
+  verdicts; the outline being dragged takes its start's colour over its whole length, and the legend says so
+  (Greg, 2026-12-09).
+- **Swaps** (Greg, 2026-12-09). Trading times with another section is often the first thing a user reaches for,
+  especially for an instructor's reason, and would otherwise hide behind "one more move". A spot where another
+  section's meeting sits (same day, start and length) is marked ⇄ when trading is checked to fix the problem and give
+  no watch, the partner's included, a new problem. Dropping there makes both moves as one undo step. Any section can
+  be the partner. For now a swap trades one meeting, not a whole meeting pattern.
+- **Instructor clashes** (Greg, 2026-12-09). A spot that would newly put an instructor in two sections at once is
+  never solved or one more move, unless a checked swap is available there; clashes that exist already block nothing
+  (the Section List shows them). Per principle 3 the drop is still allowed.
 - **Making room:** pressing another section shows its map against the current problem: a spot is "one more move"
-  where moving it there opens a solved spot for the problem's section.
+  where moving it there opens a *new* solved spot for a *different* section, never the pressed section itself, which
+  would only be moving it twice (Greg, 2026-12-09).
+- **Say why.** In a route, the meetings that are part of the problem are outlined, and pressing another meeting of
+  the same section says which one to press. A blank spot names what still blocks it ("at this time CIVL315 L1M would
+  clash with CIVL303 101, CIVL303's only lecture") (Greg, 2026-12-09).
 - **Chaining:** a move that creates a problem makes it the next step; if it creates several, the step lists them
   and the user picks one.
 - **A route panel** shows the chain: the current step open (its problem, the sections that could move), earlier
@@ -123,7 +156,7 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
 <details>
 <summary><b>Principles:</b> show implications, never choose a time; a program is a tag; flag, don't forbid;
 fewest moves within what the user rules out; nothing hidden; one step ahead, walked; always know where you are on
-the route; a route is ordinary edits; costs are honest; health is per watch.</summary>
+the route; a route is ordinary edits; costs are honest; health is per watch; check only what the user has entered.</summary>
 
 1. **Show implications, never choose a time.** The user carries soft constraints that can't be coded. The tool shows
    what each choice would do. It may name the sections that could move; times are the user's.
@@ -166,14 +199,23 @@ the route; a route is ordinary edits; costs are honest; health is per watch.</su
     that rather than guess at programs nobody tagged (principle 2). Health is always said per watch ("MECH-Y3:
     healthy"), never "the timetable is healthy", and what isn't covered is said plainly, e.g. "42 sections are in no
     watch" (principle 5) (Greg, 2026-12-09).
+11. **Check only what the user has already entered; promise no more.** TermPoint checks what it can work out from
+    what is already there: watches, instructors, rooms, legal start times, and capacities where entered. Other harm is
+    the user's judgement: a section placed on purpose (the evening section for working students), lost variety,
+    protected free time, links across terms, exam slots, sections that must move together, groups no watch covers.
+    Checking those would mean the user entering many more constraints, and TermPoint is meant to stay simple, not
+    become a student records system (Greg, 2026-12-10). Because of that line, the wording never claims more than was
+    checked: a solved spot "fixes it, and nothing TermPoint checks got worse", never "your problems are over".
 
 </details>
 
 <details>
-<summary><b>Out of bounds:</b> quality of a student's week; enrolment.</summary>
+<summary><b>Out of bounds:</b> quality of a student's week; enrolment; harm that needs constraints the user hasn't
+entered.</summary>
 
 - **Quality** of a student's week (see Kinds of problem).
 - **Enrolment:** who has already registered where.
+- **Harm that needs constraints the user hasn't entered** (principle 11).
 
 </details>
 
@@ -182,7 +224,8 @@ the route; a route is ordinary edits; costs are honest; health is per watch.</su
 
 - **How to measure a watch's health beyond yes/no.** "No new problem" ignores a drop in full slates. 60 to 2 is
   probably serious, 400 to 200 probably isn't, and a raw slate count means little to a user (the app's count is crude).
-  Needs discussing (pinned 2026-12-09).
+  Needs discussing (pinned 2026-12-09). Narrowing (under Kinds of problem) is a candidate: it speaks in sections the
+  user knows ("2 of 6 labs") rather than slate counts (2026-12-10).
 
 Settled 2026-12-09: the rest of the app during a route (principle 8); the watch as the unit of health (principle 10).
 
