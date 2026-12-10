@@ -17,23 +17,22 @@ got worse" is true. Done means it is in the app, tested in the charter's four la
 field-tested; then Greg decides whether it goes into 1.2.6.
 
 **State:** set up 2026-12-10 from the round 2 wireframe (UBC data, no false verdicts in a sweep of 1,423 drops); Greg
-approved the order of work the same day. A separate session is searching for other institutions' data (step 8).
-Branch `access-guidance` named, not yet created; nothing committed.
+approved the order of work the same day. A separate session is searching for other institutions' data (step 7).
+On branch `access-guidance` (set up in 90a2d0f), not pushed. Next: the engine plan.
 
 <details>
-<summary>Steps (11 left)</summary>
+<summary>Steps (10 left)</summary>
 
-1. Create the branch and commit this ledger and the moved designs on it.
-2. Engine plan: map the wireframe's engine onto the 1.2.5 Access engine (what is reused, what is new); Greg OKs it.
-3. Hand-built test cases from the charter, one per idea, written first as the spec.
-4. Engine: a route's starting facts for each watch (full slate, stranded, every-fix stranded, fewest moves).
-5. Engine: narrowing, for sister sections together.
-6. Engine: each spot's verdict, judged against every watch of a moved section, with new instructor clashes and swaps.
-7. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
-8. Engine: speed and surprises on several institutions' real data.
-9. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
-10. The route panel: the ways in, the problem list, the trail on the undo history, and the ways out.
-11. Greg's hand check, then a field test.
+1. Engine plan: map the wireframe's engine onto the 1.2.5 Access engine (what is reused, what is new); Greg OKs it.
+2. Hand-built test cases from the charter, one per idea, written first as the spec.
+3. Engine: a route's starting facts for each watch (full slate, stranded, every-fix stranded, fewest moves).
+4. Engine: narrowing, for sister sections together.
+5. Engine: each spot's verdict, judged against every watch of a moved section, with new instructor clashes and swaps.
+6. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
+7. Engine: speed and surprises on several institutions' real data.
+8. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
+9. The route panel: the ways in, the problem list, the trail on the undo history, and the ways out.
+10. Greg's hand check, then a field test.
 
 </details>
 
