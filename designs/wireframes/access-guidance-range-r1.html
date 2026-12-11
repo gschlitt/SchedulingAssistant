@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Access guidance: what a user might see (round 1)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Static sample of everything the charter (designs/access-guidance/access-guidance-charter.md, 2026-12-11) lets
+   TermPoint say: watch settings, watch health, the map's verdicts during a drag, and the route panel. Not functional.
+   Every line leads with one of the agreed problem names (Greg, 2026-12-11). UBC Engineering names; numbers
+   illustrative (from the trials where possible); all wording draft except where marked. */
+:root {
+  --page-bg: #eef1f5; --page-fg: #1c2430; --page-muted: #5b6676; --page-card: #ffffff; --page-line: #d3dae3;
+  --font: "Inter", "Segoe UI", system-ui, sans-serif;
+  --app-bg: #f3f4f7; --app-panel: #ffffff; --app-line: #c8d5e4; --app-text: #000000; --app-faint: #475569;
+  --app-attn: #c03030; --app-ok: #1f6f4a; --app-select: #2f6db5;
+  --map-solved: rgba(46,140,87,.38); --map-one: rgba(232,190,60,.45); --map-cost: rgba(236,128,36,.42);
+  --map-worse: rgba(192,48,48,.30); --map-wait: rgba(140,150,165,.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page-bg: #151a21; --page-fg: #e3e8ef; --page-muted: #9aa6b6; --page-card: #1e252e; --page-line: #2f3945; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { background: var(--page-bg); color: var(--page-fg); font-family: var(--font); font-size: 14px; margin: 0; padding: 20px 20px 48px; }
+h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+h2 { font-size: 16px; margin: 26px 0 4px; font-weight: 600; }
+.lede, .where { color: var(--page-muted); max-width: 92ch; line-height: 1.45; margin: 0 0 10px; }
+.where { font-size: 13px; }
+.keys { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: var(--page-muted); margin: 8px 0 4px; align-items: center; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.app { background: var(--app-panel); color: var(--app-text); border: 1px solid var(--app-line); border-radius: 6px; font-size: 12px; line-height: 1.45; }
+.app .hd { display: flex; align-items: baseline; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--app-line); background: var(--app-bg); border-radius: 6px 6px 0 0; }
+.app .hd b { font-size: 13px; font-weight: 600; }
+.app .hd .sub { color: var(--app-faint); }
+.app .hd .mode { margin-left: auto; color: var(--app-faint); font-size: 11px; }
+.app .bd { padding: 8px 10px; }
+.line { display: grid; grid-template-columns: 112px 1fr; gap: 8px; padding: 4px 0; border-top: 1px dashed #e3e8ef; }
+.line:first-child { border-top: 0; }
+/* A problem name: the same chip everywhere. Style says how sure: solid = certain, italic = if similar in size, outlined = quiet note. */
+.p { font-size: 11px; font-weight: 600; border-radius: 3px; padding: 1px 6px; height: fit-content; white-space: nowrap; background: #e6edf5; color: #22344d; }
+.p.sim { font-style: italic; font-weight: 500; background: #f1f2f4; color: #3d4a5c; border: 1px dashed #9aa5b4; }
+.p.note { background: #fff; color: #8a5a00; border: 1px solid #e0b860; font-weight: 500; }
+.p.ok { background: #e7f3ec; color: var(--app-ok); }
+.p.nc { background: #f1f2f4; color: #5b6676; border: 1px dashed #9aa5b4; font-weight: 500; }
+.p.clash { background: #fbe9e9; color: #8c2020; }
+.bad { color: var(--app-attn); }
+.ok { color: var(--app-ok); }
+.faint { color: var(--app-faint); }
+.note-text { color: #6b4a00; }
+.approved { font-size: 10px; color: var(--app-ok); border: 1px solid #9fcfb2; border-radius: 3px; padding: 0 4px; margin-left: 4px; white-space: nowrap; }
+.tip { margin: 6px 0 2px 22px; padding: 6px 8px; background: #fffbe6; border: 1px solid #e8dca0; border-radius: 4px; color: #333; max-width: 46ch; }
+.field { display: inline-block; min-width: 54px; border: 1px solid #b8c4d2; border-radius: 3px; padding: 1px 6px; background: #fff; }
+.btn { display: inline-block; border: 1px solid #b8c4d2; border-radius: 3px; padding: 1px 8px; background: #f7f9fb; margin-right: 4px; }
+.link { color: var(--app-select); text-decoration: underline; }
+.mapwrap { display: grid; grid-template-columns: minmax(420px, 560px) 1fr; gap: 12px; align-items: start; }
+@media (max-width: 980px) { .mapwrap { grid-template-columns: 1fr; } }
+table.map { border-collapse: collapse; width: 100%; table-layout: fixed; }
+table.map th { font-weight: 500; color: var(--app-faint); font-size: 11px; padding: 3px; }
+table.map td { border: 1px solid #e3e8ef; height: 22px; font-size: 10px; text-align: center; color: #333; }
+table.map td.t { border: 0; text-align: right; padding-right: 6px; color: var(--app-faint); width: 44px; }
+.s-solved { background: var(--map-solved); } .s-one { background: var(--map-one); } .s-cost { background: var(--map-cost); }
+.s-worse { background: var(--map-worse); } .s-wait { background: repeating-linear-gradient(90deg, var(--map-wait) 0 4px, transparent 4px 8px); }
+.s-hatch { background: repeating-linear-gradient(135deg, #e3e8ef 0 3px, transparent 3px 7px); }
+.s-cant { background: #e4e7ec; }
+.s-here { outline: 2px solid var(--app-select); outline-offset: -2px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 0; font-size: 11px; color: var(--app-faint); }
+.sw { display: inline-block; width: 14px; height: 10px; border: 1px solid #c8d5e4; vertical-align: -1px; margin-right: 4px; }
+.bar { display: grid; grid-template-columns: 16px 84px 1fr; gap: 8px; padding: 6px 8px; border-top: 1px solid #e3e8ef; align-items: start; }
+.bar:first-child { border-top: 0; }
+.bar .when { color: var(--app-faint); }
+.v { font-weight: 600; }
+.route { max-width: 600px; }
+.step { border: 1px solid var(--app-line); border-radius: 4px; padding: 6px 8px; margin: 6px 0; }
+.step.done { background: #f7f9fb; color: #333; }
+.step .tag { font-size: 10px; color: var(--app-faint); }
+.why { margin: 3px 0 3px 0; color: var(--app-faint); }
+.names { border-collapse: collapse; font-size: 13px; max-width: 920px; }
+.names td { padding: 4px 10px 4px 0; vertical-align: top; color: var(--page-fg); }
+.names td.m { color: var(--page-muted); }
+.never { columns: 2 320px; margin: 4px 0 0; padding-left: 18px; color: var(--page-muted); line-height: 1.5; }
+.small { font-size: 12px; }
+</style>
+</head>
+<body>
+
+<h1>Access guidance: what a user might see</h1>
+<p class="lede">Round 1, 2026-12-11. A static sample, not working: one example of each kind of thing the charter lets
+TermPoint say. Every line leads with one problem name, the same everywhere; each name gets a simple picture in Help.
+UBC Engineering names; numbers are illustrative. All wording is draft except where marked approved.</p>
+
+<table class="names">
+  <tr><td><span class="p">No full slate</span></td><td class="m">No combination of the watch's sections fits together.</td></tr>
+  <tr><td><span class="p">Stranded</span></td><td class="m">A section none of the watch's students can fit into a full slate.</td></tr>
+  <tr><td><span class="p">Bottleneck</span></td><td class="m">Some students can reach too few sections of another course: fewer than their share.</td></tr>
+  <tr><td><span class="p">Seat shortage</span></td><td class="m">The watch's students can't all be seated; the line names the cause. Needs a number of students.</td></tr>
+  <tr><td><span class="p">Registration risk</span></td><td class="m">About how many students a typical signup leaves without a full slate. Only when students choose.</td></tr>
+  <tr><td><span class="p note">Exposure risk</span></td><td class="m">A section the watch depends on that other students can also take. Only when students choose; a quiet note, never harm.</td></tr>
+  <tr><td><span class="p clash">Instructor clash</span> <span class="p clash">Room clash</span></td><td class="m">What a move can also cause (names the app already uses).</td></tr>
+  <tr><td><span class="p nc">Not checked</span></td><td class="m">The watch can't be judged, and why.</td></tr>
+</table>
+<div class="keys">
+  <span>How sure:</span>
+  <span><span class="p">Solid</span> certain (from times, or from seats)</span>
+  <span><span class="p sim">Italic</span> no number of students, so "if the sections are similar in size"</span>
+  <span><span class="p note">Outlined</span> a quiet note</span>
+</div>
+
+<h2>1. Setting up a watch</h2>
+<p class="where">Access tab, a watch's detail; and one timetable setting. Everything here is stored, so colleagues share it.</p>
+<div class="grid">
+  <div class="app">
+    <div class="hd"><b>MECH-Y3</b><span class="sub">7 courses, 31 sections</span></div>
+    <div class="bd">
+      <div>&#9745; Students choose their own sections <span class="approved">approved wording</span></div>
+      <div class="tip">Ticked: students register themselves, so TermPoint also checks registration risk and exposure risk.
+        Unticked: the department places students. Saved with the watch. <span class="approved">approved wording</span></div>
+      <div style="margin-top:8px">Students <span class="field">125</span> <span class="faint">Blank: no seat checks for this watch.</span></div>
+    </div>
+  </div>
+  <div class="app">
+    <div class="hd"><b>CIVL-Y3</b><span class="sub">6 courses, 28 sections</span></div>
+    <div class="bd">
+      <div>&#9744; Students choose their own sections</div>
+      <div style="margin-top:8px">Students <span class="field">&nbsp;</span></div>
+      <div class="line" style="margin-top:6px"><span class="p note">Nudge</span>
+        <span class="note-text">Add how many students CIVL-Y3 has, and TermPoint can check seats as well as times.</span></div>
+    </div>
+  </div>
+  <div class="app">
+    <div class="hd"><b>Settings</b><span class="sub">Access checks, this timetable</span></div>
+    <div class="bd">
+      <div>Sections may run over their cap by <span class="field">0</span> %</div>
+      <div class="faint" style="margin-top:6px">Used where watches have a number of students. Students outside the watches
+        are assumed to fill the rest of each course's seats.</div>
+    </div>
+  </div>
+</div>
+
+<h2>2. Watch health</h2>
+<p class="where">The Access tab, one card per watch; a real list mixes them. Health is always per watch. The
+"department places" / "students choose" label is only for show: ticking "Students choose" adds Registration risk and
+Exposure risk lines and takes nothing away.</p>
+<div class="grid">
+
+  <div class="app">
+    <div class="hd"><b>CIVL-Y4</b><span class="sub">117 students</span><span class="mode">department places</span></div>
+    <div class="bd">
+      <div class="line"><span class="p ok">No problems</span><span class="ok">All 117 students can be seated. 8 full slates.</span></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>CIVL-Y3</b><span class="sub">no number of students</span><span class="mode">department places</span></div>
+    <div class="bd">
+      <div class="line"><span class="p">No full slate</span><span class="bad">Fewest moves to make one: 2 (CIVL315 L1M, EOSC329 101).
+        <span class="link">I want to fix this</span></span></div>
+      <div class="faint small">Nothing else is checked until there is a full slate.</div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>BMEG-Y2</b><span class="sub">84 students</span><span class="mode">department places</span></div>
+    <div class="bd">
+      <div class="line"><span class="p">Seat shortage</span><span class="bad">12 short in tutorials: 72 seats for 84 students.
+        Cause: BMEG230 T1C is stranded.</span></div>
+      <div class="line"><span class="p">Stranded</span><span>BMEG230 T1C: clashes with BMEG245 101, BMEG245's only lecture.
+        <span class="link">I want to fix this</span></span></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>MECH-Y2</b><span class="sub">no number of students</span><span class="mode">department places</span></div>
+    <div class="bd">
+      <div class="line"><span class="p sim">Bottleneck</span><span>MECH224 101's students reach only 1 of MECH221's 3 tutorials
+        (T1C). If the sections are similar in size, T1C and MECH226 T0A need to be about a third bigger.</span></div>
+      <div class="line"><span class="p">Stranded</span><span>MECH221 T1D: clashes with MECH220 101, MECH220's only lecture.</span></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>MECH-Y2</b><span class="sub">125 students</span><span class="mode">department places</span></div>
+    <div class="bd">
+      <div class="line"><span class="p">Seat shortage</span><span class="bad">20 short in MECH221 T1C (35 seats). Cause: a bottleneck,
+        MECH224 101's students reach only T1C.</span></div>
+      <div class="line"><span class="p">Stranded</span><span>MECH221 T1D: clashes with MECH220 101, MECH220's only lecture.</span></div>
+      <div class="faint small">The same watch with a size: the bottleneck becomes the cause of a seat shortage.</div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>MANU-Y3</b><span class="sub">41 students</span><span class="mode">department places</span></div>
+    <div class="bd">
+      <div class="line"><span class="p">Seat shortage</span><span class="bad">20 short in MECH360 102. Cause: shared with MECH-Y3.</span></div>
+      <div class="faint small">The same line shows on MECH-Y3's card.</div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>ELEC-Y4</b><span class="sub">140 students</span><span class="mode">department places</span></div>
+    <div class="bd">
+      <div class="line"><span class="p">Seat shortage</span><span class="bad">82 short in ELEC481: it holds 58. Cause: the course is
+        smaller than the watch. If not all of ELEC-Y4 takes ELEC481, make a watch for those who do.</span></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>CIVL-Y2</b><span class="sub">117 students</span><span class="mode">students choose</span></div>
+    <div class="bd">
+      <div class="line"><span class="p">Registration risk</span><span>About 10 of 117 left without a full slate in a typical
+        signup; about 18 in a bad year.</span></div>
+      <div class="faint small">Here the risk is crowding: CIVL-Y2's EOSC210 labs are shared with GEOE-Y2, MINE-Y2, ENVE-Y3 and
+        outside students. No Exposure risk: no section CIVL-Y2 can't do without.</div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>ENPH-Y3</b><span class="sub">60 students</span><span class="mode">students choose</span></div>
+    <div class="bd">
+      <div class="line"><span class="p">Registration risk</span><span>None in a typical signup; about 3 in a bad year.</span></div>
+      <div class="line"><span class="p note">Exposure risk</span><span class="note-text">MECH260 T1A: MECH260 101's only discussion,
+        also open to MECH260 102's students.</span></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>MTRL-Y2</b><span class="sub">no number of students</span><span class="mode">students choose</span></div>
+    <div class="bd">
+      <div class="line"><span class="p sim">Registration risk</span><span>If the sections are similar in size, about 1 in 7 left
+        without a full slate in a typical signup.</span></div>
+      <div class="line"><span class="p note">Exposure risk</span><span class="note-text">MECH260 101: MTRL-Y2's only usable lecture;
+        ENPH-Y3's students can also take it, though they have 102.</span></div>
+      <div class="line"><span class="p note">Nudge</span><span class="note-text">Add how many students MTRL-Y2 has to check seats.</span></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <div class="hd"><b>Not checked</b><span class="sub">three ways a watch can't be judged</span></div>
+    <div class="bd">
+      <div class="line"><span class="p nc">Not checked</span><span>MANU-Y4: MANU465 has a lab but no lecture this term.</span></div>
+      <div class="line"><span class="p nc">Not checked</span><span>FAS-ALL: 41 courses, more than TermPoint checks at once (30).</span></div>
+      <div class="line"><span class="p nc">Not checked</span><span>Web demo: seat and registration checks need the desktop app.</span></div>
+    </div>
+  </div>
+</div>
+<p class="where" style="margin-top:8px">Under the list: <b>42 sections are in no watch.</b></p>
+
+<h2>3. The map, while a meeting is dragged</h2>
+<p class="where">On a route, pressing EOSC210 L1G's meeting (Wed 13:00; drawn here as one hour long) colours every start
+it could move to. Each band is the verdict for starting there. The bar under the grid names the verdict, then the
+problems by name. Spots are worked out in the background, the one under the pointer first.</p>
+<div class="mapwrap">
+  <div class="app">
+    <div class="hd"><b>Schedule</b><span class="sub">Winter Term 1, route for GEOE-Y2</span></div>
+    <div class="bd">
+      <table class="map">
+        <tr><th></th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th></tr>
+        <tr><td class="t">8:00</td><td class="s-hatch"></td><td class="s-hatch"></td><td class="s-hatch"></td><td class="s-hatch"></td><td class="s-hatch"></td></tr>
+        <tr><td class="t">9:00</td><td></td><td></td><td class="s-cant"></td><td class="s-one">+1</td><td class="s-worse"></td></tr>
+        <tr><td class="t">10:00</td><td class="s-cost"></td><td class="s-solved"></td><td class="s-solved">&#9733;</td><td></td><td class="s-worse"></td></tr>
+        <tr><td class="t">11:00</td><td class="s-cost"></td><td></td><td class="s-solved"></td><td></td><td class="s-wait"></td></tr>
+        <tr><td class="t">12:00</td><td></td><td></td><td></td><td class="s-wait"></td><td class="s-wait"></td></tr>
+        <tr><td class="t">13:00</td><td class="s-cost"></td><td></td><td class="s-here">now</td><td class="s-wait"></td><td></td></tr>
+        <tr><td class="t">14:00</td><td class="s-worse"></td><td class="s-solved">&#8644;</td><td></td><td></td><td></td></tr>
+        <tr><td class="t">15:00</td><td class="s-worse"></td><td class="s-one">+1</td><td></td><td class="s-cost"></td><td></td></tr>
+        <tr><td class="t">16:00</td><td class="s-hatch"></td><td class="s-hatch"></td><td class="s-hatch"></td><td class="s-hatch"></td><td class="s-hatch"></td></tr>
+      </table>
+      <div class="legend">
+        <span><span class="sw s-solved"></span>Solved</span>
+        <span><span class="sw s-solved"></span>&#8644; Swap</span>
+        <span><span class="sw s-one"></span>One more move</span>
+        <span><span class="sw s-cost"></span>Fixes it, new problems</span>
+        <span><span class="sw s-worse"></span>Worse</span>
+        <span><span class="sw" style="background:#fff"></span>Harms nothing</span>
+        <span><span class="sw s-cant"></span>Can't judge</span>
+        <span><span class="sw s-wait"></span>Not worked out yet</span>
+        <span><span class="sw s-hatch"></span>Outside scheduling hours</span>
+      </div>
+      <div class="faint small" style="margin-top:4px">&#9733; a spot with an Exposure risk note; it doesn't change the colour.</div>
+    </div>
+  </div>
+  <div class="app">
+    <div class="hd"><b>The bar</b><span class="sub">one line at a time; here every kind at once</span></div>
+    <div class="bd" style="padding:0">
+      <div class="bar"><span class="sw s-solved"></span><span class="when">Tue 10:00</span><span><span class="v">Solved.</span> Nothing TermPoint checks got worse.</span></div>
+      <div class="bar"><span class="sw s-solved"></span><span class="when">Tue 14:00 &#8644;</span><span><span class="v">Swap</span> with CIVL315 L1M. Nothing TermPoint checks got worse; both moves are one undo step.</span></div>
+      <div class="bar"><span class="sw s-one"></span><span class="when">Thu 9:00</span><span><span class="v">One more move.</span> <span class="p">Stranded</span> EOSC210 L1C for GEOE-Y2; moving L1C to Fri 9:00 then puts it right.</span></div>
+      <div class="bar"><span class="sw s-cost"></span><span class="when">Mon 10:00</span><span><span class="v">Fixes it, new problems.</span> <span class="p">Registration risk</span> CIVL-Y2: about 14 more.</span></div>
+      <div class="bar"><span class="sw s-cost"></span><span class="when">Thu 15:00</span><span><span class="v">Fixes it, new problems.</span> <span class="p">Seat shortage</span> BMEG-Y2: 12 to 20 short.</span></div>
+      <div class="bar"><span class="sw s-worse"></span><span class="when">Mon 14:00</span><span><span class="v">Worse.</span> <span class="p">Registration risk</span> ELEC-Y3: about 30 more.</span></div>
+      <div class="bar"><span class="sw s-worse"></span><span class="when">Fri 9:00</span><span><span class="v">Worse.</span> <span class="p clash">Instructor clash</span> J. Smith, with CIVL311 101.</span></div>
+      <div class="bar"><span class="sw s-worse"></span><span class="when">Fri 10:00</span><span><span class="v">Worse.</span> <span class="p clash">Room clash</span> EOSC 214, with EOSC220 L1C.</span></div>
+      <div class="bar"><span class="sw" style="background:#fff"></span><span class="when">Tue 9:00</span><span><span class="v">Harms nothing</span>, but doesn't fix it: here L1G would clash with CIVL303 101, CIVL303's only lecture.</span></div>
+      <div class="bar"><span class="sw s-solved"></span><span class="when">Wed 10:00 &#9733;</span><span><span class="v">Solved.</span> Nothing TermPoint checks got worse. <span class="p note">Exposure risk</span> <span class="note-text">L1G would be GEOE-Y2's only lab; CIVL-Y2's students can also take it.</span></span></div>
+      <div class="bar"><span class="sw s-cant"></span><span class="when">Wed 9:00</span><span><span class="v">Can't judge.</span> <span class="p nc">Not checked</span> MINE-Y4 (no full slate to compare with) has L1G too.</span></div>
+      <div class="bar"><span class="sw s-wait"></span><span class="when">Thu 12:00</span><span class="faint">Working this out&hellip;</span></div>
+      <div class="bar"><span class="sw" style="background:#fff;border-style:dashed"></span><span class="when">Read only</span><span class="faint">You can look, but not drop: someone else has the timetable open for editing.</span></div>
+    </div>
+  </div>
+</div>
+<div class="app" style="margin-top:10px; max-width: 760px;">
+  <div class="hd"><b>After a drop</b><span class="sub">the from-scratch check; shown only when it disagrees with the map</span></div>
+  <div class="bd">
+    <div class="line"><span class="p nc">Check</span><span>The map didn't show this: <span class="p">Registration risk</span> CIVL-Y2,
+      about 2 more. Undo takes it back.</span></div>
+  </div>
+</div>
+
+<h2>4. The route panel</h2>
+<p class="where">Ways in: right-click a section, "I need to move this"; or "I want to fix this" on a watch's problem. The
+trail is the undo history since the route began. A save ends the route.</p>
+<div class="app route">
+  <div class="hd"><b>Route</b><span class="sub">fixing GEOE-Y2</span><span class="mode">2 moves so far</span></div>
+  <div class="bd">
+    <div class="faint">Checking: GEOE-Y2 (the route's watch), CIVL-Y2 (joined: a moved section is in it).</div>
+    <div class="step done"><div class="tag">Step 1 &middot; <span class="link">back to here</span></div>
+      EOSC220 L1A to Thu 9:00. Fixed: <span class="p">Stranded</span> L1A. Left: <span class="p">Seat shortage</span> GEOE-Y2, 7 short.</div>
+    <div class="step done"><div class="tag">Step 2 &middot; <span class="link">back to here</span></div>
+      EOSC210 L1G to Wed 10:00. Fixed: <span class="p">Seat shortage</span> GEOE-Y2.
+      <span class="p note">Exposure risk</span> <span class="note-text">L1G is GEOE-Y2's only lab; CIVL-Y2 can also take it.</span></div>
+    <div class="step"><div class="tag">Now: worse than where the route began</div>
+      <span class="p">Registration risk</span> CIVL-Y2: about 3 more.
+      <div style="margin-top:4px">Sections that could move: <span class="link">EOSC210 L1G</span>, <span class="link">CIVL230 T1A</span>
+        <span class="faint">(press one to see its map)</span></div>
+      <div class="why">Why: CIVL230 T1A now clashes with EOSC210 L1G for the CIVL-Y2 students who take L1G.</div>
+      <div class="faint">Not that: <span class="link">don't suggest moving CIVL230 T1A</span></div>
+    </div>
+    <div class="step"><div class="tag">When two watches got worse</div>
+      Two watches got worse: <span class="link">CIVL-Y2</span>, <span class="link">MINE-Y2</span>. Which do you want to fix next?</div>
+    <div class="step"><div class="tag">At the finish line</div>
+      <span class="ok">GEOE-Y2's <span class="p">Seat shortage</span> is fixed, and nothing TermPoint checks is worse than where you began.</span></div>
+    <div style="margin-top:8px"><span class="btn">Done</span><span class="btn">Stop here</span><span class="btn">Back to start</span>
+      <span class="faint">Stop here keeps the moves; Back to start undoes the route.</span></div>
+  </div>
+</div>
+
+<h2>5. What TermPoint never says</h2>
+<p class="where">The edges of the range, from the charter (principles 9 and 11, Seats, Out of bounds).</p>
+<ul class="never">
+  <li>"Your problems are over." Only "nothing TermPoint checks got worse".</li>
+  <li>How bad the worst possible signup order could be (not worked out).</li>
+  <li>Without a number of students: whether a stranded section matters, spare seats, programs competing, a course not every student takes.</li>
+  <li>That a spot is harmless when a watch it touches isn't checked.</li>
+  <li>The quality of a student's week (long days, gaps).</li>
+  <li>Anything about students outside every watch.</li>
+  <li>Harm that needs rules the user hasn't entered: exam slots, sections that must move together, protected free time.</li>
+  <li>A time to pick. TermPoint shows what each choice leaves; times are the user's.</li>
+</ul>
+
+</body>
+</html>

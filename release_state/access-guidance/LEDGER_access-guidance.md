@@ -16,28 +16,27 @@ spot coloured by what it would leave, walk the route step by step in a panel, an
 got worse" is true. Done means it is in the app, tested in the charter's four layers, hand-checked by Greg and
 field-tested; then Greg decides whether it goes into 1.2.6.
 
-**State:** After a seats trial on UBC data, the measures were redesigned around seats with all programs together;
-Greg approved the charter's Seats section (2026-12-11). Next: try the signup order with all programs together. Nothing
-built yet for it; nothing failing. On branch `access-guidance`.
+**State:** Decided 2026-12-11 and in the charter: a typical signup decides harm, vulnerable shapes are quiet notes, the
+worst order isn't built; problem names and the checkbox tooltip settled from a range wireframe. Next: the engine step.
+Trial code, docs and wireframe uncommitted. On branch `access-guidance`.
 
 <details>
-<summary>Steps (8 left)</summary>
+<summary>Steps (7 left)</summary>
 
-1. Trial: with all programs together, the worst signup order against the typical one on UBC data (speed, realism).
-2. Engine: the watch checkbox and size, the overage setting; seats with all programs together (fewest extra seats;
-   students left without a week); without numbers, even-share checks marked as such. Solver in the desktop build only.
-3. Demo data: UBC "Time varies" sections imported with no time, or their watches set aside in the real-data tests.
-4. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
-5. Engine: speed and surprises on several institutions' real data.
-6. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
-7. The route panel: the ways in, the problem list with a narrowing's "Why", the trail on the undo history, and the
+1. Engine: the watch checkbox and size, the overage setting; seats with all programs together (fewest extra seats;
+   a typical signup's students left without a week); exact fit as a quiet note, and the note from outside the watch;
+   without numbers, even-share checks marked as such. Solver (for the seat LP) in the desktop build only.
+2. Demo data: UBC "Time varies" sections imported with no time, or their watches set aside in the real-data tests.
+3. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
+4. Engine: speed and surprises on several institutions' real data.
+5. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
+6. The route panel: the ways in, the problem list with a narrowing's "Why", the trail on the undo history, and the
    ways out.
-8. Greg's hand check, then a field test.
+7. Greg's hand check, then a field test.
 
 </details>
 
 **Open questions:**
-- With all programs together, which signup order decides harm when students choose: worst or typical?
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Other institutions' data: which candidates did the search session find, and which does Greg pick?
 

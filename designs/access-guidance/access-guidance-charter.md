@@ -50,9 +50,17 @@ go (and where anything it displaces can go), whether the reason to move it is ou
   - **Program share.** The test assumes the watched program is most of the course's students. If it is a small slice
     of CIVL311, 2 labs may be plenty, and without enrolment we can't tell. So the wording says "can reach", never
     "won't fit". Where watches have sizes and sections have caps, seats settle both catches (see Seats).
-- **Robustness:** few slates; a watch one move away from having no full slate.
+- **Robustness:** few slates; a watch one move away from having no full slate; a section open to students who don't
+  need it when the program has nowhere else to go (a quiet note: see How students get their sections).
 - **Quality** (out of bounds): students can attend, but badly (long days, big gaps). No safe assumptions hold across
   institutions and users.
+- **Names users see** (Greg, 2026-12-11): every problem has one name, said first, the same on every card, in the map's
+  bar and in the route panel, with the detail after it and a simple picture for each in Help. Recurring names give the
+  user a hook instead of a paragraph to read each time. **No full slate** (1.2.5's word) · **Stranded** ·
+  **Bottleneck** (this charter's narrowing) · **Seat shortage** (with its cause: stranded, a bottleneck, shared with
+  another watch, or a course smaller than the watch) · **Registration risk** (the typical signup's students left
+  without a full slate) · **Exposure risk** (exact fit and shared, inside or outside the watch; a quiet note) ·
+  **Instructor clash** · **Room clash** · **Not checked**. Elsewhere this charter keeps its working terms.
 
 </details>
 
@@ -156,22 +164,37 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
 
 <details>
 <summary><b>How students get their sections:</b> each watch says whether its students choose their own sections; if not,
-TermPoint asks only whether a placement can seat everyone. No "time varies" option.</summary>
+TermPoint asks only whether a placement can seat everyone; if so, a typical signup decides harm and vulnerable shapes
+are quiet notes. No "time varies" option.</summary>
 
 (Greg, 2026-12-11.) An alarmist tool goes unused, so what TermPoint checks depends on one fact the user knows about
 each program.
 
-- **A checkbox on each watch: "Students choose their own sections",** unticked by default. It is stored with the
+- **A checkbox on each watch: "Students choose their own sections",** unticked by default; its tooltip (approved
+  wording, Greg, 2026-12-11): "Ticked: students register themselves, so TermPoint also checks registration risk and
+  exposure risk. Unticked: the department places students. Saved with the watch." It is stored with the
   watch, so colleagues share it.
 - **Unticked (managed enrolment):** the department places students, so the question is whether a placement can seat
   everyone: stranded sections, no full slate, and how much bigger some sections would have to be ("fits if lab L1A and
   discussion T0A are a third bigger than the others"). A move that makes that worse is harm. Where watches have sizes
   and sections have caps, this is counted in seats, all programs together (see Seats).
-- **Ticked (students choose):** also the risks of free choice: exact fit and shared (Greg's two drawings), and how many
-  students a bad signup order could leave without a workable week. These assume the program fills its sections, which
-  overstates them for service courses: hence the default. Both signup orders are shown (Greg, 2026-12-11): the worst
-  order decides whether a move is harm, because it is exact and the same every time; the typical order appears beside
-  it as an estimate, for scale ("up to 28 of 140 students; in a typical signup, about 2"), and never decides a verdict.
+- **Ticked (students choose):** also the risks of free choice, in two parts (Greg, 2026-12-11), the same for every
+  watch, with a size or without.
+  - **A typical signup decides and ranks harm:** how many students random signup orders leave without a workable
+    week. The same random signups are used before and after a move, so an unchanged timetable gives exactly the same
+    number, and a move is harm when it leaves at least one more student without a week. It is an estimate and says
+    so ("about 10 of 117"), with a bad year beside it for scale (1 signup in 20: "in a bad year, 18"). It assumes the
+    program fills its sections, which overstates it for service courses: hence the default.
+  - **Vulnerable shapes are quiet notes,** never harm, never counted: *exact fit and shared* (Greg's two drawings:
+    lab 4's only tutorial, tut 4, is also open to labs 1 and 2), and the same from outside the watch: a section the
+    program can't do without (or a group with exactly its share, as in the drawing) that another watch's students, or
+    outside students where caps are entered, can also take while they have other options. (MTRL-Y2's only usable
+    MECH260 lecture is 101; ENPH-Y3 can take it though it has 102.) These bite when something draws students to a
+    section: an earlier registration window, a popular time or instructor.
+  - **The worst signup order is not worked out.** A trial on UBC Engineering found it took minutes per spot and left
+    whole cohorts without a week where random signups lost almost none (MECH-Y3: 33 to 67 of 125, against at most 3
+    in 1,000 random signups). It needs every student with a choice to pile into the one section a program depends
+    on, which the quiet notes point out instead.
 - **No "time varies" option.** A section whose time differs by day or week is entered as it is (TermPoint already holds
   different times per day and per week). One whose time isn't known yet is left unscheduled: a section with no time
   never clashes. Only the scraped demo data lacked real times (UBC's "Time varies" sections, which made MECH-Y2 look
@@ -218,14 +241,16 @@ under a second.
 - **Students placed** (box unticked): can everyone be seated? If not, the fewest extra seats, by section, that would
   seat everyone ("fits if L1A gets 5 more seats"). This replaces narrowing as the problem; narrowing stays as the
   "Why".
-- **Students choose** (box ticked): how many students signups could leave without a workable week, all programs
-  signing up together, in students. Which signup order decides harm here is open (see Open questions).
-- A move is harm when it adds a shortfall, or students left without a week, on any sized watch.
+- **Students choose** (box ticked): how many students a typical signup leaves without a workable week, all programs
+  signing up together, in students (see How students get their sections). Vulnerable shapes are quiet notes.
+- A move is harm when it adds a shortfall on any sized watch, or leaves at least one more of its students without a
+  week in a typical signup.
 
 **Without numbers** (no size on the watch, or no caps):
 - **Stated as fact:** no full slate, stranded sections, the fewest moves, and the map's verdicts on weeks and on
   instructor and room clashes. None of these need seats.
-- **Worded as "if the sections are similar in size":** narrowing, exact fit, and the measures as shares.
+- **Worded as "if the sections are similar in size":** narrowing, the exact-fit note, and the typical signup as
+  shares.
 - **A quiet nudge** on a watch without a size, to add one (wording for Greg's approval).
 - **Not said at all:** whether a stranded section matters, spare seats, programs competing, a course not every
   student takes.
@@ -339,17 +364,15 @@ entered.</summary>
 </details>
 
 <details>
-<summary><b>Open questions:</b> 2 open.</summary>
+<summary><b>Open questions:</b> 1 open.</summary>
 
-- **When students choose, which signup order decides harm with all programs together?** Decided for one watch with
-  even shares (2026-12-11): the worst order decides, the typical one is shown beside it. With seats and all programs
-  together, the worst order is untried (it may be slow, and gloomier than any real signup); the typical one was the
-  most realistic reading in the trial. To try on the UBC data before building.
 - **Reserve Codes:** sections already carry them (a reserve and a number). If the number is reserved seats, it is a
   program's share of a section, which the seat check should use.
 
 Settled 2026-12-09: the rest of the app during a route (principle 8); the watch as the unit of health (principle 10).
 Settled 2026-12-11: how to measure a watch's health beyond yes/no, by seats where entered (see Seats); candidates
-were slate counts, narrowing and the even-share measures.
+were slate counts, narrowing and the even-share measures. Also settled 2026-12-11, after a trial on UBC data: when
+students choose, a typical signup decides harm for every watch and vulnerable shapes are quiet notes; the worst order
+is not worked out (see How students get their sections).
 
 </details>

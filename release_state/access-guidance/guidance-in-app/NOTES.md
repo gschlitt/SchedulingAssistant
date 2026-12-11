@@ -8,17 +8,20 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **For the next steps (the watch checkbox and the two measures):** the charter's "How students get their sections"
-  (the decision), then [registration-safety.md](registration-safety.md) (the math; result 1 "As one solver run" and
-  "Split first"), then the trial-run tool `tools/RegistrationSafetySpike/` as the working start: `Mip.cs` (the
-  students-lost solve with Highs.Native), `Splitter.cs` (the split), `Simulator.cs` (typical signups), `Explain.cs`
-  (a watch's narrowings as grids, and the best-seating LP). The stretch measure is not in it yet: one LP, minimise r
-  with every section's load at most r times its even share and everyone seated. A watch's stored settings sit on its
+- **For the next steps (the watch checkbox, sizes and the measures):** the charter's "How students get their sections"
+  and "Seats" (the decisions; the worst order is not built), then the trial-run tool `tools/RegistrationSafetySpike/`
+  as the working start: `SeatModels.cs` (`JointSimulator`: typical signups for all programs on shared seats; the
+  best-placement and stretch LPs), `JointModel.cs` and `SeatSetup.cs` (all programs together, outside students),
+  `Simulator.cs` (one watch, even shares), `Explain.cs` (a watch's narrowings as grids). `Mip.cs` and `WorstOrder.cs`
+  are the worst order, kept only as trial evidence. A watch's stored settings sit on its
   tag (`Models/SchedulingEnvironmentValue.cs`, beside `WatchMultiCampus`) and reach the engine as
   `Services/Access/AccessWatch.cs`. Exact fit: `Services/Access/Guidance/Narrowing.cs` (`FindAll`) and
   `ExactFitFinding.cs`.
 - **The charter** (link above), in full. Principle 12 is the top priority; "How we'll know it's right" sets the four
   test layers; principle 8 says a route is ordinary edits (no draft copy, no new write path).
+- **What users see:** `designs/wireframes/access-guidance-range-r1.html` (static, 2026-12-11): every kind of line on
+  the watch cards, the map's bar and the route panel, each led by the agreed problem names. The engine must produce
+  the data behind every line there (for example a seat shortage's cause, the bad-year figure).
 - **The wireframe** `designs/wireframes/access-route-r2.html` (round 2, real UBC data, commit 09514d8). Its script is
   the working prototype; the engine is between `==ENGINE==` and `==UI==`. In reading order:
   - the slate search: `ctx`, `exists`, `existsFix`, `stranded`, `fewest` (fewest moves, iterative deepening);
@@ -342,6 +345,7 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   a drag only the worst order is worked out per spot. Checkbox wording approved as written: label "Students choose
   their own sections"; tooltip "Ticked: also check the risks of free registration, such as how many students a bad
   signup order could leave without a workable week. Unticked: the department places students. Saved with the watch."
+  (The tooltip was replaced the same day: see "Problem names".)
 - **Seat numbers before the measures** (proposed 2026-12-11, Greg asked how much capacities and program targets would
   help): Greg has UBC Engineering estimates under `C:\ProgramData\TermPoint\UBC\` (`*_course_sizes_checked_ubcfinder.csv`,
   `*_program_capacities_checked_ubcfinder.csv`, and the import file with caps, `*_import_tagged_checked_capped_ubcfinder.csv`,
@@ -389,6 +393,68 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   worded "if the sections are similar in size", a nudge to add a size) went into the charter's Seats section, written
   the same day and approved by Greg. Principles 10 and 11 and "Out of bounds" amended to match. Storing the watch size and the overage
   setting raises the MinimumVersionToWrite question when this joins a release.
+- **Signup order with all programs together: trial, 2026-12-11** (Opus brief, Sonnet code, Opus review;
+  `tools/RegistrationSafetySpike --orders`: `Orders.cs`, `OrdersMoves.cs`, `WorstOrder.cs`, with `SeatSetup.cs` and
+  `JointModel.cs` taken out of `Seats.cs`, whose report is unchanged). Same data as the seats trial, 36 programs run.
+  Report and brief kept outside the repo (they rest on Greg's estimates), on GREGDESKTOP only:
+  `%APPDATA%\Claude\side-session-notes\local_ebbb3477-034a-45ba-9e85-8efa36a1dc7b\registration-safety-orders-2026-12-11.txt`
+  (`orders-trial-brief.md` beside it). Readings: **W1** the worst order with every student free, outside students
+  included (one mixed-integer solve per program); **W2** the worst order with outside students spread over each
+  course's sections by seats, only the sized programs ordered badly; **T** typical signups (500 random orders, two
+  seeds). Outside students three ways: the charter's (caps less sized students, overage 0), the same with 10% overage,
+  and the seats trial's (real enrolments). Self-checks held: W1 for one program alone equals the seats trial's solve;
+  W2 never above W1; no typical run worse than W1.
+  **Realism** (charter's outsiders; students left without a week, all programs): best placement 501 (no order can
+  help these), typical 606, W2 1,097, W1 1,345, so the order adds about 105 typically, 596 in W2, 844 in W1. The worst
+  orders leave whole cohorts out where typical signups lose almost none: MECH-Y3 67 (W1) and 33 (W2) of 125, typical
+  0 (at most 3 in 1,000 runs); ENPH-Y3 60 of 60 in W1, typical 0.3; MANU-Y3 41 and 33 of 41, typical 0; MTRL-Y2 51 of
+  51 in both, typical 7 (at most 16). What it takes for MTRL-Y2: its only usable MECH260 lecture is 101, and in W2 all
+  of ENPH-Y3 and part of MINE-Y2, who could use 102, take 101 first; W1 adds outside students filling a needed
+  section. These are the false alarms seats were meant to clear. The other two scenarios look the same (10% overage:
+  440 / 530 / 940 / 1,220; real enrolments: 501 / 546 / 852 / 1,023).
+  **Speed:** per program, W1 median 9.5 s (max 23), W2 3.7 s (max 17); all programs once 444 s (W1) and 142 s (W2), so
+  7 to 10 minutes per drag spot, and even only the moved section's watches took up to 63 s. Typical: 0.7 s per state
+  for all programs. The single order worst for everyone at once did not finish in 60 s.
+  **Noise:** with the same random signups before and after, an unchanged timetable gives exactly the same numbers;
+  programs a move didn't touch drifted at most 0.3 student, and two seeds differ by at most 0.36, so a threshold of one
+  student is above the noise.
+  **Moves:** only 5 spots fitted the 40-minute budget (the solves); 2 did harm (ELEC342 L1D to Mon 15:00, ELEC-Y3
+  +33 / +30 / +30 for W1 / W2 / T; EOSC210 L1G to Wed 13:00, CIVL-Y2 +16 / +24 / +14) and all three readings agreed
+  on both; too few to measure how often they disagree.
+  **Caveats:** students are fractional in the solves; typical is model A (a student takes a random open week; an
+  outside student a random open section per course part, no clashes); one W1 solve on a move came back infeasible,
+  which can't be right (a numerical slip; W1 is not proposed). The charter's outsider rule fills every course to its
+  caps: with Greg's caps (enrolment plus 10%) that adds about 60 students lost typically, against real enrolments.
+  **Proposed to Greg:** with seats, the typical signup decides harm and the worst order isn't worked out; a move is
+  harm when a typical signup leaves at least one more student without a week, judged with the same random signups
+  before and after. Greg's refinement and decision are the next entry.
+- **Typical decides, vulnerable shapes are quiet notes** (Greg, 2026-12-11, after the signup-order trial; written into
+  the charter's "How students get their sections", Seats, Kinds of problem and Open questions). Greg: unless
+  something draws students to a section ("free beer"), the extreme orders are very unlikely; so a typical signup
+  decides and ranks harm, and the vulnerable situations are pointed out quietly, without numbers. One rule for every
+  watch, with a size or without (this replaces the earlier "worst decides, typical beside it"). The quiet notes:
+  exact fit and shared, and the same from outside the watch (a section the program can't do without that another
+  watch's students, or outside students where caps are entered, can take while they have other options; MTRL-Y2's
+  MECH260 101 and ENPH-Y3 in the trial). A bad-year figure (1 signup in 20) sits beside the typical number for scale.
+  **Consequences for the engine step:** `WatchHarm.ExactFitIsHarm` goes off and exact fit stops being a route problem
+  (the exact-fit tests that expect harm change with it); the outside-the-watch note is new (cheap, no solver); the
+  typical signup becomes engine code, deterministic (a fixed seed, the same random signups before and after); the
+  worst-order MIP (`Mip.SolveSeats`, `WorstOrder`) is not built. HiGHS is still wanted for the managed seat check
+  (an LP: fewest extra seats, all programs together). Why the bad-year figure: single signups spread widely around the
+  average (CIVL-Y2 average 10.5, 1 in 20 at least 18, worst of 1,000 23), so the average alone understates a bad
+  year. Note and bad-year wording comes to Greg before it is built.
+- **Problem names** (Greg, 2026-12-11, after the range wireframe
+  [designs/wireframes/access-guidance-range-r1.html](../../../designs/wireframes/access-guidance-range-r1.html)): Greg
+  found the cards hard to read, because each problem was described afresh in a sentence, so six situations looked
+  like twelve. Decided: one name per problem, said first, the same everywhere, with a picture for each in Help: No
+  full slate, Stranded, Bottleneck (narrowing), Seat shortage (with its cause), Registration risk, Exposure risk
+  (exact fit and shared), plus Instructor clash, Room clash, Not checked. Recorded in the charter's Kinds of problem.
+  The code keeps its own names (`Narrowing`, `ExactFit`); the names belong to the `GuidanceText` wording layer.
+  **Checkbox tooltip, approved wording** (Greg, 2026-12-11, replacing the earlier one): "Ticked: students register
+  themselves, so TermPoint also checks registration risk and exposure risk. Unticked: the department places students.
+  Saved with the watch." The label stays "Students choose their own sections".
+  **Wireframe lessons:** a watch with no full slate gets no other line (CIVL-Y3); in the demo database CIVL-Y2 is
+  tagged on only 6 of EOSC210's 10 labs, so the other 4 are outside its watch, not stranded.
 - **The charter is the design.** Its principles decide; the wireframe shows one way to meet them; the older
   speculative design is evidence only.
 - **Engine plan approved as proposed** (Greg, 2026-12-10), with its four answers: rooms count as harm; parts over 12,
