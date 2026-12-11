@@ -770,15 +770,6 @@ public sealed class GuidanceFactsTests
         Assert.True(WatchProblems.IsFixed(problem, route, Term()));
     }
 
-    /// <summary>Narrowed problems are not built yet.</summary>
-    [Fact]
-    public void IsFixed_Narrowed_IsNotBuiltYet()
-    {
-        var route = Declare(Term(), [W1], "ENGL 101 1");
-        var narrowed = new RouteProblem(RouteProblemKind.Narrowed, "W1", ["ENGL 101 1"], []);
-        Assert.Throws<NotImplementedException>(() => WatchProblems.IsFixed(narrowed, route, Term()));
-    }
-
     // ---- RouteScope ----
 
     /// <summary>Sections whose data are equal in another copy of the timetable are not changed.</summary>

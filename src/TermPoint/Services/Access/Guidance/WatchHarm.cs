@@ -123,8 +123,11 @@ public static class WatchHarm
     private static bool IsMoreMoves(int? was, int? now) =>
         was is int w ? now is null || now > w : false;
 
-    /// <summary>Whether two findings are about the same pair of parts.</summary>
-    private static bool SamePair(NarrowingFinding a, NarrowingFinding b) => a.Narrowed == b.Narrowed && a.Reached == b.Reached;
+    /// <summary>
+    /// Whether two findings are about the same pair of parts. The pair is unordered: when the short direction flips
+    /// between two timetables it is still the same pair, compared by shortfall.
+    /// </summary>
+    private static bool SamePair(NarrowingFinding a, NarrowingFinding b) => a.SamePair(b);
 
     /// <summary>Adds a harm naming the given sections (sorted), when there are any.</summary>
     private static void AddIds(List<Harm> harms, HarmKind kind, string watchId, IEnumerable<string> ids)

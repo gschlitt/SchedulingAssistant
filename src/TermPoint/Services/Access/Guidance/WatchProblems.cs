@@ -21,7 +21,10 @@ public static class WatchProblems
     /// one section from each of several classes of interchangeable sections, there is one NoFullSlate problem per
     /// class (its options the class); otherwise one for the whole watch (its options every section of any plan).
     /// When no plan is within <see cref="WatchFacts.MaxMoves"/> there is one NoFullSlate problem with no options and
-    /// no known moves. Narrowed problems come with the narrowing step.
+    /// no known moves. With a full slate, one <see cref="RouteProblemKind.Narrowed"/> problem per narrowing finding
+    /// follows the Stranded problems (finding order): its sections are S, and its options are S's sections with a
+    /// time, then the out-of-reach sections with a time, then every other candidate with a time whose move alone
+    /// would leave no finding for that pair.
     /// </summary>
     /// <param name="inputs">The timetable.</param>
     /// <param name="watch">The watch.</param>
@@ -48,6 +51,7 @@ public static class WatchProblems
                     .Where(x => WatchSearch.HasTime(x) && ws.Freed([x.Id]).Search.ExistsWith(s)).Select(x => x.Id).ToList();
                 problems.Add(new RouteProblem(RouteProblemKind.Stranded, watchId, [s.Id], options));
             }
+            foreach (var finding in facts.Narrowings) problems.Add(NarrowedProblem(ws, finding));
             return problems;
         }
 
@@ -89,12 +93,12 @@ public static class WatchProblems
     /// <c>true</c> when the problem is gone in <paramref name="state"/>. Declared: the section (missing counts as
     /// fixed) has no meeting at the ruled-out day and start. NoFullSlate: the watch has a full slate, or needs fewer
     /// moves than when found (or its moves were unknown and are known now). Stranded: the section is in a full slate
-    /// (which implies one exists). EveryFixStranded: every section is usable after a fix. WorseThanStart: no harm since
-    /// the start. A watch that cannot be checked in <paramref name="state"/> never fixes a watch problem, but
+    /// (which implies one exists). EveryFixStranded: every section is usable after a fix. Narrowed: the watch has a
+    /// full slate and no finding for the problem's pair of parts (judged with the route's starting facts, so sections
+    /// stranded at the start stay out of the demand). WorseThanStart: no harm since the start. A watch that cannot be checked in <paramref name="state"/> never fixes a watch problem, but
     /// WorseThanStart compares nothing (see <see cref="WatchHarm"/>).
     /// </returns>
     /// <exception cref="ArgumentException">The problem names a watch the route does not know.</exception>
-    /// <exception cref="NotImplementedException">The problem is <see cref="RouteProblemKind.Narrowed"/>, until the narrowing step is built.</exception>
     public static bool IsFixed(RouteProblem problem, RouteStart route, AccessInputs state)
     {
         ArgumentNullException.ThrowIfNull(problem);
@@ -136,8 +140,36 @@ public static class WatchProblems
                     && problem.SectionIds.All(id => ws.Find(id) is { } section && UsableAfterFix(ws, section));
             }
             default:
-                throw new NotImplementedException(GuidanceSteps.Narrowing);
+            {
+                var atStart = route.FactsAtStart(watch);
+                var facts = WatchFacts.Of(state, watch, atStart);
+                return facts.Status == WatchStatus.Checked && facts.HasFullSlate
+                    && !facts.Narrowings.Any(f => f.SamePair(problem.Narrowing!));
+            }
         }
+    }
+
+    /// <summary>
+    /// The Narrowed problem for a finding (the wireframe's <c>narrowProblem</c>). Options: S's sections with a time,
+    /// the out-of-reach sections with a time, then any other candidate with a time whose move alone leaves no finding
+    /// for the pair.
+    /// </summary>
+    /// <param name="ws">The grouped watch (with a full slate).</param>
+    /// <param name="finding">The finding.</param>
+    /// <returns>The problem.</returns>
+    private static RouteProblem NarrowedProblem(WatchSearch ws, NarrowingFinding finding)
+    {
+        var listed = finding.SectionIds.Concat(finding.OutOfReachIds).ToHashSet(StringComparer.Ordinal);
+        var options = new List<string>();
+        foreach (var id in finding.SectionIds.Concat(finding.OutOfReachIds))
+            if (ws.Find(id) is { } s && WatchSearch.HasTime(s)) options.Add(id);
+        foreach (var candidate in ws.Candidates)
+        {
+            if (listed.Contains(candidate.Id) || !WatchSearch.HasTime(candidate)) continue;
+            var freed = WatchFacts.Assess(ws.Freed([candidate.Id]), null).Facts;
+            if (!freed.Narrowings.Any(f => f.SamePair(finding))) options.Add(candidate.Id);
+        }
+        return new RouteProblem(RouteProblemKind.Narrowed, ws.Watch.TagId, finding.SectionIds, options, Narrowing: finding);
     }
 
     /// <summary>

@@ -13,9 +13,6 @@ namespace TermPoint.Tests;
 /// </summary>
 public sealed class GuidanceCaseTests
 {
-    /// <summary>Skip text for cases that need the narrowing step.</summary>
-    public const string NarrowingStep = GuidanceSteps.Narrowing;
-
     /// <summary>Skip text for cases that need the spot-verdicts step.</summary>
     public const string VerdictsStep = GuidanceSteps.SpotVerdicts;
 
@@ -72,7 +69,7 @@ public sealed class GuidanceCaseTests
     /// Case 1b. With one lecture at Monday 9 the four labs it clashes with are stranded, not "narrowed": a part of
     /// one section is never narrowed.
     /// </summary>
-    [Fact(Skip = NarrowingStep)]
+    [Fact]
     public void Case1b_OneLecture_UnreachedLabsAreStrandedNotNarrowed()
     {
         var inputs = Inputs(
@@ -354,7 +351,7 @@ public sealed class GuidanceCaseTests
     /// Case 8. Sections with no meetings never clash: they count as seats (BL1 keeps B1's fair share at one and a
     /// half labs) and are never offered as something to move.
     /// </summary>
-    [Fact(Skip = NarrowingStep)]
+    [Fact]
     public void Case8_SectionsWithNoTime_AreSeatsNotProblems()
     {
         var inputs = Inputs(
@@ -484,7 +481,7 @@ public sealed class GuidanceCaseTests
     /// same time: exact narrowing (no size limit) finds it, with the lab part first in group order. The wireframe
     /// skipped any part over twelve sections.
     /// </summary>
-    [Fact(Skip = NarrowingStep)]
+    [Fact]
     public void Case11_ABigPart_IsStillChecked()
     {
         var sections = new List<Section>();

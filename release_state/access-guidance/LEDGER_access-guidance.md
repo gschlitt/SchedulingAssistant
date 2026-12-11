@@ -16,21 +16,21 @@ spot coloured by what it would leave, walk the route step by step in a panel, an
 got worse" is true. Done means it is in the app, tested in the charter's four layers, hand-checked by Greg and
 field-tested; then Greg decides whether it goes into 1.2.6.
 
-**State:** The starting facts are built and tested (two hand-built cases now run and pass); the other cases wait,
-skipped, for the steps that build their parts. Next: narrowing. A separate session is searching for other
-institutions' data (step 4). On branch `access-guidance`, not committed or pushed.
+**State:** The starting facts and narrowing are built and tested (five hand-built cases now run and pass; narrowing is
+exact at any size). Next: each spot's verdict. A separate session is searching for other institutions' data (step 3).
+On branch `access-guidance`: the starting facts are committed, narrowing is not; nothing pushed.
 
 <details>
-<summary>Steps (7 left)</summary>
+<summary>Steps (6 left)</summary>
 
-1. Engine: narrowing, for sister sections together.
-2. Engine: each spot's verdict, judged against every watch of a moved section, with new instructor and room clashes
+1. Engine: each spot's verdict, judged against every watch of a moved section, with new instructor and room clashes
    and swaps.
-3. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
-4. Engine: speed and surprises on several institutions' real data.
-5. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
-6. The route panel: the ways in, the problem list, the trail on the undo history, and the ways out.
-7. Greg's hand check, then a field test.
+2. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
+3. Engine: speed and surprises on several institutions' real data.
+4. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
+5. The route panel: the ways in, the problem list with a narrowing's "Why", the trail on the undo history, and the
+   ways out.
+6. Greg's hand check, then a field test.
 
 </details>
 

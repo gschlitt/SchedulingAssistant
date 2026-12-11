@@ -203,6 +203,30 @@ public sealed class SlateSearch
     }
 
     /// <summary>
+    /// Whether at least one slate contains every given section: each fixes its own group (the test of whether two
+    /// sections "can be together", used by the narrowing finder).
+    /// </summary>
+    /// <param name="fixedSections">The sections that must all be in the slate.</param>
+    /// <returns>
+    /// <c>true</c> when such a slate exists; <c>false</c> when none does, a section is not a candidate, or two
+    /// different sections are of one group.
+    /// </returns>
+    internal bool ExistsWithAll(IReadOnlyList<Section> fixedSections)
+    {
+        var fixedOfGroup = new int[_groups.Count];
+        Array.Fill(fixedOfGroup, -1);
+        foreach (var section in fixedSections)
+        {
+            int i = IndexOf(section);
+            if (i < 0) return false;
+            int g = _groupOf[i];
+            if (fixedOfGroup[g] >= 0 && fixedOfGroup[g] != i) return false;
+            fixedOfGroup[g] = i;
+        }
+        return Exists(AllGroups(), -1, -1, -1, fixedOfGroup);
+    }
+
+    /// <summary>
     /// Whether at least one slate contains <paramref name="fixedSection"/> once one conflict is set aside: the test
     /// of rule 33 for a stranded section (an existence search with the section fixed, not a full recount).
     /// </summary>
@@ -330,10 +354,12 @@ public sealed class SlateSearch
     private int[] AllGroups() => Enumerable.Range(0, _groups.Count).ToArray();
 
     /// <summary>Existence search (a walk that stops at the first slate).</summary>
-    private bool Exists(IReadOnlyList<int> groupIndexes, int fixedSection, int ignoreA, int ignoreB)
+    private bool Exists(IReadOnlyList<int> groupIndexes, int fixedSection, int ignoreA, int ignoreB,
+        int[]? fixedOfGroup = null)
     {
         bool found = false;
-        Walk(groupIndexes, fixedSection, ignoreA, ignoreB, _ => { found = true; return false; });
+        Walk(groupIndexes, fixedSection, ignoreA, ignoreB, _ => { found = true; return false; },
+            fixedOfGroup: fixedOfGroup);
         return found;
     }
 
@@ -354,12 +380,16 @@ public sealed class SlateSearch
     /// <param name="ignoreB">Second section of that pair, or -1.</param>
     /// <param name="onSlate">Called with the picked section indexes (in walk order) for each slate; return <c>false</c> to stop.</param>
     /// <param name="smallestFirst">Visit the smallest group first (fast pruning); <c>false</c> keeps the given order.</param>
+    /// <param name="fixedOfGroup">
+    /// For each group, the section index it must pick or -1 (several groups may be fixed at once); null for none.
+    /// Used instead of <paramref name="fixedSection"/>, never together with it.
+    /// </param>
     private void Walk(IReadOnlyList<int> groupIndexes, int fixedSection, int ignoreA, int ignoreB,
-        Func<int[], bool> onSlate, bool smallestFirst = true)
+        Func<int[], bool> onSlate, bool smallestFirst = true, int[]? fixedOfGroup = null)
     {
         int fixedGroup = fixedSection >= 0 ? _groupOf[fixedSection] : -1;
         int[] order = smallestFirst
-            ? groupIndexes.OrderBy(g => g == fixedGroup ? 1 : _members[g].Length).ToArray()
+            ? groupIndexes.OrderBy(g => g == fixedGroup || (fixedOfGroup is not null && fixedOfGroup[g] >= 0) ? 1 : _members[g].Length).ToArray()
             : groupIndexes.ToArray();
         var pick = new int[order.Length];
 
@@ -370,6 +400,7 @@ public sealed class SlateSearch
             foreach (int s in _members[g])
             {
                 if (g == fixedGroup && s != fixedSection) continue;
+                if (fixedOfGroup is not null && fixedOfGroup[g] >= 0 && s != fixedOfGroup[g]) continue;
                 bool ok = true;
                 for (int d = 0; d < depth; d++)
                     if (!Compatible(pick[d], s, ignoreA, ignoreB)) { ok = false; break; }

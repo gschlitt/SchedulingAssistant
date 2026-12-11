@@ -6,9 +6,6 @@ namespace TermPoint.Services.Access.Guidance;
 /// </summary>
 internal static class GuidanceSteps
 {
-    /// <summary>The narrowing step: the fair-share narrowing finder.</summary>
-    internal const string Narrowing = "Not built yet: the narrowing step of the access guidance ledger.";
-
     /// <summary>The spot-verdicts step: placements, spot judging, new clashes and the promise check.</summary>
     internal const string SpotVerdicts = "Not built yet: the spot-verdicts step of the access guidance ledger.";
 }

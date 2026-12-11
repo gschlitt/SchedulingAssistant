@@ -98,9 +98,11 @@ public sealed record WatchFacts(
             var stranded = new SortedSet<string>(
                 search.Candidates.Where(s => !search.FreedIds.Contains(s.Id) && !search.Search.ExistsWith(s)).Select(s => s.Id),
                 StringComparer.Ordinal);
-            // The narrowing step fills Narrowings from Narrowing.Find(search.Groups, search.Search, atStart's
-            // stranded ids), with a full slate only. Until then there are none.
-            return new WatchAssessment(new WatchFacts(id, WatchStatus.Checked, true, stranded, 0, none, []), []);
+            IReadOnlySet<string> strandedAtStart = atStart is null
+                ? new HashSet<string>()
+                : atStart.StrandedIds.Union(atStart.EveryFixStrandedIds).ToHashSet(StringComparer.Ordinal);
+            var narrowings = Narrowing.Find(search.Groups, search.Search, strandedAtStart);
+            return new WatchAssessment(new WatchFacts(id, WatchStatus.Checked, true, stranded, 0, none, narrowings), []);
         }
 
         var (moves, plans) = DeepFewestMoves.Find(search.Groups, search.Search, MaxMoves, MaxPlans);

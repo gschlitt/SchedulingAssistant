@@ -173,6 +173,13 @@ and `GroupCount` (additions only). Cases 6a and 9b run and pass; `GuidanceFactsT
 including agreement with 1.2.5's `FewestMoves` on 300 seeded random timetables. Outline changes: `RouteProblem` has
 `MovesNeeded` (for "fewer moves" fixes); `RouteAnalysis` has `WorseProblems` and takes the watch the user picked when
 several are worse (none picked: `Current` is null and the panel asks, as in the wireframe).
+**Narrowing built 2026-12-10:** `Narrowing.Find` is exact at any size by max flow (source → each demand section with
+capacity b, → each seat it shares a full slate with, unbounded, → sink with capacity a; worst value = b·|A| − max flow;
+the worst set is what the source still reaches, the smallest such set), compared exactly in integers. `SlateSearch`
+gained `ExistsWithAll` (additions only). Facts carry narrowings, harm treats a pair as unordered (the short direction
+can flip), and Narrowed problems list S, then the out-of-reach sections, then any section whose move alone clears it
+(as the wireframe). Cases 1b, 8 and 11 run and pass; `GuidanceNarrowingTests` compares every field of every finding
+with a literal subset-enumerating oracle on 400 random timetables.
 **Layer 2:** `GuidanceOracle`, a slow and obvious version in the test project (list every slate, try every set of
 moves, every subset for narrowing, work everything out after each move), against `SpotJudge` on seeded random
 timetables shaped to reach what real data lacks (big parts, odd weeks, no times, permits, two campuses, shared
@@ -268,6 +275,9 @@ None yet in the app.
 - **Possibly slow on big watches** (to measure in the real-data step): a WorseThanStart problem's options, and an
   every-fix problem's options, work out the watch's facts (or fewest moves) once per section of the watch. Caching per
   freed set in `WatchSearch` is the fix if it shows. Every-fix stranding is judged on the first 200 plans found.
+- **A narrowing's "Why" moves to the route-panel step** (Opus, 2026-12-10): the reasons each out-of-reach section can't
+  be reached (the wireframe's `narrowWhy`, `whyApart`) exist only to be worded behind "Why", so they are built with
+  the panel, when Greg approves that wording.
 - **"Worse still" when the moves were unknown** (settled in review, 2026-12-10): when a watch needs more than five moves
   now, a spot can't be compared with it, so no MoreMoves or every-fix harm is claimed (as with an unknown start).
 - **1.2.5's fewest moves works by component, not by section** (`FewestMoves` leaves whole groups out). That is enough
