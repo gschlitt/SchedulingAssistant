@@ -16,29 +16,31 @@ spot coloured by what it would leave, walk the route step by step in a panel, an
 got worse" is true. Done means it is in the app, tested in the charter's four layers, hand-checked by Greg and
 field-tested; then Greg decides whether it goes into 1.2.6.
 
-**State:** The starting facts, narrowing and spot verdicts are built and tested (all thirteen hand-built cases run and
-pass). Next: "exact fit and shared" once its open questions are answered, else the from-scratch check. A separate
-session is searching for other institutions' data (step 3). On branch `access-guidance`: spot verdicts not committed;
-nothing pushed.
+**State:** Starting facts, narrowing and spot verdicts are built, tested and committed; nothing is broken or failing.
+Registration safety (students choosing their own sections) is worked out in graph terms, with proofs, in the notes.
+Next: discuss with Greg which of its checks to build. On branch `access-guidance`.
 
 <details>
-<summary>Steps (6 left)</summary>
+<summary>Steps (7 left)</summary>
 
-1. Engine: "exact fit and shared" (Greg's two drawings as a hand-built case), once the open questions are answered.
-2. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
-3. Engine: speed and surprises on several institutions' real data.
-4. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
-5. The route panel: the ways in, the problem list with a narrowing's "Why", the trail on the undo history, and the
+1. With Greg: decide which registration-safety checks to build, from the proposal in the notes.
+2. Engine: the checks decided, starting with "exact fit and shared" (Greg's two drawings as a hand-built case).
+3. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
+4. Engine: speed and surprises on several institutions' real data, including how often registration safety is undecided.
+5. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
+6. The route panel: the ways in, the problem list with a narrowing's "Why", the trail on the undo history, and the
    ways out.
-6. Greg's hand check, then a field test.
+7. Greg's hand check, then a field test.
 
 </details>
 
 **Open questions:**
-- How to measure a watch's health beyond yes or no (the charter's one open question; a proposal is in the notes).
-- Registration safety: which checks to build (worked out in graph terms; proposal in the notes).
+- Registration safety: which checks to build (proposal in the notes).
+- How to measure a watch's health beyond yes or no (the charter's one open question; proposal in the notes).
 - Exact fit and shared: shown as a note or as a problem?
-- Exact fit and shared matters only with unrestricted registration: how does TermPoint know which a department uses?
+- Registration safety matters only when students choose their own sections: how does TermPoint know which a department
+  uses?
+- Other institutions' data: which candidates did the search session find, and which does Greg pick?
 
 Notes, with the engine plan: [guidance-in-app/NOTES.md](guidance-in-app/NOTES.md) · Charter:
 [access-guidance-charter.md](../../designs/access-guidance/access-guidance-charter.md)

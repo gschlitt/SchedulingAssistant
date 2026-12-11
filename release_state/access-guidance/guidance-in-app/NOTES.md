@@ -8,6 +8,9 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
+- **For the registration-safety discussion (ledger step 1):** [registration-safety.md](registration-safety.md) in full
+  (the checks table at the top is the proposal to decide on), then `Services/Access/Guidance/Narrowing.cs` (the
+  together pairs and the max flow the cheap checks would reuse). The probe beside it re-checks the examples.
 - **The charter** (link above), in full. Principle 12 is the top priority; "How we'll know it's right" sets the four
   test layers; principle 8 says a route is ordinary edits (no draft copy, no new write path).
 - **The wireframe** `designs/wireframes/access-route-r2.html` (round 2, real UBC data, commit 09514d8). Its script is
@@ -269,7 +272,8 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   (confirm when built), per pair of parts not narrowed: in narrowing's max flow, an unused pairing x to y is such a
   trap when y cannot get back to x in the leftover network; the trapped group is what y can still reach. This is
   equivalent to "a group with exactly its fair share whose options are also open to others". Counts sections, not
-  seats, like narrowing. Open: note or problem, and how TermPoint knows a department's registration type.
+  seats, like narrowing. Open: note or problem, and how TermPoint knows a department's registration type. Proven a
+  true claim for any number of parts on 2026-12-11 ([registration-safety.md](registration-safety.md), result 7).
 - **The charter is the design.** Its principles decide; the wireframe shows one way to meet them; the older
   speculative design is evidence only.
 - **Engine plan approved as proposed** (Greg, 2026-12-10), with its four answers: rooms count as harm; parts over 12,
