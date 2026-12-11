@@ -9,23 +9,23 @@ it is pulled into an eventual 1.2.6 branch and this entry moves to that release'
 ## Work
 
 <details>
-<summary><b>Access guidance in the app: engine, map and route panel</b> · Waiting on Greg · <b>ACTIVE</b></summary>
+<summary><b>Access guidance in the app: engine, map and route panel</b> · In progress · <b>ACTIVE</b></summary>
 
 **Goal:** a user can start a route ("I need to move this", or "I want to fix this" on a watch's problem), see every drop
 spot coloured by what it would leave, walk the route step by step in a panel, and trust that "nothing TermPoint checks
 got worse" is true. Done means it is in the app, tested in the charter's four layers, hand-checked by Greg and
 field-tested; then Greg decides whether it goes into 1.2.6.
 
-**State:** Exact fit and shared is built and tested; a trial run showed the full registration test is fast on UBC data.
-Decided (charter, 2026-12-11): a "Students choose their own sections" checkbox on each watch, unticked by default, and
-no "time varies" option. Waiting on Greg: the go-ahead to build them. Nothing failing. On branch `access-guidance`.
+**State:** After a seats trial on UBC data, the measures were redesigned around seats with all programs together;
+Greg approved the charter's Seats section (2026-12-11). Next: try the signup order with all programs together. Nothing
+built yet for it; nothing failing. On branch `access-guidance`.
 
 <details>
 <summary>Steps (8 left)</summary>
 
-1. With Greg: go-ahead for the checkbox and both measures, with the solver library in the app.
-2. Engine: the watch checkbox; unticked, the stretch measure (how much bigger sections must be); ticked, exact fit and
-   the students-lost measure.
+1. Trial: with all programs together, the worst signup order against the typical one on UBC data (speed, realism).
+2. Engine: the watch checkbox and size, the overage setting; seats with all programs together (fewest extra seats;
+   students left without a week); without numbers, even-share checks marked as such. Solver in the desktop build only.
 3. Demo data: UBC "Time varies" sections imported with no time, or their watches set aside in the real-data tests.
 4. Engine: the from-scratch check after a drop; brute-force comparison and must-hold rules on random timetables.
 5. Engine: speed and surprises on several institutions' real data.
@@ -37,8 +37,8 @@ no "time varies" option. Waiting on Greg: the go-ahead to build them. Nothing fa
 </details>
 
 **Open questions:**
-- How to measure a watch's health beyond yes or no (candidates in the charter, by the new checkbox).
-- When students choose: judge moves by the worst signup order (exact) or the typical one (simulated)?
+- With all programs together, which signup order decides harm when students choose: worst or typical?
+- Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Other institutions' data: which candidates did the search session find, and which does Greg pick?
 
 Notes, with the engine plan: [guidance-in-app/NOTES.md](guidance-in-app/NOTES.md) · Charter:

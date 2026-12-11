@@ -14,8 +14,8 @@ public static class RealData
 {
     private static bool Typical;
     private static int _watchNo;
-    private const int RunsA = 2000, RunsB = 500;
-    private const int WholeSlateCap = 200_000;
+    internal const int RunsA = 2000, RunsB = 500;
+    internal const int WholeSlateCap = 200_000;
     private static readonly string[] Sources =
     [
         @"C:\ProgramData\TermPoint\DEMO\FAS-TT.db",
@@ -84,26 +84,13 @@ public static class RealData
         AccessInputs inputs, AccessWatch watch, WatchFacts facts, IReadOnlyDictionary<string, Course> courses,
         IReadOnlyDictionary<string, string> typeName)
     {
-        var ws = WatchSearch.Of(inputs, watch);
+        var prep = new WatchPrep(inputs, watch);
+        var ws = prep.Ws;
         var search = ws.Search;
         string Name(Section s) => $"{(s.CourseId is not null && courses.TryGetValue(s.CourseId, out var c) ? c.CalendarCode : "?")} {s.SectionCode}";
-
-        // V: usable sections, per part.
-        var sections = new List<Section>(); var part = new List<int>();
-        var index = new Dictionary<string, int>(StringComparer.Ordinal);
-        int partNo = 0;
-        foreach (var g in ws.Groups)
-        {
-            int before = sections.Count;
-            foreach (var s in g.Candidates)
-                if (!index.ContainsKey(s.Id) && search.ExistsWith(s)) { index[s.Id] = sections.Count; sections.Add(s); part.Add(partNo); }
-            if (sections.Count > before) partNo++;
-        }
-        int n = sections.Count;
-        var partSize = new int[partNo];
-        foreach (int p in part) partSize[p]++;
-        var c0 = part.Select(p => 1.0 / partSize[p]).ToArray();
-        int courseCount = ws.Groups.Select(g => g.CourseId).Distinct().Count();
+        var sections = prep.Sections; var part = prep.Part; var index = prep.Index;
+        int partNo = prep.Parts, n = prep.N, courseCount = prep.CourseCount;
+        var partSize = prep.PartSize; var c0 = prep.C0;
 
         // H.
         var clock = Stopwatch.StartNew();
@@ -122,8 +109,7 @@ public static class RealData
         var st = splitter.Stats;
 
         // Whole.
-        var slateList = search.List(WholeSlateCap);
-        bool tooMany = slateList.Count >= WholeSlateCap;
+        var slateList = prep.ListSlates(WholeSlateCap, out bool tooMany);
         MipResult? whole = null;
         if (!tooMany)
         {
@@ -175,8 +161,7 @@ public static class RealData
         if (Typical && !tooMany)
         {
             var slatesIdx = slateList.Select(sl => sl.Select(q => index[q.Id]).ToArray()).ToArray();
-            long L = 1; foreach (int ps in partSize) L = L / Gcd(L, ps) * ps;
-            nStud = (int)(L > 2000 ? L : L * ((100 + L - 1) / L));
+            nStud = prep.SimCohort();
             var cap = part.Select(p => nStud / partSize[p]).ToArray();
             int w = _watchNo++;
             var sim = new Simulator(slatesIdx, cap);
@@ -188,7 +173,7 @@ public static class RealData
                 if (safe && sx.Max > 0) flags.Add($"{label}: FLAG safe watch lost students in model {nm} (max {sx.Max * 100:F2}%)");
                 if (sx.Max > worst + 1e-9) flags.Add($"{label}: FLAG model {nm} loss {sx.Max * 100:F2}% above worst case {worst * 100:F2}%");
             }
-            realSay($"{label} | parts {partNo}, N {nStud}{(L > 2000 ? " (L>2000, N=L)" : "")} | worst {worst * 100:F1}% | " +
+            realSay($"{label} | parts {partNo}, N {nStud}{(nStud > 2000 ? " (L>2000, N=L)" : "")} | worst {worst * 100:F1}% | " +
                 $"A mean {sa.Mean * 100:F2}% p95 {sa.P95 * 100:F2}% max {sa.Max * 100:F2}% any {sa.AnyShare * 100:F0}% | " +
                 $"B mean {sb.Mean * 100:F2}% p95 {sb.P95 * 100:F2}% max {sb.Max * 100:F2}% any {sb.AnyShare * 100:F0}%");
         }
@@ -214,8 +199,6 @@ public static class RealData
         say($"Flags ({flags.Count}):");
         foreach (var f in flags) say("   " + f);
     }
-
-    private static long Gcd(long a, long b) { while (b != 0) (a, b) = (b, a % b); return a; }
 
     private static void TypicalSummary(Action<string> say, List<Row> rows, List<string> flags)
     {

@@ -95,4 +95,36 @@ public static class Mip
         return new MipResult(total, optimal, status.ToString(), clock.Elapsed.TotalSeconds, x,
             status == HighsModelStatus.kTimeLimit);
     }
+
+    /// <summary>
+    /// The same exact test in students: seats(v) per section and a cohort of N. Minimises the students seated, subject
+    /// to load(v) &lt;= seats(v), load(v) &gt;= seats(v) f(v), the total at most N, and every slate holding a full
+    /// section unless everyone is seated (a binary g with total &gt;= N g and, per slate, sum f + g &gt;= 1).
+    /// </summary>
+    /// <param name="seats">Each section's seats (local index).</param>
+    /// <param name="cohort">The cohort size N.</param>
+    /// <param name="slates">Each slate as local section indexes.</param>
+    /// <param name="timeLimitSeconds">Solver time limit.</param>
+    /// <returns>The result; <c>Value</c> is the fewest students seated (at most N), non-optimal results are bounds only.</returns>
+    public static MipResult SolveSeats(double[] seats, double cohort, IReadOnlyList<int[]> slates, double timeLimitSeconds = 60)
+    {
+        int n = seats.Length, m = slates.Count;
+        var b = new LpBuilder();
+        for (int s = 0; s < m; s++) b.AddCol(1, 0, double.PositiveInfinity);
+        for (int v = 0; v < n; v++) b.AddCol(0, 0, 1, integer: true);
+        int g = b.AddCol(0, 0, 1, integer: true);
+        var perSection = new List<int>[n];
+        for (int v = 0; v < n; v++) perSection[v] = [];
+        for (int s = 0; s < m; s++) foreach (int v in slates[s]) perSection[v].Add(s);
+        double inf = double.PositiveInfinity;
+        for (int v = 0; v < n; v++) b.AddRow(-inf, seats[v], perSection[v].Select(s => (s, 1.0)));
+        for (int v = 0; v < n; v++) b.AddRow(0, inf, perSection[v].Select(s => (s, 1.0)).Append((m + v, -seats[v])));
+        b.AddRow(-inf, cohort, Enumerable.Range(0, m).Select(s => (s, 1.0)));
+        b.AddRow(0, inf, Enumerable.Range(0, m).Select(s => (s, 1.0)).Append((g, -cohort)));
+        for (int s = 0; s < m; s++) b.AddRow(1, inf, slates[s].Select(v => (m + v, 1.0)).Append((g, 1.0)));
+        var r = b.Solve(maximize: false, timeLimitSeconds);
+        if (!r.Feasible) return new MipResult(cohort, false, r.Status, r.Seconds, [], r.TimeLimit);
+        var x = r.X.Take(m).Select(q => Math.Max(0, q)).ToArray();
+        return new MipResult(x.Sum(), r.Optimal, r.Status, r.Seconds, x, r.TimeLimit);
+    }
 }

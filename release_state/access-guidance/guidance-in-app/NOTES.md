@@ -335,6 +335,60 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   overstate service courses). No "time varies" option: real times are entered as they are, unknown ones left
   unscheduled; the demo data's "Time varies" sections are fixed at import. The checkbox is stored with the watch, so
   older versions keep it on save; ask the MinimumVersionToWrite question when it joins a release.
+- **Go-ahead for the checkbox and measures** (Greg, 2026-12-11): HiGHS (`Highs.Native`, MIT) in the desktop build
+  only; the WASM demo shows the measures as not checked. Checked: builds for win-x64 and osx-x64 (what we publish), the
+  Windows DLL imports only KERNEL32 (no Visual C++ runtime to install), about +11.5 MB on Windows and +5 MB on macOS.
+  Students lost: both orders shown; worst decides harm, typical beside it as "about" (recorded in the charter). During
+  a drag only the worst order is worked out per spot. Checkbox wording approved as written: label "Students choose
+  their own sections"; tooltip "Ticked: also check the risks of free registration, such as how many students a bad
+  signup order could leave without a workable week. Unticked: the department places students. Saved with the watch."
+- **Seat numbers before the measures** (proposed 2026-12-11, Greg asked how much capacities and program targets would
+  help): Greg has UBC Engineering estimates under `C:\ProgramData\TermPoint\UBC\` (`*_course_sizes_checked_ubcfinder.csv`,
+  `*_program_capacities_checked_ubcfinder.csv`, and the import file with caps, `*_import_tagged_checked_capped_ubcfinder.csv`,
+  543 of 561 sections capped; the databases there hold no caps). What is real: course enrolments (UBCFinder grade
+  counts, 2025-26). Inferred: program sizes (each program's tightest course, scaled down so the programs on a course
+  fit its total, so whole-course checks are circular) and section caps (the course size split evenly across a
+  component's sections plus 10%; only 8 of 68 multi-section components are unequal, all from tagging). So the data can
+  test slack (seats above the cohort), seat counts in the measures and programs sharing a service course; it cannot
+  test real unequal section sizes (MECH224 101 and 1RM are 70 each). The engine's max flows, LP and MIP take seats as
+  easily as section counts.
+- **Seat numbers trial, 2026-12-11** (Sonnet, `tools/RegistrationSafetySpike --seats`: `Seats.cs`, `SeatModels.cs`,
+  `LpBuilder.cs`, `WatchPrep.cs`, `Csv.cs`, `Mip.SolveSeats`; Opus review: the LPs and the MIP are right, and E
+  reproduces the old MIP on every watch). Database `DEMO\FAS-TT.db` with its own tags (Greg's working copy), caps and
+  program sizes from Greg's files, set in memory. Report kept outside the repo (it rests on Greg's estimates), on
+  GREGDESKTOP only: `%APPDATA%\Claude\side-session-notes\local_58b146a5-f091-4937-9afe-79e81d7d9fcc\
+  registration-safety-seats-2026-12-11-db-tags.txt`; `--seats` rebuilds it. A first run swapped in the
+  checked file's tags, which also tag both sides of a choice (CPEN223 "choice: one of CPEN 221 / CPEN 223"), so a
+  watch had to take both: 16 programs looked blocked; its counts are void. With the database's tags 36 of 43 ran; the
+  7 with no full slate all rest on "Time varies" sections (CHBE-Y4, CHML-Y4, CIVL-Y3, ENVE-Y4, MANU-Y2, MANU-Y4,
+  MINE-Y4). Models: E even shares (today); S this program alone with every seat; F a fixed fair share of each
+  section; joint: all programs together, with outside students and blocked programs free to take any section with
+  room (one LP, under a second). **Findings:** (1) Seats clear false alarms: even shares' free-registration losses
+  vanish for MECH-Y3 (typical 18.5 lost), ENPH-Y3 (14), MANU-Y3 (10), CPEN-Y2 and ELEC-Y2 once all programs register
+  together into real seats; and sharpen real ones: BMEG-Y2 (15 to 26), GEOE-Y2 (4 to 14), ENPH-Y2 (9 to 17). (2) Seats
+  find watches that can't seat their cohort even with every seat, which even shares calls fine. What stranding costs:
+  BMEG-Y2 (BMEG230 T1C stranded, 72 tutorial seats for 84), GEOE-Y2 (3 of EOSC220's 6 labs usable, 42 seats for 49),
+  CPEN-Y3 and ELEC-Y3 (a stranded CPEN391 or ELEC342 lab; both courses run in both terms, so if part of the cohort
+  takes them in Term 2 there is no shortage). Watches listing a course not every student takes (the course file says
+  "in part"): CPEN-Y4 (CPEN481, 29 seats for 87), ELEC-Y4 (ELEC481, 58 for 140), MECH-Y4 (MECH431, 53 for 125),
+  IGEN-Y4 (MINE465, 43 for 54), GEOE-Y3 (EOSC321, labs of 8). (3) Competition between programs is modest here: jointly
+  only BMEG-Y2 (72 to 48), ENPH-Y2 (62 to 56), IGEN-Y4 (43 to 25) and ENPH-Y5 (51 to 0, crowded out of ELEC481 by
+  ELEC-Y4's over-claimed 140) lose seats to others. (4) A fixed fair share (F) is too pessimistic (19 of 36 stop
+  fitting) and S alone too optimistic; the joint typical signup is the most realistic reading. (5) Two gaps in what a
+  watch can say, both exposed by seats: "one of these courses" (choices, options) and "part of the cohort this term"
+  (courses run in both terms). Caveats: caps are each course's real enrolment split evenly over its sections plus
+  10%; program sizes are inferred. F's simulation floors fractional seats, so 12 small flags are rounding. TermPoint
+  already stores "Reserve Codes" on sections (a reserve and a number); if the number is reserved seats, it is the
+  natural source of a program's share.
+- **Seats redesign, first answers** (Greg, 2026-12-11, after the trial; the design goes into the charter): measures
+  move to seats with all programs together, designed before building. A program's size is an optional "Students"
+  number on each watch (blank: today's checks, no seat claims). Outside students = a course's seats less overage,
+  minus the sized watches' students (caps assumed set for expected enrolment). Overage is one setting for the
+  timetable, default 0%. Choices and term splits get a watch per option, each with its own size (principle 2 kept).
+  Greg then asked what the design offers without numbers; the answer (time checks stay facts, even-share checks are
+  worded "if the sections are similar in size", a nudge to add a size) went into the charter's Seats section, written
+  the same day and approved by Greg. Principles 10 and 11 and "Out of bounds" amended to match. Storing the watch size and the overage
+  setting raises the MinimumVersionToWrite question when this joins a release.
 - **The charter is the design.** Its principles decide; the wireframe shows one way to meet them; the older
   speculative design is evidence only.
 - **Engine plan approved as proposed** (Greg, 2026-12-10), with its four answers: rooms count as harm; parts over 12,
