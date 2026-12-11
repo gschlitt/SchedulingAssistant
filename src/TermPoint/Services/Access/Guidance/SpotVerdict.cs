@@ -31,9 +31,14 @@ public enum SpotRank
 /// <param name="Harms">New watch harms plus new clashes; empty means none.</param>
 /// <param name="Swap">Set when <paramref name="Rank"/> is <see cref="SpotRank.Swap"/>; then Fixes and Harms describe both moves together.</param>
 /// <param name="UncheckedWatchIds">Judged watches that are incomplete or too large.</param>
+/// <param name="FurtherMove">
+/// For <see cref="SpotRank.OneMoreMove"/>: the spot of another section (the repair, or the one that makes room) that
+/// puts things right once this spot is dropped; apply it over this spot's timetable. Null for every other rank.
+/// </param>
 public sealed record SpotVerdict(
     SpotRank Rank,
     bool Fixes,
     IReadOnlyList<Harm> Harms,
     SwapPartner? Swap,
-    IReadOnlyList<string> UncheckedWatchIds);
+    IReadOnlyList<string> UncheckedWatchIds,
+    Spot? FurtherMove = null);

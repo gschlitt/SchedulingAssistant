@@ -255,6 +255,30 @@ public sealed class MeetingMoverTests : IDisposable
         Assert.Equal(595, MeetingMover.Snap(596, 90, [new() { BlockLength = 1.5 }], free: false));
     }
 
+    /// <summary>The starts for the matching length, or for every length when it has none; sorted, distinct.</summary>
+    [Fact]
+    public void LegalStartsFor_MatchingLengthThenAllLengths_SortedAndDistinct()
+    {
+        Assert.Equal([480, 570, 660], MeetingMover.LegalStartsFor(90, Legal()));
+        Assert.Equal([600, 780], MeetingMover.LegalStartsFor(180, Legal()));
+        Assert.Equal([480, 570, 600, 660, 780], MeetingMover.LegalStartsFor(100, Legal()));
+
+        var unsorted = new List<LegalStartTime>
+        {
+            new() { BlockLength = 1.5, StartTimes = [660, 480, 660] },
+            new() { BlockLength = 1.5, StartTimes = [570, 480] },
+        };
+        Assert.Equal([480, 570, 660], MeetingMover.LegalStartsFor(90, unsorted));
+    }
+
+    /// <summary>Nothing legal at all gives an empty list.</summary>
+    [Fact]
+    public void LegalStartsFor_NoLegalStarts_IsEmpty()
+    {
+        Assert.Empty(MeetingMover.LegalStartsFor(90, new List<LegalStartTime>()));
+        Assert.Empty(MeetingMover.LegalStartsFor(90, [new() { BlockLength = 1.5 }]));
+    }
+
     /// <summary>Free (Shift) ignores legal starts and rounds to 5 minutes.</summary>
     [Fact]
     public void Snap_Free_FiveMinutes()

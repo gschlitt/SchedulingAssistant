@@ -9,13 +9,10 @@ namespace TermPoint.Tests;
 
 /// <summary>
 /// The thirteen hand-built cases of the access guidance ledger: each a small timetable with the answer the charter
-/// says guidance must give. They are skipped until the step that makes them pass is built; each skip names that step.
+/// says guidance must give.
 /// </summary>
 public sealed class GuidanceCaseTests
 {
-    /// <summary>Skip text for cases that need the spot-verdicts step.</summary>
-    public const string VerdictsStep = GuidanceSteps.SpotVerdicts;
-
     private static readonly AccessWatch W1 = Watch("W1");
     private static readonly AccessWatch W2 = Watch("W2");
 
@@ -33,7 +30,7 @@ public sealed class GuidanceCaseTests
     /// Case 1a. Moving lecture 101 onto Monday morning fixes the declared problem but leaves it reaching only two of
     /// six labs, while lectures should share the labs fairly (three each): a narrowing. Wednesday is clean.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case1a_TwoLecturesSixLabs_MovingOntoTheLabsNarrows()
     {
         var inputs = Inputs(
@@ -93,7 +90,7 @@ public sealed class GuidanceCaseTests
     /// Case 2. Lectures 101 and 102 each reach three labs, which is enough alone (fair share two), but together
     /// they reach only {L1, L2, L3} and need four: the pair is narrowed.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case2_SharedLabs_TheTwoTogetherNeedMore()
     {
         var inputs = Inputs(
@@ -122,7 +119,7 @@ public sealed class GuidanceCaseTests
     /// lecture only: solved. Its old stranding must not be counted as demand, or lecture 101 (reaching L1, L2)
     /// would look short (the GEOE-Y3 bug).
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case3_UnstrandingALab_IsSolvedAndNotNarrowed()
     {
         var inputs = Inputs(
@@ -151,7 +148,7 @@ public sealed class GuidanceCaseTests
     // ---- Case 4: a swap ----
 
     /// <summary>Case 4a. Two sections of one watch trade places: a clean swap that fixes the problem.</summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case4a_ASwap_TradingPlacesIsClean()
     {
         var inputs = Simple([
@@ -172,7 +169,7 @@ public sealed class GuidanceCaseTests
     /// Case 4b. The same trade, but the other section also sits in watch W2 beside a Monday 9 section: trading
     /// would put it on that section, so it is no swap.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case4b_ATradeThatHurtsAnotherWatch_IsNoSwap()
     {
         var inputs = Simple([
@@ -195,7 +192,7 @@ public sealed class GuidanceCaseTests
     /// Case 5a. Moving X onto Wednesday 9 puts instructor I1 in two places (X and PHIL 200). The clash X already
     /// had with PHIL 210 is not counted. Friday is clean.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case5a_InstructorClash_OnlyTheNewOneCounts()
     {
         var inputs = Simple([
@@ -223,7 +220,7 @@ public sealed class GuidanceCaseTests
     /// Case 5b. Moving the CHEM lecture to Monday 12 does not free its stranded lab, and puts instructor I2 in two
     /// places: Worse, never "harms nothing". Trading with PHIL 300 would not fix the lab, so there is no swap.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case5b_InstructorClash_WithoutFixing_IsWorse()
     {
         var inputs = Inputs(
@@ -286,7 +283,7 @@ public sealed class GuidanceCaseTests
     /// at the start, so no spot is blamed). Moving it to Wednesday 9 strands CL2. Moving the lecture to Wednesday 9
     /// does not fix the slate and strands CL2 under every fix (the CIVL301 101 case).
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case6b_EveryFixStranded_IsNotBlamedOnTheSpot()
     {
         var inputs = Inputs(
@@ -323,7 +320,7 @@ public sealed class GuidanceCaseTests
     /// does not clash. A weekly meeting moved over the "odd" meeting does. (It goes to Tuesday 10, not 9: at Tuesday 9
     /// it would trade places with the odd meeting, the same length, and be a clean swap.)
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case7_OddAndEvenWeeks_KeepTheirPattern()
     {
         var inputs = Simple([
@@ -390,7 +387,7 @@ public sealed class GuidanceCaseTests
     /// Case 9a. With an overlap permit between X and Z, moving X onto Z's time is fine; without the permit the
     /// same move leaves no full slate.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case9a_PermittedOverlap_IsNotAClash()
     {
         var permitted = Case9Inputs(0, permit: true);
@@ -438,7 +435,7 @@ public sealed class GuidanceCaseTests
     /// Case 10a. With one campus per slate, lab BL2 (Chilliwack) can never go with the Abbotsford lecture:
     /// moving it changes a time, never a campus, so nobody can fix it and no spot helps.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case10a_TheCampusRule_MovingCannotHelp()
     {
         var inputs = Case10Inputs();
@@ -458,7 +455,7 @@ public sealed class GuidanceCaseTests
     }
 
     /// <summary>Case 10b. With Multi-campus ticked, BL2 is stranded only by time, so moving it (or the lecture) helps.</summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case10b_MultiCampus_MovingHelps()
     {
         var inputs = Case10Inputs();
@@ -522,7 +519,7 @@ public sealed class GuidanceCaseTests
     /// Case 12. The route starts with W1 only. Moving CHBE (in W1 and W2) onto ENVE's time ruins W2; W2 joins the
     /// checked watches and shows as worse. The spot does not fix the problem and harms a watch: Worse.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case12_AWatchTheRouteDidNotStartWith_JoinsWhenASectionMoves()
     {
         var inputs = Simple([
@@ -552,7 +549,7 @@ public sealed class GuidanceCaseTests
     /// that is now the problem. Spots are judged against the harm already there: stranding L2 as well is worse
     /// still (and L1 is not repeated); moving L3 harms nothing more; moving B1 to Friday fixes it.
     /// </summary>
-    [Fact(Skip = VerdictsStep)]
+    [Fact]
     public void Case13_WorseStill_IsJudgedAgainstWhatIsAlreadyThere()
     {
         var start = Inputs(

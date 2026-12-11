@@ -105,11 +105,7 @@ public static class WatchProblems
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(state);
         if (problem.Kind == RouteProblemKind.Declared)
-        {
-            var section = state.Sections.FirstOrDefault(s => s.Id == problem.SectionIds[0]);
-            return section is null
-                || !section.Schedule.Any(m => m.Day == problem.Day && m.StartMinutes == problem.StartMinutes);
-        }
+            return DeclaredIsFixed(problem, state.Sections.FirstOrDefault(s => s.Id == problem.SectionIds[0]));
 
         var watch = route.WatchOf(problem.WatchId);
         switch (problem.Kind)
@@ -148,6 +144,17 @@ public static class WatchProblems
             }
         }
     }
+
+    /// <summary>
+    /// Whether a declared problem is fixed, given the section it names as the timetable has it: it has no meeting at
+    /// the ruled-out day and start (a missing section counts as fixed). The one definition of this, shared by
+    /// <see cref="IsFixed"/> and the spot judge, which knows the section without building a timetable.
+    /// </summary>
+    /// <param name="problem">The declared problem.</param>
+    /// <param name="section">The section it names, or null when the timetable has none.</param>
+    /// <returns><c>true</c> when the problem is gone.</returns>
+    internal static bool DeclaredIsFixed(RouteProblem problem, Section? section) =>
+        section is null || !section.Schedule.Any(m => m.Day == problem.Day && m.StartMinutes == problem.StartMinutes);
 
     /// <summary>
     /// The Narrowed problem for a finding (the wireframe's <c>narrowProblem</c>). Options: S's sections with a time,

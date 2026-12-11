@@ -15,7 +15,7 @@ namespace TermPoint.Tests;
 /// Guards against fields being silently lost when a section is edited and Applied.
 /// <para>
 /// The section list gives the inline editor a <i>clone</i> of the section
-/// (<see cref="SectionListViewModel.CloneSection"/>), the editor seeds its controls from that
+/// (<see cref="TermPoint.Models.Section.Clone"/>, which <c>SectionListViewModel.CloneSection</c> calls), the editor seeds its controls from that
 /// clone, and Save writes the whole clone back to the database. Any persisted field the clone
 /// omits is therefore reset to its default on every Apply, with no error and no visible cue.
 /// This has happened twice (<c>Flag</c> and each meeting's <c>RoomTypeId</c>), so these tests
@@ -44,7 +44,7 @@ public class SectionCloneTests
     /// each nested element, holds a non-default value. Two elements are used per list so that
     /// ordering and per-element copying are exercised. When a property is added to one of these
     /// types, <see cref="CloneSection_CopiesEveryPersistedField"/> fails until it is populated here
-    /// <i>and</i> copied by <see cref="SectionListViewModel.CloneSection"/>.
+    /// <i>and</i> copied by <see cref="TermPoint.Models.Section.Clone"/>.
     /// </summary>
     /// <remarks>
     /// "Persisted property" includes <see cref="PersistedRecord.ExtensionData"/> (the unknown JSON
@@ -148,7 +148,7 @@ public class SectionCloneTests
             Assert.True(IsPopulated(value),
                 $"{type.Name}.{property.Name} is null/empty/default in the sample section (at {path}). " +
                 $"Populate it in MakeFullySetSection() with a non-default value, and make sure " +
-                $"SectionListViewModel.CloneSection copies it. Otherwise the editor will silently " +
+                $"Section.Clone copies it. Otherwise the editor will silently " +
                 $"reset it on every Apply.");
 
             // Recurse into collection elements that are themselves objects (not strings).
@@ -243,8 +243,8 @@ public class SectionCloneTests
         var expectedJson = JsonHelpers.Serialize(source);
         var actualJson   = JsonHelpers.Serialize(clone);
         Assert.True(expectedJson == actualJson,
-            "CloneSection dropped or altered a persisted field, which the editor would then silently " +
-            "reset on Apply. Copy the missing field in SectionListViewModel.CloneSection." +
+            "Section.Clone dropped or altered a persisted field, which the editor would then silently " +
+            "reset on Apply. Copy the missing field in Section.Clone (Models/Section.cs)." +
             $"{Environment.NewLine}expected: {expectedJson}{Environment.NewLine}actual:   {actualJson}");
 
         // 3. It must be a deep copy: Cancel relies on the list's own section being untouched.

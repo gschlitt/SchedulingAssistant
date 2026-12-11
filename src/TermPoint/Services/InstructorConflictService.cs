@@ -1,4 +1,5 @@
 using TermPoint.Models;
+using TermPoint.Services.Access;
 
 namespace TermPoint.Services;
 
@@ -173,6 +174,26 @@ public static class InstructorConflictService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The instructors a pair of sections clash on: the ids both sections are assigned, when some meeting of one
+    /// overlaps some meeting of the other (same day, half-open time overlap so touching is no clash, and
+    /// <see cref="SectionDaySchedule.FrequenciesOverlap"/>): the same rule <see cref="DetectConflicts"/> applies, asked
+    /// of one pair so a caller need not scan the whole semester. Permitted overlaps do not matter here: they are about
+    /// students, not instructors.
+    /// </summary>
+    /// <param name="a">The first section.</param>
+    /// <param name="b">The second section.</param>
+    /// <returns>The instructor ids, distinct and sorted ordinally; empty when the sections have the same id or do not clash.</returns>
+    public static IReadOnlyList<string> ClashingInstructorIds(Section a, Section b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        if (a.Id == b.Id || a.InstructorAssignments.Count == 0 || b.InstructorAssignments.Count == 0) return [];
+        var shared = a.InstructorIds.Intersect(b.InstructorIds, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        if (shared.Count == 0 || !SectionOverlap.Overlaps(a, b)) return [];
+        return shared;
     }
 
     /// <summary>

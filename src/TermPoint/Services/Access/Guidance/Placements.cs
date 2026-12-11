@@ -14,19 +14,46 @@ public static class Placements
     /// <param name="meetingIndex">The pressed meeting's index.</param>
     /// <param name="moveAlone">Whether the meeting moves alone.</param>
     /// <param name="grid">The days and legal start times.</param>
-    /// <returns>The spots.</returns>
-    /// <exception cref="NotImplementedException">Always, until the spot-verdicts step is built.</exception>
-    public static IReadOnlyList<Spot> Of(Section section, int meetingIndex, bool moveAlone, PlacementGrid grid) =>
-        throw new NotImplementedException(GuidanceSteps.SpotVerdicts);
+    /// <returns>The spots, by day then start; empty when there are no legal starts.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="section"/> or <paramref name="grid"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="meetingIndex"/> is not the index of a meeting of the section.</exception>
+    public static IReadOnlyList<Spot> Of(Section section, int meetingIndex, bool moveAlone, PlacementGrid grid)
+    {
+        ArgumentNullException.ThrowIfNull(section);
+        ArgumentNullException.ThrowIfNull(grid);
+        if ((uint)meetingIndex >= (uint)section.Schedule.Count)
+            throw new ArgumentOutOfRangeException(nameof(meetingIndex), "The section has no meeting with that index.");
+        var pressed = section.Schedule[meetingIndex];
+        var moving = MeetingMover.MovingIndices(section.Schedule, meetingIndex, moveAlone);
+        IReadOnlyList<int> days = MeetingMover.CanChangeDay(moving) ? grid.Days : [pressed.Day];
+        var starts = MeetingMover.LegalStartsFor(pressed.DurationMinutes, grid.LegalStartTimes);
 
-    /// <summary>One spot.</summary>
+        var spots = new List<Spot>();
+        foreach (int day in days)
+            foreach (int start in starts)
+                if (At(section, meetingIndex, moveAlone, day, start) is { } spot) spots.Add(spot);
+        return spots;
+    }
+
+    /// <summary>
+    /// One spot. A group of meetings keeps its days whatever <paramref name="day"/> is, so the spot's day is the pressed
+    /// meeting's day in the new schedule.
+    /// </summary>
     /// <param name="section">The section pressed.</param>
     /// <param name="meetingIndex">The pressed meeting's index.</param>
     /// <param name="moveAlone">Whether the meeting moves alone.</param>
     /// <param name="day">The stored day (1 = Monday).</param>
     /// <param name="startMinutes">The start, in minutes from midnight.</param>
-    /// <returns>The spot, or null when <c>MeetingMover</c> refuses it.</returns>
-    /// <exception cref="NotImplementedException">Always, until the spot-verdicts step is built.</exception>
-    public static Spot? At(Section section, int meetingIndex, bool moveAlone, int day, int startMinutes) =>
-        throw new NotImplementedException(GuidanceSteps.SpotVerdicts);
+    /// <returns>The spot, or null when <c>MeetingMover</c> refuses it (no change, out of the day, or on top of one of its own meetings).</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="meetingIndex"/> is not the index of a meeting of the section.</exception>
+    public static Spot? At(Section section, int meetingIndex, bool moveAlone, int day, int startMinutes)
+    {
+        ArgumentNullException.ThrowIfNull(section);
+        if ((uint)meetingIndex >= (uint)section.Schedule.Count)
+            throw new ArgumentOutOfRangeException(nameof(meetingIndex), "The section has no meeting with that index.");
+        var moved = MeetingMover.Move(section.Schedule, meetingIndex, day, startMinutes, moveAlone);
+        if (moved.Schedule is not { } schedule) return null;
+        return new Spot(section.Id, meetingIndex, schedule[meetingIndex].Day, schedule[meetingIndex].StartMinutes, schedule);
+    }
 }

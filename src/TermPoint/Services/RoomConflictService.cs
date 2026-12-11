@@ -1,4 +1,5 @@
 using TermPoint.Models;
+using TermPoint.Services.Access;
 
 namespace TermPoint.Services;
 
@@ -101,6 +102,30 @@ public static class RoomConflictService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The rooms a pair of sections clash on: a room that a meeting of each is in, where those two meetings overlap
+    /// (same day, half-open time overlap so touching is no clash, and <see cref="SectionDaySchedule.FrequenciesOverlap"/>):
+    /// the same rule <see cref="DetectConflicts"/> applies, asked of one pair so a caller need not scan the whole
+    /// semester. A meeting with no room never clashes. Permitted overlaps do not matter here: they are about students.
+    /// </summary>
+    /// <param name="a">The first section.</param>
+    /// <param name="b">The second section.</param>
+    /// <returns>The room ids, distinct and sorted ordinally; empty when the sections have the same id or do not clash.</returns>
+    public static IReadOnlyList<string> ClashingRoomIds(Section a, Section b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        if (a.Id == b.Id) return [];
+        var rooms = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var ma in a.Schedule)
+        {
+            if (ma.RoomId is null) continue;
+            foreach (var mb in b.Schedule)
+                if (mb.RoomId == ma.RoomId && SectionOverlap.MeetingsOverlap(ma, mb)) rooms.Add(ma.RoomId);
+        }
+        return rooms.ToList();
     }
 
     /// <summary>

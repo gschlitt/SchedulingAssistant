@@ -180,6 +180,17 @@ gained `ExistsWithAll` (additions only). Facts carry narrowings, harm treats a p
 can flip), and Narrowed problems list S, then the out-of-reach sections, then any section whose move alone clears it
 (as the wireframe). Cases 1b, 8 and 11 run and pass; `GuidanceNarrowingTests` compares every field of every finding
 with a literal subset-enumerating oracle on 400 random timetables.
+**Spot verdicts built 2026-12-10** (Opus brief, Sonnet code, Opus review): `Placements` (the app's drag rules at the
+legal starts for the meeting's length), `Spot.ApplyTo` (laid over the inputs' own proposal), `NewClashes` (instructor
+and room clashes a move adds, via new pair tests on the two conflict services), `SpotJudge` (ranks as the wireframe's
+`stage1`/`stage2`, plus `FurtherMove`: the repair or room-making move behind One more move, so the claim can be
+tested), `SpotCache` (facts keyed by the moved sections' clash rows per watch; refuses another state), `JudgedState`
+(a state holds only its moved copies and builds the timetable lazily) and `VerdictCheck` (from scratch). Harm is
+measured against the timetable now (`WatchHarm.New`), so a spot is blamed only for harm it adds or deepens. A swap or
+further move never goes through a section in a watch that isn't checked, unless the verdict already names that
+watch. `SectionListViewModel.CloneSection` moved to `Section.Clone()`. All thirteen cases pass; `GuidanceSpotTests`
+(35 tests) checks every verdict of 40 random timetables against `VerdictCheck`. Speed on small timetables: about 4 ms
+a spot uncached, and a shared cache is about 6.6 times faster; real semesters are measured in the real-data step.
 **Layer 2:** `GuidanceOracle`, a slow and obvious version in the test project (list every slate, try every set of
 moves, every subset for narrowing, work everything out after each move), against `SpotJudge` on seeded random
 timetables shaped to reach what real data lacks (big parts, odd weeks, no times, permits, two campuses, shared
@@ -212,6 +223,25 @@ data* = the real-data tests. Sonnet codes each from an Opus brief; Opus reviews.
 </details>
 
 <details>
+<summary>Registration safety in graph terms (Opus with Greg, 2026-12-10 and 11; nothing decided)</summary>
+
+Full notes, with proofs and examples: [registration-safety.md](registration-safety.md). In short:
+- **Safe** means no order of free choices (unrestricted registration) leaves anyone without a full slate. Directed
+  registration only needs a fair split.
+- **Exact test, proven:** safe exactly when a fair split exists and no pattern of empty seats can form a dead end.
+  Exact but needs an LP per candidate dead end; cost unmeasured. It also gives a worst-case shut-out measure (the
+  suggested answer to the watch-health question).
+- **Cheap all-clear, proven:** nothing stranded, the together graph a cograph (no induced path of four sections), and
+  balanced splits. Exact for two parts; for three or more it proves safe but failing it proves nothing.
+- **True problems:** stranded, narrowing and exact fit and shared. Not the pairwise block rule: for three or more parts
+  a pair can fail it while the watch is safe.
+- **Assumes equal shares within a part;** no enrolment sizes are needed, and the wording should state the assumption.
+- **Suggested build (not decided):** the three problem checks plus the all-clear; measure the undecided zone and the
+  exact test's cost on real data first.
+
+</details>
+
+<details>
 <summary>Decisions and why</summary>
 
 - **Not a release yet** (Greg, 2026-12-10): Greg has other plans for 1.2.6, so this is a trial kept in the ledger
@@ -227,6 +257,19 @@ data* = the real-data tests. Sonnet codes each from an Opus brief; Opus reviews.
 - **Other institutions' data** (Greg, 2026-12-10): a separate Claude Code session is searching for candidates (a
   public schedule that can be scraped, plus program pages good enough to tag cohorts). Greg picks; the picks are
   saved under `C:\ProgramData\TermPoint\<school>\`, never in the repo, which is public.
+- **Exact fit and shared is added** (Greg, 2026-12-10, from two drawings he made): a group of sections whose only
+  options are exactly their fair share, where those options are also open to sections outside the group. With
+  unrestricted registration every outsider who takes one of those seats leaves someone in the group with none; with
+  directed registration it is no issue (Greg). Narrowing can't see it, because a fair split exists. The drawings: one
+  lecture, labs 1 to 4, tuts 1 to 4; labs 1 to 3 fit tuts 1 to 3 and lab 4 fits only tut 4. If only lab 4 fits tut 4,
+  the pair is closed and nothing is said. If labs 1 and 2 also fit tut 4, it is flagged ("lab 4's only tutorial, tut
+  4, is also open to labs 1 and 2"). In graph terms (Opus, 2026-12-10): a pairing that no fair split uses, which a
+  freely registering student can still pick; with equal-size parts a fair split is a perfect matching, and lab 1 to
+  tut 4 is in none because lab 4 needs tut 4 (matching theory's Dulmage–Mendelsohn decomposition). Intended method
+  (confirm when built), per pair of parts not narrowed: in narrowing's max flow, an unused pairing x to y is such a
+  trap when y cannot get back to x in the leftover network; the trapped group is what y can still reach. This is
+  equivalent to "a group with exactly its fair share whose options are also open to others". Counts sections, not
+  seats, like narrowing. Open: note or problem, and how TermPoint knows a department's registration type.
 - **The charter is the design.** Its principles decide; the wireframe shows one way to meet them; the older
   speculative design is evidence only.
 - **Engine plan approved as proposed** (Greg, 2026-12-10), with its four answers: rooms count as harm; parts over 12,
@@ -241,6 +284,11 @@ data* = the real-data tests. Sonnet codes each from an Opus brief; Opus reviews.
 <summary>Dead ends</summary>
 
 None yet in the app.
+
+- **"Checking every pair of parts is enough" for registration safety** (Opus, 2026-12-10; disproved 2026-12-11): for
+  three or more parts every pair can pass while the watch is unsafe, and a pair can fail while the watch is safe.
+  So the pairwise block rule must not be reported as a problem. Examples in
+  [registration-safety.md](registration-safety.md), results 4 and 5.
 
 </details>
 
@@ -275,6 +323,11 @@ None yet in the app.
 - **Possibly slow on big watches** (to measure in the real-data step): a WorseThanStart problem's options, and an
   every-fix problem's options, work out the watch's facts (or fewest moves) once per section of the watch. Caching per
   freed set in `WatchSearch` is the fix if it shows. Every-fix stranding is judged on the first 200 plans found.
+- **One more move is a hint that can be missed, never a false claim** (Opus, 2026-12-10): the wireframe's two prunes
+  (try a second section only if freeing it alone would help) can, rarely, skip a real further move, because freeing a
+  section is not always better for narrowing. The spot then reads Fixes with new problems, Worse or Harms nothing,
+  which are still true. The layer-2 oracle must check that every claim is true, and treat a missed One more move as
+  allowed.
 - **A narrowing's "Why" moves to the route-panel step** (Opus, 2026-12-10): the reasons each out-of-reach section can't
   be reached (the wireframe's `narrowWhy`, `whyApart`) exist only to be worded behind "Why", so they are built with
   the panel, when Greg approves that wording.

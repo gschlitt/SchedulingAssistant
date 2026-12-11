@@ -40,4 +40,31 @@ public sealed record Harm(
     NarrowingFinding? Narrowing = null,
     string? ResourceId = null,
     int? MovesWas = null,
-    int? MovesNow = null);
+    int? MovesNow = null)
+{
+    /// <summary>How close two narrowing shortfalls must be to be the same finding.</summary>
+    private const double ShortfallTolerance = 1e-9;
+
+    /// <summary>
+    /// Whether two harms are the same, field by field: kind, watch, section ids in order, resource and moves; a
+    /// narrowing finding by every field, its shortfall within a tiny tolerance. Used to check a promised verdict
+    /// against what happened, where harms are compared as a multiset.
+    /// </summary>
+    /// <param name="other">The other harm.</param>
+    /// <returns><c>true</c> when they are the same harm.</returns>
+    internal bool SameAs(Harm other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        if (Kind != other.Kind || WatchId != other.WatchId || ResourceId != other.ResourceId
+            || MovesWas != other.MovesWas || MovesNow != other.MovesNow
+            || !SectionIds.SequenceEqual(other.SectionIds)) return false;
+        if (Narrowing is null || other.Narrowing is null) return Narrowing is null && other.Narrowing is null;
+        var a = Narrowing;
+        var b = other.Narrowing;
+        return a.Narrowed == b.Narrowed && a.Reached == b.Reached
+            && a.SisterCount == b.SisterCount && a.ReachedPartSize == b.ReachedPartSize && a.Seats == b.Seats
+            && a.SectionIds.SequenceEqual(b.SectionIds) && a.ReachIds.SequenceEqual(b.ReachIds)
+            && a.OutOfReachIds.SequenceEqual(b.OutOfReachIds)
+            && Math.Abs(a.Shortfall - b.Shortfall) <= ShortfallTolerance;
+    }
+}

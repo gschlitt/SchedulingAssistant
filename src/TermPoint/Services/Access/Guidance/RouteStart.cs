@@ -8,7 +8,7 @@ namespace TermPoint.Services.Access.Guidance;
 ///
 /// <para>The route keeps the <see cref="AccessInputs"/> it was given and does not copy sections. That is safe
 /// because the app never changes a <c>Section</c> in place: every save reloads fresh copies
-/// (<c>SectionRepository.GetById</c> deserialises, the editor works on <c>SectionListViewModel.CloneSection</c>, the
+/// (<c>SectionRepository.GetById</c> deserialises, the editor works on <see cref="TermPoint.Models.Section.Clone"/>, the
 /// drag and the permit toggle change repository copies). A caller must not change the inputs' sections after
 /// <see cref="Begin"/>: the facts at the start, and the comparison of sections between the start and now, would
 /// silently go wrong.</para>

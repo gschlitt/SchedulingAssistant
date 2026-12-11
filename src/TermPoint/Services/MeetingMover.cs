@@ -100,17 +100,32 @@ public static class MeetingMover
     {
         if (free) return RoundToStep(rawStartMinutes);
 
-        var forLength = legalStartTimes
-            .Where(l => Math.Abs(l.BlockLength * 60 - durationMinutes) <= DurationToleranceMinutes)
-            .SelectMany(l => l.StartTimes)
-            .ToList();
-        var candidates = forLength.Count > 0 ? forLength : legalStartTimes.SelectMany(l => l.StartTimes).ToList();
+        var candidates = LegalStartsFor(durationMinutes, legalStartTimes);
         if (candidates.Count == 0) return RoundToStep(rawStartMinutes);
 
         return candidates
             .OrderBy(c => Math.Abs(c - rawStartMinutes))
             .ThenBy(c => c)
             .First();
+    }
+
+    /// <summary>
+    /// The legal start times a meeting of this length may take: the starts of the block length matching
+    /// <paramref name="durationMinutes"/> (within a small tolerance); if that length has none, the starts of all
+    /// lengths. <see cref="Snap"/> picks from this list, and the access guidance offers exactly these starts as spots,
+    /// so what it offers is what a drag can land on.
+    /// </summary>
+    /// <param name="durationMinutes">The meeting length in minutes.</param>
+    /// <param name="legalStartTimes">The department legal start times, by block length (hours).</param>
+    /// <returns>The starts in minutes from midnight, distinct and ascending; empty when there are none at all.</returns>
+    public static IReadOnlyList<int> LegalStartsFor(int durationMinutes, IReadOnlyList<LegalStartTime> legalStartTimes)
+    {
+        var forLength = legalStartTimes
+            .Where(l => Math.Abs(l.BlockLength * 60 - durationMinutes) <= DurationToleranceMinutes)
+            .SelectMany(l => l.StartTimes)
+            .ToList();
+        var candidates = forLength.Count > 0 ? forLength : legalStartTimes.SelectMany(l => l.StartTimes).ToList();
+        return candidates.Distinct().Order().ToList();
     }
 
     /// <summary>Rounds to the nearest multiple of <see cref="FreeStepMinutes"/>; halves round up.</summary>

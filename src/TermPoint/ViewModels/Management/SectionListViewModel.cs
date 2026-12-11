@@ -1870,51 +1870,10 @@ public partial class SectionListViewModel : ViewModelBase, IUnappliedChangesHost
     // ── Helpers ────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Makes a deep copy of <paramref name="s"/> for the inline editor to work on, so that Cancel
-    /// leaves the list's own copy untouched. Every persisted field, including the fields of each
-    /// nested meeting, instructor assignment and reserve, must be copied here, because the editor
-    /// is seeded from the clone and Save writes the whole clone back to the database: a field
-    /// that is missed is silently wiped on Apply. (<c>Level</c> is the one exception: Save
-    /// re-derives it from the course.) <c>SectionCloneTests</c> enforces this by reflection, so
-    /// adding a property to <see cref="Section"/> or its child types without copying it here fails
-    /// that test. Internal rather than private so tests can verify it.
-    /// <para>
-    /// "Every persisted field" includes <see cref="PersistedRecord.ExtensionData"/>: the unknown JSON
-    /// fields a newer app version may have stored. They are copied (into new dictionaries) for the
-    /// section and for each nested meeting, assignment and reserve, via
-    /// <see cref="PersistedRecordExtensions.WithExtensionDataFrom{T}"/>. The values are immutable
-    /// <see cref="System.Text.Json.JsonElement"/> snapshots, so copying the entries is enough.
-    /// Without this, the first Apply by an older client would delete those fields.
-    /// </para>
+    /// Makes a deep copy of <paramref name="s"/> for the inline editor to work on; see <see cref="Section.Clone"/>,
+    /// which holds the rules and the rationale. Internal so tests and the editor can reach it.
     /// </summary>
     /// <param name="s">The section to copy.</param>
     /// <returns>A new <see cref="Section"/> with the same id and field values and fresh child lists.</returns>
-    internal static Section CloneSection(Section s) => new Section
-    {
-        Id              = s.Id,
-        SemesterId      = s.SemesterId,
-        CourseId        = s.CourseId,
-        InstructorAssignments = s.InstructorAssignments
-            .Select(a => new InstructorAssignment { InstructorId = a.InstructorId, Workload = a.Workload }
-                .WithExtensionDataFrom(a))
-            .ToList(),
-        SectionCode     = s.SectionCode,
-        Notes           = s.Notes,
-        Capacity        = s.Capacity,
-        // The editor works on this clone, so the flag must be carried over: the editor's Flag
-        // dropdown is seeded from it, and Save writes the whole clone back to the database.
-        Flag            = s.Flag,
-        Schedule        = s.Schedule.Select(d => d.Clone()).ToList(),
-        SectionTypeId   = s.SectionTypeId,
-        DeliveryTypeId  = s.DeliveryTypeId,
-        CampusId        = s.CampusId,
-        TagIds          = new List<string>(s.TagIds),
-        ResourceIds     = new List<string>(s.ResourceIds),
-        Reserves        = s.Reserves.Select(r => new SectionReserve
-            { ReserveId = r.ReserveId, Code = r.Code }.WithExtensionDataFrom(r)).ToList(),
-        // Kept, unlike the Copy command: the editor's Save and the grid's meeting moves write this clone back, and a
-        // moved section keeps its permits (they name the same two sections).
-        PermittedOverlaps = s.PermittedOverlaps.Select(p => new PermittedOverlap
-            { SectionId = p.SectionId }.WithExtensionDataFrom(p)).ToList(),
-    }.WithExtensionDataFrom(s);
+    internal static Section CloneSection(Section s) => s.Clone();
 }
