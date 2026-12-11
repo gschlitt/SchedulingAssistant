@@ -315,7 +315,7 @@ public sealed class GuidanceNarrowingTests
     public void SeatsVersusDemand_EveryFixStrandedAtTheStartIsNotDemand()
     {
         var start = new WatchFacts("W1", WatchStatus.Checked, false, new HashSet<string>(), 1,
-            new HashSet<string> { "CIVL 311 L5" }, []);
+            new HashSet<string> { "CIVL 311 L5" }, [], []);
         var judged = WatchFacts.Of(CaseThree(1, 9, 11), W1, atStart: start);
         Assert.Empty(judged.Narrowings);
     }
@@ -402,7 +402,7 @@ public sealed class GuidanceNarrowingTests
         new(narrowed, reached, 4, 4, 4, ["S1"], [], [], shortfall);
 
     private static WatchFacts FullWith(params NarrowingFinding[] findings) =>
-        new("W1", WatchStatus.Checked, true, new HashSet<string>(), 0, new HashSet<string>(), findings);
+        new("W1", WatchStatus.Checked, true, new HashSet<string>(), 0, new HashSet<string>(), findings, []);
 
     /// <summary>When the short direction flips between two timetables it is still the same pair: harm only if deeper.</summary>
     [Fact]
@@ -450,8 +450,10 @@ public sealed class GuidanceNarrowingTests
 
         var problems = WatchProblems.Of(inputs, W1);
 
-        Assert.All(problems, p => Assert.Equal(RouteProblemKind.Narrowed, p.Kind));
-        Assert.Equal(2, problems.Count);
+        // The CIVL 311 lectures and CIVL 400 also make an exact fit (101 fits only C1, which 102 can take too); it is
+        // listed after the narrowings and is covered by GuidanceExactFitTests.
+        Assert.Equal([RouteProblemKind.Narrowed, RouteProblemKind.Narrowed, RouteProblemKind.ExactFit],
+            problems.Select(p => p.Kind));
         var lecture = problems[0];
         Assert.Equal("W1", lecture.WatchId);
         Assert.Equal(new PartKey("CIVL 311", Lecture), lecture.Narrowing!.Narrowed);

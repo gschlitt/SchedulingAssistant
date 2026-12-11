@@ -11,10 +11,20 @@ public static class WatchHarm
     private const double Tolerance = 1e-9;
 
     /// <summary>
+    /// The note-or-problem switch for exact fits: whether a new or deeper exact fit counts as harm. It is a true claim
+    /// of trouble when students choose their own sections, but it is a softer one than a narrowing, so whether it
+    /// blocks a spot or is only a note awaits Greg's decision. When <c>false</c>, <see cref="Since"/> and
+    /// <see cref="New"/> produce no <see cref="HarmKind.ExactFit"/> harm (the findings are still in the facts).
+    /// </summary>
+    internal static readonly bool ExactFitIsHarm = true;
+
+    /// <summary>
     /// What <paramref name="now"/> has that <paramref name="start"/> did not: the watch is worse than at the start of the route.
     /// At most one harm of each kind, in this order: <see cref="HarmKind.NoFullSlate"/> (then nothing else),
-    /// <see cref="HarmKind.Stranded"/>, <see cref="HarmKind.Narrowing"/> (one per finding), <see cref="HarmKind.MoreMoves"/>,
-    /// <see cref="HarmKind.EveryFixStranded"/>. A watch that had no full slate and has one now is judged by the
+    /// <see cref="HarmKind.Stranded"/>, <see cref="HarmKind.Narrowing"/> (one per finding), <see cref="HarmKind.ExactFit"/> (one per
+    /// finding with a trapped pairing the start did not have, unless the start had a narrowing for that pair of parts;
+    /// only when both facts have a full slate, so a watch that started with none has no exact-fit baseline),
+    /// <see cref="HarmKind.MoreMoves"/>, <see cref="HarmKind.EveryFixStranded"/>. A watch that had no full slate and has one now is judged by the
     /// sections stranded now that were not already stranded under every fix at the start (those were there from the
     /// start, only hidden). A watch with no full slate at the start and unknown moves has no baseline: nothing.
     /// </summary>
@@ -43,6 +53,13 @@ public static class WatchHarm
                 if (before is null || finding.Shortfall > before.Shortfall + Tolerance)
                     harms.Add(new Harm(HarmKind.Narrowing, id, Sorted(finding.SectionIds), finding));
             }
+            if (ExactFitIsHarm)
+            {
+                var wasTrapped = TrappedIn(start.ExactFits);
+                foreach (var finding in now.ExactFits)
+                    if (!start.Narrowings.Any(n => finding.SamePair(n)) && finding.TrappedKeys().Any(k => !wasTrapped.Contains(k)))
+                        harms.Add(new Harm(HarmKind.ExactFit, id, Sorted(finding.GroupIds), ExactFit: finding));
+            }
             return harms;
         }
 
@@ -63,7 +80,8 @@ public static class WatchHarm
     /// <summary>
     /// What a spot would add: harm since the start that <paramref name="now"/> does not already have, or has less of
     /// ("worse still"). A spot is not blamed for harm the timetable already has, but it is blamed for making that harm
-    /// deeper: more stranded sections, more moves, a deeper narrowing. When the watch had a full slate at the start
+    /// deeper: more stranded sections, more moves, a deeper narrowing, a trapped pairing the timetable does not already have (an
+    /// exact fit; not when the timetable has a narrowing for that pair of parts). When the watch had a full slate at the start
     /// and neither <paramref name="now"/> nor the spot has one, the two are compared as watches with no full slate
     /// (more moves, or more sections stranded under every fix): otherwise a spot that makes a watch with no full
     /// slate need more moves would read as harming nothing, which would be false (charter principle 12). When
@@ -106,6 +124,13 @@ public static class WatchHarm
                     var nowFinding = now.Narrowings.FirstOrDefault(f => SamePair(f, harm.Narrowing!));
                     if (nowFinding is null || harm.Narrowing!.Shortfall > nowFinding.Shortfall + Tolerance) added.Add(harm);
                     break;
+                case HarmKind.ExactFit:
+                    // New when the spot traps a pairing the timetable does not already trap; and a pair that is narrowed now
+                    // is already worse, so turning it into an exact fit is progress.
+                    var nowTrapped = TrappedIn(now.ExactFits);
+                    if (!now.Narrowings.Any(n => harm.ExactFit!.SamePair(n)) && harm.ExactFit!.TrappedKeys().Any(k => !nowTrapped.Contains(k)))
+                        added.Add(harm);
+                    break;
             }
         }
 
@@ -118,6 +143,10 @@ public static class WatchHarm
         }
         return added;
     }
+
+    /// <summary>Every trapped pairing of some findings, as unordered section-id keys.</summary>
+    private static HashSet<string> TrappedIn(IEnumerable<ExactFitFinding> findings) =>
+        findings.SelectMany(f => f.TrappedKeys()).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Whether <paramref name="now"/> moves is worse than <paramref name="was"/> (null, unknown or too many, is the worst).</summary>
     private static bool IsMoreMoves(int? was, int? now) =>

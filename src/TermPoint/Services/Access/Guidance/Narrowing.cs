@@ -97,10 +97,41 @@ internal static class Narrowing
     /// <param name="strandedAtStart">Sections stranded at the route's start: seats, but not demand.</param>
     /// <returns>The findings, at most one per pair of parts; empty without a full slate.</returns>
     internal static IReadOnlyList<NarrowingFinding> Find(
-        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart)
+        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart) =>
+        Run(groups, search, strandedAtStart, withExactFits: false).Narrowings;
+
+    /// <summary>
+    /// The narrowing findings (exactly <see cref="Find"/>'s) and, for every pair of parts with no narrowing finding,
+    /// the exact fits (see <see cref="ExactFitFinding"/>). The together matrix of a pair is worked out once for both.
+    /// Only with a full slate.
+    ///
+    /// <para><b>Exact fits, method.</b> For a pair with no narrowing: a and b are the parts' demand counts and
+    /// R = a * b. The network runs source to <i>every</i> seat of the first part (capacity b; spare seats included,
+    /// unlike narrowing's worst set), each together pair (x, y) unbounded, and every seat of the second part to the
+    /// sink (capacity a). Its max flow M is at least R without narrowing. M above R is slack: nothing is trapped. With
+    /// M equal to R, a together pairing is trapped exactly when its edge carries no flow and x and y lie in different
+    /// strongly connected components of the residual graph (source and sink included): only a residual cycle through
+    /// the edge could route a unit over it. Each trapped pairing is described from one of two sides: the nodes
+    /// reachable from y in the residual graph, not passing through source or sink, are the needy group (in x's part)
+    /// and its options (in y's part), x the outsider; or the nodes that can reach x are the needy group (y's part), its
+    /// options (x's part), y the outsider. The smaller description wins (a tie goes to the first side). Pairings with
+    /// the same needy part, group and options merge into one finding.</para>
+    /// </summary>
+    /// <param name="groups">The watch's component groups, in stable order.</param>
+    /// <param name="search">The slate search over those groups.</param>
+    /// <param name="strandedAtStart">Sections stranded at the route's start: seats, but not demand.</param>
+    /// <returns>Both lists; empty without a full slate. Exact fits are ordered by pair, then needy part (first before second), then the group's first section.</returns>
+    internal static PairFindings FindAll(
+        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart) =>
+        Run(groups, search, strandedAtStart, withExactFits: true);
+
+    /// <summary>The one pass behind <see cref="Find"/> and <see cref="FindAll"/>.</summary>
+    private static PairFindings Run(
+        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart, bool withExactFits)
     {
         var findings = new List<NarrowingFinding>();
-        if (!search.Exists()) return findings;
+        var exactFits = new List<ExactFitFinding>();
+        if (!search.Exists()) return new PairFindings(findings, exactFits);
 
         var parts = new List<Part>();
         foreach (var group in groups)
@@ -136,8 +167,89 @@ internal static class Narrowing
                 }
                 if (backwardWins) findings.Add(Build(second, first, backward!));
                 else if (forward is not null) findings.Add(Build(first, second, forward));
+                else if (withExactFits) exactFits.AddRange(ExactFitsOf(first, second, together));
             }
-        return findings;
+        return new PairFindings(findings, exactFits);
+    }
+
+    /// <summary>
+    /// The exact fits of one pair of parts that has no narrowing finding (see <see cref="FindAll"/>).
+    /// </summary>
+    /// <param name="first">The first part of the pair.</param>
+    /// <param name="second">The second part.</param>
+    /// <param name="together">Whether a seat of the first part (by index) and one of the second share a full slate.</param>
+    /// <returns>The findings, in order of needy part (first before second) then the group's first section.</returns>
+    private static List<ExactFitFinding> ExactFitsOf(Part first, Part second, bool[,] together)
+    {
+        int a = first.Size, b = second.Size;
+        long target = (long)a * b;
+        int firstCount = first.Seats.Count, secondCount = second.Seats.Count;
+        // Nodes: 0 source, the first part's seats, the second part's seats, the sink.
+        int sink = firstCount + secondCount + 1;
+        var graph = new FlowGraph(sink + 1);
+        for (int x = 0; x < firstCount; x++) graph.AddEdge(0, 1 + x, b);
+        var pairEdge = new int[firstCount, secondCount];
+        for (int x = 0; x < firstCount; x++)
+            for (int y = 0; y < secondCount; y++)
+                pairEdge[x, y] = together[x, y] ? graph.AddEdge(1 + x, 1 + firstCount + y, FlowGraph.Unbounded) : -1;
+        for (int y = 0; y < secondCount; y++) graph.AddEdge(1 + firstCount + y, sink, a);
+
+        long flow = graph.MaxFlow(0, sink);
+        System.Diagnostics.Debug.Assert(flow >= target, "A pair with no narrowing must admit a full seating.");
+        if (flow != target) return [];
+
+        var component = graph.StronglyConnected();
+        int[] ends = [0, sink];
+        var merged = new Dictionary<string, ExactFitBuilder>(StringComparer.Ordinal);
+        for (int x = 0; x < firstCount; x++)
+            for (int y = 0; y < secondCount; y++)
+            {
+                int xn = 1 + x, yn = 1 + firstCount + y;
+                if (pairEdge[x, y] < 0 || graph.FlowOn(pairEdge[x, y]) > 0 || component[xn] == component[yn]) continue;
+
+                var firstSide = graph.ReachableFrom(yn, ends);
+                var secondSide = graph.CanReach(xn, ends);
+                var groupOne = Enumerable.Range(0, firstCount).Where(k => firstSide[1 + k]).ToList();
+                var optionsOne = Enumerable.Range(0, secondCount).Where(k => firstSide[1 + firstCount + k]).ToList();
+                var groupTwo = Enumerable.Range(0, secondCount).Where(k => secondSide[1 + firstCount + k]).ToList();
+                var optionsTwo = Enumerable.Range(0, firstCount).Where(k => secondSide[1 + k]).ToList();
+
+                bool useFirstSide = groupOne.Count + optionsOne.Count <= groupTwo.Count + optionsTwo.Count;
+                var (needy, offered, group, options, outsider, option) = useFirstSide
+                    ? (first, second, groupOne, optionsOne, x, y)
+                    : (second, first, groupTwo, optionsTwo, y, x);
+                string key = (useFirstSide ? "1:" : "2:") + string.Join(',', group) + "|" + string.Join(',', options);
+                if (!merged.TryGetValue(key, out var builder))
+                    merged[key] = builder = new ExactFitBuilder(useFirstSide, needy, offered, group, options);
+                builder.Pairs.Add((outsider, option));
+            }
+
+        return merged.Values
+            .OrderBy(f => f.NeedyIsFirst ? 0 : 1).ThenBy(f => f.Group[0])
+            .Select(f => f.ToFinding()).ToList();
+    }
+
+    /// <summary>One exact fit being collected: its description, and every trapped pairing that gave the same one.</summary>
+    private sealed class ExactFitBuilder(bool needyIsFirst, Part needy, Part offered, List<int> group, List<int> options)
+    {
+        /// <summary>Whether the needy part is the first of the pair.</summary>
+        public bool NeedyIsFirst { get; } = needyIsFirst;
+
+        /// <summary>Indexes into the needy part's seats of the group, ascending.</summary>
+        public List<int> Group { get; } = group;
+
+        /// <summary>The trapped pairings: an outsider (index into the needy part's seats) and an option (index into the offered part's seats).</summary>
+        public List<(int Outsider, int Option)> Pairs { get; } = [];
+
+        /// <summary>The finding: sections in seat order, the outsiders merged.</summary>
+        /// <returns>The finding.</returns>
+        public ExactFitFinding ToFinding() => new(
+            new PartKey(needy.Group.CourseId, needy.Group.ComponentTypeId),
+            new PartKey(offered.Group.CourseId, offered.Group.ComponentTypeId),
+            Group.Select(k => needy.Seats[k].Id).ToList(),
+            options.Select(k => offered.Seats[k].Id).ToList(),
+            Pairs.Select(p => p.Outsider).Distinct().Order().Select(k => needy.Seats[k].Id).ToList(),
+            Pairs.Select(p => new TrappedPairing(needy.Seats[p.Outsider].Id, offered.Seats[p.Option].Id)).ToList());
     }
 
     /// <summary>The finding for a direction's worst set.</summary>
@@ -183,107 +295,5 @@ internal static class Narrowing
         var demand = Enumerable.Range(0, demandCount).Where(k => reachable[1 + k]).ToList();
         var reach = Enumerable.Range(0, seatCount).Where(m => reachable[1 + demandCount + m]).ToList();
         return new Worst(value, demand, reach);
-    }
-
-    /// <summary>A small max-flow network (Dinic) over integer capacities.</summary>
-    private sealed class FlowGraph
-    {
-        /// <summary>Capacity of an edge that never limits the flow.</summary>
-        public const long Unbounded = long.MaxValue / 4;
-
-        private readonly List<int>[] _edgesOf;
-        private readonly List<int> _to = [];
-        private readonly List<long> _capacity = [];
-        private int[] _level = [];
-        private int[] _next = [];
-
-        /// <summary>Creates a network of <paramref name="nodes"/> nodes and no edges.</summary>
-        /// <param name="nodes">The node count.</param>
-        public FlowGraph(int nodes)
-        {
-            _edgesOf = new List<int>[nodes];
-            for (int i = 0; i < nodes; i++) _edgesOf[i] = [];
-        }
-
-        /// <summary>Adds an edge and its zero-capacity reverse (edge <c>e</c>'s reverse is <c>e ^ 1</c>).</summary>
-        /// <param name="from">The tail node.</param>
-        /// <param name="to">The head node.</param>
-        /// <param name="capacity">The capacity.</param>
-        public void AddEdge(int from, int to, long capacity)
-        {
-            _edgesOf[from].Add(_to.Count); _to.Add(to); _capacity.Add(capacity);
-            _edgesOf[to].Add(_to.Count); _to.Add(from); _capacity.Add(0);
-        }
-
-        /// <summary>The maximum flow from source to sink; the residual capacities are left for <see cref="ReachableFrom"/>.</summary>
-        /// <param name="source">The source node.</param>
-        /// <param name="sink">The sink node.</param>
-        /// <returns>The flow value.</returns>
-        public long MaxFlow(int source, int sink)
-        {
-            long total = 0;
-            while (BuildLevels(source, sink))
-            {
-                _next = new int[_edgesOf.Length];
-                long pushed;
-                while ((pushed = Push(source, sink, Unbounded)) > 0) total += pushed;
-            }
-            return total;
-        }
-
-        /// <summary>The nodes reachable from a node through edges with capacity left.</summary>
-        /// <param name="source">The start node.</param>
-        /// <returns>For each node, whether it is reachable.</returns>
-        public bool[] ReachableFrom(int source)
-        {
-            var seen = new bool[_edgesOf.Length];
-            var stack = new Stack<int>();
-            seen[source] = true;
-            stack.Push(source);
-            while (stack.Count > 0)
-            {
-                int u = stack.Pop();
-                foreach (int e in _edgesOf[u])
-                    if (_capacity[e] > 0 && !seen[_to[e]]) { seen[_to[e]] = true; stack.Push(_to[e]); }
-            }
-            return seen;
-        }
-
-        /// <summary>Breadth-first levels over edges with capacity left; whether the sink is reached.</summary>
-        private bool BuildLevels(int source, int sink)
-        {
-            _level = new int[_edgesOf.Length];
-            Array.Fill(_level, -1);
-            _level[source] = 0;
-            var queue = new Queue<int>();
-            queue.Enqueue(source);
-            while (queue.Count > 0)
-            {
-                int u = queue.Dequeue();
-                foreach (int e in _edgesOf[u])
-                    if (_capacity[e] > 0 && _level[_to[e]] < 0) { _level[_to[e]] = _level[u] + 1; queue.Enqueue(_to[e]); }
-            }
-            return _level[sink] >= 0;
-        }
-
-        /// <summary>Pushes up to <paramref name="limit"/> along one level-increasing path.</summary>
-        private long Push(int u, int sink, long limit)
-        {
-            if (u == sink) return limit;
-            for (; _next[u] < _edgesOf[u].Count; _next[u]++)
-            {
-                int e = _edgesOf[u][_next[u]];
-                int v = _to[e];
-                if (_capacity[e] <= 0 || _level[v] != _level[u] + 1) continue;
-                long pushed = Push(v, sink, Math.Min(limit, _capacity[e]));
-                if (pushed > 0)
-                {
-                    _capacity[e] -= pushed;
-                    _capacity[e ^ 1] += pushed;
-                    return pushed;
-                }
-            }
-            return 0;
-        }
     }
 }

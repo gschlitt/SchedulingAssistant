@@ -1,0 +1,102 @@
+== MECH-Y2 | FAS-TT.db | Winter Term 1 | campus rule: one campus
+
+1. PARTS AND SECTIONS
+  Part 1: MECH220 Lecture (1 usable of 1)
+    MECH220 101            Mon 09:30-12:30 weeks 1-4; Tue 09:30-12:30 weeks 1-4; Wed 09:30-12:30 weeks 1-4; Thu 09:30-12:30 weeks 1-4; Fri 09:30-12:30 weeks 1-4 Vancouver
+  Part 2: MECH220 Laboratory (4 usable of 4)
+    MECH220 L1A            (no meeting)                                     Vancouver
+    MECH220 L1B            (no meeting)                                     Vancouver
+    MECH220 L1C            (no meeting)                                     Vancouver
+    MECH220 L1D            (no meeting)                                     Vancouver
+  Part 3: MECH221 Lecture (1 usable of 1)
+    MECH221 101            Mon 13:00-14:00 weeks 5-15; Tue 13:00-14:00 weeks 5-15; Wed 13:00-14:00 weeks 5-15; Thu 13:00-14:00 weeks 5-15; Fri 13:00-14:00 weeks 5-15 Vancouver
+  Part 4: MECH221 Discussion (3 usable of 4)
+    MECH221 T1A            Tue 11:00-12:00 weeks 5-14; Wed 11:00-12:00 weeks 5-14; Thu 11:00-12:00 weeks 5-14 Vancouver
+    MECH221 T1B            Mon 11:00-12:00 weeks 5-15; Tue 11:00-12:00 weeks 5-15; Wed 11:00-12:00 weeks 5-15; Thu 11:00-12:00 weeks 5-15 Vancouver
+    MECH221 T1C            Mon 14:00-15:00 weeks 5-15; Tue 14:00-15:00 weeks 5-15; Thu 14:00-15:00 weeks 5-15 Vancouver
+    MECH221 T1D            Mon 14:00-15:00 weeks 5-15; Tue 14:00-15:00 weeks 5-15; Wed 14:00-15:00 weeks 5-15; Thu 14:00-15:00 weeks 5-15 Vancouver   ** STRANDED: in no full slate, left out of V **
+  Part 5: MECH221 Laboratory (4 usable of 4)
+    MECH221 L1A            Mon 15:00-16:00 weeks 5-15; Fri 15:00-16:00 weeks 5-15 Vancouver
+    MECH221 L1B            Tue 14:00-18:00 weeks 5-14; Fri 14:00-18:00 weeks 5-14 Vancouver
+    MECH221 L1C            Wed 14:00-18:00 weeks 5-14; Fri 14:00-18:00 weeks 5-14 Vancouver
+    MECH221 L1D            Thu 14:00-18:00 weeks 5-14; Fri 14:00-18:00 weeks 5-14 Vancouver
+  Part 6: MECH224 (2 usable of 2)
+    MECH224 101            Mon 11:00-12:00 weeks 5-15; Wed 11:00-12:00 weeks 5-15 Vancouver
+    MECH224 1RM            (no meeting)                                     Vancouver
+  Part 7: MECH226 Lecture (1 usable of 1)
+    MECH226 001            (no meeting)                                     Vancouver
+  Part 8: MECH226 Discussion (4 usable of 4)
+    MECH226 T0A            Wed 14:00-15:00 weeks 5-14                       Vancouver
+    MECH226 T0B            Thu 14:00-15:00 weeks 5-14                       Vancouver
+    MECH226 T0C            Mon 14:00-15:00 weeks 5-15                       Vancouver
+    MECH226 T0D            Tue 14:00-15:00 weeks 5-14                       Vancouver
+
+2. NARROWINGS (5)
+  #1: narrowed MECH221 Discussion -> reached MECH221 Laboratory
+      SisterCount 3, ReachedPartSize 4, Need 2 (S has 1 sections, reaches 1)
+      S: MECH221 T1C
+      Reach: MECH221 L1A
+      OutOfReach: MECH221 L1B, MECH221 L1C, MECH221 L1D
+  #2: narrowed MECH224 -> reached MECH221 Discussion
+      SisterCount 2, ReachedPartSize 3, Need 2 (S has 1 sections, reaches 1)
+      S: MECH224 101
+      Reach: MECH221 T1C
+      OutOfReach: MECH221 T1A, MECH221 T1B
+  #3: narrowed MECH221 Discussion -> reached MECH226 Discussion
+      SisterCount 3, ReachedPartSize 4, Need 2 (S has 1 sections, reaches 1)
+      S: MECH221 T1C
+      Reach: MECH226 T0A
+      OutOfReach: MECH226 T0B, MECH226 T0C, MECH226 T0D
+  #4: narrowed MECH224 -> reached MECH221 Laboratory
+      SisterCount 2, ReachedPartSize 4, Need 2 (S has 1 sections, reaches 1)
+      S: MECH224 101
+      Reach: MECH221 L1A
+      OutOfReach: MECH221 L1B, MECH221 L1C, MECH221 L1D
+  #5: narrowed MECH224 -> reached MECH226 Discussion
+      SisterCount 2, ReachedPartSize 4, Need 2 (S has 1 sections, reaches 1)
+      S: MECH224 101
+      Reach: MECH226 T0A
+      OutOfReach: MECH226 T0B, MECH226 T0C, MECH226 T0D
+
+3. GRIDS (rows = narrowed part's usable sections, columns = reached part's; Y = some full slate holds both)
+  #1: MECH221 Discussion (rows) x MECH221 Laboratory (columns)
+      col 1 = MECH221 L1A
+      col 2 = MECH221 L1B
+      col 3 = MECH221 L1C
+      col 4 = MECH221 L1D
+      MECH221 T1A       : 1:Y | 2:Y | 3:Y | 4:Y
+      MECH221 T1B       : 1:Y | 2:Y | 3:Y | 4:Y
+      MECH221 T1C       : 1:Y | 2:clash MECH221 T1C Tue 14:00-15:00 weeks 5-15 vs MECH221 L1B Tue 14:00-18:00 weeks 5-14 | 3:indirect: every MECH226 Discussion section clashes with one of them (T0A vs L1C, T0B vs T1C, T0C vs T1C, T0D vs T1C) | 4:clash MECH221 T1C Thu 14:00-15:00 weeks 5-15 vs MECH221 L1D Thu 14:00-18:00 weeks 5-14
+  #2: MECH224 (rows) x MECH221 Discussion (columns)
+      col 1 = MECH221 T1A
+      col 2 = MECH221 T1B
+      col 3 = MECH221 T1C
+      MECH224 101       : 1:clash MECH224 101 Wed 11:00-12:00 weeks 5-15 vs MECH221 T1A Wed 11:00-12:00 weeks 5-14 | 2:clash MECH224 101 Mon 11:00-12:00 weeks 5-15 vs MECH221 T1B Mon 11:00-12:00 weeks 5-15 | 3:Y
+      MECH224 1RM       : 1:Y | 2:Y | 3:Y
+  #3: MECH221 Discussion (rows) x MECH226 Discussion (columns)
+      col 1 = MECH226 T0A
+      col 2 = MECH226 T0B
+      col 3 = MECH226 T0C
+      col 4 = MECH226 T0D
+      MECH221 T1A       : 1:Y | 2:Y | 3:Y | 4:Y
+      MECH221 T1B       : 1:Y | 2:Y | 3:Y | 4:Y
+      MECH221 T1C       : 1:Y | 2:clash MECH221 T1C Thu 14:00-15:00 weeks 5-15 vs MECH226 T0B Thu 14:00-15:00 weeks 5-14 | 3:clash MECH221 T1C Mon 14:00-15:00 weeks 5-15 vs MECH226 T0C Mon 14:00-15:00 weeks 5-15 | 4:clash MECH221 T1C Tue 14:00-15:00 weeks 5-15 vs MECH226 T0D Tue 14:00-15:00 weeks 5-14
+  #4: MECH224 (rows) x MECH221 Laboratory (columns)
+      col 1 = MECH221 L1A
+      col 2 = MECH221 L1B
+      col 3 = MECH221 L1C
+      col 4 = MECH221 L1D
+      MECH224 101       : 1:Y | 2:indirect: every MECH221 Discussion section clashes with one of them (T1A vs 101, T1B vs 101, T1C vs L1B) | 3:indirect: no single part blocks it; a combination of other parts does | 4:indirect: every MECH221 Discussion section clashes with one of them (T1A vs 101, T1B vs 101, T1C vs L1D)
+      MECH224 1RM       : 1:Y | 2:Y | 3:Y | 4:Y
+  #5: MECH224 (rows) x MECH226 Discussion (columns)
+      col 1 = MECH226 T0A
+      col 2 = MECH226 T0B
+      col 3 = MECH226 T0C
+      col 4 = MECH226 T0D
+      MECH224 101       : 1:Y | 2:indirect: every MECH221 Discussion section clashes with one of them (T1A vs 101, T1B vs 101, T1C vs T0B) | 3:indirect: every MECH221 Discussion section clashes with one of them (T1A vs 101, T1B vs 101, T1C vs T0C) | 4:indirect: every MECH221 Discussion section clashes with one of them (T1A vs 101, T1B vs 101, T1C vs T0D)
+      MECH224 1RM       : 1:Y | 2:Y | 3:Y | 4:Y
+
+4. BEST POSSIBLE SEATING (equal shares) AND THE LOSSES
+  Full slates: 112. Best possible seating: 75.0% of the cohort seated, so 25.0% lost even with perfect placement.
+  Worst signup order: m* = 0.5000, 50.0% lost.
+  Typical (N=108, seeds A 1000 / B 5000, so slightly different draws from the main run): A any-workable-week mean 42.0% (p95 46.3%); B section-by-section mean 41.9% (p95 45.4%).

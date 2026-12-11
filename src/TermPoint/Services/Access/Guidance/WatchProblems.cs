@@ -24,7 +24,10 @@ public static class WatchProblems
     /// no known moves. With a full slate, one <see cref="RouteProblemKind.Narrowed"/> problem per narrowing finding
     /// follows the Stranded problems (finding order): its sections are S, and its options are S's sections with a
     /// time, then the out-of-reach sections with a time, then every other candidate with a time whose move alone
-    /// would leave no finding for that pair.
+    /// would leave no finding for that pair. One <see cref="RouteProblemKind.ExactFit"/> problem per exact-fit finding
+    /// follows those (finding order): its sections are the needy group, and its options are the group, then its options,
+    /// then the outsiders (each with a time), then every other candidate with a time whose move alone would leave no
+    /// exact fit and no narrowing for that pair.
     /// </summary>
     /// <param name="inputs">The timetable.</param>
     /// <param name="watch">The watch.</param>
@@ -52,6 +55,7 @@ public static class WatchProblems
                 problems.Add(new RouteProblem(RouteProblemKind.Stranded, watchId, [s.Id], options));
             }
             foreach (var finding in facts.Narrowings) problems.Add(NarrowedProblem(ws, finding));
+            foreach (var finding in facts.ExactFits) problems.Add(ExactFitProblem(ws, finding));
             return problems;
         }
 
@@ -95,7 +99,7 @@ public static class WatchProblems
     /// moves than when found (or its moves were unknown and are known now). Stranded: the section is in a full slate
     /// (which implies one exists). EveryFixStranded: every section is usable after a fix. Narrowed: the watch has a
     /// full slate and no finding for the problem's pair of parts (judged with the route's starting facts, so sections
-    /// stranded at the start stay out of the demand). WorseThanStart: no harm since the start. A watch that cannot be checked in <paramref name="state"/> never fixes a watch problem, but
+    /// stranded at the start stay out of the demand). ExactFit: the watch has a full slate and no exact fit and no narrowing for the problem's pair of parts. WorseThanStart: no harm since the start. A watch that cannot be checked in <paramref name="state"/> never fixes a watch problem, but
     /// WorseThanStart compares nothing (see <see cref="WatchHarm"/>).
     /// </returns>
     /// <exception cref="ArgumentException">The problem names a watch the route does not know.</exception>
@@ -134,6 +138,14 @@ public static class WatchProblems
                 var ws = WatchSearch.Of(state, watch);
                 return ws.Status == WatchStatus.Checked
                     && problem.SectionIds.All(id => ws.Find(id) is { } section && UsableAfterFix(ws, section));
+            }
+            case RouteProblemKind.ExactFit:
+            {
+                var atStart = route.FactsAtStart(watch);
+                var facts = WatchFacts.Of(state, watch, atStart);
+                return facts.Status == WatchStatus.Checked && facts.HasFullSlate
+                    && !facts.ExactFits.Any(f => f.SamePair(problem.ExactFit!))
+                    && !facts.Narrowings.Any(f => problem.ExactFit!.SamePair(f));
             }
             default:
             {
@@ -177,6 +189,31 @@ public static class WatchProblems
             if (!freed.Narrowings.Any(f => f.SamePair(finding))) options.Add(candidate.Id);
         }
         return new RouteProblem(RouteProblemKind.Narrowed, ws.Watch.TagId, finding.SectionIds, options, Narrowing: finding);
+    }
+
+    /// <summary>
+    /// The ExactFit problem for a finding. Options: the group's sections with a time, the options with a time, the
+    /// outsiders with a time (no section twice), then any other candidate with a time whose move alone leaves no exact
+    /// fit and no narrowing for the pair (the same test as <see cref="IsFixed"/>: a move that narrows the pair fixes
+    /// nothing).
+    /// </summary>
+    /// <param name="ws">The grouped watch (with a full slate).</param>
+    /// <param name="finding">The finding.</param>
+    /// <returns>The problem.</returns>
+    private static RouteProblem ExactFitProblem(WatchSearch ws, ExactFitFinding finding)
+    {
+        var listed = new HashSet<string>(StringComparer.Ordinal);
+        var options = new List<string>();
+        foreach (var id in finding.GroupIds.Concat(finding.OptionIds).Concat(finding.OutsiderIds))
+            if (listed.Add(id) && ws.Find(id) is { } s && WatchSearch.HasTime(s)) options.Add(id);
+        foreach (var candidate in ws.Candidates)
+        {
+            if (listed.Contains(candidate.Id) || !WatchSearch.HasTime(candidate)) continue;
+            var freed = WatchFacts.Assess(ws.Freed([candidate.Id]), null).Facts;
+            if (!freed.ExactFits.Any(f => f.SamePair(finding)) && !freed.Narrowings.Any(n => finding.SamePair(n)))
+                options.Add(candidate.Id);
+        }
+        return new RouteProblem(RouteProblemKind.ExactFit, ws.Watch.TagId, finding.GroupIds, options, ExactFit: finding);
     }
 
     /// <summary>

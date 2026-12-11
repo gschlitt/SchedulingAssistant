@@ -8,9 +8,15 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **For the registration-safety discussion (ledger step 1):** [registration-safety.md](registration-safety.md) in full
-  (the checks table at the top is the proposal to decide on), then `Services/Access/Guidance/Narrowing.cs` (the
-  together pairs and the max flow the cheap checks would reuse). The probe beside it re-checks the examples.
+- **For the next steps (the watch checkbox and the two measures):** the charter's "How students get their sections"
+  (the decision), then [registration-safety.md](registration-safety.md) (the math; result 1 "As one solver run" and
+  "Split first"), then the trial-run tool `tools/RegistrationSafetySpike/` as the working start: `Mip.cs` (the
+  students-lost solve with Highs.Native), `Splitter.cs` (the split), `Simulator.cs` (typical signups), `Explain.cs`
+  (a watch's narrowings as grids, and the best-seating LP). The stretch measure is not in it yet: one LP, minimise r
+  with every section's load at most r times its even share and everyone seated. A watch's stored settings sit on its
+  tag (`Models/SchedulingEnvironmentValue.cs`, beside `WatchMultiCampus`) and reach the engine as
+  `Services/Access/AccessWatch.cs`. Exact fit: `Services/Access/Guidance/Narrowing.cs` (`FindAll`) and
+  `ExactFitFinding.cs`.
 - **The charter** (link above), in full. Principle 12 is the top priority; "How we'll know it's right" sets the four
   test layers; principle 8 says a route is ordinary edits (no draft copy, no new write path).
 - **The wireframe** `designs/wireframes/access-route-r2.html` (round 2, real UBC data, commit 09514d8). Its script is
@@ -194,6 +200,52 @@ further move never goes through a section in a watch that isn't checked, unless 
 watch. `SectionListViewModel.CloneSection` moved to `Section.Clone()`. All thirteen cases pass; `GuidanceSpotTests`
 (35 tests) checks every verdict of 40 random timetables against `VerdictCheck`. Speed on small timetables: about 4 ms
 a spot uncached, and a shared cache is about 6.6 times faster; real semesters are measured in the real-data step.
+**Exact fit and shared built 2026-12-11** (Opus brief, Sonnet code, Opus review): `Narrowing.FindAll` adds, for each
+pair with no narrowing, the trapped pairings (max flow from every seat with the demand sizes, then strongly connected
+components of the leftover network; slack means none), each described from the smaller side and merged into
+`ExactFitFinding`s; `FlowGraph` moved to its own file. `WatchFacts.ExactFits`, `HarmKind.ExactFit` (not counted
+where the baseline narrowed that pair), `RouteProblemKind.ExactFit` (fixed when the pair has neither). The
+note-or-problem switch is `WatchHarm.ExactFitIsHarm` (on). Tests: `GuidanceExactFitTests` (Greg's two drawings, two
+lectures/six labs, slack, narrowed, the GEOE-Y3 shape, spots, problems), `GuidanceExactFitOracleTests` (400 random
+timetables against a force-one-unit max flow written separately), `GuidanceExactFitCountTests` (real data, reports
+only). `Problems_Narrowed_OptionsAreSThenOutOfReachThenFixers` now expects the exact fit its timetable has. 144 Guidance
+tests pass. **UBC count:** 2 of 61 checked Engineering watches (ENPH-Y3: MECH260 101's only discussion T1A is open to
+102; MANU-Y3: MANU386 L1B's only MECH463 tutorials are open to L1A) and 2 of 29 Science watches. The default UBC demo
+path (`DEMO\Test-TT.db`) is missing on this machine; set `TERMPOINT_ACCESS_MEASURE_DB` to `DEMO\FAS-TT.db`.
+**Trial run of the full registration test, 2026-12-11** (Sonnet, `tools/RegistrationSafetySpike`, Highs.Native
+1.15.1, plus one `InternalsVisibleTo` line in `src/TermPoint/AssemblyInfo.cs`; report kept in
+[probes/registration-safety-spike-2026-12-11.txt](probes/registration-safety-spike-2026-12-11.txt)). One
+mixed-integer solve per watch, and the split version beside it. All six worked examples (Greg's drawings, results 4–6)
+come out as proven; whole and split agree on every watch; no contradiction with narrowing or exact fit. **Speed:** 90
+UBC watches (FAS and FOS demo databases) in 9 s; slowest 2.2 s whole, 0.7 s split; at most 380 slates (UBC watches
+are small; other institutions untested). **Finding:** 20 of 90 watches are unsafe in the worst signup order, losing
+17–50% of the cohort; narrowing and exact fit flag only 5 of them. Typical gap shape: two sections of one part with
+some options of their own and some shared (an incomplete block), where the first section's students take the shared
+options. The 70 safe watches are all cograph all-clears. **Caveat:** worst order and equal shares; real signups are
+more random, so real losses are likely smaller.
+**Typical signups, same day** (`--typical`; report in
+[probes/registration-safety-typical-2026-12-11.txt](probes/registration-safety-typical-2026-12-11.txt)): random
+orders, cohort of 120–140, 2000 runs per watch with students taking any open full week (A) and 500 picking part by part
+while looking ahead (B). Safe watches never lost anyone. Every unsafe watch still loses students on average: A's mean
+1–42% (12 of 20 over 5%), B's a little lower (10 over 5%). The worst are the narrowed MECH-Y2 (no fair split at all, so
+much of its loss is unavoidable) and the four exact-fit watches (about 23%: half of 102's students take 101's only
+option). So the worst case is not just alarm: under equal shares and free registration the losses are real. Not
+separated yet: loss no placement could avoid (no fair split of whole slates) versus loss caused by signup order; one
+LP gives the best possible seating.
+**MECH-Y2 explained** (`--explain`; [probes/mech-y2-explain-2026-12-11.txt](probes/mech-y2-explain-2026-12-11.txt)):
+its five narrowings are one squeeze seen from five pairs. MECH224 101 (Mon, Wed 11:00) overlaps MECH221 T1A and T1B,
+so its students can only take T1C; T1C (Mon, Tue, Thu 14:00) shares the 14:00 hour with the afternoon labs and
+MECH226's discussions, so it fits only lab L1A and discussion T0A. Half the cohort is funnelled into one week whose
+sections hold a quarter: best placement 75%, worst order 50%, typical about 42% lost. MECH224 1RM has no time, so the
+equal split between 101 and 1RM is a guess that matters a lot here.
+**But probably not real (Greg asked for the charitable reading, 2026-12-11):** every MECH221 section and MECH220 101
+carry the scraper's "Time varies" tag: UBC's source says their time differs by day and stores one time, which the
+scraper applied to every listed day. Every clash behind the squeeze involves a MECH221 section. 50 of the 561
+Engineering demo sections carry the tag (none in Science). So real-data verdicts resting on "Time varies" sections
+are not trustworthy: set such watches aside or label them. Even if the clashes were real, managed enrolment copes
+with unequal sizes: worked by hand, it fits with MECH224 101 at a third of the cohort and no section more than a third
+over an even share. Idea for managed departments: "fits if no section runs more than X% over an even share", one LP,
+as the counterpart of the shut-out number.
 **Layer 2:** `GuidanceOracle`, a slow and obvious version in the test project (list every slate, try every set of
 moves, every subset for narrowing, work everything out after each move), against `SpotJudge` on seeded random
 timetables shaped to reach what real data lacks (big parts, odd weeks, no times, permits, two campuses, shared
@@ -226,21 +278,21 @@ data* = the real-data tests. Sonnet codes each from an Opus brief; Opus reviews.
 </details>
 
 <details>
-<summary>Registration safety in graph terms (Opus with Greg, 2026-12-10 and 11; nothing decided)</summary>
+<summary>Registration safety in graph terms (Opus with Greg, 2026-12-10 and 11; what users see decided 2026-12-11)</summary>
 
 Full notes, with proofs and examples: [registration-safety.md](registration-safety.md). In short:
 - **Safe** means no order of free choices (unrestricted registration) leaves anyone without a full slate. Directed
   registration only needs a fair split.
 - **Exact test, proven:** safe exactly when a fair split exists and no pattern of empty seats can form a dead end.
-  Exact but needs an LP per candidate dead end; cost unmeasured. It also gives a worst-case shut-out measure (the
-  suggested answer to the watch-health question).
+  It can be computed as one mixed-integer solve per piece the cograph split leaves (under 2.2 s per UBC watch in the
+  trial run). It also gives a worst-case shut-out measure.
 - **Cheap all-clear, proven:** nothing stranded, the together graph a cograph (no induced path of four sections), and
   balanced splits. Exact for two parts; for three or more it proves safe but failing it proves nothing.
 - **True problems:** stranded, narrowing and exact fit and shared. Not the pairwise block rule: for three or more parts
   a pair can fail it while the watch is safe.
 - **Assumes equal shares within a part;** no enrolment sizes are needed, and the wording should state the assumption.
-- **Suggested build (not decided):** the three problem checks plus the all-clear; measure the undecided zone and the
-  exact test's cost on real data first.
+- **Where it went (2026-12-11):** exact fit and shared is built; the exact test, the split and typical signups were
+  tried in the trial run; Greg then decided what users see by a per-watch checkbox (see "Decisions and why").
 
 </details>
 
@@ -274,6 +326,15 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   equivalent to "a group with exactly its fair share whose options are also open to others". Counts sections, not
   seats, like narrowing. Open: note or problem, and how TermPoint knows a department's registration type. Proven a
   true claim for any number of parts on 2026-12-11 ([registration-safety.md](registration-safety.md), result 7).
+- **Desktop first** (Greg, 2026-12-11): the WASM build mainly demonstrates the interface. A check that is really useful
+  on the desktop but hard in WASM is fine; WASM can wait. So a solver library is allowed for the exact test.
+- **How students get their sections** (Greg, 2026-12-11; recorded in the charter): "an alarmist tool would mean
+  nobody would use it". Each watch gets a "Students choose their own sections" checkbox, unticked by default (managed
+  enrolment: stranded, no full slate, and the stretch: how much bigger some sections must be for a placement to seat
+  everyone). Ticked adds exact fit and the students-lost measure, which assume the program fills its sections (so they
+  overstate service courses). No "time varies" option: real times are entered as they are, unknown ones left
+  unscheduled; the demo data's "Time varies" sections are fixed at import. The checkbox is stored with the watch, so
+  older versions keep it on save; ask the MinimumVersionToWrite question when it joins a release.
 - **The charter is the design.** Its principles decide; the wireframe shows one way to meet them; the older
   speculative design is evidence only.
 - **Engine plan approved as proposed** (Greg, 2026-12-10), with its four answers: rooms count as harm; parts over 12,
@@ -337,6 +398,15 @@ None yet in the app.
   the panel, when Greg approves that wording.
 - **"Worse still" when the moves were unknown** (settled in review, 2026-12-10): when a watch needs more than five moves
   now, a spot can't be compared with it, so no MoreMoves or every-fix harm is claimed (as with an unknown start).
+- **Exact fit and shared fires on the most ordinary shape** (Opus, 2026-12-11, worked by hand through the method): two
+  lectures and six labs, 101 reaching exactly three labs and 102 reaching all six. 102 → L1 carries no flow and L1
+  cannot get back to 102, so 101's three labs are flagged as also open to 102. True under free registration, but it may
+  fire on many watches, and registration systems often restrict it already (linked sections), which TermPoint can't
+  see. Hence the proposal to count it on the UBC demo database before deciding note or problem.
+- **Exact fit in a route state with spare seats** (Opus, 2026-12-11): when a move un-strands a section, the pair has
+  more seats than demand, so the max flow no longer fills every seat and "y can't get back to x" is not the whole test.
+  Use the general one: a pairing with no flow is usable by some fair split exactly when both ends lie in one strongly
+  connected component of the leftover network, sink included. Settle at build time what "fair split" means there.
 - **1.2.5's fewest moves works by component, not by section** (`FewestMoves` leaves whole groups out). That is enough
   to say whether a full slate exists, but not which sections every fix strands, which needs the section actually
   freed: one reason the route gets its own deeper search rather than extending it.

@@ -155,6 +155,28 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
 </details>
 
 <details>
+<summary><b>How students get their sections:</b> each watch says whether its students choose their own sections; if not,
+TermPoint asks only whether a placement can seat everyone. No "time varies" option.</summary>
+
+(Greg, 2026-12-11.) An alarmist tool goes unused, so what TermPoint checks depends on one fact the user knows about
+each program.
+
+- **A checkbox on each watch: "Students choose their own sections",** unticked by default. It is stored with the
+  watch, so colleagues share it.
+- **Unticked (managed enrolment):** the department places students, so the question is whether a placement can seat
+  everyone: stranded sections, no full slate, and how much bigger some sections would have to be ("fits if lab L1A and
+  discussion T0A are a third bigger than the others"). A move that makes that worse is harm.
+- **Ticked (students choose):** also the risks of free choice: exact fit and shared (Greg's two drawings), and how many
+  students a bad signup order could leave without a workable week. These assume the program fills its sections, which
+  overstates them for service courses: hence the default.
+- **No "time varies" option.** A section whose time differs by day or week is entered as it is (TermPoint already holds
+  different times per day and per week). One whose time isn't known yet is left unscheduled: a section with no time
+  never clashes. Only the scraped demo data lacked real times (UBC's "Time varies" sections, which made MECH-Y2 look
+  badly squeezed); that is fixed at import, not in the app. A "time not final" flag waits until a user asks for one.
+
+</details>
+
+<details>
 <summary><b>Principles:</b> show implications, never choose a time; a program is a tag; flag, don't forbid;
 fewest moves within what the user rules out; nothing hidden; one step ahead, walked; always know where you are on
 the route; a route is ordinary edits; costs are honest; health is per watch; check only what the user has entered; the verdict must be true.</summary>
@@ -201,8 +223,8 @@ the route; a route is ordinary edits; costs are honest; health is per watch; che
     healthy"), never "the timetable is healthy", and what isn't covered is said plainly, e.g. "42 sections are in no
     watch" (principle 5) (Greg, 2026-12-09).
 11. **Check only what the user has already entered; promise no more.** TermPoint checks what it can work out from
-    what is already there: watches, instructors, rooms, legal start times, and capacities where entered. Other harm is
-    the user's judgement: a section placed on purpose (the evening section for working students), lost variety,
+    what is already there: watches (and whether their students choose their own sections), instructors, rooms, legal
+    start times, and capacities where entered. Other harm is the user's judgement: a section placed on purpose (the evening section for working students), lost variety,
     protected free time, links across terms, exam slots, sections that must move together, groups no watch covers.
     Checking those would mean the user entering many more constraints, and TermPoint is meant to stay simple, not
     become a student records system (Greg, 2026-12-10). Because of that line, the wording never claims more than was
@@ -265,7 +287,9 @@ entered.</summary>
 - **How to measure a watch's health beyond yes/no.** "No new problem" ignores a drop in full slates. 60 to 2 is
   probably serious, 400 to 200 probably isn't, and a raw slate count means little to a user (the app's count is crude).
   Needs discussing (pinned 2026-12-09). Narrowing (under Kinds of problem) is a candidate: it speaks in sections the
-  user knows ("2 of 6 labs") rather than slate counts (2026-12-10).
+  user knows ("2 of 6 labs") rather than slate counts (2026-12-10). Candidates (2026-12-11), by the watch's checkbox
+  (see "How students get their sections"): with managed enrolment, how much bigger some sections would have to be;
+  when students choose, how many students a bad signup order could leave without a workable week.
 
 Settled 2026-12-09: the rest of the app during a route (principle 8); the watch as the unit of health (principle 10).
 

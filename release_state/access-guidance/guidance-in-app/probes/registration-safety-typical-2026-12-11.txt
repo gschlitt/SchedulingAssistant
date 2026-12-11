@@ -1,0 +1,118 @@
+FAS-TT.db | Winter Term 1 | BMEG-Y2 | parts 10, N 108 | worst 33.3% | A mean 17.57% p95 22.22% max 28.70% any 100% | B mean 15.78% p95 20.37% max 25.00% any 100%
+FAS-TT.db | Winter Term 1 | CHBE-Y2 | parts 6, N 108 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CHML-Y2 | parts 6, N 108 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CIVL-Y2 | parts 7, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ENVE-Y2 | parts 8, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | IGEN-Y2 | parts 9, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y2 | parts 8, N 108 | worst 50.0% | A mean 42.07% p95 47.22% max 50.00% any 100% | B mean 41.85% p95 45.37% max 48.15% any 100%
+FAS-TT.db | Winter Term 1 | BMEG-Y3 | parts 4, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | BMEG-Y4 | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | IGEN-Y3 | parts 8, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CHBE-Y3 | parts 8, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CHML-Y3 | parts 8, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ENVE-Y3 | parts 13, N 140 | worst 20.0% | A mean 1.26% p95 4.29% max 8.57% any 66% | B mean 0.59% p95 2.86% max 5.71% any 39%
+FAS-TT.db | Winter Term 1 | GEOE-Y2 | parts 8, N 102 | worst 33.3% | A mean 8.29% p95 12.75% max 17.65% any 100% | B mean 4.49% p95 8.82% max 10.78% any 92%
+FAS-TT.db | Winter Term 1 | MINE-Y2 | parts 10, N 102 | worst 16.7% | A mean 6.12% p95 10.78% max 13.73% any 95% | B mean 2.42% p95 6.86% max 10.78% any 69%
+FAS-TT.db | Winter Term 1 | GEOE-Y3 | parts 13, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CIVL-Y4 | parts 5, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | GEOE-Y4 | parts 5, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CPEN-Y2 | parts 7, N 108 | worst 25.0% | A mean 3.13% p95 7.41% max 13.89% any 87% | B mean 1.64% p95 5.56% max 8.33% any 61%
+FAS-TT.db | Winter Term 1 | ELEC-Y2 | parts 6, N 108 | worst 16.7% | A mean 1.33% p95 4.63% max 9.26% any 61% | B mean 0.64% p95 2.78% max 5.56% any 35%
+FAS-TT.db | Winter Term 1 | ENPH-Y2 | parts 8, N 102 | worst 33.3% | A mean 14.78% p95 19.61% max 23.53% any 100% | B mean 8.48% p95 13.73% max 18.63% any 99%
+FAS-TT.db | Winter Term 1 | CPEN-Y3 | parts 4, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CPEN-Y4 | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ELEC-Y4 | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MINE-Y3 | parts 10, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ENPH-Y3 | parts 6, N 100 | worst 50.0% | A mean 23.62% p95 29.00% max 34.00% any 100% | B mean 16.80% p95 23.00% max 26.00% any 100%
+FAS-TT.db | Winter Term 1 | ELEC-Y3 | parts 5, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ENPH-Y4 | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ENPH-Y5 | parts 4, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | IGEN-Y4 | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MTRL-Y2 | parts 4, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MTRL-Y3 | parts 9, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MANU-Y3 | parts 15, N 108 | worst 50.0% | A mean 23.29% p95 28.70% max 35.19% any 100% | B mean 16.19% p95 22.22% max 29.63% any 100%
+FAS-TT.db | Winter Term 1 | MTRL-Y4 | parts 7, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y3 | parts 7, N 102 | worst 33.3% | A mean 14.81% p95 20.59% max 24.51% any 100% | B mean 9.33% p95 15.69% max 23.53% any 99%
+FAS-TT.db | Winter Term 1 | MECH-Y4 | parts 4, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | BMEG-Y3-TE | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | BMEG-Y4-TE | parts 6, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ELEC-Y3-BIO | parts 1, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y4-BIO | parts 4, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CIVL-Y2-TE | parts 1, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CIVL-Y4-TE | parts 6, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y4-NAME | parts 6, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CPEN-Y2-TE | parts 2, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | CPEN-Y3-TE | parts 6, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ELEC-Y3-TE | parts 5, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | ENPH-Y4-TE | parts 2, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | GEOE-Y3-TE | parts 2, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | IGEN-Y4-TE | parts 1, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MANU-Y4-TE | parts 2, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y2-TE | parts 1, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y3-FLEX | parts 5, N 108 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y3-AERO | parts 2, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y3-ENER | parts 2, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y3-NAME | parts 2, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y3-MTRX | parts 4, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y4-MTRX | parts 12, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y4-AERO | parts 7, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y4-ENER | parts 5, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MECH-Y4-FLEX | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FAS-TT.db | Winter Term 1 | MINE-Y4-TE | parts 2, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | BIOC-Y3 | parts 4, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | BIOC-Y4 | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | BIOL-Y2 | parts 6, N 108 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | MOLB-Y2 | parts 6, N 108 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | ENSC-Y2 | parts 8, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | ATSC-Y2 | parts 9, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | ATSC-Y3 | parts 8, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | BIOL-Y3 | parts 8, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | MOLB-Y3 | parts 8, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | GEOL-Y2 | parts 11, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | GEOP-Y2 | parts 8, N 102 | worst 16.7% | A mean 2.85% p95 6.86% max 11.76% any 90% | B mean 0.94% p95 3.92% max 7.84% any 39%
+FOS-TT.db | Fall | ASTR-Y2 | parts 12, N 100 | worst 25.0% | A mean 10.45% p95 15.00% max 20.00% any 100% | B mean 6.22% p95 13.00% max 16.00% any 93%
+FOS-TT.db | Fall | GEOL-Y3 | parts 15, N 120 | worst 25.0% | A mean 3.27% p95 6.67% max 10.83% any 93% | B mean 1.17% p95 4.17% max 5.83% any 59%
+FOS-TT.db | Fall | CPSC-Y2 | parts 9, N 100 | worst 20.0% | A mean 2.82% p95 7.00% max 12.00% any 88% | B mean 1.00% p95 4.00% max 9.00% any 43%
+FOS-TT.db | Fall | CHEM-Y2 | parts 6, N 108 | worst 16.7% | A mean 1.41% p95 4.63% max 8.33% any 62% | B mean 0.97% p95 3.70% max 7.41% any 47%
+FOS-TT.db | Fall | MATH-Y2 | parts 8, N 102 | worst 33.3% | A mean 14.72% p95 19.61% max 24.51% any 100% | B mean 8.26% p95 13.73% max 18.63% any 98%
+FOS-TT.db | Fall | CPSC-Y3 | parts 4, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | MATH-Y3 | parts 6, N 100 | worst 50.0% | A mean 23.61% p95 29.00% max 32.00% any 100% | B mean 16.66% p95 22.00% max 28.00% any 100%
+FOS-TT.db | Fall | CHEM-Y3 | parts 5, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | MATH-Y4 | parts 3, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | MATH-Y5 | parts 4, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | ATSC-Y4 | parts 10, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | MICB-Y2 | parts 4, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | MICB-Y3 | parts 9, N 102 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | STAT-Y3 | parts 15, N 100 | worst 50.0% | A mean 23.51% p95 29.00% max 33.00% any 100% | B mean 16.94% p95 23.00% max 28.00% any 100%
+FOS-TT.db | Fall | MICB-Y4 | parts 7, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | PHYS-Y2 | parts 9, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+FOS-TT.db | Fall | PHYS-Y3 | parts 12, N 108 | worst 16.7% | A mean 2.20% p95 5.56% max 9.26% any 87% | B mean 2.04% p95 4.63% max 7.41% any 87%
+FOS-TT.db | Fall | PHYS-Y4 | parts 7, N 100 | worst 0.0% | A mean 0.00% p95 0.00% max 0.00% any 0% | B mean 0.00% p95 0.00% max 0.00% any 0%
+
+== Typical-case summary: 90 watches; runs per watch 2000 (A) / 500 (B); seeds A = 1000+i, B = 5000+i for watch i in run order
+Unsafe watches (20), loss as % of cohort, sorted by A mean:
+   worst | A mean | A p95 | B mean | B p95 | watch
+    50.0 |  42.07 |  47.2 |  41.85 |  45.4 | FAS-TT.db | Winter Term 1 | MECH-Y2
+    50.0 |  23.62 |  29.0 |  16.80 |  23.0 | FAS-TT.db | Winter Term 1 | ENPH-Y3
+    50.0 |  23.61 |  29.0 |  16.66 |  22.0 | FOS-TT.db | Fall | MATH-Y3
+    50.0 |  23.51 |  29.0 |  16.94 |  23.0 | FOS-TT.db | Fall | STAT-Y3
+    50.0 |  23.29 |  28.7 |  16.19 |  22.2 | FAS-TT.db | Winter Term 1 | MANU-Y3
+    33.3 |  17.57 |  22.2 |  15.78 |  20.4 | FAS-TT.db | Winter Term 1 | BMEG-Y2
+    33.3 |  14.81 |  20.6 |   9.33 |  15.7 | FAS-TT.db | Winter Term 1 | MECH-Y3
+    33.3 |  14.78 |  19.6 |   8.48 |  13.7 | FAS-TT.db | Winter Term 1 | ENPH-Y2
+    33.3 |  14.72 |  19.6 |   8.26 |  13.7 | FOS-TT.db | Fall | MATH-Y2
+    25.0 |  10.45 |  15.0 |   6.22 |  13.0 | FOS-TT.db | Fall | ASTR-Y2
+    33.3 |   8.29 |  12.7 |   4.49 |   8.8 | FAS-TT.db | Winter Term 1 | GEOE-Y2
+    16.7 |   6.12 |  10.8 |   2.42 |   6.9 | FAS-TT.db | Winter Term 1 | MINE-Y2
+    25.0 |   3.27 |   6.7 |   1.17 |   4.2 | FOS-TT.db | Fall | GEOL-Y3
+    25.0 |   3.13 |   7.4 |   1.64 |   5.6 | FAS-TT.db | Winter Term 1 | CPEN-Y2
+    16.7 |   2.85 |   6.9 |   0.94 |   3.9 | FOS-TT.db | Fall | GEOP-Y2
+    20.0 |   2.82 |   7.0 |   1.00 |   4.0 | FOS-TT.db | Fall | CPSC-Y2
+    16.7 |   2.20 |   5.6 |   2.04 |   4.6 | FOS-TT.db | Fall | PHYS-Y3
+    16.7 |   1.41 |   4.6 |   0.97 |   3.7 | FOS-TT.db | Fall | CHEM-Y2
+    16.7 |   1.33 |   4.6 |   0.64 |   2.8 | FAS-TT.db | Winter Term 1 | ELEC-Y2
+    20.0 |   1.26 |   4.3 |   0.59 |   2.9 | FAS-TT.db | Winter Term 1 | ENVE-Y3
+Typical loss (A mean) under 1%: 0; 1-5%: 8; over 5%: 12
+Typical loss (B mean) under 1%: 4; 1-5%: 6; over 5%: 10
+Safe watches simulated: 70; any loss in them: 0
+Flags (0):

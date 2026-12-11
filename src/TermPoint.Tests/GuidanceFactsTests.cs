@@ -388,15 +388,15 @@ public sealed class GuidanceFactsTests
 
     /// <summary>Facts of a watch with a full slate.</summary>
     private static WatchFacts Full(string[]? stranded = null, params NarrowingFinding[] narrowings) =>
-        new("W1", WatchStatus.Checked, true, Set(stranded), 0, Set(null), narrowings);
+        new("W1", WatchStatus.Checked, true, Set(stranded), 0, Set(null), narrowings, []);
 
     /// <summary>Facts of a watch with no full slate.</summary>
     private static WatchFacts NoSlate(int? moves, string[]? everyFix = null) =>
-        new("W1", WatchStatus.Checked, false, Set(null), moves, Set(everyFix), []);
+        new("W1", WatchStatus.Checked, false, Set(null), moves, Set(everyFix), [], []);
 
     /// <summary>Facts that were not checked.</summary>
     private static WatchFacts Unchecked(WatchStatus status = WatchStatus.Incomplete) =>
-        new("W1", status, false, Set(null), null, Set(null), []);
+        new("W1", status, false, Set(null), null, Set(null), [], []);
 
     /// <summary>A narrowing finding for the lecture part against the lab part of one course.</summary>
     private static NarrowingFinding Finding(double shortfall, string partCourse = "CIVL 311") =>

@@ -22,16 +22,20 @@ public enum RouteProblemKind
 
     /// <summary>A watch is worse than at the start of the route.</summary>
     WorseThanStart,
+
+    /// <summary>A group's options have exactly its fair share and some are open to outsiders.</summary>
+    ExactFit,
 }
 
 /// <summary>One problem on a route. Immutable; pure data.</summary>
 /// <param name="Kind">What kind of problem.</param>
 /// <param name="WatchId">The watch; null for <see cref="RouteProblemKind.Declared"/>.</param>
-/// <param name="SectionIds">Declared: the section; Stranded and EveryFixStranded: the section; Narrowed: S.</param>
+/// <param name="SectionIds">Declared: the section; Stranded and EveryFixStranded: the section; Narrowed: S; ExactFit: the needy group.</param>
 /// <param name="Options">The sections whose move could fix it (never a section with no meetings).</param>
 /// <param name="Day">Declared: the ruled-out day (stored day, 1 = Monday).</param>
 /// <param name="StartMinutes">Declared: the ruled-out start, in minutes from midnight.</param>
 /// <param name="Narrowing">The finding, for <see cref="RouteProblemKind.Narrowed"/>.</param>
+/// <param name="ExactFit">The finding, for <see cref="RouteProblemKind.ExactFit"/>.</param>
 /// <param name="MovesNeeded">
 /// For <see cref="RouteProblemKind.NoFullSlate"/>: the moves the watch needed when the problem was found; null means
 /// more than <see cref="WatchFacts.MaxMoves"/> (or none can work). The problem is fixed once the watch needs fewer.
@@ -44,7 +48,8 @@ public sealed record RouteProblem(
     int? Day = null,
     int? StartMinutes = null,
     NarrowingFinding? Narrowing = null,
-    int? MovesNeeded = null)
+    int? MovesNeeded = null,
+    ExactFitFinding? ExactFit = null)
 {
     /// <summary>"I need to move this": the meeting's current day and start are ruled out; Options is the section alone.</summary>
     /// <param name="section">The section to move.</param>

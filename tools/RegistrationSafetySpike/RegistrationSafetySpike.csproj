@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Throwaway spike: exact registration-safety test with HiGHS. NOT part of any .sln. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>RegistrationSafetySpike</AssemblyName>
+    <RootNamespace>RegistrationSafetySpike</RootNamespace>
+    <RuntimeIdentifier>$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TermPoint\TermPoint.csproj" SetTargetFramework="TargetFramework=net10.0" />
+    <PackageReference Include="Highs.Native" Version="1.15.1" />
+  </ItemGroup>
+</Project>

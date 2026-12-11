@@ -14,17 +14,18 @@ never cry wolf. A watch that none of them settles gets no verdict (a miss, never
 |---|---|---|---|
 | Stranded section | No full slate holds it | cheap | built |
 | Narrowing, per pair of parts | No fair split, so a problem under both kinds of registration | one max flow per pair | built |
-| Exact fit and shared, per pair | Unsafe under unrestricted registration | the same max flow | ledger step 1 |
-| Cograph all-clear | Safe under unrestricted registration | linear time on narrowing's together pairs | not built |
-| Exact test / worst-case shut-out | Safe or unsafe; at worst how many are shut out, and a bad order as the "Why" | an LP per candidate dead end; unmeasured | not built |
-| Fair split of whole slates | Whether directed registration can work at all (narrowing only checks pairs) | one LP | not built |
+| Exact fit and shared, per pair | Unsafe under unrestricted registration | the same max flow | built |
+| Cograph all-clear | Safe under unrestricted registration | linear time on narrowing's together pairs | trial run (as the split) |
+| Exact test / worst-case shut-out | Safe or unsafe; at worst how many are shut out, and a bad order as the "Why" | one mixed-integer solve per piece the cograph split leaves (result 1); under 2.2 s per UBC watch | trial run |
+| Fair split of whole slates | Whether directed registration can work at all (narrowing only checks pairs) | one LP | trial run (best seating) |
 
 **Not to build:** the pairwise block rule (or the cograph test) as a *problem*. For three or more parts a watch can fail
 it and still be safe (result 4), so it would raise false alarms.
 
-**Opus's suggestion (not yet Greg's decision):** build the first four; measure on real data how often watches land in
-the undecided zone and what the exact test costs, then decide whether it earns an LP solver (which must also run in the
-WASM build).
+**Decided (Greg, 2026-12-11; the charter's "How students get their sections"):** each watch says whether its students
+choose their own sections. Unticked (managed enrolment, the default): stranded, no full slate, and a stretch measure
+(how much bigger some sections must be for a placement to seat everyone; one LP, not in the table yet). Ticked: also
+exact fit and the students-lost measure (the exact test). Results of the trial run are in [NOTES.md](NOTES.md).
 
 ## The setting
 
@@ -87,6 +88,24 @@ contain no slate because x is a dead end. By (N), r = 0: everyone is seated.
 minimal such Z, one LP gives the fewest students who can fill Z (load = c on Z, at most c elsewhere). The smallest
 over all Z is the worst case; the watch is safe exactly when that is everyone. The LP's seating is the bad order, for
 the "Why". The number of sets Z can grow fast; the cost on real watches is unmeasured.
+
+**As one solver run instead** (Opus, 2026-12-11; a mixed-integer program, so no listing of the sets Z). A continuous
+xₛ ≥ 0 per slate and a yes/no f(v) per section of V ("v ends up full"):
+- minimise Σ xₛ (students seated),
+- load(v) ≤ c(v) for every v, and load(v) ≥ c(v)·f(v) (a section marked full is full),
+- Σ f(v) over v in s ≥ 1 for every slate s (every slate holds a full section: a dead end).
+
+Every dead end is a solution (mark its full sections) and every solution is a dead end, so the minimum m* is the fewest
+students any dead end seats. The watch is safe exactly when m* = 1 (with no fair split every seating is below 1, so (F)
+is covered too); the worst-case shut-out is 1 − m*; the xₛ are the bad seating. How stranded sections count in the
+shares is to settle when built. Size: one yes/no per section, one row per slate, and slates can number in the
+thousands or more on a big watch, so split first.
+
+**Split first** (result 3's splitting, now used to cut the work). For a join of X and Y, both with a fair split, the
+worst case is the worse side's: any dead end of H gives a dead end on one side (result 3's proof), and a bad dead end
+x_X of X with m seated lifts to one of H with m seated, x(t ∪ u) = x_X(t)·y*(u) for a fair split y* of Y (Y's loads
+become m·c, every slate is blocked on its X side). For a balanced disjoint union, the components' seatings add up. So
+only the pieces that won't split need the solver.
 
 ### 2. Two parts (proven)
 
@@ -215,7 +234,9 @@ case and look at real numbers. With directed registration, narrowing (and a whol
 - Is there a cheap exact test for three or more parts? Result 1 is exact but needs LPs; the cograph test is cheap but
   only one way. Nothing better is known yet.
 - How often real watches land in the undecided zone, and what the exact test costs on them (the real-data step).
-- An LP solver that also runs in the WASM build, if the exact test is wanted.
+- A solver library for the desktop build, if the exact test is wanted (Greg, 2026-12-11: desktop first, WASM can wait).
+  Most ship native code, which adds to the Store package and to macOS signing; the WASM build must still compile
+  without it.
 - Note or problem; how TermPoint learns a department's registration kind; wording (Greg approves).
 
 ## The probe

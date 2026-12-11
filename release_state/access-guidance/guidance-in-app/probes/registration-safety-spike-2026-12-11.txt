@@ -1,0 +1,584 @@
+== Self-check
+  [PASS] 1 Greg drawing 1: whole m*=1.0000 (kOptimal), expected m*=1 (safe)
+  [PASS] 1 Greg drawing 1: split m*=1.0000; prime pieces 0, unions 1 (unbalanced 0), joins 2; transversal cliques of H 10 vs 10 listed slates
+  [PASS] 2 Greg drawing 2: whole m*=0.7500 (kOptimal), expected m*<=0.75
+  [PASS] 2 Greg drawing 2: split m*=0.7500; prime pieces 1, unions 0 (unbalanced 0), joins 0; transversal cliques of H 12 vs 12 listed slates
+  [PASS] 3 two lectures, six labs: whole m*=0.5000 (kOptimal), expected m*=0.5
+  [PASS] 3 two lectures, six labs: split m*=0.5000; prime pieces 1, unions 0 (unbalanced 0), joins 0; transversal cliques of H 9 vs 9 listed slates
+  [PASS] 4 result 4 (3x3 parts): whole m*=1.0000 (kOptimal), expected m*=1 (safe)
+  [PASS] 4 result 4 (3x3 parts): split m*=1.0000; prime pieces 1, unions 0 (unbalanced 0), joins 0; transversal cliques of H 8 vs 8 listed slates
+  [PASS] 5 result 5 (4x4x4): whole m*=0.5000 (kOptimal), expected m*<=0.5
+  [PASS] 5 result 5 (4x4x4): split m*=0.5000; prime pieces 1, unions 0 (unbalanced 0), joins 0; transversal cliques of H 8 vs 8 listed slates
+  [PASS] 6 result 6: whole m*=0.5000 (kOptimal), expected m*<1 (unsafe)
+  [PASS] 6 result 6: split m*=0.5000; prime pieces 1, unions 0 (unbalanced 0), joins 0; transversal cliques of H 4 vs 4 listed slates
+Self-check: ALL PASS
+-- FAS-TT.db | Winter Term 1 | BMEG-Y2
+   courses 4, parts 10, |V| 19 (stranded left out: 2), slates 52
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 13 sections / 4 parts / 52 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.16 s, kOptimal, m*=0.666667; split: 0.09 s, m*=0.666667
+   VERDICT UNSAFE; shut-out 33.3%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     20.8%  BMEG230 T1A + BMEG230 L1D + CPEN221B B_L1A + BMEG245 L1C
+     16.7%  BMEG230 T1D + BMEG230 L1B + CPEN221B B_L1C + BMEG245 L1B
+     12.5%  BMEG230 T1B + BMEG230 L1D + CPEN221B B_L1C + BMEG245 L1D
+     12.5%  BMEG230 T1D + BMEG230 L1B + CPEN221B B_L1A + BMEG245 L1D
+     4.2%  BMEG230 T1D + BMEG230 L1B + CPEN221B B_L1C + BMEG245 L1C
+-- FAS-TT.db | Winter Term 1 | CHBE-Y2
+   courses 4, parts 6, |V| 12 (stranded left out: 0), slates 24
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.09 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CHML-Y2
+   courses 4, parts 6, |V| 12 (stranded left out: 0), slates 24
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.09 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CIVL-Y2
+   courses 4, parts 7, |V| 13 (stranded left out: 0), slates 12
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.26 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ENVE-Y2
+   courses 5, parts 8, |V| 12 (stranded left out: 0), slates 8
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.09 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | IGEN-Y2
+   courses 5, parts 9, |V| 11 (stranded left out: 0), slates 4
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.15 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y2
+   courses 4, parts 8, |V| 20 (stranded left out: 1), slates 112
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 13 sections / 4 parts / 28 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.34 s, kOptimal, m*=0.500000; split: 0.06 s, m*=0.500000
+   VERDICT UNSAFE; shut-out 50.0%; narrowings 5, exact fits 0
+   Why (bad seating, share of cohort):
+     25.0%  MECH224 1RM + MECH221 T1A + MECH221 L1C + MECH226 T0D
+     16.7%  MECH224 1RM + MECH221 T1C + MECH221 L1A + MECH226 T0A
+     8.3%  MECH224 1RM + MECH221 T1A + MECH221 L1B + MECH226 T0A
+-- FAS-TT.db | Winter Term 1 | BMEG-Y3
+   courses 2, parts 4, |V| 4 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | BMEG-Y4
+   courses 2, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | IGEN-Y3
+   courses 4, parts 8, |V| 8 (stranded left out: 2), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CHBE-Y3
+   courses 4, parts 8, |V| 9 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CHML-Y3
+   courses 4, parts 8, |V| 9 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ENVE-Y3
+   courses 6, parts 13, |V| 28 (stranded left out: 5), slates 60
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 17 sections / 2 parts / 60 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.23 s, kOptimal, m*=0.800000; split: 0.12 s, m*=0.800000
+   VERDICT UNSAFE; shut-out 20.0%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     10.0%  EOSC210 L1H + CIVL315 L1B
+     10.0%  EOSC210 L1F + CIVL315 L1D
+     10.0%  EOSC210 L1C + CIVL315 L1F
+     10.0%  EOSC210 L1D + CIVL315 L1O
+     8.6%  EOSC210 L1I + CIVL315 L1H
+-- FAS-TT.db | Winter Term 1 | GEOE-Y2
+   courses 4, parts 8, |V| 16 (stranded left out: 7), slates 28
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 9 sections / 2 parts / 14 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.14 s, kOptimal, m*=0.666667; split: 0.04 s, m*=0.666667
+   VERDICT UNSAFE; shut-out 33.3%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     16.7%  EOSC220 L1D + EOSC210 L1A
+     16.7%  EOSC220 L1D + EOSC210 L1D
+     16.7%  EOSC220 L1F + EOSC210 L1E
+     16.7%  EOSC220 L1F + EOSC210 L1F
+-- FAS-TT.db | Winter Term 1 | MINE-Y2
+   courses 6, parts 10, |V| 17 (stranded left out: 4), slates 22
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 8 sections / 2 parts / 11 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.15 s, kOptimal, m*=0.833333; split: 0.03 s, m*=0.833333
+   VERDICT UNSAFE; shut-out 16.7%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     16.7%  MINE202 L1A + EOSC210 L1D
+     16.7%  MINE202 L1B + EOSC210 L1C
+     16.7%  MINE202 L1B + EOSC210 L1J
+     16.7%  MINE202 L1A + EOSC210 L1A
+     16.7%  MINE202 L1A + EOSC210 L1H
+-- FAS-TT.db | Winter Term 1 | GEOE-Y3
+   courses 6, parts 13, |V| 19 (stranded left out: 17), slates 16
+   split: unions 1 (unbalanced 0), joins 3, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.16 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CIVL-Y4
+   courses 3, parts 5, |V| 9 (stranded left out: 0), slates 8
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.12 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | GEOE-Y4
+   courses 4, parts 5, |V| 6 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CPEN-Y2
+   courses 3, parts 7, |V| 17 (stranded left out: 0), slates 62
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 13 sections / 3 parts / 62 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.22 s, kOptimal, m*=0.750000; split: 0.13 s, m*=0.750000
+   VERDICT UNSAFE; shut-out 25.0%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     16.7%  CPEN281 103 + CPEN221A A_L1A + CPEN211 L1F
+     13.9%  CPEN281 103 + CPEN221A A_L1B + CPEN211 L1A
+     11.1%  CPEN281 102 + CPEN221A A_L1C + CPEN211 L1B
+     11.1%  CPEN281 102 + CPEN221A A_L1B + CPEN211 L1E
+     8.3%  CPEN281 102 + CPEN221A A_L1C + CPEN211 L1C
+-- FAS-TT.db | Winter Term 1 | ELEC-Y2
+   courses 2, parts 6, |V| 14 (stranded left out: 0), slates 21
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 10 sections / 2 parts / 21 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.11 s, kOptimal, m*=0.833333; split: 0.09 s, m*=0.833333
+   VERDICT UNSAFE; shut-out 16.7%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     16.7%  ELEC201 L1A + CPEN211 L1F
+     16.7%  ELEC201 L1C + CPEN211 L1C
+     16.7%  ELEC201 L1D + CPEN211 L1A
+     8.3%  ELEC201 L1D + CPEN211 L1B
+     8.3%  ELEC201 L1C + CPEN211 L1B
+-- FAS-TT.db | Winter Term 1 | ENPH-Y2
+   courses 3, parts 8, |V| 11 (stranded left out: 0), slates 5
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 5 sections / 2 parts / 5 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.04 s, kOptimal, m*=0.666667; split: 0.02 s, m*=0.666667
+   VERDICT UNSAFE; shut-out 33.3%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     33.3%  ENPH259 L1A + CPEN221B B_L1C
+     16.7%  ENPH259 L1A + CPEN221B B_L1A
+     16.7%  ENPH259 L1B + CPEN221B B_L1A
+-- FAS-TT.db | Winter Term 1 | CPEN-Y3
+   courses 2, parts 4, |V| 6 (stranded left out: 2), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CPEN-Y4
+   courses 2, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ELEC-Y4
+   courses 2, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MINE-Y3
+   courses 5, parts 10, |V| 10 (stranded left out: 1), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ENPH-Y3
+   courses 3, parts 6, |V| 8 (stranded left out: 0), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 4 sections / 2 parts / 3 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.02 s, kOptimal, m*=0.500000; split: 0.02 s, m*=0.500000
+   VERDICT UNSAFE; shut-out 50.0%; narrowings 0, exact fits 1
+   Why (bad seating, share of cohort):
+     50.0%  MECH260 102 + MECH260 T1A
+-- FAS-TT.db | Winter Term 1 | ELEC-Y3
+   courses 3, parts 5, |V| 7 (stranded left out: 2), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ENPH-Y4
+   courses 2, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ENPH-Y5
+   courses 3, parts 4, |V| 6 (stranded left out: 0), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | IGEN-Y4
+   courses 2, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MTRL-Y2
+   courses 2, parts 4, |V| 4 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MTRL-Y3
+   courses 5, parts 9, |V| 11 (stranded left out: 0), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.01 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MANU-Y3
+   courses 7, parts 15, |V| 23 (stranded left out: 0), slates 72
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 6 sections / 2 parts / 6 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.21 s, kOptimal, m*=0.500000; split: 0.02 s, m*=0.500000
+   VERDICT UNSAFE; shut-out 50.0%; narrowings 0, exact fits 1
+   Why (bad seating, share of cohort):
+     25.0%  MANU386 L1A + MECH463 T1B
+     25.0%  MANU386 L1A + MECH463 T1D
+-- FAS-TT.db | Winter Term 1 | MTRL-Y4
+   courses 3, parts 7, |V| 7 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y3
+   courses 3, parts 7, |V| 10 (stranded left out: 0), slates 5
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 5 sections / 2 parts / 5 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.06 s, kOptimal, m*=0.666667; split: 0.03 s, m*=0.666667
+   VERDICT UNSAFE; shut-out 33.3%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     33.3%  MECH360 102 + MECH360 T1B
+     16.7%  MECH360 101 + MECH360 T1A
+     16.7%  MECH360 102 + MECH360 T1A
+-- FAS-TT.db | Winter Term 1 | MECH-Y4
+   courses 2, parts 4, |V| 9 (stranded left out: 0), slates 16
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.05 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | BMEG-Y3-TE
+   courses 2, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | BMEG-Y4-TE
+   courses 6, parts 6, |V| 6 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ELEC-Y3-BIO
+   courses 1, parts 1, |V| 1 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 0, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y4-BIO
+   courses 2, parts 4, |V| 4 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CIVL-Y2-TE
+   courses 1, parts 1, |V| 1 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 0, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CIVL-Y4-TE
+   courses 6, parts 6, |V| 6 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y4-NAME
+   courses 4, parts 6, |V| 6 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CPEN-Y2-TE
+   courses 1, parts 2, |V| 4 (stranded left out: 0), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | CPEN-Y3-TE
+   courses 3, parts 6, |V| 8 (stranded left out: 1), slates 4
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.15 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ELEC-Y3-TE
+   courses 3, parts 5, |V| 5 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | ENPH-Y4-TE
+   courses 1, parts 2, |V| 2 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | GEOE-Y3-TE
+   courses 1, parts 2, |V| 3 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | IGEN-Y4-TE
+   courses 1, parts 1, |V| 1 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 0, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MANU-Y4-TE
+   courses 1, parts 2, |V| 2 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y2-TE
+   courses 1, parts 1, |V| 1 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 0, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y3-FLEX
+   courses 2, parts 5, |V| 10 (stranded left out: 0), slates 12
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.13 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y3-AERO
+   courses 1, parts 2, |V| 3 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y3-ENER
+   courses 1, parts 2, |V| 3 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y3-NAME
+   courses 1, parts 2, |V| 3 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y3-MTRX
+   courses 2, parts 4, |V| 4 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y4-MTRX
+   courses 4, parts 12, |V| 14 (stranded left out: 0), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.01 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y4-AERO
+   courses 3, parts 7, |V| 8 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y4-ENER
+   courses 2, parts 5, |V| 5 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MECH-Y4-FLEX
+   courses 1, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FAS-TT.db | Winter Term 1 | MINE-Y4-TE
+   courses 2, parts 2, |V| 2 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | BIOC-Y3
+   courses 2, parts 4, |V| 4 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | BIOC-Y4
+   courses 2, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | BIOL-Y2
+   courses 4, parts 6, |V| 12 (stranded left out: 0), slates 24
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.09 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | MOLB-Y2
+   courses 4, parts 6, |V| 12 (stranded left out: 0), slates 24
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.09 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | ENSC-Y2
+   courses 5, parts 8, |V| 12 (stranded left out: 0), slates 8
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.10 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | ATSC-Y2
+   courses 5, parts 9, |V| 11 (stranded left out: 0), slates 4
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.15 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | ATSC-Y3
+   courses 4, parts 8, |V| 8 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | BIOL-Y3
+   courses 4, parts 8, |V| 9 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | MOLB-Y3
+   courses 4, parts 8, |V| 9 (stranded left out: 0), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | GEOL-Y2
+   courses 6, parts 11, |V| 16 (stranded left out: 1), slates 10
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.10 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | GEOP-Y2
+   courses 4, parts 8, |V| 15 (stranded left out: 8), slates 20
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 8 sections / 2 parts / 10 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.10 s, kOptimal, m*=0.833333; split: 0.07 s, m*=0.833333
+   VERDICT UNSAFE; shut-out 16.7%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     16.7%  OCEN210 L03 + OCEN205 L04
+     16.7%  OCEN210 L03 + OCEN205 L05
+     16.7%  OCEN210 L03 + OCEN205 L10
+     16.7%  OCEN210 L04 + OCEN205 L01
+     16.7%  OCEN210 L04 + OCEN205 L09
+-- FOS-TT.db | Fall | ASTR-Y2
+   courses 7, parts 12, |V| 16 (stranded left out: 6), slates 7
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 6 sections / 2 parts / 7 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.06 s, kOptimal, m*=0.750000; split: 0.02 s, m*=0.750000
+   VERDICT UNSAFE; shut-out 25.0%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     25.0%  ASTR228 L01 + OCEN205 L01
+     25.0%  ASTR228 L01 + OCEN205 L04
+     25.0%  ASTR228 L02 + OCEN205 L10
+-- FOS-TT.db | Fall | GEOL-Y3
+   courses 7, parts 15, |V| 33 (stranded left out: 4), slates 380
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 22 sections / 4 parts / 380 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 2.17 s, kOptimal, m*=0.750000; split: 0.72 s, m*=0.750000
+   VERDICT UNSAFE; shut-out 25.0%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     10.0%  OCEN380 L01 + GEOL336 L05 + GEOL336 T01 + GEOL338 L05
+     10.0%  OCEN380 L01 + GEOL336 L06 + GEOL336 T04 + GEOL338 L09
+     8.9%  OCEN380 L01 + GEOL336 L03 + GEOL336 T06 + GEOL338 L07
+     7.8%  OCEN380 L02 + GEOL336 L05 + GEOL336 T06 + GEOL338 L02
+     6.7%  OCEN380 L01 + GEOL336 L06 + GEOL336 T01 + GEOL338 L03
+-- FOS-TT.db | Fall | CPSC-Y2
+   courses 4, parts 9, |V| 14 (stranded left out: 5), slates 8
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 7 sections / 2 parts / 8 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.05 s, kOptimal, m*=0.800000; split: 0.06 s, m*=0.800000
+   VERDICT UNSAFE; shut-out 20.0%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     20.0%  CPSC251A L03 + CPSC218 L03
+     20.0%  CPSC251A L04 + CPSC218 L05
+     20.0%  CPSC251A L04 + CPSC218 L06
+     10.0%  CPSC251A L03 + CPSC218 L02
+     10.0%  CPSC251A L04 + CPSC218 L02
+-- FOS-TT.db | Fall | CHEM-Y2
+   courses 2, parts 6, |V| 14 (stranded left out: 0), slates 21
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 10 sections / 2 parts / 21 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.09 s, kOptimal, m*=0.833333; split: 0.05 s, m*=0.833333
+   VERDICT UNSAFE; shut-out 16.7%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     16.7%  CHEM203 L01 + CPSC218 L01
+     16.7%  CHEM203 L03 + CPSC218 L03
+     16.7%  CHEM203 L02 + CPSC218 L02
+     8.3%  CHEM203 L01 + CPSC218 L04
+     8.3%  CHEM203 L03 + CPSC218 L04
+-- FOS-TT.db | Fall | MATH-Y2
+   courses 3, parts 8, |V| 11 (stranded left out: 0), slates 5
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 5 sections / 2 parts / 5 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.04 s, kOptimal, m*=0.666667; split: 0.02 s, m*=0.666667
+   VERDICT UNSAFE; shut-out 33.3%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     33.3%  MATH251 L01 + CPSC251B L03
+     16.7%  MATH251 L01 + CPSC251B L01
+     16.7%  MATH251 L02 + CPSC251B L01
+-- FOS-TT.db | Fall | CPSC-Y3
+   courses 2, parts 4, |V| 6 (stranded left out: 2), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | MATH-Y3
+   courses 3, parts 6, |V| 8 (stranded left out: 0), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 4 sections / 2 parts / 3 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.02 s, kOptimal, m*=0.500000; split: 0.02 s, m*=0.500000
+   VERDICT UNSAFE; shut-out 50.0%; narrowings 0, exact fits 1
+   Why (bad seating, share of cohort):
+     50.0%  PHYS279 002 + PHYS279 T01
+-- FOS-TT.db | Fall | CHEM-Y3
+   courses 3, parts 5, |V| 6 (stranded left out: 3), slates 2
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | MATH-Y4
+   courses 2, parts 3, |V| 3 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | MATH-Y5
+   courses 3, parts 4, |V| 6 (stranded left out: 0), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | ATSC-Y4
+   courses 7, parts 10, |V| 10 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | MICB-Y2
+   courses 2, parts 4, |V| 4 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | MICB-Y3
+   courses 5, parts 9, |V| 11 (stranded left out: 0), slates 3
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.01 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | STAT-Y3
+   courses 7, parts 15, |V| 19 (stranded left out: 0), slates 12
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 4 sections / 2 parts / 3 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.07 s, kOptimal, m*=0.500000; split: 0.02 s, m*=0.500000
+   VERDICT UNSAFE; shut-out 50.0%; narrowings 0, exact fits 1
+   Why (bad seating, share of cohort):
+     50.0%  PHYS462 T02 + STAT385 L01
+-- FOS-TT.db | Fall | MICB-Y4
+   courses 3, parts 7, |V| 7 (stranded left out: 0), slates 1
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.00 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | PHYS-Y2
+   courses 5, parts 9, |V| 12 (stranded left out: 10), slates 4
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.01 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+-- FOS-TT.db | Fall | PHYS-Y3
+   courses 5, parts 12, |V| 18 (stranded left out: 0), slates 16
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 1, largest 5 sections / 2 parts / 4 slates; H built in 0.00 s; solver statuses [kOptimal]
+   whole: 0.18 s, kOptimal, m*=0.833333; split: 0.02 s, m*=0.833333
+   VERDICT UNSAFE; shut-out 16.7%; narrowings 0, exact fits 0
+   Why (bad seating, share of cohort):
+     33.3%  PHYS320 T02 + PHYS365 L02
+     33.3%  PHYS320 T03 + PHYS365 L03
+     16.7%  PHYS320 T02 + PHYS365 L01
+-- FOS-TT.db | Fall | PHYS-Y4
+   courses 3, parts 7, |V| 12 (stranded left out: 0), slates 16
+   split: unions 0 (unbalanced 0), joins 1, prime pieces with >=2 parts 0; H built in 0.00 s; solver statuses []
+   whole: 0.09 s, kOptimal, m*=1.000000; split: 0.00 s, m*=1.000000
+   VERDICT SAFE; shut-out 0.0%; narrowings 0, exact fits 0
+
+== Summary
+Watches run: 90 (skipped: not checked or no full slate 29); safe 70; unsafe 20; undetermined 0
+Unsafe watches the narrowing/exact-fit checks do NOT flag: 15 of 20
+   FAS-TT.db | Winter Term 1 | BMEG-Y2: shut-out 33.3%
+   FAS-TT.db | Winter Term 1 | ENVE-Y3: shut-out 20.0%
+   FAS-TT.db | Winter Term 1 | GEOE-Y2: shut-out 33.3%
+   FAS-TT.db | Winter Term 1 | MINE-Y2: shut-out 16.7%
+   FAS-TT.db | Winter Term 1 | CPEN-Y2: shut-out 25.0%
+   FAS-TT.db | Winter Term 1 | ELEC-Y2: shut-out 16.7%
+   FAS-TT.db | Winter Term 1 | ENPH-Y2: shut-out 33.3%
+   FAS-TT.db | Winter Term 1 | MECH-Y3: shut-out 33.3%
+   FOS-TT.db | Fall | GEOP-Y2: shut-out 16.7%
+   FOS-TT.db | Fall | ASTR-Y2: shut-out 25.0%
+   FOS-TT.db | Fall | GEOL-Y3: shut-out 25.0%
+   FOS-TT.db | Fall | CPSC-Y2: shut-out 20.0%
+   FOS-TT.db | Fall | CHEM-Y2: shut-out 16.7%
+   FOS-TT.db | Fall | MATH-Y2: shut-out 33.3%
+   FOS-TT.db | Fall | PHYS-Y3: shut-out 16.7%
+Cheap checks fired on a watch: 5 (all of them unsafe: True)
+split time: max 0.72 s, median 0.000 s, total 1.7 s
+whole time: max 2.17 s, median 0.002 s, total 6.4 s
+Hit the solver time limit: 0; hit a slate cap (whole too many, or prime piece over cap): 0
+3 slowest (split path):
+   FOS-TT.db | Fall | GEOL-Y3: split 0.72 s, whole 2.17 s
+   FAS-TT.db | Winter Term 1 | CPEN-Y2: split 0.13 s, whole 0.22 s
+   FAS-TT.db | Winter Term 1 | ENVE-Y3: split 0.12 s, whole 0.23 s
+Flags (0):

@@ -18,6 +18,11 @@ oddly, or before writing large output to disk.
   twice. Greg reviews them in a real browser. `navigate` to the same URL in the same tab may not reload either (check
   `performance.now()`): the page keeps whatever Claude's test clicked, and Greg may look at that pane. After driving a
   mock, close its tab (`tabs_close`) and open it afresh before handing it over.
+- **UBC demo databases**, where a machine has them: `C:\ProgramData\TermPoint\DEMO\FAS-TT.db` (Engineering) and
+  `FOS-TT.db` (Science). The access measurement tests default to `DEMO\Test-TT.db`, which may be missing: set
+  `TERMPOINT_ACCESS_MEASURE_DB`. Copy a database (with its `-wal`) before opening it. Sections tagged "Time varies"
+  carry one stand-in time, because UBC stores none per day, so clashes involving them may not be real (50 Engineering
+  sections, including all of MECH221).
 
 ## GregDeskTop (the main dev computer)
 

@@ -5,3 +5,6 @@ using System.Runtime.CompilerServices;
 
 // tools/NetworkProbe drives the real backup rotation (BackupService.RotateBackupsAsync) against a share it can cut.
 [assembly: InternalsVisibleTo("NetworkProbe")]
+
+// tools/RegistrationSafetySpike (throwaway) measures the exact registration-safety test on real watches.
+[assembly: InternalsVisibleTo("RegistrationSafetySpike")]
