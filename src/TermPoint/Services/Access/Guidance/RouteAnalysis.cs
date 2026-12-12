@@ -1,7 +1,9 @@
+using TermPoint.Models;
+
 namespace TermPoint.Services.Access.Guidance;
 
 /// <summary>Where a route stands in one timetable. Immutable; pure data.</summary>
-/// <param name="Checked">StartedWith plus every watch of a section whose meetings, campus or permits differ from the start.</param>
+/// <param name="Checked">StartedWith plus every watch of a section whose meetings, campus or permits differ from the start, plus the watches seat harms name.</param>
 /// <param name="WorseThanStart">The harms by watch id; only watches that are worse.</param>
 /// <param name="WorseProblems">One <see cref="RouteProblemKind.WorseThanStart"/> problem per worse watch, in <paramref name="Checked"/> order.</param>
 /// <param name="RootFixed">Whether the route's root problem is fixed.</param>
@@ -20,8 +22,12 @@ public sealed record RouteAnalysis(
 {
     /// <summary>
     /// Works out where a route stands. A watch is worse when <see cref="WatchHarm.Since"/> finds harm between its
-    /// facts at the start and now. The options of a worse watch's problem are its sections with a time whose move
-    /// would leave it no worse than at the start (the wireframe's <c>lostProblem</c>).
+    /// facts at the start and now (narrowing dropped for a watch counted in seats now: there a shortage replaces it) or
+    /// <see cref="SeatHarm.Since"/> names it. Seat harms are listed under each watch they name (a shared one under every
+    /// member), and the watches they name join <see cref="Checked"/>. The options of a worse watch's problem are its
+    /// sections with a time whose move would leave it no worse than at the start (the wireframe's <c>lostProblem</c>);
+    /// when its only harms are seat harms, they are its sections with a time whose freeing (no meetings) leaves no seat
+    /// harm naming it.
     /// </summary>
     /// <param name="route">The route's start.</param>
     /// <param name="now">The timetable now.</param>
@@ -34,19 +40,33 @@ public sealed record RouteAnalysis(
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(now);
         var watches = route.StartedWith.Concat(RouteScope.Joined(route, now)).ToList();
+        var memo = new SeatMemo();
+        SeatState? seats = null;
+        IReadOnlyList<Harm> seatHarms = [];
+        if (route.UsesSeats)
+        {
+            seats = ReferenceEquals(now, route.Inputs) ? route.SeatsAtStart : SeatState.Of(now, route.AllWatches, memo);
+            seatHarms = SeatHarm.Since(route.SeatsAtStart, seats);
+            var named = seatHarms.SelectMany(SeatHarm.NamedWatchIds).ToHashSet(StringComparer.Ordinal);
+            watches.AddRange(route.AllWatches.Where(w => named.Contains(w.TagId) && watches.All(x => x.TagId != w.TagId)).ToList());
+        }
+
         var worse = new Dictionary<string, IReadOnlyList<Harm>>(StringComparer.Ordinal);
         var problems = new List<RouteProblem>();
         foreach (var watch in watches)
         {
             var atStart = route.FactsAtStart(watch);
             var ws = WatchSearch.Of(now, watch);
-            var harms = WatchHarm.Since(atStart, WatchFacts.Assess(ws, atStart).Facts);
-            if (harms.Count == 0) continue;
+            var timeHarms = DropNarrowing(WatchHarm.Since(atStart, WatchFacts.Assess(ws, atStart).Facts), seats);
+            var mine = seatHarms.Where(h => SeatHarm.NamedWatchIds(h).Contains(watch.TagId)).ToList();
+            if (timeHarms.Count == 0 && mine.Count == 0) continue;
+            var harms = timeHarms.Concat(mine).ToList();
             worse[watch.TagId] = harms;
             var sections = harms.SelectMany(h => h.SectionIds).Distinct().Order(StringComparer.Ordinal).ToList();
             var options = ws.Candidates
-                .Where(x => WatchSearch.HasTime(x)
-                    && WatchHarm.Since(atStart, WatchFacts.Assess(ws.Freed([x.Id]), atStart).Facts).Count == 0)
+                .Where(x => WatchSearch.HasTime(x) && (timeHarms.Count > 0
+                    ? DropNarrowing(WatchHarm.Since(atStart, WatchFacts.Assess(ws.Freed([x.Id]), atStart).Facts), seats).Count == 0
+                    : !SeatsHarmWhenFreed(route, now, x, watch, memo)))
                 .Select(x => x.Id).ToList();
             problems.Add(new RouteProblem(RouteProblemKind.WorseThanStart, watch.TagId, sections, options));
         }
@@ -59,5 +79,24 @@ public sealed record RouteAnalysis(
             _ => problems.FirstOrDefault(p => p.WatchId == pickedWatchId),
         };
         return new RouteAnalysis(watches, worse, problems, rootFixed, current, rootFixed && problems.Count == 0);
+    }
+
+    /// <summary>Drops the narrowing harms of watches counted in seats (see <see cref="SeatHarm.DropSeatNarrowing"/>); nothing when the route has no seat work.</summary>
+    private static IReadOnlyList<Harm> DropNarrowing(IReadOnlyList<Harm> harms, SeatState? seats) =>
+        seats is null ? harms : SeatHarm.DropSeatNarrowing(harms, seats);
+
+    /// <summary>
+    /// Whether a seat harm still names the watch when a section is freed (given no meetings): the seat state of the
+    /// timetable with the section emptied, compared with the start. The timetable is built through a
+    /// <see cref="JudgedState"/>, as a spot's is.
+    /// </summary>
+    private static bool SeatsHarmWhenFreed(RouteStart route, AccessInputs now, Section section, AccessWatch watch, SeatMemo memo)
+    {
+        var freed = new JudgedState(now, new Dictionary<string, Section>(StringComparer.Ordinal)
+        {
+            [section.Id] = Spot.CopyWith(section, []),
+        });
+        var state = SeatState.Of(freed.Inputs, route.AllWatches, memo);
+        return SeatHarm.Since(route.SeatsAtStart, state).Any(h => SeatHarm.NamedWatchIds(h).Contains(watch.TagId));
     }
 }

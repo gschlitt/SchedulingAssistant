@@ -39,6 +39,8 @@ public sealed class AccessChecksDataTests : IDisposable
 
         Assert.DoesNotContain("isAccessWatch", json);
         Assert.DoesNotContain("watchMultiCampus", json);
+        Assert.DoesNotContain("watchStudentsChoose", json);
+        Assert.DoesNotContain("watchStudents", json);
         Assert.DoesNotContain("isComponent", json);
     }
 
@@ -49,6 +51,7 @@ public sealed class AccessChecksDataTests : IDisposable
         var json = JsonHelpers.Serialize(new SchedulingEnvironmentValue
         {
             Id = "t", Name = "Tag", IsAccessWatch = true, WatchMultiCampus = true, IsComponent = true,
+            WatchStudentsChoose = true, WatchStudents = 40,
         });
 
         Assert.Contains("\"isAccessWatch\":true", json);
@@ -56,6 +59,8 @@ public sealed class AccessChecksDataTests : IDisposable
         Assert.True(back.IsAccessWatch);
         Assert.True(back.WatchMultiCampus);
         Assert.True(back.IsComponent);
+        Assert.True(back.WatchStudentsChoose);
+        Assert.Equal(40, back.WatchStudents);
     }
 
     /// <summary>A course's component list: null is never written, an empty list IS written, and the two read back as different answers.</summary>

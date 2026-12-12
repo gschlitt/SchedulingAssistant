@@ -32,6 +32,9 @@ public sealed class AccessInputs
     /// <summary>The section types in sort order.</summary>
     public IReadOnlyList<SchedulingEnvironmentValue> SectionTypes => _data.SortedTypes;
 
+    /// <summary>The timetable's seat rules; <see cref="Access.SeatRules.None"/> when none were given. Kept by <see cref="With"/>.</summary>
+    public SeatRules SeatRules => _data.SeatRules;
+
     /// <summary>Orders course ids by calendar code (ignoring case), then id: the stable order of Q34.</summary>
     public IComparer<string> CourseOrder { get; }
 
@@ -45,15 +48,17 @@ public sealed class AccessInputs
     /// (<c>ISectionRepository.GetSectionTypeIdsByCourse</c>).
     /// </param>
     /// <param name="proposal">The what-if to lay over the saved sections; <c>null</c> means none.</param>
+    /// <param name="seatRules">The timetable's seat rules (overage and default capacity); <c>null</c> means <see cref="Access.SeatRules.None"/>.</param>
     public AccessInputs(
         IEnumerable<Section> savedSections,
         IReadOnlyDictionary<string, Course> coursesById,
         IEnumerable<SchedulingEnvironmentValue> sectionTypes,
         bool setUp,
         IReadOnlyDictionary<string, IReadOnlySet<string>> sectionTypeIdsByCourse,
-        Proposal? proposal = null)
+        Proposal? proposal = null,
+        SeatRules? seatRules = null)
         : this(new SemesterData(savedSections.ToList(), coursesById, sectionTypes.OrderBy(t => t.SortOrder).ToList(),
-                                setUp, sectionTypeIdsByCourse),
+                                setUp, sectionTypeIdsByCourse, seatRules ?? SeatRules.None),
                proposal ?? Proposal.Empty)
     {
     }
@@ -64,7 +69,8 @@ public sealed class AccessInputs
         IReadOnlyDictionary<string, Course> CoursesById,
         IReadOnlyList<SchedulingEnvironmentValue> SortedTypes,
         bool SetUp,
-        IReadOnlyDictionary<string, IReadOnlySet<string>> SuggestionSource);
+        IReadOnlyDictionary<string, IReadOnlySet<string>> SuggestionSource,
+        SeatRules SeatRules);
 
     /// <summary>Shared constructor: builds the view and the lookups from the shared data and a proposal.</summary>
     private AccessInputs(SemesterData data, Proposal proposal)
@@ -126,6 +132,48 @@ public sealed class AccessInputs
     /// <returns>The component type ids; empty when students take one section.</returns>
     public IReadOnlyList<string> ComponentsOf(string courseId) =>
         _componentsByCourse.GetOrAdd(courseId, ResolveComponents);
+
+    /// <summary>
+    /// A section's seat cap: its own capacity, else its course's capacity, else the app's default section capacity
+    /// (<see cref="SeatRules.DefaultCapacity"/>), as the section editor does.
+    /// </summary>
+    /// <param name="section">The section.</param>
+    /// <returns>The cap; <c>null</c> when none is known (such a section is never short of seats).</returns>
+    public int? CapOf(Section section)
+    {
+        ArgumentNullException.ThrowIfNull(section);
+        if (section.Capacity is int own) return own;
+        if (section.CourseId is not null && _data.CoursesById.TryGetValue(section.CourseId, out var course)
+            && course.Capacity is int fromCourse)
+            return fromCourse;
+        return SeatRules.DefaultCapacity;
+    }
+
+    /// <summary>
+    /// A section's whole seats: its cap (<see cref="CapOf"/>) raised by the timetable's overage
+    /// (<see cref="SeatRules.OveragePercent"/>), in whole students (rounded down: half a student cannot be seated).
+    /// </summary>
+    /// <param name="section">The section.</param>
+    /// <returns>The seats; <c>null</c> when the section has no cap (it holds anyone).</returns>
+    public int? SeatsOf(Section section)
+    {
+        if (CapOf(section) is not int cap) return null;
+        return (int)((long)cap * (100 + SeatRules.OveragePercent) / 100);
+    }
+
+    /// <summary>
+    /// The view's sections of one course that fill one component, in the course's stable order: for a null component
+    /// type (a course with at most one component) every section of the course, otherwise those whose section type is
+    /// that component. Mirrors <see cref="ComponentGrouping.Build"/>, which groups covered sections the same way.
+    /// </summary>
+    /// <param name="courseId">The course id.</param>
+    /// <param name="componentTypeId">The component's section type id, or null for a course with at most one component.</param>
+    /// <returns>The sections; empty when the course has none in the view.</returns>
+    public IReadOnlyList<Section> SectionsOfPart(string courseId, string? componentTypeId)
+    {
+        if (!SectionsByCourse.TryGetValue(courseId, out var all)) return [];
+        return componentTypeId is null ? all : all.Where(s => s.SectionTypeId == componentTypeId).ToList();
+    }
 
     /// <summary>The course's calendar code (e.g. "BIOL 201"), or its id when the course is unknown.</summary>
     /// <param name="courseId">The course id.</param>

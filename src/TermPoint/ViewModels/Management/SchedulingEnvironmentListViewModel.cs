@@ -390,6 +390,8 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
             SortOrder = SelectedItem.SortOrder,
             IsAccessWatch = SelectedItem.IsAccessWatch,
             WatchMultiCampus = SelectedItem.WatchMultiCampus,
+            WatchStudentsChoose = SelectedItem.WatchStudentsChoose,
+            WatchStudents = SelectedItem.WatchStudents,
             IsComponent = SelectedItem.IsComponent,
         }.WithExtensionDataFrom(SelectedItem); // Save writes the whole copy back: keep unknown JSON fields.
         EditVm = new SchedulingEnvironmentEditViewModel(copy, isNew: false,

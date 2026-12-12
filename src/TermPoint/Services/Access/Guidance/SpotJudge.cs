@@ -18,6 +18,14 @@ public static class SpotJudge
     /// <item>Does not fix: OneMoreMove when it makes room for another section to fix it, else Worse with harm, else HarmsNothing.</item>
     /// </list>
     ///
+    /// <para><b>Seats.</b> Beside the judged watches' harms, a spot is judged on the seat state of its timetable
+    /// (<see cref="SeatHarm"/>): a seat shortage or a registration risk the spot adds is harm, found for every watch of the
+    /// route (a group mate that does not cover the moved section can be harmed through shared seats). For a watch counted
+    /// in seats a shortage replaces narrowing as harm, so its narrowing harms are dropped. The seat state's exposure
+    /// findings ride along as notes, and so do the inside exposures (<see cref="SeatHarm.NewInsideNotes"/>) a judged
+    /// ticked watch gains; notes never change the rank. A watch that counted in seats at the start and cannot be
+    /// judged in the spot is listed as not checked, and a state that makes one so is not clean.</para>
+    ///
     /// <para>The rank is never better than what is true: every judgement is made on the timetable with the drop
     /// applied, with the same facts the check after a drop (<see cref="VerdictCheck"/>) works out again.</para>
     /// </summary>
@@ -77,33 +85,46 @@ public static class SpotJudge
         public SpotVerdict Judge(Spot spot)
         {
             var state = _cache.State([(spot.SectionId, spot.Schedule)]);
+            var seats = SeatsOf(state);
             var judged = JudgedWatches(state.MovedIds);
             var harms = new List<Harm>();
-            var notChecked = new List<string>();
+            var judgedNotChecked = new List<string>();
             bool anyChecked = false;
             foreach (var w in judged)
             {
                 var facts = _cache.FactsIn(w, state);
-                if (facts.Status != WatchStatus.Checked) { notChecked.Add(w.TagId); continue; }
+                if (facts.Status != WatchStatus.Checked) { judgedNotChecked.Add(w.TagId); continue; }
                 anyChecked = true;
-                harms.AddRange(WatchHarm.New(_route.FactsAtStart(w), _cache.FactsNow(w), facts));
+                harms.AddRange(WatchHarmsNew(w, facts, seats));
             }
+            var seatHarms = SeatHarmsIn(seats);
+            if (seatHarms.Count > 0) anyChecked = true;
+            harms.AddRange(seatHarms);
             var clashes = ClashesIn(state);
             harms.AddRange(clashes);
             bool fixes = _cache.Fixes(state);
+            var notChecked = NotChecked(judgedNotChecked, seats);
+            var notes = NotesIn(seats).Concat(InsideNotesIn(state, judged)).ToList();
+            bool improved = ImprovedIn(state, seats, judged);
 
             SpotVerdict Verdict(SpotRank rank, SwapPartner? swap = null, Spot? further = null) =>
-                new(rank, fixes, harms, swap, notChecked, further);
+                new(rank, fixes, harms, swap, notChecked, further, notes, improved);
 
             if (!anyChecked)
                 return Verdict(clashes.Count > 0 ? (fixes ? SpotRank.FixesWithNewProblems : SpotRank.Worse) : SpotRank.NotChecked);
             if (fixes && harms.Count == 0) return Verdict(SpotRank.Solved);
 
             if (FindSwap(spot) is { } swap)
-                return new SpotVerdict(SpotRank.Swap, true, [], swap, notChecked);
+            {
+                var swapState = _cache.State([(spot.SectionId, spot.Schedule), (swap.SectionId, swap.Schedule)]);
+                var swapSeats = SeatsOf(swapState);
+                var swapNotes = NotesIn(swapSeats).Concat(InsideNotesIn(swapState, JudgedWatches(swapState.MovedIds))).ToList();
+                return new SpotVerdict(SpotRank.Swap, true, [], swap, NotChecked(judgedNotChecked, swapSeats), Notes: swapNotes,
+                    Improved: ImprovedIn(swapState, swapSeats, JudgedWatches(swapState.MovedIds)));
+            }
             if (clashes.Count > 0) return Verdict(fixes ? SpotRank.FixesWithNewProblems : SpotRank.Worse);
 
-            var harmed = harms.Where(h => h.WatchId is not null).Select(h => h.WatchId!).Distinct(StringComparer.Ordinal)
+            var harmed = harms.SelectMany(SeatHarm.NamedWatchIds).Distinct(StringComparer.Ordinal)
                 .Select(_route.WatchOf).ToList();
             if (fixes)
                 return FindRepair(state, harmed) is { } repair
@@ -123,19 +144,93 @@ public static class SpotJudge
             return _cache.Watches.Where(w => moved.Any(w.Covers)).ToList();
         }
 
+        /// <summary>
+        /// Whether a state is better than the timetable now for access (<see cref="Improvement"/>): some judged watch's
+        /// facts, or the seat state, are better there. Only the watches that cover a moved section can differ, so the
+        /// judged ones are all that need comparing.
+        /// </summary>
+        private bool ImprovedIn(JudgedState state, SeatState? seats, IEnumerable<AccessWatch> judged)
+        {
+            var seatsNow = seats is null ? null : _cache.SeatsNow;
+            if (judged.Any(w => Improvement.InWatch(_cache.FactsIn(w, state), _cache.FactsNow(w), seats, seatsNow))) return true;
+            return !IsNow(seats) && Improvement.InSeats(seats!, _cache.SeatsNow);
+        }
+
+        /// <summary>The seat state of a state; null when no watch of the route has a size or a ticked box (no seat harm or note can arise).</summary>
+        private SeatState? SeatsOf(JudgedState state) => _route.UsesSeats ? _cache.SeatsIn(state) : null;
+
+        /// <summary>Whether a seat state is the one now (nothing a watch covers moved), so it adds nothing to compare.</summary>
+        private bool IsNow(SeatState? seats) => seats is null || ReferenceEquals(seats, _cache.SeatsNow);
+
+        /// <summary>
+        /// The harms a spot adds to a judged watch (<see cref="WatchHarm.New"/>), with narrowing dropped when the watch is
+        /// counted in seats in the state (<see cref="SeatHarm.DropSeatNarrowing"/>).
+        /// </summary>
+        private IReadOnlyList<Harm> WatchHarmsNew(AccessWatch w, WatchFacts facts, SeatState? seats)
+        {
+            var harms = WatchHarm.New(_route.FactsAtStart(w), _cache.FactsNow(w), facts);
+            return seats is null ? harms : SeatHarm.DropSeatNarrowing(harms, seats);
+        }
+
+        /// <summary>The seat harms a state adds to what the timetable now has (<see cref="SeatHarm.New"/>).</summary>
+        private IReadOnlyList<Harm> SeatHarmsIn(SeatState? seats) =>
+            IsNow(seats) ? [] : SeatHarm.New(_route.SeatsAtStart, _cache.SeatsNow, seats!);
+
+        /// <summary>The exposure notes a state adds to what the timetable now has (<see cref="SeatHarm.NewNotes"/>).</summary>
+        private IReadOnlyList<ExposureFinding> NotesIn(SeatState? seats) =>
+            IsNow(seats) ? [] : SeatHarm.NewNotes(_cache.SeatsNow, seats!, _route.AllWatches);
+
+        /// <summary>
+        /// The inside exposure notes a state adds to what the timetable now has (<see cref="SeatHarm.NewInsideNotes"/>),
+        /// for the judged watches only (the watches of the moved sections; only they can gain one), from the facts the
+        /// judge already works out.
+        /// </summary>
+        private List<ExposureFinding> InsideNotesIn(JudgedState state, IEnumerable<AccessWatch> judged)
+        {
+            var notes = new List<ExposureFinding>();
+            foreach (var w in judged)
+                if (w.StudentsChoose) notes.AddRange(SeatHarm.NewInsideNotes(w, _cache.FactsNow(w), _cache.FactsIn(w, state)));
+            return notes;
+        }
+
+        /// <summary>
+        /// The verdict's not-checked list: the judged watches that were not checked, then the watches the seat state cannot
+        /// judge (<see cref="SeatHarm.Unchecked"/>; all of them, also those already unchecked now, so a watch is never
+        /// silently taken for harmless).
+        /// </summary>
+        private List<string> NotChecked(List<string> judgedNotChecked, SeatState? seats)
+        {
+            var list = new List<string>(judgedNotChecked);
+            if (seats is not null)
+                foreach (var id in SeatHarm.Unchecked(_route.SeatsAtStart, seats))
+                    if (!list.Contains(id)) list.Add(id);
+            return list;
+        }
+
+        /// <summary>
+        /// The watches a state newly leaves unchecked in seats: those <see cref="SeatHarm.Unchecked"/> finds that are
+        /// not already unchecked in the timetable now. Such a state is not clean; a watch that was already unchecked
+        /// before the move must not make every move unclean.
+        /// </summary>
+        private IReadOnlyList<string> NewlyUnchecked(SeatState? seats) =>
+            IsNow(seats) ? [] : SeatHarm.Unchecked(_route.SeatsAtStart, seats!)
+                .Except(SeatHarm.Unchecked(_route.SeatsAtStart, _cache.SeatsNow), StringComparer.Ordinal).ToList();
+
         /// <summary>The new instructor and room clashes of a state's moved sections, found without building its timetable.</summary>
         private IReadOnlyList<Harm> ClashesIn(JudgedState state) =>
             NewClashes.Of(_now.Sections, state.MovedIds.Select(id => state.Moved[id]).ToList(), _cache.NowSection);
 
         /// <summary>
-        /// Whether a state is clean: it fixes the problem, adds no clash, harms no judged watch, and every judged watch
-        /// was checked (a watch that also covers the pressed section is exempt: the verdict already lists it as not
-        /// checked). Cheapest first: clashes, then the fix, then the watches; stops at the first failure.
+        /// Whether a state is clean: it fixes the problem, adds no clash, harms no judged watch, adds no seat harm, leaves
+        /// no watch newly unchecked in seats, and every judged watch was checked (a watch that also covers the pressed
+        /// section is exempt: the verdict already lists it as not checked). Cheapest first: clashes, then the fix, then
+        /// the watches, then seats; stops at the first failure.
         /// </summary>
         private bool Clean(JudgedState state)
         {
             if (ClashesIn(state).Count > 0) return false;
             if (!_cache.Fixes(state)) return false;
+            var seats = SeatsOf(state);
             foreach (var w in JudgedWatches(state.MovedIds))
             {
                 var facts = _cache.FactsIn(w, state);
@@ -144,9 +239,9 @@ public static class SpotJudge
                     if (w.Covers(_pressed)) continue;
                     return false;
                 }
-                if (WatchHarm.New(_route.FactsAtStart(w), _cache.FactsNow(w), facts).Count > 0) return false;
+                if (WatchHarmsNew(w, facts, seats).Count > 0) return false;
             }
-            return true;
+            return SeatHarmsIn(seats).Count == 0 && NewlyUnchecked(seats).Count == 0;
         }
 
         /// <summary>
@@ -265,11 +360,18 @@ public static class SpotJudge
         }
 
         /// <summary>
-        /// Whether the state harms any of the watches (<see cref="WatchHarm.New"/>, against what the timetable has now).
-        /// Watches that were not checked are never harmed.
+        /// Whether the state harms any of the watches (<see cref="WatchHarm.New"/> with narrowing dropped for watches
+        /// counted in seats, or a seat harm naming one of them, against what the timetable has now). Watches that were not
+        /// checked are never harmed.
         /// </summary>
-        private bool HarmsAny(IEnumerable<AccessWatch> watches, JudgedState state) =>
-            watches.Any(w => WatchHarm.New(_route.FactsAtStart(w), _cache.FactsNow(w), _cache.FactsIn(w, state)).Count > 0);
+        private bool HarmsAny(IEnumerable<AccessWatch> watches, JudgedState state)
+        {
+            var seats = SeatsOf(state);
+            var list = watches.ToList();
+            if (list.Any(w => WatchHarmsNew(w, _cache.FactsIn(w, state), seats).Count > 0)) return true;
+            var ids = list.Select(w => w.TagId).ToHashSet(StringComparer.Ordinal);
+            return SeatHarmsIn(seats).Any(h => SeatHarm.NamedWatchIds(h).Any(ids.Contains));
+        }
 
         /// <summary>
         /// The first spot of a section, over a state, that leaves the timetable clean: the given meetings in order, each

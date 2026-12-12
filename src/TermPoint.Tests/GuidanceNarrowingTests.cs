@@ -450,9 +450,9 @@ public sealed class GuidanceNarrowingTests
 
         var problems = WatchProblems.Of(inputs, W1);
 
-        // The CIVL 311 lectures and CIVL 400 also make an exact fit (101 fits only C1, which 102 can take too); it is
-        // listed after the narrowings and is covered by GuidanceExactFitTests.
-        Assert.Equal([RouteProblemKind.Narrowed, RouteProblemKind.Narrowed, RouteProblemKind.ExactFit],
+        // The CIVL 311 lectures and CIVL 400 also make an inside exposure (101 fits only C1, which 102 can take too); it is a
+        // quiet note, never a problem (covered by GuidanceInsideExposureTests).
+        Assert.Equal([RouteProblemKind.Narrowed, RouteProblemKind.Narrowed],
             problems.Select(p => p.Kind));
         var lecture = problems[0];
         Assert.Equal("W1", lecture.WatchId);

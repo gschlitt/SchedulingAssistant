@@ -26,6 +26,12 @@ oddly, or before writing large output to disk.
 
 ## GregDeskTop (the main dev computer)
 
+- **Two .NET SDKs** (seen 2026-12-11): a PowerShell build once picked SDK 10.0.404 and failed on a workload-manifest
+  mismatch, while Git Bash builds use 10.0.204 and work. Don't work around it with
+  `MSBuildEnableWorkloadResolver=false`: a `dotnet test` in that state broke the test project's NuGet assets
+  ("Unable to find fallback package folder"). Build from Git Bash; if the assets break, run
+  `dotnet restore src/TermPoint.Tests/TermPoint.Tests.csproj`.
+
 - **C: is nearly full.** Put build and test output on drive E (for example `-o E:/sa-verify`, NetworkProbe to
   `E:\netprobe-build`). Delete it with `cd /e && rm -rf ./name`: a safety check blocks the absolute `rm -rf E:/...` form.
   E: is a USB hard disk, so disk-heavy work there is slow.

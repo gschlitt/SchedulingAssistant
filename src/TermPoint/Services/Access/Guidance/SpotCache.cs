@@ -19,6 +19,11 @@ namespace TermPoint.Services.Access.Guidance;
 /// fixed, and the schedules a section could already solve the problem with before the press, are cached the same
 /// way.</para>
 ///
+/// <para><b>Seats.</b> The seat state of a judged state (<see cref="SeatsIn"/>) depends only on the watches' clash graphs
+/// and the sections' seats, and a move changes only the former, so it is keyed by the facts keys of every watch of the
+/// route put together: two states with the same key share one seat state. The press's <see cref="SeatMemo"/> shares
+/// the finer pieces (a seat group no move touches is never solved or simulated again).</para>
+///
 /// <para><b>Thread safety and cancellation.</b> Every entry is a <see cref="Lazy{T}"/> in a
 /// <see cref="ConcurrentDictionary{TKey, TValue}"/>, so spots may be judged on several threads and each piece of
 /// work is done once. Cached work never observes a cancellation token: an <see cref="OperationCanceledException"/>
@@ -39,6 +44,8 @@ public sealed class SpotCache
     private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsIn = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<bool>> _fixes = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<IReadOnlySet<string>>> _solvingNow = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<SeatState>> _seatsIn = new(StringComparer.Ordinal);
+    private readonly Lazy<SeatState> _seatsNow;
 
     /// <summary>Creates the cache for the spots of one press.</summary>
     /// <param name="route">The route's start.</param>
@@ -59,6 +66,49 @@ public sealed class SpotCache
         _watches = new Lazy<IReadOnlyList<AccessWatch>>(() =>
             _route.StartedWith.Concat(_route.WatchesOn).DistinctBy(w => w.TagId, StringComparer.Ordinal).ToList());
         _fixesNow = new Lazy<bool>(() => WatchProblems.IsFixed(_current, _route, _now));
+        _seatsNow = new Lazy<SeatState>(() => ReferenceEquals(_now, _route.Inputs)
+            ? _route.SeatsAtStart
+            : SeatState.Of(_now, _route.AllWatches, Memo));
+    }
+
+    /// <summary>The work the press's seat states share (see <see cref="SeatMemo"/>).</summary>
+    internal SeatMemo Memo { get; } = new();
+
+    /// <summary>
+    /// The seat state of the timetable now over the route's <see cref="RouteStart.AllWatches"/> (worked out once; the
+    /// state at the start itself when the timetable now is the start).
+    /// </summary>
+    internal SeatState SeatsNow => _seatsNow.Value;
+
+    /// <summary>
+    /// The seat state of a state: the one now when no moved section is covered by any watch of the route, else worked
+    /// out once per key (see the class remarks).
+    /// </summary>
+    /// <param name="state">The state.</param>
+    /// <returns>The seat state; the same instance as <see cref="SeatsNow"/> when nothing a watch covers moved.</returns>
+    internal SeatState SeatsIn(JudgedState state)
+    {
+        var key = AllWatchesKey(state);
+        if (key is null) return SeatsNow;
+        return _seatsIn.GetOrAdd(key,
+            _ => new Lazy<SeatState>(() => SeatState.Of(state.Inputs, _route.AllWatches, Memo))).Value;
+    }
+
+    /// <summary>
+    /// The facts keys of every watch of the route put together: null when no moved section is covered by any of them.
+    /// Seat groups link watches, so what a seat answer depends on is every watch's clash graph.
+    /// </summary>
+    private string? AllWatchesKey(JudgedState state)
+    {
+        var parts = new List<string>();
+        bool any = false;
+        foreach (var watch in _route.AllWatches)
+        {
+            var key = FactsKey(watch, state);
+            if (key is not null) any = true;
+            parts.Add(key ?? string.Empty);
+        }
+        return any ? string.Join('\u001d', parts) : null;
     }
 
     /// <summary>Whether this cache was made for exactly this route, timetable and problem (same objects).</summary>
@@ -115,7 +165,8 @@ public sealed class SpotCache
     /// <summary>
     /// Whether the current problem is fixed in a state (<see cref="WatchProblems.IsFixed"/>). A declared problem is
     /// read off the section itself; a watch problem is the answer now when no moved section is covered by its watch,
-    /// else worked out once per key (see the class remarks).
+    /// else worked out once per key (see the class remarks). A shared seat shortage depends on which watches group
+    /// together, so it is keyed by every watch of the route (as <see cref="SeatsIn"/> is), not by its own watch alone.
     /// </summary>
     /// <param name="state">The state.</param>
     /// <returns><c>true</c> when the problem is fixed.</returns>
@@ -126,8 +177,9 @@ public sealed class SpotCache
             string id = _current.SectionIds[0];
             return WatchProblems.DeclaredIsFixed(_current, state.Moved.GetValueOrDefault(id) ?? NowSection(id));
         }
-        var watch = _route.WatchOf(_current.WatchId);
-        var key = FactsKey(watch, state);
+        var key = _current is { Kind: RouteProblemKind.SeatShortage, Cause: ShortCause.Shared }
+            ? AllWatchesKey(state)
+            : FactsKey(_route.WatchOf(_current.WatchId), state);
         if (key is null) return _fixesNow.Value;
         return _fixes.GetOrAdd(key,
             _ => new Lazy<bool>(() => WatchProblems.IsFixed(_current, _route, state.Inputs))).Value;

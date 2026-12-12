@@ -1,7 +1,7 @@
 namespace TermPoint.Services.Access.Guidance;
 
 /// <summary>
-/// One together pairing that no full seating of a pair of parts can use (see <see cref="ExactFitFinding"/>).
+/// One together pairing that no full seating of a pair of parts can use (see <see cref="InsideExposure"/>).
 /// Immutable; pure data.
 /// </summary>
 /// <param name="OutsiderId">The section outside the needy group (it also fits other options).</param>
@@ -26,7 +26,7 @@ public sealed record TrappedPairing(string OutsiderId, string OptionId);
 /// <param name="OptionIds">The group's options in the other part, in stable section order.</param>
 /// <param name="OutsiderIds">The sections outside the group that are together with some option, in stable section order.</param>
 /// <param name="TrappedPairs">The trapped pairings this finding describes (outsider, option).</param>
-public sealed record ExactFitFinding(
+public sealed record InsideExposure(
     PartKey Needy,
     PartKey Offered,
     IReadOnlyList<string> GroupIds,
@@ -54,16 +54,26 @@ public sealed record ExactFitFinding(
     internal bool SamePair(NarrowingFinding other) =>
         (Needy == other.Narrowed && Offered == other.Reached) || (Needy == other.Reached && Offered == other.Narrowed);
 
-    /// <summary>Whether this finding is about the same unordered pair of parts as another exact fit.</summary>
+    /// <summary>
+    /// Whether this finding describes the same exposure as another: the same needy and offered parts, and the same
+    /// group and options (in order). Who is an outsider and which pairings are trapped may differ.
+    /// </summary>
+    /// <param name="other">The other finding.</param>
+    /// <returns><c>true</c> when parts, group and options all match.</returns>
+    internal bool SameExposureAs(InsideExposure other) =>
+        Needy == other.Needy && Offered == other.Offered
+        && GroupIds.SequenceEqual(other.GroupIds) && OptionIds.SequenceEqual(other.OptionIds);
+
+    /// <summary>Whether this finding is about the same unordered pair of parts as another inside exposure.</summary>
     /// <param name="other">The other finding.</param>
     /// <returns><c>true</c> when both name the same two parts, in either order.</returns>
-    internal bool SamePair(ExactFitFinding other) =>
+    internal bool SamePair(InsideExposure other) =>
         (Needy == other.Needy && Offered == other.Offered) || (Needy == other.Offered && Offered == other.Needy);
 }
 
-/// <summary>The findings of every pair of parts: narrowings and exact fits, from one pass over the pairs.</summary>
+/// <summary>The findings of every pair of parts: narrowings and inside exposures, from one pass over the pairs.</summary>
 /// <param name="Narrowings">What <see cref="Narrowing.Find"/> returns.</param>
-/// <param name="ExactFits">The exact fits of the pairs that have no narrowing finding.</param>
+/// <param name="InsideExposures">The inside exposures of the pairs that have no narrowing finding.</param>
 internal sealed record PairFindings(
     IReadOnlyList<NarrowingFinding> Narrowings,
-    IReadOnlyList<ExactFitFinding> ExactFits);
+    IReadOnlyList<InsideExposure> InsideExposures);

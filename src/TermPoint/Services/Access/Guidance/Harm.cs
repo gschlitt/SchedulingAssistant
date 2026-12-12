@@ -24,19 +24,42 @@ public enum HarmKind
     /// <summary>A room is used twice at once.</summary>
     RoomClash,
 
-    /// <summary>A group's options have exactly its fair share and some are open to outsiders (<see cref="ExactFitFinding"/>).</summary>
-    ExactFit,
+    /// <summary>A watch counted in seats is short of seats by at least one more whole seat than it was (alone, or shared with other watches).</summary>
+    SeatShortage,
+
+    /// <summary>A typical signup leaves more of a ticked watch's students without a full slate.</summary>
+    RegistrationRisk,
+}
+
+/// <summary>What a harm's figures stand on (see <see cref="Harm.Basis"/>).</summary>
+public enum GuidanceBasis
+{
+    /// <summary>Certain from the times alone.</summary>
+    Times,
+
+    /// <summary>Counted in seats: the watch's students against the sections' seats.</summary>
+    Seats,
+
+    /// <summary>Assumes sister sections are similar in size.</summary>
+    EvenShares,
 }
 
 /// <summary>One harm. Immutable; pure data (no sentences: wording is built elsewhere).</summary>
 /// <param name="Kind">What kind of harm.</param>
 /// <param name="WatchId">The watch harmed; null for clashes.</param>
-/// <param name="SectionIds">Stranded and EveryFixStranded: the sections; clashes: the two sections; Narrowing: its S; ExactFit: the needy group.</param>
+/// <param name="SectionIds">Stranded and EveryFixStranded: the sections; clashes: the two sections; Narrowing: its S.</param>
 /// <param name="Narrowing">The finding, for <see cref="HarmKind.Narrowing"/>.</param>
 /// <param name="ResourceId">The instructor or room id of a clash.</param>
 /// <param name="MovesWas">For <see cref="HarmKind.MoreMoves"/>: the moves needed before.</param>
 /// <param name="MovesNow">For <see cref="HarmKind.MoreMoves"/>: the moves needed now.</param>
-/// <param name="ExactFit">The finding, for <see cref="HarmKind.ExactFit"/>; its SectionIds are the needy group.</param>
+/// <param name="Basis">What the harm stands on: times, seats, or an even-share assumption.</param>
+/// <param name="Cause">For <see cref="HarmKind.SeatShortage"/>: why the watch is short (<see cref="ShortCause.Shared"/> for a group's shortage).</param>
+/// <param name="SeatsWas">For <see cref="HarmKind.SeatShortage"/>: the whole seats short before.</param>
+/// <param name="SeatsNow">For <see cref="HarmKind.SeatShortage"/>: the whole seats short now.</param>
+/// <param name="WithWatchIds">For a shared <see cref="HarmKind.SeatShortage"/>: the other watches of the group (<see cref="WatchId"/> is the group's id, one of its watches).</param>
+/// <param name="RiskWas">For <see cref="HarmKind.RegistrationRisk"/>: the typical signup's mean number left out before.</param>
+/// <param name="RiskNow">For <see cref="HarmKind.RegistrationRisk"/>: the mean number left out now.</param>
+/// <param name="Cohort">For <see cref="HarmKind.RegistrationRisk"/>: the students the figures are out of.</param>
 public sealed record Harm(
     HarmKind Kind,
     string? WatchId,
@@ -45,14 +68,22 @@ public sealed record Harm(
     string? ResourceId = null,
     int? MovesWas = null,
     int? MovesNow = null,
-    ExactFitFinding? ExactFit = null)
+    GuidanceBasis Basis = GuidanceBasis.Times,
+    ShortCause? Cause = null,
+    int? SeatsWas = null,
+    int? SeatsNow = null,
+    IReadOnlyList<string>? WithWatchIds = null,
+    double? RiskWas = null,
+    double? RiskNow = null,
+    int? Cohort = null)
 {
     /// <summary>How close two narrowing shortfalls must be to be the same finding.</summary>
     private const double ShortfallTolerance = 1e-9;
 
     /// <summary>
     /// Whether two harms are the same, field by field: kind, watch, section ids in order, resource and moves; a
-    /// narrowing finding by every field, its shortfall within a tiny tolerance. Used to check a promised verdict
+    /// narrowing finding by every field, its shortfall within a tiny tolerance; and the seat and risk fields (lists in
+    /// order, risk figures within a tiny tolerance). Used to check a promised verdict
     /// against what happened, where harms are compared as a multiset.
     /// </summary>
     /// <param name="other">The other harm.</param>
@@ -62,8 +93,10 @@ public sealed record Harm(
         ArgumentNullException.ThrowIfNull(other);
         if (Kind != other.Kind || WatchId != other.WatchId || ResourceId != other.ResourceId
             || MovesWas != other.MovesWas || MovesNow != other.MovesNow
+            || Basis != other.Basis || Cause != other.Cause || SeatsWas != other.SeatsWas || SeatsNow != other.SeatsNow
+            || Cohort != other.Cohort || !SameFigure(RiskWas, other.RiskWas) || !SameFigure(RiskNow, other.RiskNow)
+            || !SameIds(WithWatchIds, other.WithWatchIds)
             || !SectionIds.SequenceEqual(other.SectionIds)) return false;
-        if (!SameExactFit(ExactFit, other.ExactFit)) return false;
         if (Narrowing is null || other.Narrowing is null) return Narrowing is null && other.Narrowing is null;
         var a = Narrowing;
         var b = other.Narrowing;
@@ -74,12 +107,11 @@ public sealed record Harm(
             && Math.Abs(a.Shortfall - b.Shortfall) <= ShortfallTolerance;
     }
 
-    /// <summary>Whether two exact-fit findings (or two nulls) are equal field by field.</summary>
-    private static bool SameExactFit(ExactFitFinding? a, ExactFitFinding? b)
-    {
-        if (a is null || b is null) return a is null && b is null;
-        return a.Needy == b.Needy && a.Offered == b.Offered
-            && a.GroupIds.SequenceEqual(b.GroupIds) && a.OptionIds.SequenceEqual(b.OptionIds)
-            && a.OutsiderIds.SequenceEqual(b.OutsiderIds) && a.TrappedPairs.SequenceEqual(b.TrappedPairs);
-    }
+    /// <summary>Whether two optional figures are the same: both absent, or both present and within the tolerance.</summary>
+    private static bool SameFigure(double? a, double? b) =>
+        a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b!.Value) <= ShortfallTolerance);
+
+    /// <summary>Whether two optional id lists are the same in order (null is the same as empty).</summary>
+    private static bool SameIds(IReadOnlyList<string>? a, IReadOnlyList<string>? b) =>
+        (a ?? []).SequenceEqual(b ?? []);
 }

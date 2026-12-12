@@ -34,6 +34,7 @@ internal static class RouteScope
                 || !watchesOn.Concat(alsoCheck).Any(w => w.TagId == root.WatchId))
                 throw new ArgumentException("The problem's watch is not one of the watches given.", nameof(root));
             chosen.Add(root.WatchId);
+            foreach (var id in root.WithWatchIds ?? []) chosen.Add(id);
             foreach (var id in root.Options) AddCovering(id);
         }
 

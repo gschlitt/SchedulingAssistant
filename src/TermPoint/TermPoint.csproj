@@ -53,6 +53,8 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
     <PackageReference Include="ExcelDataReader" Version="3.9.0" />
     <PackageReference Include="Velopack" Version="0.0.1298" />
+    <!-- Highs.Native: MIT licence. The LP solver for access guidance's seat check; desktop only (the WASM demo says seats are not checked). -->
+    <PackageReference Include="Highs.Native" Version="1.15.1" />
     <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.1" />
     <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="HotAvalonia" Version="3.1.5" PrivateAssets="All" Publish="True" />

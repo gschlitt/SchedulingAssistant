@@ -1,0 +1,140 @@
+using System.Collections.Concurrent;
+using System.Text;
+
+namespace TermPoint.Services.Access.Guidance;
+
+/// <summary>
+/// Work shared between the seat states of one press, so a seat group a move does not touch is never solved or
+/// simulated again. One per press (the <see cref="SpotCache"/> owns it) or per analysis; thread-safe.
+///
+/// <para><b>Keys.</b> Every entry is keyed by a canonical string of exactly what its answer depends on, so two states
+/// with the same key have the same answer whatever else differs between them:</para>
+/// <list type="bullet">
+/// <item>An <b>alone</b> seat program: the watch id, its students, every full slate (section ids, in the engine's order)
+/// and the whole seats of every section the slates use (<see cref="SeatKeys.Alone"/>).</item>
+/// <item>A group's <b>together</b> program: its members' alone keys in order. A group of one watch is its alone program.</item>
+/// <item>A group's <b>typical signup</b>: its together key, plus each of its course parts' outside students and its
+/// sections with their seats, plus the number of runs. Which of the group's watches are ticked is not in the key: every
+/// member signs up the same way, and the ticked ones are picked out afterwards.</item>
+/// <item>An <b>even-share signup</b>: the watch id, its usable slates and the number of runs.</item>
+/// </list>
+///
+/// <para><b>Thread safety and cancellation.</b> Every entry is a <see cref="Lazy{T}"/> in a
+/// <see cref="ConcurrentDictionary{TKey, TValue}"/>, so each piece of work is done once however many threads ask. Cached
+/// work never observes a cancellation token: an <see cref="OperationCanceledException"/> stored in an entry would poison
+/// it for every later state (as for <see cref="SpotCache"/>).</para>
+/// </summary>
+public sealed class SeatMemo
+{
+    private readonly ConcurrentDictionary<string, Lazy<SeatCheck.Seating>> _seatings = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<int[][]>> _groupSignups = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<SignupRisk>> _evenShares = new(StringComparer.Ordinal);
+    private int _solves;
+    private int _simulations;
+
+    /// <summary>How many seat programs were actually solved (not answered from the memo). For tests.</summary>
+    internal int Solves => Volatile.Read(ref _solves);
+
+    /// <summary>How many typical signups were actually simulated (not answered from the memo). For tests.</summary>
+    internal int Simulations => Volatile.Read(ref _simulations);
+
+    /// <summary>A seat program's answer, worked out once per key.</summary>
+    /// <param name="key">The program's key (see the class remarks).</param>
+    /// <param name="solve">Builds and solves the program; must not observe a cancellation token.</param>
+    /// <returns>The solved program.</returns>
+    internal SeatCheck.Seating Seating(string key, Func<SeatCheck.Seating> solve) =>
+        _seatings.GetOrAdd(key, _ => new Lazy<SeatCheck.Seating>(() =>
+        {
+            Interlocked.Increment(ref _solves);
+            return solve();
+        })).Value;
+
+    /// <summary>The students each member of a group leaves without a full slate in every run, worked out once per key.</summary>
+    /// <param name="key">The group's signup key (see the class remarks).</param>
+    /// <param name="simulate">Runs the signups: for each member of the group in order, the number left out in each run; must not observe a cancellation token.</param>
+    /// <returns>The left-out counts, one array per member of the group.</returns>
+    internal int[][] GroupSignup(string key, Func<int[][]> simulate) =>
+        _groupSignups.GetOrAdd(key, _ => new Lazy<int[][]>(() =>
+        {
+            Interlocked.Increment(ref _simulations);
+            return simulate();
+        })).Value;
+
+    /// <summary>One watch's even-share signup, worked out once per key.</summary>
+    /// <param name="key">The watch's key (see the class remarks).</param>
+    /// <param name="simulate">Runs the signups; must not observe a cancellation token.</param>
+    /// <returns>The record.</returns>
+    internal SignupRisk EvenShares(string key, Func<SignupRisk> simulate) =>
+        _evenShares.GetOrAdd(key, _ => new Lazy<SignupRisk>(() =>
+        {
+            Interlocked.Increment(ref _simulations);
+            return simulate();
+        })).Value;
+}
+
+/// <summary>Builds the canonical keys the <see cref="SeatMemo"/> is looked up by. Pure and static.</summary>
+internal static class SeatKeys
+{
+    private const char Field = '\u001f';
+    private const char Record = '\u001e';
+    private const char Block = '\u001d';
+
+    /// <summary>
+    /// The key of a counted watch's alone seat program: its id, its students, every slate (section ids joined by
+    /// commas, slates by bars, in the model's order) and the whole seats of every section the slates use (ordinal by
+    /// section id; "-" for no limit).
+    /// </summary>
+    /// <param name="model">The seat model (for the sections' seats).</param>
+    /// <param name="watch">The counted watch.</param>
+    /// <returns>The key.</returns>
+    public static string Alone(SeatModel model, CountedWatch watch)
+    {
+        var text = new StringBuilder();
+        text.Append(watch.WatchId).Append(Field).Append(watch.Students).Append(Field);
+        foreach (var slate in watch.Slates) text.AppendJoin(',', slate).Append('|');
+        text.Append(Field);
+        foreach (var id in watch.Slates.SelectMany(s => s).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+            text.Append(id).Append('=').Append(model.SeatsOf(id)?.ToString() ?? "-").Append(Record);
+        return text.ToString();
+    }
+
+    /// <summary>The key of a group's together seat program: its members' alone keys, in order.</summary>
+    /// <param name="aloneKeys">The members' alone keys, in the members' order.</param>
+    /// <returns>The key; for one member, that member's alone key.</returns>
+    public static string Together(IEnumerable<string> aloneKeys) => string.Join(Block, aloneKeys);
+
+    /// <summary>
+    /// The key of a group's typical signup: its together key, then each course part the members touch (in the
+    /// signup's order) with its outside students and its sections' seats, then the number of runs.
+    /// </summary>
+    /// <param name="model">The seat model.</param>
+    /// <param name="togetherKey">The group's together key.</param>
+    /// <param name="parts">The group's course parts, in the order the signup lists them.</param>
+    /// <param name="runs">How many signup orders are run.</param>
+    /// <returns>The key.</returns>
+    public static string GroupSignup(SeatModel model, string togetherKey, IEnumerable<ModelPart> parts, int runs)
+    {
+        var text = new StringBuilder(togetherKey);
+        text.Append(Block).Append("runs=").Append(runs);
+        foreach (var part in parts)
+        {
+            text.Append(Block).Append(part.Part.CourseId).Append('/').Append(part.Part.ComponentTypeId).Append(Field)
+                .Append(part.Outside).Append(Field);
+            foreach (var id in part.SectionIds)
+                text.Append(id).Append('=').Append(model.SeatsOf(id)?.ToString() ?? "-").Append(Record);
+        }
+        return text.ToString();
+    }
+
+    /// <summary>The key of a watch's even-share signup: its id, its usable slates and the number of runs.</summary>
+    /// <param name="watchId">The watch id.</param>
+    /// <param name="slates">The watch's usable slates (section ids), in the engine's order.</param>
+    /// <param name="runs">How many signup orders are run.</param>
+    /// <returns>The key.</returns>
+    public static string EvenShares(string watchId, IEnumerable<IEnumerable<string>> slates, int runs)
+    {
+        var text = new StringBuilder("even").Append(Field).Append(watchId).Append(Field).Append(runs).Append(Field);
+        foreach (var slate in slates) text.AppendJoin(',', slate).Append('|');
+        return text.ToString();
+    }
+}

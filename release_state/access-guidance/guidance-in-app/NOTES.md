@@ -8,15 +8,21 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **For the next steps (the watch checkbox, sizes and the measures):** the charter's "How students get their sections"
-  and "Seats" (the decisions; the worst order is not built), then the trial-run tool `tools/RegistrationSafetySpike/`
-  as the working start: `SeatModels.cs` (`JointSimulator`: typical signups for all programs on shared seats; the
-  best-placement and stretch LPs), `JointModel.cs` and `SeatSetup.cs` (all programs together, outside students),
-  `Simulator.cs` (one watch, even shares), `Explain.cs` (a watch's narrowings as grids). `Mip.cs` and `WorstOrder.cs`
-  are the worst order, kept only as trial evidence. A watch's stored settings sit on its
-  tag (`Models/SchedulingEnvironmentValue.cs`, beside `WatchMultiCampus`) and reach the engine as
-  `Services/Access/AccessWatch.cs`. Exact fit: `Services/Access/Guidance/Narrowing.cs` (`FindAll`) and
-  `ExactFitFinding.cs`.
+- **Next, step 1 (demo data):** `docs/dev/dev-machines.md`, "UBC demo databases" (where they are, the "Time varies"
+  tag and why its clashes may not be real); the "MECH-Y2 explained" and "But probably not real" paragraphs below;
+  `AccessEngineMeasurementTests.cs` (how the real-data tests find the database and skip without it);
+  `tools/RegistrationSafetySpike/SeatSetup.cs` (how the trial found the tagged sections). The step decides between
+  importing those sections with no time or setting their watches aside in the real-data tests; ask Greg which.
+- **For seats, signups and quiet notes (built 2026-12-11 and 12):** the charter's "How students get their sections" and
+  "Seats" (the decisions), then `Services/Access/Guidance/Seats/` in this order: `SeatModel.cs`, `SeatCheck.cs` (its
+  class remarks say why outside students are left out of the LPs), `SeatFacts.cs`, `TypicalSignup.cs`,
+  `SignupSimulation.cs`, `SeatState.cs`, `SeatMemo.cs`, `SeatHarm.cs`; then `OutsideExposureFinder.cs`,
+  `InsideExposure.cs`, `ExposureFinding.cs` and `Improvement.cs`. Stored settings: the
+  watch's tag (`Models/SchedulingEnvironmentValue.cs`, beside `WatchMultiCampus`), `Services/Access/AccessWatch.cs`,
+  `AccessSeatSettingsRepository.cs`, `SeatRules.cs`. Tests: `GuidanceSeatTests`, `GuidanceSeatOracleTests`,
+  `GuidanceTypicalSignupTests`, `GuidanceSeatHarmTests`, `GuidanceSeatProblemTests`, `GuidanceOutsideExposureTests`,
+  `GuidanceInsideExposureTests`, `GuidanceInsideExposureOracleTests`, `GuidanceImprovedTests`,
+  `AccessSeatSettingsTests`. The trial tool `tools/RegistrationSafetySpike/` is evidence only now.
 - **The charter** (link above), in full. Principle 12 is the top priority; "How we'll know it's right" sets the four
   test layers; principle 8 says a route is ordinary edits (no draft copy, no new write path).
 - **What users see:** `designs/wireframes/access-guidance-range-r1.html` (static, 2026-12-11): every kind of line on
@@ -203,12 +209,15 @@ further move never goes through a section in a watch that isn't checked, unless 
 watch. `SectionListViewModel.CloneSection` moved to `Section.Clone()`. All thirteen cases pass; `GuidanceSpotTests`
 (35 tests) checks every verdict of 40 random timetables against `VerdictCheck`. Speed on small timetables: about 4 ms
 a spot uncached, and a shared cache is about 6.6 times faster; real semesters are measured in the real-data step.
-**Exact fit and shared built 2026-12-11** (Opus brief, Sonnet code, Opus review): `Narrowing.FindAll` adds, for each
+**Exact fit and shared built 2026-12-11** (now called inside exposure: the names below became `InsideExposure`,
+`WatchFacts.InsideExposures` and `GuidanceInsideExposure*Tests` on 2026-12-12) (Opus brief, Sonnet code, Opus review):
+`Narrowing.FindAll` adds, for each
 pair with no narrowing, the trapped pairings (max flow from every seat with the demand sizes, then strongly connected
 components of the leftover network; slack means none), each described from the smaller side and merged into
 `ExactFitFinding`s; `FlowGraph` moved to its own file. `WatchFacts.ExactFits`, `HarmKind.ExactFit` (not counted
 where the baseline narrowed that pair), `RouteProblemKind.ExactFit` (fixed when the pair has neither). The
-note-or-problem switch is `WatchHarm.ExactFitIsHarm` (on). Tests: `GuidanceExactFitTests` (Greg's two drawings, two
+note-or-problem switch was `WatchHarm.ExactFitIsHarm` (removed with the engine step: exact fit is now a quiet note, see
+"Seats, signups and notes built" below). Tests: `GuidanceExactFitTests` (Greg's two drawings, two
 lectures/six labs, slack, narrowed, the GEOE-Y3 shape, spots, problems), `GuidanceExactFitOracleTests` (400 random
 timetables against a force-one-unit max flow written separately), `GuidanceExactFitCountTests` (real data, reports
 only). `Problems_Narrowed_OptionsAreSThenOutOfReachThenFixers` now expects the exact fit its timetable has. 144 Guidance
@@ -249,6 +258,52 @@ are not trustworthy: set such watches aside or label them. Even if the clashes w
 with unequal sizes: worked by hand, it fits with MECH224 101 at a third of the cohort and no section more than a third
 over an even share. Idea for managed departments: "fits if no section runs more than X% over an even share", one LP,
 as the counterpart of the shut-out number.
+**Seats, signups and notes built 2026-12-11** (the engine step; Opus plan approved by Greg, Opus briefs, Sonnet code
+in parts a to e, Opus review). All of it in `Services/Access/Guidance/` and `Guidance/Seats/`, pure and static:
+- **(a) Stored settings:** a watch's tag carries `WatchStudentsChoose` and `WatchStudents` (written only when set);
+  `AccessWatch` reads them; `AccessWatchToggler.SetStudentsChoose` / `SetStudents`. The overage is one row in
+  `AppConfiguration` (`AccessSeatOveragePercent`, 0 to 100, default 0) through `AccessSeatSettingsRepository`.
+  `AccessInputs` takes `SeatRules` (overage, default capacity): `CapOf` (section, else course, else the default),
+  `SeatsOf` (whole seats with overage, rounded down), `SectionsOfPart`.
+- **(b) Exposure off as harm** (then called exact fit): its harm kind, problem kind and switch are gone;
+  `WatchFacts.InsideExposures` stays. `OutsideExposureFinder` makes the quiet notes outside the watch (inside ones
+  come from `InsideExposure`, part f): a full-slate
+  group's usable sections U, in a part that has sections outside U, which the watch depends on (one section without
+  a size; with a size, U's seats at most its students) and which another watch, or outside students, can take while
+  having other options.
+- **(c) Seats:** `SeatModel` (the counted watches, their slates, the parts and their outside students, the groups of
+  watches sharing a part), `SeatCheck` (HiGHS LPs: fewest extra seats alone per watch, together per group, shared =
+  together less the alone ones; the cause: course smaller, stranded, else bottleneck), `SeatFacts`, `SeatSolver`
+  (null in the browser build). `GuidanceSeatOracleTests`: 220 random timetables seated by brute force in whole
+  students agree with the LP rounded up, so no integer solve is needed.
+- **(d) Typical signup:** `TypicalSignup`, `SignupSimulation`, `StableRandom`: 500 runs; each student's arrival and
+  choice come from a hash of their own key and the run number, so the same timetable always gives the same numbers
+  and a move changes nothing for groups it doesn't touch. Mean and bad year (95th percentile). Harm when the mean
+  rises by one student (seats) or one in a hundred (even shares, cohort a multiple of the parts' section counts, at
+  least 100). Students of unticked watches and outside students sign up at random too. Speed: 6 watches of 300
+  slates, 40 students each, 500 runs in 75 ms. Greg's open drawing: 12.4 of 100 left out typically, 17 in a bad year;
+  closed: 0.
+- **(e1) Wiring:** `SeatState` (seats, signups, exposures of one timetable), `SeatMemo` (a group a move doesn't touch
+  is never solved or simulated again), `SeatHarm` (`Since`, `New` "worse still", `Unchecked`, narrowing dropped for
+  watches counted in seats). `Harm` gains `SeatShortage`, `RegistrationRisk` and `Basis` (times, seats, even
+  shares; narrowing is even shares). `SpotJudge`, `VerdictCheck` (from scratch, no memo), `RouteAnalysis` and
+  `SpotVerdict.Notes` (new exposure of a ticked watch; never changes the rank) use them. The random verdict check
+  with sizes, caps and ticked boxes (12 seeds, 1,669 spots) produced 68 seat shortages, 34 registration risks and 29
+  notes, and `VerdictCheck` agreed on every spot.
+- **(e2) Problems:** `RouteProblemKind.SeatShortage` with its cause. `WatchProblems.Of(inputs, watch, seats, watches)`:
+  for a watch counted in seats, no Bottleneck (Narrowed) problem; an alone shortage's options come from its cause
+  (stranded: the Stranded problems' options; bottleneck: the narrowing's options, or when there is no narrowing, the
+  short sections of the best seating and every timed section of their parts; course smaller: none); a shared one is
+  on every member's list (the short sections, then sections a member can't use in their parts). `IsFixed`
+  recomputes the seat check. `SpotCache.Fixes` keys a shared problem by every watch of the route (a watch outside the
+  group can join it). Tests: `GuidanceSeatProblemTests`.
+- **(f) Exposure rename and inside notes, (g) Improved** (2026-12-12): see "'Exposure' everywhere" under Decisions.
+  `SpotVerdict.Improved`: the verdict's timetable is better than now for access (`Improvement.InWatch` and `InSeats`:
+  the harm comparison run from there to now; clashes don't count), worked out for every rank and verified by
+  `VerdictCheck`. The screens read it: "improved" when true, "unchanged" when not. A must-hold rule in the random
+  verdict checks: on a route from a watch's problem, every Solved or Swap spot is Improved (it caught the seat test
+  building problems without seats, so a counted watch got a Bottleneck problem the app never shows). Tests:
+  `GuidanceImprovedTests`.
 **Layer 2:** `GuidanceOracle`, a slow and obvious version in the test project (list every slate, try every set of
 moves, every subset for narrowing, work everything out after each move), against `SpotJudge` on seeded random
 timetables shaped to reach what real data lacks (big parts, odd weeks, no times, permits, two campuses, shared
@@ -455,6 +510,95 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   Saved with the watch." The label stays "Students choose their own sections".
   **Wireframe lessons:** a watch with no full slate gets no other line (CIVL-Y3); in the demo database CIVL-Y2 is
   tagged on only 6 of EOSC210's 10 labs, so the other 4 are outside its watch, not stranded.
+- **Approved wording, line by line** (Greg, 2026-12-11; drafts from the range wireframe, examples are its UBC data;
+  the problem name leads each line). Rules for every line: the assumption is always worded "Assuming the sections are
+  similar in size"; signups are "a typical year" and "a bad year".
+  - No full slate: "Fewest moves to make one: 2 (CIVL315 L1M, EOSC329 101). Nothing else is checked until there is a
+    full slate." Beyond five moves: "It takes more than 5 moves to make one. Nothing else is checked until there is a
+    full slate."
+  - Stranded: "BMEG230 T1C: clashes with BMEG245 101, BMEG245's only lecture." (the reason is 1.2.5's stranded reason)
+  - Bottleneck (no numbers): "MECH224 101's students reach only 1 of MECH221's 3 tutorials (T1C). Assuming the
+    sections are similar in size, T1C needs to be about half again as big, or 101's students need access to another
+    tutorial." (Greg added the second remedy: access is what a move gives.)
+  - Registration risk, no numbers (Greg's words): "Assuming the sections are similar in size, about 1 in 7 students
+    cannot register for a full slate in a typical year, about 1 in 4 in a bad year." With numbers: "About 10 of 117
+    students cannot register for a full slate in a typical year; about 18 in a bad year."
+  - Exposure risk inside the watch (Greg's words): "MECH260 T1A is the only discussion MECH260 101's students can
+    take, but the discussion is also open to MECH260 102's students." Several sections: "MECH260 L1, L2 and L3 are the
+    only labs MECH260 101's students can take, and assuming the sections are similar in size, just enough for them;
+    but the labs are also open to MECH260 102's students."
+  - Exposure risk from outside the watch, in the same pattern: "MECH260 101 is the only lecture MTRL-Y2's students can
+    take, but the lecture is also open to ENPH-Y3's students, who could take 102 instead."
+  - Seat shortage, with numbers: stranded "12 short in tutorials: 72 seats for 84 students. Cause: BMEG230 T1C is
+    stranded." · bottleneck "20 short. Cause: a bottleneck: MECH224 101's students reach only MECH221 T1C (35 seats).
+    More seats in T1C, or access to another tutorial for 101's students, would help." and, with no narrowing to name,
+    "20 short. Cause: a bottleneck: the sections that fit together hold too few seats, for example MECH221 T1C." ·
+    shared, on both cards: "20 short: MECH-Y3's students compete for the same seats, for example in MECH360 102." ·
+    course smaller: "82 short in ELEC481: it holds 58. Cause: the course is smaller than the watch. If not all of
+    ELEC-Y4 takes ELEC481, make a watch for those who do." Why "for example": the best seating isn't unique, so
+    naming one section as "the" short one can be untrue (principle 12).
+  - With numbers: "Registration risk · None in a typical year; about 3 in a bad year." · "Exposure risk · MECH260 101
+    and 102 are the only lectures MTRL-Y2's students can take, with 60 seats for its 60 students; but the lectures are
+    also open to ENPH-Y3's students, who could take 103 instead." (outside students: "…open to other students, who
+    could take 103 instead.") · "No problems · All 117 students can be seated. 8 full slates." · Not checked:
+    "MECH-Y3: more than 20,000 full slates, too many to check seats." · "MECH-Y3: TermPoint couldn't work out its
+    seats in time." · "MECH-Y3: none of its sections has a cap, so seats aren't checked."
+  - The map's bar with numbers: "Seat shortage · BMEG-Y2: 12 to 20 short." · "Seat shortage · BMEG-Y2 and MECH-Y3:
+    0 to 6 short, competing for the same seats." · "Registration risk · CIVL-Y2: about 14 more students could not
+    register for a full slate in a typical year." The route panel uses the short form ("Seat shortage · GEOE-Y2, 7
+    short."); the card has the long form with the cause.
+  - Settings: a watch's "Students [125]" box, hint "Blank: no seat checks for this watch." · the timetable's
+    "Sections may run over their cap by [0] %", note "Used where watches have a number of students. Students outside
+    the watches are assumed to fill the rest of each course's seats."
+  - These supersede the lines in the range wireframe where they differ.
+  - Nudge, in the watch's settings and on its card: "Add how many students CIVL-Y3 has, and TermPoint can check seats
+    as well as times."
+  - No problems, no numbers: "8 full slates."
+  - Not checked: "MANU-Y4: MANU465 has a lab but no lecture this term." · "FAS-ALL: 41 courses, more than TermPoint
+    checks at once (30)." · "Web demo: seat and registration checks need the desktop app."
+  - The map's bar, no numbers: "Bottleneck · MECH-Y2: MECH224 101's students would reach only 1 of MECH221's 3
+    tutorials, assuming the sections are similar in size." · "No full slate · MINE-Y2 would have no full slate." ·
+    "Registration risk · CIVL-Y2: about 1 in 10 more students could not register for a full slate in a typical year,
+    assuming the sections are similar in size." · "Stranded · EOSC210 L1C for GEOE-Y2; moving L1C to Fri 9:00 then
+    puts it right." · "Instructor clash · J. Smith, with CIVL311 101." · "Room clash · EOSC 214, with EOSC220 L1C." ·
+    "Exposure risk · L1G would be the only lab GEOE-Y2's students can take, but the lab is also open to CIVL-Y2's
+    students." · "Not checked · MINE-Y4 (no full slate to compare with) has L1G too."
+  - The map's verdicts: "Solved. TermPoint's estimate of access improved." · "Swap with EOSC210 L1D. TermPoint's
+    estimate of access improved." · "One more move corrects it." · "Fixes it, but creates new problems." · "Harms
+    nothing, but doesn't fix it." · "Worse." · "Can't judge." · "Working this out…" · Read only: "You can look, but not
+    drop: someone else has the timetable open for editing." · Legend: "★ a spot with an Exposure risk note; it doesn't
+    change the colour." Greg found "Nothing TermPoint checks got worse" negative: a fix is itself an improvement, so
+    Solved and Swap say "improved". On an "I need to move this" route the move is the user's own reason, so the
+    engine checks whether access got better (`SpotVerdict.Improved`, verified after the drop): "Moved. TermPoint's
+    estimate of access improved." or "Moved. TermPoint's estimate of access is unchanged."
+  - The route panel: "Sections that could move: EOSC210 L1G, CIVL230 T1A (press one to see its map)" · "Why:
+    CIVL230 T1A now clashes with EOSC210 L1G for the CIVL-Y2 students who take L1G." · "Not that: don't suggest
+    moving CIVL230 T1A" · "Done · Stranded is fixed, and TermPoint's estimate of access improved since you began."
+    (a "move this" route: "Done · Moved, and TermPoint's estimate of access improved since you began." or "…is the
+    same as when you began.") · Buttons "Stop here" and "Back to start", with "Stop here keeps the moves; Back to
+    start undoes the route."
+  - The route panel's frame (approved from a mock two moves into a route): "Route fixing GEOE-Y2 · 2 moves so far" ·
+    "Checking: GEOE-Y2 (the route's watch), CIVL-Y2 (joined: a moved section is in it)." · each step "Step 1 · back
+    to here", its move ("EOSC220 L1A to Thu 9:00."), "Fixed:" and "Left:" with problem lines · "Now: worse than where
+    the route began" followed by the lines · "Two watches got worse: CIVL-Y2, MINE-Y2. Which do you want to fix next?"
+  - After a drop, when the check finds something the map didn't promise: "Check · The map didn't show this:
+    <the line>. Undo takes it back."
+- **Engine step plan approved** (Greg, "Yes, build it", 2026-12-11), with three choices put to him:
+  1. Seat figures are each watch's need alone plus each group's shared need (together less the alone ones), not one
+     figure per watch from the solver's split. Why: an LP's split is not unique, so a split figure could rise after
+     a move that changed nothing, and "harms nothing" would be false.
+  2. The default capacity setting counts when neither the section nor its course has a cap. Catch: it is a
+     per-computer setting, so two computers with different defaults can give different answers on one database.
+  3. In a typical signup, students of unticked (managed) watches sign up at random like everyone else (managed
+     placement isn't modelled).
+  **MinimumVersionToWrite: Yes when this joins a release.** The watch's size and checkbox (on its tag) and the overage
+  (one `AppConfiguration` row) are edits 1.2.5 can't make. 1.2.5 loses nothing: it keeps unknown tag fields and
+  ignores the row.
+- **"Exposure" everywhere** (Greg, 2026-12-11, asked for a better name than "exact fit"): users, code and notes use
+  one word. In code: `InsideExposure` (inside the watch, by max flow; was `ExactFitFinding`), `OutsideExposureFinder`,
+  and `ExposureFinding` as the one note type for both (`NeededByIds`, `OpenToIds` for the inside kind). Older entries
+  in these notes keep the old name. Building the rename found a gap: inside exposures were worked out but never
+  reached the verdict's notes; both kinds now do, and the after-drop check verifies them.
 - **The charter is the design.** Its principles decide; the wireframe shows one way to meet them; the older
   speculative design is evidence only.
 - **Engine plan approved as proposed** (Greg, 2026-12-10), with its four answers: rooms count as harm; parts over 12,
@@ -527,6 +671,20 @@ None yet in the app.
   more seats than demand, so the max flow no longer fills every seat and "y can't get back to x" is not the whole test.
   Use the general one: a pairing with no flow is usable by some fair split exactly when both ends lie in one strongly
   connected component of the leftover network, sink included. Settle at build time what "fair split" means there.
+- **Outside students never cause a seat shortage** (found building the seat check, 2026-12-11; proven, and the oracle
+  agrees). A part's outside students are its caps less the counted watches' students, and they may take any section
+  of the part, so the seats the watches leave always hold them. So they are left out of the LPs (the "outside
+  students" cause was removed as unreachable). They still matter in a typical signup (they arrive in random order and
+  can take seats a program needed) and in exposure notes.
+- **Seat rules aren't wired into the app yet:** `AccessState` and `AccessInputsFactory` still build `AccessInputs`
+  without `SeatRules`, so the overage and the default capacity reach only the tests. Wire them with the screens.
+- **The Guidance tests got slower:** `GuidanceSpotTests` takes about 3 minutes, because `VerdictCheck` rebuilds two
+  seat states with 500-run signups on every spot. The random seat check runs 12 seeds (40 took 300 s).
+- **Swaps and repairs with an unchecked seat watch:** a state counts as clean unless a watch's seats become
+  uncheckable compared with now; otherwise one watch that can never be checked would block every swap. The verdict
+  still lists it as not checked.
+- **Too many weeks in a spot** is tested through `SeatState` directly, not through the judge (it has no way to lower
+  the limit).
 - **1.2.5's fewest moves works by component, not by section** (`FewestMoves` leaves whole groups out). That is enough
   to say whether a full slate exists, but not which sections every fix strands, which needs the section actually
   freed: one reason the route gets its own deeper search rather than extending it.

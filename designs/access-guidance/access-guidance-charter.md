@@ -59,7 +59,7 @@ go (and where anything it displaces can go), whether the reason to move it is ou
   user a hook instead of a paragraph to read each time. **No full slate** (1.2.5's word) · **Stranded** ·
   **Bottleneck** (this charter's narrowing) · **Seat shortage** (with its cause: stranded, a bottleneck, shared with
   another watch, or a course smaller than the watch) · **Registration risk** (the typical signup's students left
-  without a full slate) · **Exposure risk** (exact fit and shared, inside or outside the watch; a quiet note) ·
+  without a full slate) · **Exposure risk** (an exposure, inside or outside the watch; a quiet note) ·
   **Instructor clash** · **Room clash** · **Not checked**. Elsewhere this charter keeps its working terms.
 
 </details>
@@ -185,7 +185,7 @@ each program.
     number, and a move is harm when it leaves at least one more student without a week. It is an estimate and says
     so ("about 10 of 117"), with a bad year beside it for scale (1 signup in 20: "in a bad year, 18"). It assumes the
     program fills its sections, which overstates it for service courses: hence the default.
-  - **Vulnerable shapes are quiet notes,** never harm, never counted: *exact fit and shared* (Greg's two drawings:
+  - **Vulnerable shapes are quiet notes,** never harm, never counted: an *exposure inside the watch* (once called exact fit and shared; Greg's two drawings:
     lab 4's only tutorial, tut 4, is also open to labs 1 and 2), and the same from outside the watch: a section the
     program can't do without (or a group with exactly its share, as in the drawing) that another watch's students, or
     outside students where caps are entered, can also take while they have other options. (MTRL-Y2's only usable
@@ -249,9 +249,9 @@ under a second.
 **Without numbers** (no size on the watch, or no caps):
 - **Stated as fact:** no full slate, stranded sections, the fewest moves, and the map's verdicts on weeks and on
   instructor and room clashes. None of these need seats.
-- **Worded as "if the sections are similar in size":** narrowing, the exact-fit note, and the typical signup as
-  shares.
-- **A quiet nudge** on a watch without a size, to add one (wording for Greg's approval).
+- **Worded as "assuming the sections are similar in size":** narrowing, the inside-exposure note when several
+  sections are depended on, and the typical signup as shares.
+- **A quiet nudge** on a watch without a size, to add one (approved wording in the item notes).
 - **Not said at all:** whether a stranded section matters, spare seats, programs competing, a course not every
   student takes.
 
@@ -310,7 +310,8 @@ the route; a route is ordinary edits; costs are honest; health is per watch; che
     protected free time, links across terms, exam slots, sections that must move together, groups no watch covers.
     Checking those would mean the user entering many more constraints, and TermPoint is meant to stay simple, not
     become a student records system (Greg, 2026-12-10). Because of that line, the wording never claims more than was
-    checked: a solved spot "fixes it, and nothing TermPoint checks got worse", never "your problems are over".
+    checked: a solved spot says "Solved. TermPoint's estimate of access improved." (approved wording, item notes), never
+    "your problems are over".
 12. **The verdict must be true.** Most use won't be rescuing a broken timetable but adjusting one that already ran in an
     earlier term. There the map is the value, and above all "nothing checked got worse": if users can trust it, they
     are free to play, moving sections well beyond the ones suggested (Greg, 2026-12-10). So:

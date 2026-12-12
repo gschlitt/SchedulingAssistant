@@ -8,12 +8,12 @@ using static TermPoint.Tests.GuidanceKit;
 namespace TermPoint.Tests;
 
 /// <summary>
-/// The exact-fit finder against an independent oracle on seeded random timetables. The oracle never uses
+/// The inside-exposure finder against an independent oracle on seeded random timetables. The oracle never uses
 /// <see cref="FlowGraph"/>: it is a plain Edmonds-Karp that decides, for every together pairing of a pair with no
 /// narrowing, whether some full seating (a flow of value a*b) uses it, by forcing one unit through the pairing and
 /// asking whether the rest can still reach a*b - 1 (valid because the flow polytope is integral).
 /// </summary>
-public sealed class GuidanceExactFitOracleTests
+public sealed class GuidanceInsideExposureOracleTests
 {
     private static readonly AccessWatch W1 = Watch("W1");
 
@@ -141,7 +141,7 @@ public sealed class GuidanceExactFitOracleTests
             var engine = Narrowing.FindAll(ws.Groups, ws.Search, skip);
             if (!ws.Search.Exists())
             {
-                Assert.True(engine.ExactFits.Count == 0 && engine.Narrowings.Count == 0, $"seed {seed}: findings without a full slate");
+                Assert.True(engine.InsideExposures.Count == 0 && engine.Narrowings.Count == 0, $"seed {seed}: findings without a full slate");
                 continue;
             }
 
@@ -190,16 +190,16 @@ public sealed class GuidanceExactFitOracleTests
                             forced[0, 1 + x] -= 1;
                             forced[1 + fc + y, fc + sc + 1] -= 1;
                             bool usable = MaxFlow(forced, 0, fc + sc + 1) >= target - 1;
-                            if (!usable) expected.Add(ExactFitFinding.PairKey(first.Seats[x].Id, second.Seats[y].Id));
+                            if (!usable) expected.Add(InsideExposure.PairKey(first.Seats[x].Id, second.Seats[y].Id));
                         }
                 }
 
-            var actual = engine.ExactFits.SelectMany(f => f.TrappedKeys()).ToList();
+            var actual = engine.InsideExposures.SelectMany(f => f.TrappedKeys()).ToList();
             Assert.True(actual.Count == actual.Distinct().Count(), $"seed {seed}: a trapped pairing is reported twice");
             Assert.True(expected.SetEquals(actual),
                 $"seed {seed}: trapped pairings differ. Oracle only: {string.Join("; ", expected.Except(actual))}. Engine only: {string.Join("; ", actual.Except(expected))}");
 
-            foreach (var f in engine.ExactFits)
+            foreach (var f in engine.InsideExposures)
             {
                 string at = $"seed {seed}, finding needy {f.Needy}";
                 var needy = parts.Single(p => p.Group.CourseId == f.Needy.CourseId && p.Group.ComponentTypeId == f.Needy.ComponentTypeId);
@@ -226,7 +226,7 @@ public sealed class GuidanceExactFitOracleTests
                         $"{at}: group {f.GroupIds.Count} x {offered.Demand.Count} != options {f.OptionIds.Count} x {needy.Demand.Count}");
             }
 
-            if (engine.ExactFits.Count > 0) { withTrapped++; trappedPairs += engine.ExactFits.Sum(f => f.TrappedPairs.Count); }
+            if (engine.InsideExposures.Count > 0) { withTrapped++; trappedPairs += engine.InsideExposures.Sum(f => f.TrappedPairs.Count); }
         }
 
         Assert.True(withTrapped > 20 && pairsChecked > 100 && exactPairs > 20 && slackPairs > 0,

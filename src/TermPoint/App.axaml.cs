@@ -535,6 +535,7 @@ public partial class App : Application
         services.AddSingleton<IMeetingRepository, MeetingRepository>();
         services.AddSingleton<ISectionCodePatternRepository, SectionCodePatternRepository>();
         services.AddSingleton<IAccessChecksSetupRepository, AccessChecksSetupRepository>();
+        services.AddSingleton<IAccessSeatSettingsRepository, AccessSeatSettingsRepository>();
 
         // Owns the empty / delete semester and academic year rules.
         services.AddSingleton<SemesterContentsService>();
@@ -674,6 +675,7 @@ public partial class App : Application
         services.AddSingleton<IMeetingRepository,             DemoMeetingRepository>();
         services.AddSingleton<ISectionCodePatternRepository,  DemoSectionCodePatternRepository>();
         services.AddSingleton<IAccessChecksSetupRepository,  DemoAccessChecksSetupRepository>();
+        services.AddSingleton<IAccessSeatSettingsRepository,  DemoAccessSeatSettingsRepository>();
 
         // Owns the empty / delete semester and academic year rules.
         services.AddSingleton<SemesterContentsService>();

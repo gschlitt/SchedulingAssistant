@@ -30,7 +30,7 @@ public enum WatchStatus
 /// <param name="MovesNeeded">0 with a full slate; null when more than <see cref="WatchFacts.MaxMoves"/> or none can work.</param>
 /// <param name="EveryFixStrandedIds">Without a full slate: sections stranded under every fewest-move fix (sections freed, campus kept).</param>
 /// <param name="Narrowings">Parts whose sections reach too few of another part's; with a full slate only.</param>
-/// <param name="ExactFits">Groups whose options have exactly their fair share, some open to outsiders (see <see cref="ExactFitFinding"/>); with a full slate only.</param>
+/// <param name="InsideExposures">Groups whose options have exactly their fair share, some open to outsiders (see <see cref="InsideExposure"/>); with a full slate only.</param>
 public sealed record WatchFacts(
     string WatchId,
     WatchStatus Status,
@@ -39,7 +39,7 @@ public sealed record WatchFacts(
     int? MovesNeeded,
     IReadOnlySet<string> EveryFixStrandedIds,
     IReadOnlyList<NarrowingFinding> Narrowings,
-    IReadOnlyList<ExactFitFinding> ExactFits)
+    IReadOnlyList<InsideExposure> InsideExposures)
 {
     /// <summary>The most moves the fewest-moves search looks for.</summary>
     public const int MaxMoves = 5;
@@ -51,7 +51,7 @@ public sealed record WatchFacts(
     /// Works out a watch's facts in one timetable.
     ///
     /// <para>A watch that was not <see cref="WatchStatus.Checked"/> has no full slate, no sets, no moves, no
-    /// narrowings and no exact fits. With a full slate, <see cref="StrandedIds"/> holds every candidate that is in no full slate (for
+    /// narrowings and no inside exposures. With a full slate, <see cref="StrandedIds"/> holds every candidate that is in no full slate (for
     /// any reason, the campus rule included: the same definition as the section cards) and
     /// <see cref="MovesNeeded"/> is 0. Without one, <see cref="MovesNeeded"/> is the fewest sections to move
     /// (<see cref="DeepFewestMoves"/>, up to <see cref="MaxMoves"/>) and <see cref="EveryFixStrandedIds"/> the
@@ -104,7 +104,7 @@ public sealed record WatchFacts(
                 ? new HashSet<string>()
                 : atStart.StrandedIds.Union(atStart.EveryFixStrandedIds).ToHashSet(StringComparer.Ordinal);
             var found = Narrowing.FindAll(search.Groups, search.Search, strandedAtStart);
-            return new WatchAssessment(new WatchFacts(id, WatchStatus.Checked, true, stranded, 0, none, found.Narrowings, found.ExactFits), []);
+            return new WatchAssessment(new WatchFacts(id, WatchStatus.Checked, true, stranded, 0, none, found.Narrowings, found.InsideExposures), []);
         }
 
         var (moves, plans) = DeepFewestMoves.Find(search.Groups, search.Search, MaxMoves, MaxPlans);

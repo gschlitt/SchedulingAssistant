@@ -5,6 +5,7 @@ using TermPoint.Services;
 using TermPoint.Services.Access;
 using TermPoint.Services.Access.Guidance;
 using Xunit;
+using Xunit.Abstractions;
 using static TermPoint.Tests.AccessTestKit;
 using static TermPoint.Tests.GuidanceKit;
 
@@ -16,7 +17,7 @@ namespace TermPoint.Tests;
 /// reach, the shared cache, and, on seeded random timetables, that every verdict is true (it passes
 /// <see cref="VerdictCheck"/> and its rank fits its facts).
 /// </summary>
-public sealed class GuidanceSpotTests
+public sealed class GuidanceSpotTests(ITestOutputHelper output)
 {
     private static readonly AccessWatch W1 = Watch("W1");
     private static readonly AccessWatch W2 = Watch("W2");
@@ -591,6 +592,7 @@ public sealed class GuidanceSpotTests
         Assert.True(WatchProblems.IsFixed(current, route, state));
         Assert.Empty(NewClashes.Of(now, state, moved));
         var pressed = now.Sections.Single(s => s.Id == spot.SectionId);
+        var seats = route.UsesSeats ? SeatState.Of(state, route.AllWatches) : null;
         foreach (var w in route.StartedWith.Concat(route.WatchesOn).DistinctBy(w => w.TagId))
         {
             if (!moved.Any(id => w.Covers(now.Sections.Single(s => s.Id == id)))) continue;
@@ -601,8 +603,10 @@ public sealed class GuidanceSpotTests
                 Assert.True(w.Covers(pressed), $"watch {w.TagId} was not checked");
                 continue;
             }
-            Assert.Empty(WatchHarm.New(atStart, WatchFacts.Of(now, w, atStart), facts));
+            var harms = WatchHarm.New(atStart, WatchFacts.Of(now, w, atStart), facts);
+            Assert.Empty(seats is null ? harms : SeatHarm.DropSeatNarrowing(harms, seats));
         }
+        if (seats is not null) Assert.Empty(SeatHarm.New(route.SeatsAtStart, SeatState.Of(now, route.AllWatches), seats));
     }
 
     /// <summary>A spot that fixes but harms is OneMoreMove when another section can move to put it right.</summary>
@@ -712,10 +716,13 @@ public sealed class GuidanceSpotTests
     private static string Describe(SpotVerdict v)
     {
         string Harm(Harm h) => $"{h.Kind}|{h.WatchId}|{string.Join(",", h.SectionIds)}|{h.ResourceId}|{h.MovesWas}|{h.MovesNow}|" +
+            $"{h.Basis}|{h.Cause}|{h.SeatsWas}|{h.SeatsNow}|{string.Join(",", h.WithWatchIds ?? [])}|{h.RiskWas:R}|{h.RiskNow:R}|{h.Cohort}|" +
             (h.Narrowing is { } n ? $"{n.Narrowed}/{n.Reached}/{n.SisterCount}/{n.ReachedPartSize}/{n.Seats}/{string.Join(",", n.ReachIds)}/{string.Join(",", n.OutOfReachIds)}/{n.Shortfall:R}" : "");
         string Move(Spot? s) => s is null ? "-" : $"{s.SectionId}#{s.MeetingIndex}@{s.Day}/{s.StartMinutes}:{s.ScheduleKey}";
         string Swap(SwapPartner? s) => s is null ? "-" : $"{s.SectionId}#{s.MeetingIndex}:{Spot.KeyOf(s.Schedule)}";
-        return $"{v.Rank}|{v.Fixes}|{string.Join(";", v.Harms.Select(Harm))}|{Swap(v.Swap)}|{string.Join(",", v.UncheckedWatchIds)}|{Move(v.FurtherMove)}";
+        string Note(ExposureFinding f) => $"{f.WatchId}/{f.CourseId}/{f.ComponentTypeId}/{string.Join(",", f.SectionIds)}/" +
+            $"{string.Join(",", f.ExposedToWatchIds)}/{f.BySeats}/{f.ExposedToOutsideStudents}";
+        return $"{v.Rank}|{v.Fixes}|{string.Join(";", v.Harms.Select(Harm))}|{Swap(v.Swap)}|{string.Join(",", v.UncheckedWatchIds)}|{Move(v.FurtherMove)}|{string.Join(";", v.NoteList.Select(Note))}";
     }
 
     // ---- Random timetables ----
@@ -726,9 +733,10 @@ public sealed class GuidanceSpotTests
     /// time or on a second campus, instructors from a pool of four and rooms from a pool of two. Courses carry W1,
     /// W2, both or neither, so the two watches overlap.
     /// </summary>
-    private static AccessInputs RandomTimetable(int seed)
+    private static AccessInputs RandomTimetable(int seed, bool seats = false)
     {
         var rng = new Random(seed);
+        var capacityRng = new Random(seed * 13 + 5);
         var sections = new List<Section>();
         var courses = new List<Course>();
         int courseCount = rng.Next(3, 6);
@@ -758,11 +766,26 @@ public sealed class GuidanceSpotTests
                     foreach (var m in meetings) if (rng.Next(3) == 0) m.RoomId = "R" + rng.Next(2);
                     var section = S(code, (type == Lecture ? "L" : "B") + k, type, meetings, tags, rng.Next(14) == 0 ? "B" : "A");
                     if (rng.Next(5) < 2) Teach(section, "I" + rng.Next(4));
+                    if (seats) section.Capacity = capacityRng.Next(5) == 0 ? null : 10 + 10 * capacityRng.Next(4);
                     sections.Add(section);
                 }
             }
         }
-        return Inputs(sections, courses);
+        if (!seats) return Inputs(sections, courses);
+        return new AccessInputs(sections, courses.ToDictionary(c => c.Id), Types(), true,
+            new Dictionary<string, IReadOnlySet<string>>(), seatRules: new SeatRules(seed % 3 * 10));
+    }
+
+    /// <summary>
+    /// The two watches of a seat timetable: sizes between 10 and 69 (a quarter have none) and the ticked box on for two
+    /// in three, drawn from the seed, so seat shortages, shared shortages, typical signups and exposure notes all occur.
+    /// </summary>
+    private static AccessWatch[] SeatWatches(int seed)
+    {
+        var rng = new Random(seed * 17 + 3);
+        AccessWatch Make(string tag) =>
+            new(tag, false, rng.Next(3) > 0, rng.Next(4) > 0 ? 10 + rng.Next(60) : null);
+        return [Make("W1"), Make("W2")];
     }
 
     /// <summary>One route of a random timetable with its current problem, and the presses to try on it.</summary>
@@ -772,11 +795,11 @@ public sealed class GuidanceSpotTests
     /// The routes of a random timetable: one declared on a section with a time, and one from a watch problem when
     /// there is one; each with presses on the problem's section and options, and on a random other section.
     /// </summary>
-    private static List<RandomRoute> RandomRoutes(int seed)
+    private static List<RandomRoute> RandomRoutes(int seed, bool seats = false)
     {
-        var inputs = RandomTimetable(seed);
+        var inputs = RandomTimetable(seed, seats);
         var rng = new Random(seed * 31 + 7);
-        var watches = new[] { W1, W2 };
+        var watches = seats ? SeatWatches(seed) : [W1, W2];
         var routes = new List<RandomRoute>();
         var timed = inputs.Sections.Where(s => s.Schedule.Count > 0).ToList();
 
@@ -796,7 +819,11 @@ public sealed class GuidanceSpotTests
 
         var declared = timed[rng.Next(timed.Count)];
         Add(Declare(inputs, watches, declared.Id, rng.Next(declared.Schedule.Count)), [declared.Id]);
-        var problems = watches.SelectMany(w => WatchProblems.Of(inputs, w)).Where(p => p.Options.Count > 0).ToList();
+        // With seats, problems come as the app lists them: a seat shortage replaces Bottleneck for a counted watch.
+        var seatState = seats ? SeatState.Of(inputs, watches) : null;
+        var problems = watches
+            .SelectMany(w => seatState is null ? WatchProblems.Of(inputs, w) : WatchProblems.Of(inputs, w, seatState, watches))
+            .Where(p => p.Options.Count > 0).ToList();
         if (problems.Count > 0)
         {
             var problem = problems[rng.Next(problems.Count)];
@@ -805,11 +832,14 @@ public sealed class GuidanceSpotTests
         return routes;
     }
 
+    /// <summary>How many spots judged so far had <see cref="SpotVerdict.Improved"/> (reported by the random test).</summary>
+    private static int ImprovedSpots;
+
     /// <summary>
     /// Judges every spot (or every <paramref name="stride"/>th) of every press of a route with one shared cache, checks
     /// that each verdict is true, and counts the ranks.
     /// </summary>
-    private static void CheckRoute(RandomRoute r, int stride, Dictionary<SpotRank, int> ranks)
+    private static void CheckRoute(RandomRoute r, int stride, Dictionary<SpotRank, int> ranks, Dictionary<string, int>? seatTally = null)
     {
         var cache = new SpotCache(r.Route, r.Now, r.Current);
         foreach (var (section, meeting, alone) in r.Presses)
@@ -821,12 +851,19 @@ public sealed class GuidanceSpotTests
                 string at = $"seed {r.Seed}, {section.Id} meeting {meeting} alone {alone} -> {spot.Day}/{spot.StartMinutes}, problem {r.Current.Kind}";
                 var verdict = SpotJudge.Judge(r.Route, r.Now, r.Current, spot, cache);
                 ranks[verdict.Rank] = ranks.GetValueOrDefault(verdict.Rank) + 1;
+                if (verdict.Improved) ImprovedSpots++;
+                if (seatTally is not null) TallySeats(verdict, seatTally);
 
                 var after = spot.ApplyTo(r.Now, verdict.Swap);
                 var moved = new List<string> { spot.SectionId };
                 if (verdict.Swap is not null) moved.Add(verdict.Swap.SectionId);
                 var disagreements = VerdictCheck.Check(r.Route, r.Now, after, r.Current, verdict, moved);
                 Assert.True(disagreements.Count == 0, $"{at}: the promise failed ({string.Join(", ", disagreements.Select(d => d.Kind))}) for {Describe(verdict)}");
+
+                // Must hold (approved wording): Solved and Swap say "TermPoint's estimate of access improved", which is
+                // true only if fixing a watch's problem always counts as an improvement. A "move this" route may not.
+                if (r.Current.Kind != RouteProblemKind.Declared && verdict.Rank is SpotRank.Solved or SpotRank.Swap)
+                    Assert.True(verdict.Improved, $"{at}: fixing a watch's problem must count as improved ({Describe(verdict)})");
 
                 switch (verdict.Rank)
                 {
@@ -856,6 +893,21 @@ public sealed class GuidanceSpotTests
         }
     }
 
+    /// <summary>Counts the seat harms, risks and notes of a verdict (by kind), so a test can see they were produced.</summary>
+    private static void TallySeats(SpotVerdict verdict, Dictionary<string, int> tally)
+    {
+        void Add(string key, int n = 1) => tally[key] = tally.GetValueOrDefault(key) + n;
+        foreach (var h in verdict.Harms)
+        {
+            if (h.Kind == HarmKind.SeatShortage) Add(h.Cause == ShortCause.Shared ? "SeatShortage (shared)" : "SeatShortage (alone)");
+            if (h.Kind == HarmKind.RegistrationRisk) Add(h.Basis == GuidanceBasis.Seats ? "RegistrationRisk (seats)" : "RegistrationRisk (even shares)");
+        }
+        Add("Notes", verdict.NoteList.Count);
+        Add("Inside notes", verdict.NoteList.Count(n => n.Inside));
+        Add("Not checked", verdict.UncheckedWatchIds.Count);
+        Add("Spots");
+    }
+
     /// <summary>
     /// On seeded random timetables, every spot of a few presses gets a true verdict: it passes
     /// <see cref="VerdictCheck"/> and its rank fits its facts; the seeds reach every rank but NotChecked.
@@ -873,8 +925,38 @@ public sealed class GuidanceSpotTests
             }
 
         string tally = string.Join(", ", ranks.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key} {kv.Value}"));
+        output.WriteLine($"Improved spots: {ImprovedSpots} of {ranks.Values.Sum()} (the promise of each was checked by VerdictCheck)");
         foreach (var rank in Enum.GetValues<SpotRank>().Where(k => k != SpotRank.NotChecked))
             Assert.True(ranks.GetValueOrDefault(rank) > 0, $"no spot was ranked {rank} in {routes} routes ({tally})");
+    }
+
+    /// <summary>
+    /// The same check on seeded random timetables whose watches have sizes, the sections have caps and most watches are
+    /// ticked: every spot's verdict, with its seat shortages, registration risks and exposure notes, passes
+    /// <see cref="VerdictCheck"/> (which works seats out again from scratch). The seeds must produce every kind of seat
+    /// harm and some notes, so the check is known to have been exercised; the counts and the time are written to the
+    /// test output.
+    /// </summary>
+    [Fact]
+    public void Verdicts_AreTrue_OnRandomTimetables_WithSeatsSignupsAndNotes()
+    {
+        var ranks = new Dictionary<SpotRank, int>();
+        var tally = new Dictionary<string, int>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        int routes = 0;
+        for (int seed = 1; seed <= 12; seed++)
+            foreach (var r in RandomRoutes(seed, seats: true))
+            {
+                routes++;
+                CheckRoute(r, stride: 3, ranks, tally);
+            }
+        clock.Stop();
+
+        string counts = string.Join(", ", tally.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key} {kv.Value}"));
+        output.WriteLine($"{routes} routes in {clock.Elapsed.TotalSeconds:F1}s: {counts}; ranks " +
+            string.Join(", ", ranks.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key} {kv.Value}")));
+        foreach (var key in new[] { "SeatShortage (alone)", "SeatShortage (shared)", "RegistrationRisk (seats)", "Notes" })
+            Assert.True(tally.GetValueOrDefault(key) > 0, $"no verdict had {key} in {routes} routes ({counts})");
     }
 
     /// <summary>
@@ -886,7 +968,7 @@ public sealed class GuidanceSpotTests
     {
         int judged = 0;
         for (int seed = 101; seed <= 108; seed++)
-            foreach (var r in RandomRoutes(seed))
+            foreach (var r in RandomRoutes(seed).Concat(seed <= 103 ? RandomRoutes(seed, seats: true) : []))
             {
                 var shared = new SpotCache(r.Route, r.Now, r.Current);
                 var threaded = new SpotCache(r.Route, r.Now, r.Current);

@@ -433,6 +433,45 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.True(_envRepo.GetById(_tag.Id)!.WatchMultiCampus);
     }
 
+    /// <summary>The students-choose box and the student count save through the toggler like the Multi-campus box: refused without the lock, unchanged values skipped, null clears, below 1 refused.</summary>
+    [Fact]
+    public void TheToggler_SavesStudentsChooseAndStudents_WithTheSameGuards()
+    {
+        var toggler = new AccessWatchToggler(_envRepo, _state, _notifier, () => _canWrite);
+        int redraws = 0;
+        _notifier.GridContentChanged += () => redraws++;
+
+        toggler.SetStudentsChoose(_tag.Id, false); // already off
+        toggler.SetStudents(_tag.Id, null);        // already none
+        Assert.Equal(0, redraws);
+
+        toggler.SetStudentsChoose(_tag.Id, true);
+        toggler.SetStudents(_tag.Id, 30);
+        var saved = _envRepo.GetById(_tag.Id)!;
+        Assert.True(saved.WatchStudentsChoose);
+        Assert.Equal(30, saved.WatchStudents);
+        Assert.Equal(2, redraws);
+        var watch = AccessWatch.FromTag(saved);
+        Assert.True(watch.StudentsChoose);
+        Assert.Equal(30, watch.Students);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => toggler.SetStudents(_tag.Id, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => toggler.SetStudents(_tag.Id, -5));
+        Assert.Equal(30, _envRepo.GetById(_tag.Id)!.WatchStudents);
+
+        _canWrite = false;
+        Assert.Throws<InvalidOperationException>(() => toggler.SetStudentsChoose(_tag.Id, false));
+        Assert.Throws<InvalidOperationException>(() => toggler.SetStudents(_tag.Id, null));
+        Assert.True(_envRepo.GetById(_tag.Id)!.WatchStudentsChoose);
+        Assert.Equal(30, _envRepo.GetById(_tag.Id)!.WatchStudents);
+
+        _canWrite = true;
+        toggler.SetStudents(_tag.Id, null);
+        toggler.SetStudentsChoose(_tag.Id, false);
+        Assert.Null(_envRepo.GetById(_tag.Id)!.WatchStudents);
+        Assert.False(_envRepo.GetById(_tag.Id)!.WatchStudentsChoose);
+    }
+
     [Fact]
     public void Back_RaisesTheRequest()
     {

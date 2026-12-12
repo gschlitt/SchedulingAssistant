@@ -40,6 +40,20 @@ public class SchedulingEnvironmentValue : PersistedRecord
     public bool WatchMultiCampus { get; set; }
 
     /// <summary>
+    /// Tag only: the access watch's "Students choose their own sections" box. Unticked (the default) means the
+    /// department places the students. Written only when true.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WatchStudentsChoose { get; set; }
+
+    /// <summary>
+    /// Tag only: the access watch's number of students; null means no size is known, so no seat checks are made for
+    /// the watch. Written only when set.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int? WatchStudents { get; set; }
+
+    /// <summary>
     /// Section type only: this section type is a component type (a lecture, lab or tutorial a student must
     /// take one section of). Written only when true.
     /// </summary>

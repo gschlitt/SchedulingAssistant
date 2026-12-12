@@ -24,10 +24,8 @@ public static class WatchProblems
     /// no known moves. With a full slate, one <see cref="RouteProblemKind.Narrowed"/> problem per narrowing finding
     /// follows the Stranded problems (finding order): its sections are S, and its options are S's sections with a
     /// time, then the out-of-reach sections with a time, then every other candidate with a time whose move alone
-    /// would leave no finding for that pair. One <see cref="RouteProblemKind.ExactFit"/> problem per exact-fit finding
-    /// follows those (finding order): its sections are the needy group, and its options are the group, then its options,
-    /// then the outsiders (each with a time), then every other candidate with a time whose move alone would leave no
-    /// exact fit and no narrowing for that pair.
+    /// would leave no finding for that pair.
+    /// Inside exposures are never problems: they are a quiet note.
     /// </summary>
     /// <param name="inputs">The timetable.</param>
     /// <param name="watch">The watch.</param>
@@ -35,10 +33,131 @@ public static class WatchProblems
     public static IReadOnlyList<RouteProblem> Of(AccessInputs inputs, AccessWatch watch) =>
         Of(WatchSearch.Of(inputs, watch));
 
+    /// <summary>
+    /// The watch's problems when its students are counted in seats (charter "Seats", "Kinds of problem"). For a watch
+    /// counted in <paramref name="seats"/> they are those of <see cref="Of(AccessInputs, AccessWatch)"/> without the
+    /// Narrowed ones (a narrowing stays among its facts, as the "why"), then the seat problems: its alone shortage
+    /// (when at least one whole seat short) and its group's shared shortage (likewise). A
+    /// <see cref="RouteProblemKind.SeatShortage"/> by cause:
+    /// <list type="bullet">
+    /// <item><b>Stranded:</b> SectionIds are the stranded sections; Options are the union, in order, of the options of the
+    /// Stranded problems for those sections.</item>
+    /// <item><b>Bottleneck:</b> SectionIds are the union of the narrowing findings' S; Options the union, in order, of
+    /// those findings' Narrowed problems' options.</item>
+    /// <item><b>CourseSmaller:</b> SectionIds are the watch's candidate sections of the cause parts; no options (no move
+    /// adds seats).</item>
+    /// <item><b>Shared:</b> WatchId is this watch, WithWatchIds the other members of its group, SectionIds the group's
+    /// short sections. Options: the short sections with a time, then the candidates with a time, of any member, in the
+    /// parts of the short sections that are in no full slate of that member (un-stranding one gives the member another
+    /// option), each once. The problem is on every member's list, each with its own WatchId.</item>
+    /// </list>
+    /// A watch that is not counted in <paramref name="seats"/> gets exactly the problems of
+    /// <see cref="Of(AccessInputs, AccessWatch)"/>.
+    /// </summary>
+    /// <param name="inputs">The timetable.</param>
+    /// <param name="watch">The watch.</param>
+    /// <param name="seats">The seat state of <paramref name="inputs"/> over the route's watches.</param>
+    /// <param name="watches">
+    /// The watches of the route, used to find the other members of a shared shortage's group (their options).
+    /// When null, or a member is missing from it, that member adds no options.
+    /// </param>
+    /// <returns>The problems; empty when the watch has none or could not be checked.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="inputs"/>, <paramref name="watch"/> or <paramref name="seats"/> is null.</exception>
+    public static IReadOnlyList<RouteProblem> Of(AccessInputs inputs, AccessWatch watch, SeatState seats,
+        IReadOnlyList<AccessWatch>? watches = null)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(watch);
+        ArgumentNullException.ThrowIfNull(seats);
+        var ws = WatchSearch.Of(inputs, watch);
+        if (!seats.IsCounted(watch.TagId)) return Of(ws);
+        var problems = Of(ws, skipNarrowed: true).ToList();
+        if (ws.Status != WatchStatus.Checked) return problems;
+        string watchId = watch.TagId;
+
+        var mine = seats.SeatsOf(watchId)!;
+        if (SeatFacts.Whole(mine.AloneShort) > 0 && mine.Cause is { } cause && cause != ShortCause.Shared)
+        {
+            IReadOnlyList<string> sectionIds;
+            IReadOnlyList<string> options = [];
+            switch (cause)
+            {
+                case ShortCause.Stranded:
+                {
+                    var stranded = problems.Where(p => p.Kind == RouteProblemKind.Stranded && mine.StrandedIds.Contains(p.SectionIds[0])).ToList();
+                    sectionIds = mine.StrandedIds;
+                    options = Union(stranded.SelectMany(p => p.Options));
+                    break;
+                }
+                case ShortCause.Bottleneck:
+                {
+                    var narrowed = WatchFacts.Assess(ws, null).Facts.Narrowings.Select(f => NarrowedProblem(ws, f)).ToList();
+                    sectionIds = Union(narrowed.SelectMany(p => p.SectionIds));
+                    options = Union(narrowed.SelectMany(p => p.Options));
+                    if (options.Count == 0)
+                    {
+                        // A seat bottleneck need not show as narrowing (which assumes even shares): fall back to the
+                        // sections short in the best seating, and every timed candidate of their parts.
+                        var shortIds = mine.CauseSections.ToHashSet(StringComparer.Ordinal);
+                        sectionIds = mine.CauseSections;
+                        options = Union(ws.Groups.Where(g => g.Candidates.Any(c => shortIds.Contains(c.Id)))
+                            .SelectMany(g => g.Candidates).Where(WatchSearch.HasTime).Select(c => c.Id));
+                    }
+                    break;
+                }
+                default:
+                    sectionIds = mine.CauseSections;
+                    break;
+            }
+            problems.Add(new RouteProblem(RouteProblemKind.SeatShortage, watchId, sectionIds, options, Cause: cause));
+        }
+
+        if (seats.GroupOf(watchId) is { } group && SeatFacts.Whole(group.SharedShort) > 0)
+        {
+            var shortIds = group.ShortSections.Select(s => s.SectionId).ToList();
+            problems.Add(new RouteProblem(RouteProblemKind.SeatShortage, watchId, shortIds,
+                SharedOptions(inputs, group, shortIds, watches ?? []), Cause: ShortCause.Shared,
+                WithWatchIds: group.WatchIds.Where(id => id != watchId).ToList()));
+        }
+        return problems;
+    }
+
+    /// <summary>
+    /// The options of a shared shortage: the short sections with a time, then, member by member (group order), the
+    /// member's candidates with a time in the parts of the short sections that are in none of its full slates, each once.
+    /// </summary>
+    /// <param name="inputs">The timetable.</param>
+    /// <param name="group">The seat group.</param>
+    /// <param name="shortIds">The group's short sections.</param>
+    /// <param name="watches">The watches of the route; a member not in it adds nothing.</param>
+    /// <returns>The option ids.</returns>
+    private static IReadOnlyList<string> SharedOptions(AccessInputs inputs, SeatGroup group, IReadOnlyList<string> shortIds,
+        IReadOnlyList<AccessWatch> watches)
+    {
+        var byId = inputs.Sections.GroupBy(s => s.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var options = new List<string>(shortIds.Where(id => byId.TryGetValue(id, out var s) && WatchSearch.HasTime(s)));
+        var shortSet = shortIds.ToHashSet(StringComparer.Ordinal);
+        foreach (var memberId in group.WatchIds)
+        {
+            var member = watches.FirstOrDefault(w => w.TagId == memberId);
+            if (member is null) continue;
+            var ws = WatchSearch.Of(inputs, member);
+            if (ws.Status != WatchStatus.Checked) continue;
+            foreach (var part in ws.Groups.Where(g => g.Candidates.Any(c => shortSet.Contains(c.Id))))
+                foreach (var c in part.Candidates)
+                    if (WatchSearch.HasTime(c) && !ws.Search.ExistsWith(c) && !options.Contains(c.Id)) options.Add(c.Id);
+        }
+        return options;
+    }
+
+    /// <summary>The ids without repeats, in first-seen order.</summary>
+    private static List<string> Union(IEnumerable<string> ids) => ids.Distinct(StringComparer.Ordinal).ToList();
+
     /// <summary>The problems of an already grouped watch (see <see cref="Of(AccessInputs, AccessWatch)"/>).</summary>
     /// <param name="ws">The grouped watch.</param>
+    /// <param name="skipNarrowed">Whether to leave out the Narrowed problems (for a watch counted in seats).</param>
     /// <returns>The problems.</returns>
-    internal static IReadOnlyList<RouteProblem> Of(WatchSearch ws)
+    internal static IReadOnlyList<RouteProblem> Of(WatchSearch ws, bool skipNarrowed = false)
     {
         var problems = new List<RouteProblem>();
         if (ws.Status != WatchStatus.Checked) return problems;
@@ -54,8 +173,7 @@ public static class WatchProblems
                     .Where(x => WatchSearch.HasTime(x) && ws.Freed([x.Id]).Search.ExistsWith(s)).Select(x => x.Id).ToList();
                 problems.Add(new RouteProblem(RouteProblemKind.Stranded, watchId, [s.Id], options));
             }
-            foreach (var finding in facts.Narrowings) problems.Add(NarrowedProblem(ws, finding));
-            foreach (var finding in facts.ExactFits) problems.Add(ExactFitProblem(ws, finding));
+            if (!skipNarrowed) foreach (var finding in facts.Narrowings) problems.Add(NarrowedProblem(ws, finding));
             return problems;
         }
 
@@ -99,7 +217,11 @@ public static class WatchProblems
     /// moves than when found (or its moves were unknown and are known now). Stranded: the section is in a full slate
     /// (which implies one exists). EveryFixStranded: every section is usable after a fix. Narrowed: the watch has a
     /// full slate and no finding for the problem's pair of parts (judged with the route's starting facts, so sections
-    /// stranded at the start stay out of the demand). ExactFit: the watch has a full slate and no exact fit and no narrowing for the problem's pair of parts. WorseThanStart: no harm since the start. A watch that cannot be checked in <paramref name="state"/> never fixes a watch problem, but
+    /// stranded at the start stay out of the demand).
+    /// SeatShortage: the watch is counted in the seat check of <paramref name="state"/> (over the route's watches) and,
+    /// for a Shared cause, its group's shared shortage, otherwise its own shortage, is under one whole seat; a watch
+    /// not counted never fixes it.
+    /// WorseThanStart: no harm since the start. A watch that cannot be checked in <paramref name="state"/> never fixes a watch problem, but
     /// WorseThanStart compares nothing (see <see cref="WatchHarm"/>).
     /// </returns>
     /// <exception cref="ArgumentException">The problem names a watch the route does not know.</exception>
@@ -139,13 +261,14 @@ public static class WatchProblems
                 return ws.Status == WatchStatus.Checked
                     && problem.SectionIds.All(id => ws.Find(id) is { } section && UsableAfterFix(ws, section));
             }
-            case RouteProblemKind.ExactFit:
+            case RouteProblemKind.SeatShortage:
             {
-                var atStart = route.FactsAtStart(watch);
-                var facts = WatchFacts.Of(state, watch, atStart);
-                return facts.Status == WatchStatus.Checked && facts.HasFullSlate
-                    && !facts.ExactFits.Any(f => f.SamePair(problem.ExactFit!))
-                    && !facts.Narrowings.Any(f => problem.ExactFit!.SamePair(f));
+                var facts = SeatCheck.Check(state, route.AllWatches);
+                var mine = facts.Watches.FirstOrDefault(w => w.WatchId == problem.WatchId);
+                if (mine is null || mine.Status != SeatStatus.Counted) return false;
+                if (problem.Cause != ShortCause.Shared) return SeatFacts.Whole(mine.AloneShort) == 0;
+                var group = facts.Groups.FirstOrDefault(g => g.GroupId == mine.GroupId);
+                return group is null || SeatFacts.Whole(group.SharedShort) == 0;
             }
             default:
             {
@@ -189,31 +312,6 @@ public static class WatchProblems
             if (!freed.Narrowings.Any(f => f.SamePair(finding))) options.Add(candidate.Id);
         }
         return new RouteProblem(RouteProblemKind.Narrowed, ws.Watch.TagId, finding.SectionIds, options, Narrowing: finding);
-    }
-
-    /// <summary>
-    /// The ExactFit problem for a finding. Options: the group's sections with a time, the options with a time, the
-    /// outsiders with a time (no section twice), then any other candidate with a time whose move alone leaves no exact
-    /// fit and no narrowing for the pair (the same test as <see cref="IsFixed"/>: a move that narrows the pair fixes
-    /// nothing).
-    /// </summary>
-    /// <param name="ws">The grouped watch (with a full slate).</param>
-    /// <param name="finding">The finding.</param>
-    /// <returns>The problem.</returns>
-    private static RouteProblem ExactFitProblem(WatchSearch ws, ExactFitFinding finding)
-    {
-        var listed = new HashSet<string>(StringComparer.Ordinal);
-        var options = new List<string>();
-        foreach (var id in finding.GroupIds.Concat(finding.OptionIds).Concat(finding.OutsiderIds))
-            if (listed.Add(id) && ws.Find(id) is { } s && WatchSearch.HasTime(s)) options.Add(id);
-        foreach (var candidate in ws.Candidates)
-        {
-            if (listed.Contains(candidate.Id) || !WatchSearch.HasTime(candidate)) continue;
-            var freed = WatchFacts.Assess(ws.Freed([candidate.Id]), null).Facts;
-            if (!freed.ExactFits.Any(f => f.SamePair(finding)) && !freed.Narrowings.Any(n => finding.SamePair(n)))
-                options.Add(candidate.Id);
-        }
-        return new RouteProblem(RouteProblemKind.ExactFit, ws.Watch.TagId, finding.GroupIds, options, ExactFit: finding);
     }
 
     /// <summary>

@@ -13,24 +13,24 @@ using Xunit.Abstractions;
 namespace TermPoint.Tests;
 
 /// <summary>
-/// Counts the exact fits (<see cref="ExactFitFinding"/>) on the real UBC Engineering data: for every semester and every
+/// Counts the inside exposures (<see cref="InsideExposure"/>) on the real UBC Engineering data: for every semester and every
 /// tag treated as a watch, the watch's facts are worked out and the findings reported with readable section codes.
 /// Works on a temporary copy of the database (<see cref="AccessEngineMeasurementTests.SourceDbPath"/>). Writes its report
-/// to the test output and to <c>%TEMP%\guidance-exactfit-count.txt</c>; it fails only on an exception, never on counts.
+/// to the test output and to <c>%TEMP%\guidance-insideexposure-count.txt</c>; it fails only on an exception, never on counts.
 /// </summary>
-public sealed class GuidanceExactFitCountTests(ITestOutputHelper output)
+public sealed class GuidanceInsideExposureCountTests(ITestOutputHelper output)
 {
-    /// <summary>Counts and lists the exact fits and narrowings of every watch in every semester.</summary>
+    /// <summary>Counts and lists the inside exposures and narrowings of every watch in every semester.</summary>
     [FactRequiresUbcDemoDb]
-    public void CountExactFitsOnUbcEngineering()
+    public void CountInsideExposuresOnUbcEngineering()
     {
-        string temp = Path.Combine(Path.GetTempPath(), $"guidance-exactfit-{Guid.NewGuid():N}.db");
+        string temp = Path.Combine(Path.GetTempPath(), $"guidance-insideexposure-{Guid.NewGuid():N}.db");
         File.Copy(AccessEngineMeasurementTests.SourceDbPath, temp);
         var lines = new List<string>();
         void Say(string s) { lines.Add(s); output.WriteLine(s); }
         try
         {
-            int watchesChecked = 0, withExactFit = 0, withNarrowing = 0, totalExactFits = 0, totalPairings = 0, notChecked = 0;
+            int watchesChecked = 0, withInsideExposure = 0, withNarrowing = 0, totalInsideExposures = 0, totalPairings = 0, notChecked = 0;
             var clock = Stopwatch.StartNew();
             using (var db = new DatabaseContext(temp))
             {
@@ -64,12 +64,12 @@ public sealed class GuidanceExactFitCountTests(ITestOutputHelper output)
                         if (facts.Status != WatchStatus.Checked || !facts.HasFullSlate) { notChecked++; continue; }
                         watchesChecked++;
                         if (facts.Narrowings.Count > 0) withNarrowing++;
-                        if (facts.ExactFits.Count == 0) continue;
-                        withExactFit++;
-                        totalExactFits += facts.ExactFits.Count;
-                        totalPairings += facts.ExactFits.Sum(f => f.TrappedPairs.Count);
-                        Say($"{tag.Name} | {semester.Name} | narrowings {facts.Narrowings.Count} | exact fits {facts.ExactFits.Count}");
-                        foreach (var f in facts.ExactFits)
+                        if (facts.InsideExposures.Count == 0) continue;
+                        withInsideExposure++;
+                        totalInsideExposures += facts.InsideExposures.Count;
+                        totalPairings += facts.InsideExposures.Sum(f => f.TrappedPairs.Count);
+                        Say($"{tag.Name} | {semester.Name} | narrowings {facts.Narrowings.Count} | inside exposures {facts.InsideExposures.Count}");
+                        foreach (var f in facts.InsideExposures)
                             Say($"    needy {Part(f.Needy)} (other part {Part(f.Offered)}): group [{string.Join(", ", f.GroupIds.Select(Name))}] " +
                                 $"options [{string.Join(", ", f.OptionIds.Select(Name))}] outsiders [{string.Join(", ", f.OutsiderIds.Select(Name))}] " +
                                 $"({f.TrappedPairs.Count} trapped pairings)");
@@ -79,12 +79,12 @@ public sealed class GuidanceExactFitCountTests(ITestOutputHelper output)
             clock.Stop();
             Say("");
             Say($"Watches checked with a full slate: {watchesChecked} (not checked or without a full slate: {notChecked}); " +
-                $"with at least one narrowing: {withNarrowing}; with at least one exact fit: {withExactFit}; " +
-                $"exact fits in total: {totalExactFits} ({totalPairings} trapped pairings); time: {clock.Elapsed.TotalSeconds:F1} s");
+                $"with at least one narrowing: {withNarrowing}; with at least one inside exposure: {withInsideExposure}; " +
+                $"inside exposures in total: {totalInsideExposures} ({totalPairings} trapped pairings); time: {clock.Elapsed.TotalSeconds:F1} s");
         }
         finally
         {
-            File.WriteAllLines(Path.Combine(Path.GetTempPath(), "guidance-exactfit-count.txt"), lines, new UTF8Encoding(false));
+            File.WriteAllLines(Path.Combine(Path.GetTempPath(), "guidance-insideexposure-count.txt"), lines, new UTF8Encoding(false));
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             foreach (var f in new[] { temp, temp + "-wal", temp + "-shm" })
                 try { File.Delete(f); } catch { /* best effort */ }

@@ -98,14 +98,14 @@ internal static class Narrowing
     /// <returns>The findings, at most one per pair of parts; empty without a full slate.</returns>
     internal static IReadOnlyList<NarrowingFinding> Find(
         IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart) =>
-        Run(groups, search, strandedAtStart, withExactFits: false).Narrowings;
+        Run(groups, search, strandedAtStart, withExposures: false).Narrowings;
 
     /// <summary>
     /// The narrowing findings (exactly <see cref="Find"/>'s) and, for every pair of parts with no narrowing finding,
-    /// the exact fits (see <see cref="ExactFitFinding"/>). The together matrix of a pair is worked out once for both.
+    /// the inside exposures (see <see cref="InsideExposure"/>). The together matrix of a pair is worked out once for both.
     /// Only with a full slate.
     ///
-    /// <para><b>Exact fits, method.</b> For a pair with no narrowing: a and b are the parts' demand counts and
+    /// <para><b>Inside exposures, method.</b> For a pair with no narrowing: a and b are the parts' demand counts and
     /// R = a * b. The network runs source to <i>every</i> seat of the first part (capacity b; spare seats included,
     /// unlike narrowing's worst set), each together pair (x, y) unbounded, and every seat of the second part to the
     /// sink (capacity a). Its max flow M is at least R without narrowing. M above R is slack: nothing is trapped. With
@@ -120,18 +120,18 @@ internal static class Narrowing
     /// <param name="groups">The watch's component groups, in stable order.</param>
     /// <param name="search">The slate search over those groups.</param>
     /// <param name="strandedAtStart">Sections stranded at the route's start: seats, but not demand.</param>
-    /// <returns>Both lists; empty without a full slate. Exact fits are ordered by pair, then needy part (first before second), then the group's first section.</returns>
+    /// <returns>Both lists; empty without a full slate. Inside exposures are ordered by pair, then needy part (first before second), then the group's first section.</returns>
     internal static PairFindings FindAll(
         IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart) =>
-        Run(groups, search, strandedAtStart, withExactFits: true);
+        Run(groups, search, strandedAtStart, withExposures: true);
 
     /// <summary>The one pass behind <see cref="Find"/> and <see cref="FindAll"/>.</summary>
     private static PairFindings Run(
-        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart, bool withExactFits)
+        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart, bool withExposures)
     {
         var findings = new List<NarrowingFinding>();
-        var exactFits = new List<ExactFitFinding>();
-        if (!search.Exists()) return new PairFindings(findings, exactFits);
+        var insideExposures = new List<InsideExposure>();
+        if (!search.Exists()) return new PairFindings(findings, insideExposures);
 
         var parts = new List<Part>();
         foreach (var group in groups)
@@ -167,19 +167,19 @@ internal static class Narrowing
                 }
                 if (backwardWins) findings.Add(Build(second, first, backward!));
                 else if (forward is not null) findings.Add(Build(first, second, forward));
-                else if (withExactFits) exactFits.AddRange(ExactFitsOf(first, second, together));
+                else if (withExposures) insideExposures.AddRange(InsideExposuresOf(first, second, together));
             }
-        return new PairFindings(findings, exactFits);
+        return new PairFindings(findings, insideExposures);
     }
 
     /// <summary>
-    /// The exact fits of one pair of parts that has no narrowing finding (see <see cref="FindAll"/>).
+    /// The inside exposures of one pair of parts that has no narrowing finding (see <see cref="FindAll"/>).
     /// </summary>
     /// <param name="first">The first part of the pair.</param>
     /// <param name="second">The second part.</param>
     /// <param name="together">Whether a seat of the first part (by index) and one of the second share a full slate.</param>
     /// <returns>The findings, in order of needy part (first before second) then the group's first section.</returns>
-    private static List<ExactFitFinding> ExactFitsOf(Part first, Part second, bool[,] together)
+    private static List<InsideExposure> InsideExposuresOf(Part first, Part second, bool[,] together)
     {
         int a = first.Size, b = second.Size;
         long target = (long)a * b;
@@ -200,7 +200,7 @@ internal static class Narrowing
 
         var component = graph.StronglyConnected();
         int[] ends = [0, sink];
-        var merged = new Dictionary<string, ExactFitBuilder>(StringComparer.Ordinal);
+        var merged = new Dictionary<string, InsideExposureBuilder>(StringComparer.Ordinal);
         for (int x = 0; x < firstCount; x++)
             for (int y = 0; y < secondCount; y++)
             {
@@ -220,7 +220,7 @@ internal static class Narrowing
                     : (second, first, groupTwo, optionsTwo, y, x);
                 string key = (useFirstSide ? "1:" : "2:") + string.Join(',', group) + "|" + string.Join(',', options);
                 if (!merged.TryGetValue(key, out var builder))
-                    merged[key] = builder = new ExactFitBuilder(useFirstSide, needy, offered, group, options);
+                    merged[key] = builder = new InsideExposureBuilder(useFirstSide, needy, offered, group, options);
                 builder.Pairs.Add((outsider, option));
             }
 
@@ -229,8 +229,8 @@ internal static class Narrowing
             .Select(f => f.ToFinding()).ToList();
     }
 
-    /// <summary>One exact fit being collected: its description, and every trapped pairing that gave the same one.</summary>
-    private sealed class ExactFitBuilder(bool needyIsFirst, Part needy, Part offered, List<int> group, List<int> options)
+    /// <summary>One inside exposure being collected: its description, and every trapped pairing that gave the same one.</summary>
+    private sealed class InsideExposureBuilder(bool needyIsFirst, Part needy, Part offered, List<int> group, List<int> options)
     {
         /// <summary>Whether the needy part is the first of the pair.</summary>
         public bool NeedyIsFirst { get; } = needyIsFirst;
@@ -243,7 +243,7 @@ internal static class Narrowing
 
         /// <summary>The finding: sections in seat order, the outsiders merged.</summary>
         /// <returns>The finding.</returns>
-        public ExactFitFinding ToFinding() => new(
+        public InsideExposure ToFinding() => new(
             new PartKey(needy.Group.CourseId, needy.Group.ComponentTypeId),
             new PartKey(offered.Group.CourseId, offered.Group.ComponentTypeId),
             Group.Select(k => needy.Seats[k].Id).ToList(),

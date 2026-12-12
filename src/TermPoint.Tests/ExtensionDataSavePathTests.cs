@@ -259,6 +259,49 @@ public sealed class ExtensionDataSavePathTests : IDisposable
         FutureFields.AssertPresent(raw, "SchedulingEnvironmentValues", "root");
     }
 
+    /// <summary>
+    /// The scheduling-environment edit copy carries EVERY persisted field: each public settable property that is
+    /// saved (not <c>[JsonIgnore]</c>) is set to a non-default value, the value is edited and saved through the
+    /// real view model, and each property must read back unchanged. A field added later without being added to the
+    /// copy fails here. (The section-code abbreviation is skipped: the edit form owns it and clears it when its field
+    /// is not shown.)
+    /// </summary>
+    [Fact]
+    public void SchedulingEnvironmentValueEdit_CopiesEveryPersistedField()
+    {
+        var value = new SchedulingEnvironmentValue();
+        var persisted = typeof(SchedulingEnvironmentValue).GetProperties()
+            .Where(p => p.CanWrite && p.GetSetMethod() is not null
+                        && p.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonIgnoreAttribute), true)
+                            .Cast<System.Text.Json.Serialization.JsonIgnoreAttribute>()
+                            .All(a => a.Condition != System.Text.Json.Serialization.JsonIgnoreCondition.Always)
+                        && p.DeclaringType == typeof(SchedulingEnvironmentValue)
+                        && p.Name != nameof(SchedulingEnvironmentValue.SectionCodeAbbreviation))
+            .ToList();
+        foreach (var p in persisted)
+        {
+            var type = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType;
+            object? v = type == typeof(bool) ? true
+                : type == typeof(int) ? 7
+                : type == typeof(string) ? "full-" + p.Name
+                : throw new InvalidOperationException($"Teach this test to fill {p.Name} ({p.PropertyType}).");
+            p.SetValue(value, v);
+        }
+        value.Id = "full-1";
+        value.Name = "Full";
+        _envRepo.Insert(SchedulingEnvironmentTypes.Tag, value);
+
+        var vm = new SchedulingEnvironmentListViewModel(SchedulingEnvironmentTypes.Tag, "Tag",
+            _envRepo, _sectionRepo, _courseRepo, _instructorRepo, _fx.Db, NewSectionList(), _dialog, _fx.Lock);
+        vm.SelectedItem = vm.Items.Single();
+        vm.EditCommand.Execute(null);
+        vm.EditVm!.SaveCommand.Execute(null);
+
+        var back = _envRepo.GetById("full-1")!;
+        foreach (var p in persisted)
+            Assert.True(Equals(p.GetValue(value), p.GetValue(back)), $"{p.Name} was lost by the edit copy.");
+    }
+
     [Fact]
     public void SectionCodePatternEdit_KeepsUnknownFields()
     {

@@ -94,4 +94,46 @@ public sealed class AccessWatchToggler
         _state.Invalidate();
         _notifier.NotifyGridContentChanged();
     }
+
+    /// <summary>
+    /// Sets a watch's "Students choose their own sections" box and saves the tag, exactly as <see cref="SetMultiCampus"/>.
+    /// Does nothing when the tag is gone or already has that setting. Refused without the write lock.
+    /// </summary>
+    /// <param name="tagId">The watched tag's id.</param>
+    /// <param name="choose">True when students choose their own sections, false when the department places them.</param>
+    /// <exception cref="InvalidOperationException">The write lock is not ours (<see cref="CanToggle"/> is false); nothing is saved.</exception>
+    public void SetStudentsChoose(string tagId, bool choose)
+    {
+        if (!CanToggle)
+            throw new InvalidOperationException("An access watch can only be changed while this computer can save.");
+        var tag = _envRepo.GetById(tagId);
+        if (tag is null || tag.WatchStudentsChoose == choose) return;
+        tag.WatchStudentsChoose = choose; // the record read back keeps unknown JSON fields (PersistedRecord)
+        _envRepo.Update(tag);
+        _state.Invalidate();
+        _notifier.NotifyGridContentChanged();
+    }
+
+    /// <summary>
+    /// Sets a watch's number of students and saves the tag, exactly as <see cref="SetMultiCampus"/>. Null clears the
+    /// size (no seat checks for the watch). Does nothing when the tag is gone or already has that setting. Refused
+    /// without the write lock.
+    /// </summary>
+    /// <param name="tagId">The watched tag's id.</param>
+    /// <param name="students">The number of students (at least 1), or null for no size.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="students"/> is below 1; nothing is saved.</exception>
+    /// <exception cref="InvalidOperationException">The write lock is not ours (<see cref="CanToggle"/> is false); nothing is saved.</exception>
+    public void SetStudents(string tagId, int? students)
+    {
+        if (students is < 1)
+            throw new ArgumentOutOfRangeException(nameof(students), "A watch has at least one student; use null for no size.");
+        if (!CanToggle)
+            throw new InvalidOperationException("An access watch can only be changed while this computer can save.");
+        var tag = _envRepo.GetById(tagId);
+        if (tag is null || tag.WatchStudents == students) return;
+        tag.WatchStudents = students; // the record read back keeps unknown JSON fields (PersistedRecord)
+        _envRepo.Update(tag);
+        _state.Invalidate();
+        _notifier.NotifyGridContentChanged();
+    }
 }

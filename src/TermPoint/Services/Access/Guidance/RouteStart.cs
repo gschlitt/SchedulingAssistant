@@ -17,6 +17,8 @@ public sealed class RouteStart
 {
     private readonly IReadOnlyDictionary<string, AccessWatch> _watchById;
     private readonly ConcurrentDictionary<AccessWatch, Lazy<WatchFacts>> _facts = new();
+    private readonly Lazy<IReadOnlyList<AccessWatch>> _allWatches;
+    private readonly Lazy<SeatState> _seatsAtStart;
 
     /// <summary>The timetable when the route began.</summary>
     public AccessInputs Inputs { get; }
@@ -36,6 +38,26 @@ public sealed class RouteStart
     /// <summary>The days and legal start times spots are offered on.</summary>
     public PlacementGrid Grid { get; }
 
+    /// <summary>
+    /// Every watch of the route: those it started with, then every watch on in the semester, then the ones also
+    /// checked, distinct by tag id. The one list every seat state of the route is worked out over, so the state at the
+    /// start, the one now, the spots' and the check after a drop agree: seat groups link watches, so a state over a
+    /// different list could differ.
+    /// </summary>
+    public IReadOnlyList<AccessWatch> AllWatches => _allWatches.Value;
+
+    /// <summary>
+    /// What seats, signups and exposure say about the timetable at the start, over <see cref="AllWatches"/> (worked out
+    /// once, thread-safe, with no shared memo).
+    /// </summary>
+    public SeatState SeatsAtStart => _seatsAtStart.Value;
+
+    /// <summary>
+    /// Whether any watch of the route has a size or the "Students choose their own sections" box ticked. When none has,
+    /// no seat harm and no exposure note can arise, so the seat work is skipped.
+    /// </summary>
+    internal bool UsesSeats => AllWatches.Any(w => w.Students.HasValue || w.StudentsChoose);
+
     private RouteStart(AccessInputs inputs, RouteProblem root, IReadOnlyList<AccessWatch> watchesOn,
         IReadOnlyList<AccessWatch> startedWith, IReadOnlyList<AccessWatch> alsoCheck, PlacementGrid grid)
     {
@@ -48,6 +70,9 @@ public sealed class RouteStart
         var byId = new Dictionary<string, AccessWatch>(StringComparer.Ordinal);
         foreach (var w in watchesOn.Concat(alsoCheck)) byId.TryAdd(w.TagId, w);
         _watchById = byId;
+        _allWatches = new Lazy<IReadOnlyList<AccessWatch>>(() =>
+            StartedWith.Concat(WatchesOn).Concat(AlsoCheck).DistinctBy(w => w.TagId, StringComparer.Ordinal).ToList());
+        _seatsAtStart = new Lazy<SeatState>(() => SeatState.Of(Inputs, AllWatches));
     }
 
     /// <summary>
