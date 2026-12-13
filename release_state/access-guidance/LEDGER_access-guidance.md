@@ -17,27 +17,27 @@ spot coloured by what it would leave, walk the route step by step in a panel, an
 "TermPoint's estimate of access improved") is true. Done means it is in the app, tested in the charter's four layers,
 hand-checked by Greg and field-tested; then Greg decides whether it goes into 1.2.6.
 
-**State:** Engine step done 2026-12-12 on branch `access-guidance`: seats, typical signups, exposure notes, seat
-shortages and whether access improved; the from-scratch check agrees on random timetables, and the full suite passes.
-Every line's wording approved. The seat settings are stored but not yet used by the app. Next: demo data.
+**State:** On branch `access-guidance`, full suite passing. Engine done 2026-12-12 (seats, signups, exposure notes,
+improved; all wording approved; seat settings stored, not yet used by the app). Demo data done the same day: UBC's
+"Time varies" sections have plausible invented times. Next: the slow, obvious version to check the engine against.
 
 <details>
-<summary>Steps (7 left)</summary>
+<summary>Steps (6 left)</summary>
 
-1. Demo data: UBC "Time varies" sections imported with no time, or their watches set aside in the real-data tests.
-2. Engine: brute-force comparison and more must-hold rules on random timetables (the from-scratch check is built).
-3. Engine: speed and surprises on several institutions' real data, seats and signups included.
-4. The Access tab: the watch's checkbox and Students box, the overage setting, seat and risk lines on the watch
+1. Engine: a slow, obvious version of the whole verdict and the must-hold rules, on random timetables shaped beyond
+   what UBC has (the from-scratch check and the per-piece brute-force checks are built).
+2. Engine: speed and surprises on several institutions' real data, seats and signups included; UBC is now over the
+   speed budget for every watch at once (item notes).
+3. The Access tab: the watch's checkbox and Students box, the overage setting, seat and risk lines on the watch
    cards (wording approved by Greg); the seat settings reach the engine.
-5. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
-6. The route panel: the ways in, the problem list with a narrowing's "Why", the trail on the undo history, and the
+4. The map: spots coloured during a drag, worked out in the background, legend and bar (wording approved by Greg).
+5. The route panel: the ways in, the problem list with a narrowing's "Why", the trail on the undo history, and the
    ways out.
-7. Greg's hand check, then a field test.
+6. Greg's hand check, then a field test.
 
 </details>
 
 **Open questions:**
-- Demo data: import the "Time varies" sections with no time, or set their watches aside in the real-data tests?
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Other institutions' data: which candidates did the search session find, and which does Greg pick?
 

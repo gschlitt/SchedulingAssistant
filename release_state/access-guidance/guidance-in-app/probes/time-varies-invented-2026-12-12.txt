@@ -1,0 +1,85 @@
+== Changed sections: weekly hours (listed) against the calendar
+  CHBE201 103    3 h
+  CIVL435 101    3 h
+  MECH220 101    3 h
+  CHBE352 101    4 h
+  CHBE453 001    2 h
+  CHBE453 T0A    4 h
+  CHBE454 001    2 h
+  CHBE454 T0A    4 h
+  CHBE476 101    2 h
+  CIVL303 T1A    2 h
+  CPEN416 101    3 h
+  ELEC400O O_101  3 h
+  ELEC494 L1A    6 h
+  ENPH459 001    1 h
+  ENVE401 001    2 h
+  ENVE401 T0A    4 h
+  ENVE401 T0B    4 h
+  IGEN230 001    1 h
+  IGEN330 001    1 h
+  IGEN330 L0A    4 h
+  MANU231 101    2 h
+  MANU430 001    1 h
+  MANU430 L0A    4 h
+  MANU430 L0B    4 h
+  MECH221 101    11 h
+  MECH221 L1A    2 h
+  MECH221 L1B    2 h
+  MECH221 L1C    2 h
+  MECH221 L1D    2 h
+  MECH221 T1A    1 h
+  MECH221 T1B    1 h
+  MECH221 T1C    1 h
+  MECH221 T1D    1 h
+  MECH410Q Q_101  3 h
+  MECH460 101    3 h
+  MINE491 001    2 h
+
+== Program tags with a Time varies section: full slates before -> after (TE tags list electives, not a slate)
+  BMEG-Y4-TE             1 ->         1
+  CHBE-Y2               24 ->        24
+  CHBE-Y3                2 ->         2
+  CHBE-Y4                0 ->         1
+  CHBE-Y4-TE             0 ->         0
+  CHML-Y2               24 ->        24
+  CHML-Y3                2 ->         2
+  CHML-Y4                0 ->         1
+  CIVL-Y3                0 ->       214
+  CIVL-Y4-TE             1 ->         1
+  CPEN-Y4                1 ->         1
+  CPEN-Y4-TE             0 ->         2
+  ELEC-Y4                1 ->         1
+  ELEC-Y4-BIO            0 ->         1
+  ELEC-Y4-TE             0 ->         0
+  ENPH-Y4                1 ->         1
+  ENPH-Y5                3 ->         3
+  ENVE-Y4                0 ->         8
+  IGEN-Y2                4 ->         4
+  IGEN-Y3                1 ->         1
+  IGEN-Y4-TE             1 ->         1
+  MANU-Y2                0 ->         8
+  MANU-Y4                0 ->         4
+  MECH-Y2              112 ->       336
+  MECH-Y4               16 ->        16
+  MECH-Y4-NAME           1 ->         1
+  MECH-Y4-TE             0 ->         0
+  MINE-Y4                0 ->         1
+
+== Clashes inside a program tag that involve a changed section
+  MECH-Y2        MECH221 L1A x MECH221 T1B  (second year: cohort design)
+  MECH-Y2        MECH221 L1B x MECH226 T0D  (second year: cohort design)
+  MECH-Y2        MECH221 L1C x MECH221 T1D  (second year: cohort design)
+  MECH-Y2        MECH221 L1D x MECH221 T1C  (second year: cohort design)
+  MECH-Y2        MECH221 L1D x MECH226 T0B  (second year: cohort design)
+  MECH-Y2        MECH221 T1C x MECH226 T0B  (second year: cohort design)
+
+== MECH 2 cohorts: lab x tutorial x discussion, with the lecture and MECH224 101
+  42 of 64 combinations fit; same-letter cohorts: Aok, Bok, Cok, Dok
+
+== Instructor overlaps involving a Time varies section (other courses; team-taught sections of one course skipped; identical meetings = co-scheduled)
+  co-scheduled CHBE453 001 (changed) x CHBE454 001: 6 shared
+  co-scheduled CHBE453 T0A (changed) x CHBE454 T0A: 6 shared
+  co-scheduled CPEN491F F_L1A (UBC time) x ELEC491F F_L1A: 2 shared
+
+Wrote C:/ProgramData/TermPoint/DEMO/UBC_Engineering_WinterTerm1_import-oddeven_tagged_invented.csv

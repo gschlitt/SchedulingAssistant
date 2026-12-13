@@ -8,11 +8,10 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Next, step 1 (demo data):** `docs/dev/dev-machines.md`, "UBC demo databases" (where they are, the "Time varies"
-  tag and why its clashes may not be real); the "MECH-Y2 explained" and "But probably not real" paragraphs below;
-  `AccessEngineMeasurementTests.cs` (how the real-data tests find the database and skip without it);
-  `tools/RegistrationSafetySpike/SeatSetup.cs` (how the trial found the tagged sections). The step decides between
-  importing those sections with no time or setting their watches aside in the real-data tests; ask Greg which.
+- **Next, step 1 (brute-force comparison and must-hold rules):** the charter's "How we'll know it's right" (layers 2
+  and 3); "The ledger's engine steps in these terms" below (the from-scratch check is `VerdictCheck`, the oracle and
+  the rule tests); `GuidanceSeatOracleTests` and `GuidanceInsideExposureOracleTests` (the brute-force pattern already
+  used for seats and exposures). The demo data is settled: "Time varies: invented times" below.
 - **For seats, signups and quiet notes (built 2026-12-11 and 12):** the charter's "How students get their sections" and
   "Seats" (the decisions), then `Services/Access/Guidance/Seats/` in this order: `SeatModel.cs`, `SeatCheck.cs` (its
   class remarks say why outside students are left out of the LPs), `SeatFacts.cs`, `TypicalSignup.cs`,
@@ -251,13 +250,71 @@ MECH226's discussions, so it fits only lab L1A and discussion T0A. Half the coho
 sections hold a quarter: best placement 75%, worst order 50%, typical about 42% lost. MECH224 1RM has no time, so the
 equal split between 101 and 1RM is a guess that matters a lot here.
 **But probably not real (Greg asked for the charitable reading, 2026-12-11):** every MECH221 section and MECH220 101
-carry the scraper's "Time varies" tag: UBC's source says their time differs by day and stores one time, which the
-scraper applied to every listed day. Every clash behind the squeeze involves a MECH221 section. 50 of the 561
+carry the scraper's "Time varies" tag: UBC's site shows "Varies" for their time. Its public feed still stores one
+time and a day list per section, and the scraper wrote that time on every listed day (checked for MECH221 against
+`courses.students.ubc.ca/jsonapi`, 2026-12-12: days, times and dates match the demo data exactly). The days are UBC's;
+the time is the one the site won't show. Nor are the weekly amounts real (Greg, 2026-12-12): the calendar's hours code
+for MECH221 is [11-2-1], 11 lecture, 2 lab and 1 tutorial hours a week, against the stored 5 lecture hours, 2 or 8 lab
+hours and 3 or 4 tutorial hours. So invented times should take a section's weekly hours from its course's hours code
+(the scraper already reads it), not from the stored time times its days. **All 50 checked** the same day
+([probes/time-varies-hours-check-2026-12-12.txt](probes/time-varies-hours-check-2026-12-12.txt), from
+`probes/time_varies_hours_check.py`, the scraper's rule for which part a section is): 30 match their code exactly,
+so for them "varies" means only the time of day; 4 topics courses have no code (BMEG400Q, ELEC400O, MECH410G,
+MECH410Q); 16 are off. MECH 2 is most of it: MECH221's lecture stores 5 h against 11, labs L1B–D 8 against 2,
+tutorials 3–4 against 1; MECH220 stores 15 h a week for weeks 1–4 against 1-3-3 (a compressed practicum, so a weekly
+code doesn't map). Project courses: ENVE401 (lecture 3 against 2, studios 8 against 4), MINE491 (8 against 2),
+MANU430 L0B (2 against 4), IGEN330 (lecture 2 against 1, lab 2 against 4), IGEN230 and ENPH459 (2 against 1). Three
+lectures look like a tutorial hour folded in or 80 minutes on three days: CPEN416 and MECH460 (4.5 against 3),
+CHBE352 (4.5 against 4). Every clash behind the squeeze involves a MECH221 section. 50 of the 561
 Engineering demo sections carry the tag (none in Science). So real-data verdicts resting on "Time varies" sections
 are not trustworthy: set such watches aside or label them. Even if the clashes were real, managed enrolment copes
 with unequal sizes: worked by hand, it fits with MECH224 101 at a third of the cohort and no section more than a third
 over an even share. Idea for managed departments: "fits if no section runs more than X% over an even share", one LP,
 as the counterpart of the shut-out number.
+**Time varies: invented times (Greg, 2026-12-12).** Asked "no time, or set their watches aside?", Greg chose
+neither: a special project, worked through together, to invent a sensible spread of times for those sections, so the
+demo is reasonable data of UBC's complexity without claiming UBC's exact times. Facts (Winter Term 1 CSV): 50 of 561
+sections carry the tag; 28 of 75 program tags include one; 23 clash with nothing in their own programs today
+(BMEG400Q, CHBE201 ×3, CHBE263 ×2, CHBE352, CIVL432, CIVL435, CPEN491F, ELEC402, ELEC491F, ENPH459, ENPH479,
+IGEN230, IGEN330 ×2, IGEN450, MECH220, MECH221 101 and L1A, MECH410G, MECH431). The 27 that clash fall in four kinds:
+a course's own parts overlap (CHBE453, CHBE454, ENVE401, MANU430 lecture against studio or lab); required courses in
+a fixed program-year (MANU231/261 in MANU-Y2, MINE491 against MINE402/432, ENVE401 against EOSC329, MANU430 L0A
+against MECH491, CIVL303 T1A against CIVL315, ELEC494 L1A against ELEC471); electives against other electives
+(CHBE476, CPEN416, ELEC400O, MECH410Q, MECH460: normal at UBC); and the MECH 2 block (MECH221's labs and tutorials
+against each other, MECH224 101 and MECH226's discussions). Term 2 has 54 such rows, and the anonymized MountainView
+file 50, for later.
+*Rules (as used for the draft):* (1) keep weeks, instructors and section type; weekly hours come from the calendar
+hours code where there is one, else the stored amount; a course running only part of the term fits its term's hours
+into its weeks (MECH220, weeks 1–4: 3 lecture hours a week); meetings fall on UBC's listed days, using fewer of them
+or shorter meetings where the code asks for less; (2) UBC's standard starts, and a day may differ from the next,
+which is what "varies" means; (3) leave alone the ones that clash with nothing, students or teachers, and match their
+code; (4) second-year programs as cohorts, third year and up all-fit (Greg, 2026-12-12): no invented section clashes
+with anything in its program tags, electives included; (5) no teacher in two places; sections of one course with the
+same teaching team may overlap (team teaching), and identical sections sharing a team meet together (CHBE453 with
+CHBE454, as UBC's stored times already had them); (6) changed sections keep UBC's "Time varies" tag and gain
+"Invented time"; (7) a hand-made table in a script writes a new CSV beside the original; originals untouched.
+**Draft, 2026-12-12 (awaiting Greg's review):** `probes/time_varies_invent.py` holds the table and writes
+`C:\ProgramData\TermPoint\DEMO\UBC_Engineering_WinterTerm1_import-oddeven_tagged_invented.csv` (584 rows, the same
+561 sections). 36 changed, 14 kept UBC's time; before and after:
+[probes/time-varies-invented-table-2026-12-12.txt](probes/time-varies-invented-table-2026-12-12.txt); checks:
+[probes/time-varies-invented-2026-12-12.txt](probes/time-varies-invented-2026-12-12.txt). Every changed section has
+its code's hours; no teacher overlaps except the co-scheduled pairs; the only clashes inside a program tag are MECH 2's
+cohort design. Program-years with a full slate: CHBE-Y4, CHML-Y4, CIVL-Y3, CPEN-Y4-TE, ELEC-Y4-BIO, ENVE-Y4, MANU-Y2,
+MANU-Y4 and MINE-Y4 go from none to at least one; CHBE-Y4-TE, ELEC-Y4-TE and MECH-Y4-TE stay at none because of
+electives that keep their real times. *MECH 2 (weeks 5–15):* lecture T 9–12, Th and F 8–12 (11 h); cohort A = lab M
+15–17, tutorial Th 13, discussion W 14; B = lab T 14–16, tutorial M 15, discussion Th 14; C = lab W 15–17, tutorial
+Th 14, discussion M 14; D = lab Th 14–16, tutorial W 15, discussion T 14. Each lab or tutorial sits on another
+cohort's day, so 42 of the 64 mixes fit and every same-letter cohort does. Its teachers' other courses (MECH224,
+MECH260, MECH360 on M and W mornings and early afternoons, ELEC205) shaped it. **Imported by Greg** into
+`DEMO\FAS-TT.db` the same evening (checked on a copy: 561 sections, the 36 tagged "Invented time" with the drafted
+meetings). The real-data tests (`AccessEngineMeasurementTests`, `AccessDragWhatIfMeasurementTests`,
+`GuidanceInsideExposureCountTests`) take it through `TERMPOINT_ACCESS_MEASURE_DB`. **Rerun on it 2026-12-12, all 3
+passed:** no watch has a narrowing (MECH-Y2 had five), MECH-Y2 has 336 full slates, 70 of 77 tags have a full slate,
+2 inside exposures remain (ENPH-Y3 with MECH260, MANU-Y3 with MANU386 and MECH463), drag what-if median 0.42 ms and
+max 14 ms. **For step 3:** every watch together took 63 ms, then 43 ms on a second run, against the 30 ms budget
+(1.2.5 measured 16–25 ms); the worst is GEOE-Y3, about 14 ms, almost all in marks, and GEOE-Y3 has no "Time varies"
+section, so the invented times are not the cause. `UBC\FAS-TT.db` (stand-in times) is no comparison: only one of its
+tags covers sections. The probe that splits code from data: the same measurement on master's code with this database.
 **Seats, signups and notes built 2026-12-11** (the engine step; Opus plan approved by Greg, Opus briefs, Sonnet code
 in parts a to e, Opus review). All of it in `Services/Access/Guidance/` and `Guidance/Seats/`, pure and static:
 - **(a) Stored settings:** a watch's tag carries `WatchStudentsChoose` and `WatchStudents` (written only when set);
@@ -309,7 +366,14 @@ moves, every subset for narrowing, work everything out after each move), against
 timetables shaped to reach what real data lacks (big parts, odd weeks, no times, permits, two campuses, shared
 instructors). A failure prints its seed. **Layer 3:** `GuidanceRuleTests` on the same timetables: undo restores the
 facts exactly, a solved drop leaves no new problem, un-stranding never adds narrowing, the order spots are worked out
-changes nothing, renaming sections or shifting every time changes nothing. **Layer 4:** `GuidanceRealDataTests`, one
+changes nothing, renaming sections or shifting every time changes nothing. *Still to build (2026-12-12):*
+`GuidanceOracle` and `GuidanceRuleTests` do not exist yet; what exists is `VerdictCheck` (built from the engine's own
+pieces, so a mistake shared by both would pass), the per-piece brute-force checks (narrowing, fewest moves, exact fit,
+seats, inside exposures), the 40-timetable random verdict check in `GuidanceSpotTests`, and one must-hold rule (a
+Solved or Swap spot on a route from a problem is Improved). *Proposed for the brief* (Opus, 2026-12-12; told to Greg,
+no answer yet): the oracle covers seat shortages by brute force on tiny timetables, as `GuidanceSeatOracleTests`
+does, and leaves the typical signup's numbers alone (500 random runs can't be brute-forced); its timetables stay small
+and its seeds few enough that the new tests add about two minutes. **Layer 4:** `GuidanceRealDataTests`, one
 per institution's database under `C:\ProgramData\TermPoint\<school>\`, skipped where missing: every spot of every
 problem's sections is dropped and checked from scratch (the wireframe's 1,423-drop sweep), times are reported, and a
 test fails only on a disagreement, an exception or a runaway press.

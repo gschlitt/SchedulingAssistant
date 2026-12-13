@@ -21,8 +21,10 @@ oddly, or before writing large output to disk.
 - **UBC demo databases**, where a machine has them: `C:\ProgramData\TermPoint\DEMO\FAS-TT.db` (Engineering) and
   `FOS-TT.db` (Science). The access measurement tests default to `DEMO\Test-TT.db`, which may be missing: set
   `TERMPOINT_ACCESS_MEASURE_DB`. Copy a database (with its `-wal`) before opening it. Sections tagged "Time varies"
-  carry one stand-in time, because UBC stores none per day, so clashes involving them may not be real (50 Engineering
-  sections, including all of MECH221).
+  carry the one time UBC's feed stores for them; UBC's site shows "Varies" instead, because the real time differs by
+  day (50 Engineering sections, including all of MECH221). Since 2026-12-12 `DEMO\FAS-TT.db` holds plausible invented
+  times for 36 of them, tagged "Invented time" (rules and script: the access-guidance item notes, "Time varies:
+  invented times"); the other 14 keep UBC's time and clash with nothing.
 
 ## GregDeskTop (the main dev computer)
 

@@ -1,0 +1,51 @@
+section             type        code          part      calendar  stored  verdict
+BMEG400Q Q_101      Lecture     -             lecture          -       9  no code
+CHBE201 101         Lecture     3-0-0         lecture          3       3  matches
+CHBE201 102         Lecture     3-0-0         lecture          3       3  matches
+CHBE201 103         Lecture     3-0-0         lecture          3       3  matches
+CHBE263 101         Laboratory  0-2-0         lab              2       2  matches
+CHBE263 102         Laboratory  0-2-0         lab              2       2  matches
+CHBE352 101         Lecture     4-0-2*        lecture          4     4.5  off by +0.5 h
+CHBE453 001         Lecture     2-0-4; 2-0-4  lecture          2       2  matches
+CHBE453 T0A         Studio      2-0-4; 2-0-4  tutorial         4       4  matches
+CHBE454 001         Lecture     2-0-4; 2-0-4  lecture          2       2  matches
+CHBE454 T0A         Studio      2-0-4; 2-0-4  tutorial         4       4  matches
+CHBE476 101         Lecture     2-0-2         lecture          2       2  matches
+CIVL303 T1A         Discussion  2-0-2         tutorial         2       2  matches
+CIVL432 101         Lecture     3-0-0         lecture          3       3  matches
+CIVL435 101         Lecture     3-0-0         lecture          3       3  matches
+CPEN416 101         Lecture     3-0-1         lecture          3     4.5  off by +1.5 h
+CPEN491F F_L1A      Laboratory  2-6-0         lab              6       6  matches
+ELEC400O O_101      Lecture     -             lecture          -       3  no code
+ELEC402 101         Lecture     3-0-2         lecture          3       3  matches
+ELEC491F F_L1A      Laboratory  2-6-0         lab              6       6  matches
+ELEC494 L1A         Laboratory  2-6-0; 2-6-0  lab              6       6  matches
+ENPH459 001         Lecture     1-3-0; 0-6-1  lecture          1       2  off by +1 h
+ENPH479 101         Lecture     1-5-1;0-4-0   lecture          1       1  matches
+ENVE401 001         Lecture     2-0-4; 2-0-4  lecture          2       3  off by +1 h
+ENVE401 T0A         Studio      2-0-4; 2-0-4  tutorial         4       8  off by +4 h
+ENVE401 T0B         Studio      2-0-4; 2-0-4  tutorial         4       8  off by +4 h
+IGEN230 001         Lecture     1-4-0;1-4-0   lecture          1       2  off by +1 h
+IGEN330 001         Lecture     1-4;1-4       lecture          1       2  off by +1 h
+IGEN330 L0A         Laboratory  1-4;1-4       lab              4       2  off by -2 h
+IGEN450 101         Lecture     3-0-0         lecture          3       3  matches
+MANU231 101         Lecture     2-2-0         lecture          2       2  matches
+MANU261 101         Lecture     3-0-1         lecture          3       3  matches
+MANU430 001         Lecture     1-4-0; 1-4-0  lecture          1       1  matches
+MANU430 L0A         Laboratory  1-4-0; 1-4-0  lab              4       4  matches
+MANU430 L0B         Laboratory  1-4-0; 1-4-0  lab              4       2  off by -2 h
+MECH220 101         Lecture     1-3-3         lecture          1      15  off by +14 h
+MECH221 101         Lecture     11-2-1        lecture         11       5  off by -6 h
+MECH221 L1A         Laboratory  11-2-1        lab              2       2  matches
+MECH221 L1B         Laboratory  11-2-1        lab              2       8  off by +6 h
+MECH221 L1C         Laboratory  11-2-1        lab              2       8  off by +6 h
+MECH221 L1D         Laboratory  11-2-1        lab              2       8  off by +6 h
+MECH221 T1A         Discussion  11-2-1        tutorial         1       3  off by +2 h
+MECH221 T1B         Discussion  11-2-1        tutorial         1       4  off by +3 h
+MECH221 T1C         Discussion  11-2-1        tutorial         1       3  off by +2 h
+MECH221 T1D         Discussion  11-2-1        tutorial         1       4  off by +3 h
+MECH410G G_101      Lecture     -             lecture          -       3  no code
+MECH410Q Q_101      Lecture     -             lecture          -       3  no code
+MECH431 101         Lecture     3-0-0         lecture          3       3  matches
+MECH460 101         Lecture     3-0-1         lecture          3     4.5  off by +1.5 h
+MINE491 001         Lecture     2-2-0; 2-2-0  lecture          2       8  off by +6 h
