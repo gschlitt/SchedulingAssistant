@@ -8,11 +8,15 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Next, step 2 (real data: speed and surprises):** the charter's layer 4; under "Engine plan", the "**Layer 4:**"
-  sentence and the end of "Time varies: invented times" (the speed budget: every watch together 43–63 ms against 30,
-  GEOE-Y3 the worst); `AccessEngineMeasurementTests`, `AccessDragWhatIfMeasurementTests` and
-  `GuidanceInsideExposureCountTests` (the real-data pattern, `TERMPOINT_ACCESS_MEASURE_DB`); the open question on
-  other institutions' data. Layers 2 and 3 are built (`GuidanceOracle*`, `GuidanceRuleTests`, on `GuidanceRandom`).
+- **Next, the ledger's steps 1 and 2 (drop "One more move"; seating by column generation):** under "Decisions and
+  why", the three entries of 2026-12-14 (stranded "Why", column generation, "reports the effect of a move"); under
+  "Engine plan", "Layer 4 findings". Code: `SpotJudge.cs` (`FindRepair`, `FindRoom`, `SolvingNow`, `FirstClean`
+  go), `SpotVerdict.cs` (the OneMoreMove rank and `Further`), `VerdictCheck.cs`, the oracle
+  and rule tests that pin One more move; for seating, `Seats/SeatModel.cs` (it lists slates, limit 20,000),
+  `SeatCheck.cs`, `LpModel.cs`, `SeatSolver.cs`, `SlateSearch.cs`. Real-data tests: `GuidanceRealDataTests` (the
+  sweep, hours on UVic before the change; opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`) and
+  `GuidanceRealDataShapeTests` (seconds, in the full suite); UBC needs
+  `TERMPOINT_ACCESS_MEASURE_DB=C:\ProgramData\TermPoint\DEMO\FAS-TT.db`.
 - **For seats, signups and quiet notes (built 2026-12-11 and 12):** the charter's "How students get their sections" and
   "Seats" (the decisions), then `Services/Access/Guidance/Seats/` in this order: `SeatModel.cs`, `SeatCheck.cs` (its
   class remarks say why outside students are left out of the LPs), `SeatFacts.cs`, `TypicalSignup.cs`,
@@ -89,7 +93,8 @@ bar wording approved by Greg before coding. After each drop the engine's check r
 A swap drop is two moves recorded as one undo step. Read-only mode: look only.
 
 **C. The route panel.** Ways in: "I need to move this" on the grid's and the section list's right-click, and "I want
-to fix this" on a watch's problem. The problem list, one flat list per watch. The trail is the undo history since the
+to fix this" on a watch's problem. The problem list, one flat list per watch, each problem with its "Why" (a stranded
+section's names the blocking part: see "Decisions and why", 2026-12-14). The trail is the undo history since the
 route began ("back to here" is undo to that step); ways out: done, stop here, back to start; a save ends it. "Not
 that" replaces 1.2.5's "Don't suggest moving this" (a separate backlog line removes the old one).
 
@@ -389,6 +394,25 @@ the week an hour and rotating the weekdays change nothing. Time: about 1.5 minut
 per institution's database under `C:\ProgramData\TermPoint\<school>\`, skipped where missing: every spot of every
 problem's sections is dropped and checked from scratch (the wireframe's 1,423-drop sweep), times are reported, and a
 test fails only on a disagreement, an exception or a runaway press.
+**Layer 4 findings (2026-12-13 and 14).** Data: GT ME/NRE Spring (477 sections, 6 tags), UofT Engineering Fall
+(1,091, 8), UVic Engineering Spring (373, 4), all with capacities; UBC demo (561, 77, no capacities). GT, UofT and
+UVic have only the default legal times (1.5 h and 3 h). Boise Nursing is a CSV, not imported.
+*The sweep* (`GuidanceRealDataTests`) on UVic took 7.5 hours and failed on 187 presses, all those shown runaway presses
+on ENG-Y1 (ENGR120, 22 lecture sections): median 22 s per press plain, 44 s with seats, worst over 5 minutes. Ranks
+looked plausible (40% Solved); seat harms and notes appeared. The report then listed only the first 25 failures, so
+a broken promise among the other 162 was not ruled out; it now writes all of them, promises first.
+*The probe* (a throwaway test with step timers in `SpotJudge`/`SpotCache`, removed at handoff): one spot of ENGR120 A01 on the
+route for stranded PHYS111 B07 took 207 s with a fresh cache, then 3.5–4.5 s a spot. Nearly all of it is the
+"One more move" making-room search: 203 s to learn where each of the other 22 options could already go (885 facts
+at about 0.23 s), then about 300 trials a spot. The spot's own verdict is 0.1–0.2 s; the check after a drop 0.4 s.
+*Why B07 is stranded:* every ENGR120 lecture has a 50-minute Tuesday meeting at 14:30, 15:30 or 16:30, inside B07's
+Tue 14:30–17:20 (B08 likewise). Its 23 options are B07 and the 22 lectures; only moving B07 is a sensible fix.
+*The shape survey* (`GuidanceRealDataShapeTests`, seconds per school): facts take at most 128 ms and problem lists at
+most 1.9 s on every watch, but 9 of the 18 program watches of GT, UofT and UVic have over 20,000 full slates, so the
+seat check and signups say "too many slates": UVic ENG-Y1 (2M+) and MECH-Y3 (80k); GT ME-Y1 and NRE-Y1 (2M+), ME-Y2
+(449k) and ME-Y3 (24k); UofT ENG-Y1 (2M+), ENGSCI-Y1 (83k) and ENGSCI-Y2 (41k). UBC's largest has 336, which is why
+nothing earlier caught it. GT ME-Y1 and NRE-Y1 have stranded sections with no options (not looked into). UofT has no
+problems at all. Reports: `%TEMP%\guidance-realdata-uvic.txt`, `guidance-shape-<school>.txt`.
 
 **The ledger's engine steps in these terms:** *starting facts* = the `SlateSearch` additions, `DeepFewestMoves`,
 `WatchFacts` (without narrowing), `WatchHarm`, `RouteScope`, `WatchProblems`, `RouteAnalysis`; *narrowing* =
@@ -682,6 +706,50 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   limits; spots are the legal start times; shared 1.2.5 code is extended, additions only. Why: principle 12 (the
   verdict must be true) needs everything TermPoint checks, rooms included, and one definition of each rule shared by
   the cards, the editor and the map. The plan is under "Engine plan" above.
+- **A stranded problem's "Why" names the blocking part** (Greg, 2026-12-14, for step 4, the route panel). Found on UVic
+  ENG-Y1: PHYS111 B07 (Tue 14:30–17:20) is stranded because every one of the 22 ENGR120 lectures has a 50-minute
+  Tuesday meeting at 14:30, 15:30 or 16:30. Greg, reading the grid as a user would, couldn't see it: a lecture's
+  Tuesday hour sits in another column from its Monday and Thursday meetings, and nothing links them. So the "Why" says
+  it in one line, e.g. "B07 (Tue 14:30–17:20) clashes with all 22 ENGR120 lectures: each has a Tuesday hour between
+  14:30 and 17:20", and selecting the problem highlights the blocking meetings on the grid. Start from the
+  wireframe's `blockersOf` and `whyApart`, and `StrandedReasons`.
+- **Seat capacity by linear program with column generation** (Greg, 2026-12-14). The seat check lists every full slate
+  (one unknown per slate, limit 20,000), and half the real watches have more (see "Layer 4 findings"), so it is
+  silent where it matters most. Instead: (1) start with a few slates that cover every section; (2) solve the seating
+  over those (students per slate, each section within its seats); (3) read each section's *price*, defined only as
+  the net loss in seated students if that section had one seat fewer, after the best re-shuffle (0 for a section with
+  room); (4) search the timetable for the slate whose sections' prices add up to the least; if under 1, a student on
+  it gains more than they push out, so add it and go back to (2); else stop, and the answer is the best over all
+  slates. The search is a price-weighted `SlateSearch` that drops a branch once its prices reach 1. A best seating
+  uses at most about one slate per section, so it ends near 130 slates for UVic ENG-Y1, not 2 million. The number
+  (fits, or short by N) does not depend on the start or the order of additions; which seating, and so which sections
+  are named short, can, so the start and tie-breaks are fixed. Worked example for the notes and any help text, the one
+  Greg found clear: lectures A (50 seats) and B (30), labs 1 (20) and 2 (70); slates S1 = A+1 (20 students), S2 = A+2
+  (30), S3 = B+2 (30). Prices: A 1, B 1, lab 1 0 (a seat taken from it loses an S1 student, but the freed lecture A
+  seat goes to S2), lab 2 0. Trial slate S4 = B+1 costs 1 + 0 = 1, so it gains nothing, which walking through the
+  moves confirms (+1, −1 from S3, −1 from S1, +1 to S2). Origin: Greg asked whether UVic ENG-Y1 could seat ENGR141's
+  540 students as a sanity check of UVic's timetable. Plain totals already say no if all take CHEM150 (470 lecture
+  and 483 lab seats); the seat check could not say anything with clashes counted. Signups also start from the slate
+  list and need their own rethink.
+- **TermPoint reports the effect of a move instead of suggesting one** (Greg, 2026-12-14, after the UVic layer 4 run).
+  Greg: the cheap first-level map (Solved and Swap) "may occasionally be useful, hence is worth keeping. But it may
+  not be useful very often. Much more often there will be a move like the one you suggested … or more complicated
+  swaps. A suggestion from TermPoint is just not going to be helpful. What would be helpful is high quality feedback
+  as to the ultimate effect of the move, particularly on enrolment." So:
+  - **Kept:** the map during a drag, first level only: Solved, Swap, Fixes with new problems, Worse, Harms nothing
+    (0.1–0.2 s a spot on the largest real watch; the swap search under 1 ms), and the check after a drop.
+  - **Dropped:** "One more move" and its searches (repair and making room): about 95% of the time on UVic ENG-Y1,
+    and 9% of spots there, each a two-step chain the user must take on trust.
+  - **Central:** the effect of a move on seating, before against after: how many of each watch's students can be
+    seated, alone and with the watches it shares courses with (the linear program above); where the limit is (the
+    sections with a price above 0); what the moved section now reaches ("B07 now fits all 22 ENGR120 lectures,
+    was 0"); and, for a ticked watch, whether free registration can strand someone (signups, to be made to scale).
+    Shown after a drop, and on hover where fast enough.
+  - Also kept: the problem list with its "Why", and a problem's options ranked by reach (how much of the blocking
+    part the moved section opens up), so the obvious section is the one pressed first.
+  Why: on UVic, both Greg's move (PHYS111 B07 onto the B03/B04 slot, Mon 14:30) and Opus's (Fri 18:30) un-strand B07;
+  only the seating effect tells them apart, and what TermPoint cannot know (a free lab bench, an evening slot's
+  acceptability) stays with the scheduler. The charter's "first shape" of ranks needs this change written in.
 
 </details>
 

@@ -70,6 +70,9 @@ No hardcoded dimensions in ViewModels: pixel widths/heights and other view conce
   `TERMPOINT_HARNESS=1 dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --nologo -v q -o <out> --logger "trx;LogFileName=<out>.trx"`.
   Without `TERMPOINT_HARNESS` the harness tests skip. It spawns its own testhosts for `RandomWalkShardTests` (they are not strays). Always write a .trx on full runs.
 - Tests marked `[FactRequiresLocalDb]` self-skip on machines without the private real-data DB (including CI) — skips are expected, not failures.
+- **Access real-data tests** read other institutions' databases under `C:\ProgramData\TermPoint\<school>\` (never in
+  the repo) and skip where missing. The guidance sweep (`GuidanceRealDataTests`) also needs `TERMPOINT_GUIDANCE_SWEEP=1`:
+  it can run for hours. The UBC demo is found through `TERMPOINT_ACCESS_MEASURE_DB` (e.g. `...\DEMO\FAS-TT.db`).
 - If a full (non-Compile) build fails with MSB3026/MSB3027 (file locked), Visual Studio is holding the DLLs — build to a temp output instead: `-o $env:TEMP/sa-build`.
 - **ALWAYS run the compile check after code edits, and the relevant tests after logic changes, before reporting work as done.**
 
