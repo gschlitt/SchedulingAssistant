@@ -579,91 +579,35 @@ public sealed class GuidanceSpotTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Applies a verdict's further move over its spot and checks, from the primitives, that the result is clean: the
-    /// problem is fixed, no clash is new, no judged watch is harmed and every one was checked (but for watches that
-    /// also cover the pressed section).
+    /// A spot that fixes but harms is FixesWithNewProblems, even when another section could move to put it right: the
+    /// map ranks one move only (no "One more move", Greg 2026-12-14).
     /// </summary>
-    private static void AssertFurtherMoveIsClean(RouteStart route, AccessInputs now, RouteProblem current, Spot spot, SpotVerdict verdict)
-    {
-        var further = Assert.IsType<Spot>(verdict.FurtherMove);
-        Assert.NotEqual(spot.SectionId, further.SectionId);
-        var state = further.ApplyTo(spot.ApplyTo(now));
-        string[] moved = [spot.SectionId, further.SectionId];
-        Assert.True(WatchProblems.IsFixed(current, route, state));
-        Assert.Empty(NewClashes.Of(now, state, moved));
-        var pressed = now.Sections.Single(s => s.Id == spot.SectionId);
-        var seats = route.UsesSeats ? SeatState.Of(state, route.AllWatches) : null;
-        foreach (var w in route.StartedWith.Concat(route.WatchesOn).DistinctBy(w => w.TagId))
-        {
-            if (!moved.Any(id => w.Covers(now.Sections.Single(s => s.Id == id)))) continue;
-            var atStart = route.FactsAtStart(w);
-            var facts = WatchFacts.Of(state, w, atStart);
-            if (facts.Status != WatchStatus.Checked)
-            {
-                Assert.True(w.Covers(pressed), $"watch {w.TagId} was not checked");
-                continue;
-            }
-            var harms = WatchHarm.New(atStart, WatchFacts.Of(now, w, atStart), facts);
-            Assert.Empty(seats is null ? harms : SeatHarm.DropSeatNarrowing(harms, seats));
-        }
-        if (seats is not null) Assert.Empty(SeatHarm.New(route.SeatsAtStart, SeatState.Of(now, route.AllWatches), seats));
-    }
-
-    /// <summary>A spot that fixes but harms is OneMoreMove when another section can move to put it right.</summary>
     [Fact]
-    public void Rank_OneMoreMove_ByARepair()
+    public void Rank_FixesWithHarm_IsFixesWithNewProblems_EvenWhenARepairExists()
     {
         var a = L("AA 101", At(0, 9, 10));
         var b = L("BB 101", At(1, 9, 11));
         var inputs = Simple([a, b]);
         var route = Declare(inputs, [W1], a.Id);
-        var current = RouteAnalysis.Of(route, inputs).Current!;
         var spot = SpotFor(inputs, a.Id, 0, 1, 9);
 
         var verdict = Judge(route, inputs, spot);
 
-        Assert.Equal(SpotRank.OneMoreMove, verdict.Rank);
+        Assert.Equal(SpotRank.FixesWithNewProblems, verdict.Rank);
         Assert.True(verdict.Fixes);
         HasKind(verdict.Harms, HarmKind.NoFullSlate, "W1");
-        Assert.Equal(b.Id, verdict.FurtherMove?.SectionId);
         Assert.Null(verdict.Swap);
-        AssertFurtherMoveIsClean(route, inputs, current, spot, verdict);
-    }
-
-    /// <summary>A spot that does not fix is OneMoreMove when it makes room for the section with the problem to move.</summary>
-    [Fact]
-    public void Rank_OneMoreMove_ByMakingRoom()
-    {
-        var y = L("YY 101", At(0, 9, 10));
-        var b = L("BB 101", At(1, 9, 10));
-        var inputs = Simple([y, b]);
-        var route = Declare(inputs, [W1], y.Id);
-        var current = RouteAnalysis.Of(route, inputs).Current!;
-        var spot = SpotFor(inputs, b.Id, 0, 3, 9);
-
-        var verdict = Judge(route, inputs, spot);
-
-        Assert.Equal(SpotRank.OneMoreMove, verdict.Rank);
-        Assert.False(verdict.Fixes);
-        Assert.Empty(verdict.Harms);
-        var further = Assert.IsType<Spot>(verdict.FurtherMove);
-        Assert.Equal(y.Id, further.SectionId);
-        Assert.Equal((2, 510), (further.Day, further.StartMinutes));
-        AssertFurtherMoveIsClean(route, inputs, current, spot, verdict);
-        // Over the timetable as it is, the same move would leave Y on top of B: it is the drop that makes room.
-        Assert.NotEmpty(WatchHarm.New(route.FactsAtStart(W1), WatchFacts.Of(inputs, W1), WatchFacts.Of(further.ApplyTo(inputs), W1)));
-        Assert.Contains(Placements.Of(y, 0, false, Legal()), p => p.ScheduleKey == further.ScheduleKey);
     }
 
     /// <summary>
-    /// It is not "room" when the section could already go there before the press: B sits outside the grid, so every
-    /// spot that is clean for Y over the drop is one that was clean without it.
+    /// A spot that does not fix and harms nothing is HarmsNothing, even when it makes room for the section with the
+    /// problem to move (no "One more move", Greg 2026-12-14).
     /// </summary>
     [Fact]
-    public void Rank_NotRoom_WhenTheSectionCouldAlreadyGoThere()
+    public void Rank_MakingRoom_IsHarmsNothing()
     {
         var y = L("YY 101", At(0, 9, 10));
-        var b = L("BB 101", At(0, 19, 20));
+        var b = L("BB 101", At(1, 9, 10));
         var inputs = Simple([y, b]);
         var route = Declare(inputs, [W1], y.Id);
 
@@ -671,22 +615,7 @@ public sealed class GuidanceSpotTests(ITestOutputHelper output)
 
         Assert.Equal(SpotRank.HarmsNothing, verdict.Rank);
         Assert.False(verdict.Fixes);
-        Assert.Null(verdict.FurtherMove);
-    }
-
-    /// <summary>The pressed section never makes room for itself: moving it again is only a roundabout single move.</summary>
-    [Fact]
-    public void Rank_ThePressedSectionNeverMakesRoomForItself()
-    {
-        var y = L("YY 101", At(0, 9, 10).Concat(At(2, 13, 14)));
-        var inputs = Simple([y, L("BB 101", At(1, 9, 10))]);
-        var route = Declare(inputs, [W1], y.Id, 0);
-
-        var verdict = Judge(route, inputs, SpotFor(inputs, y.Id, 1, 3, 13));
-
-        Assert.False(verdict.Fixes);
-        Assert.Equal(SpotRank.HarmsNothing, verdict.Rank);
-        Assert.Null(verdict.FurtherMove);
+        Assert.Empty(verdict.Harms);
     }
 
     // ---- The cache ----
@@ -718,11 +647,10 @@ public sealed class GuidanceSpotTests(ITestOutputHelper output)
         string Harm(Harm h) => $"{h.Kind}|{h.WatchId}|{string.Join(",", h.SectionIds)}|{h.ResourceId}|{h.MovesWas}|{h.MovesNow}|" +
             $"{h.Basis}|{h.Cause}|{h.SeatsWas}|{h.SeatsNow}|{string.Join(",", h.WithWatchIds ?? [])}|{h.RiskWas:R}|{h.RiskNow:R}|{h.Cohort}|" +
             (h.Narrowing is { } n ? $"{n.Narrowed}/{n.Reached}/{n.SisterCount}/{n.ReachedPartSize}/{n.Seats}/{string.Join(",", n.ReachIds)}/{string.Join(",", n.OutOfReachIds)}/{n.Shortfall:R}" : "");
-        string Move(Spot? s) => s is null ? "-" : $"{s.SectionId}#{s.MeetingIndex}@{s.Day}/{s.StartMinutes}:{s.ScheduleKey}";
         string Swap(SwapPartner? s) => s is null ? "-" : $"{s.SectionId}#{s.MeetingIndex}:{Spot.KeyOf(s.Schedule)}";
         string Note(ExposureFinding f) => $"{f.WatchId}/{f.CourseId}/{f.ComponentTypeId}/{string.Join(",", f.SectionIds)}/" +
             $"{string.Join(",", f.ExposedToWatchIds)}/{f.BySeats}/{f.ExposedToOutsideStudents}";
-        return $"{v.Rank}|{v.Fixes}|{string.Join(";", v.Harms.Select(Harm))}|{Swap(v.Swap)}|{string.Join(",", v.UncheckedWatchIds)}|{Move(v.FurtherMove)}|{string.Join(";", v.NoteList.Select(Note))}";
+        return $"{v.Rank}|{v.Fixes}|{string.Join(";", v.Harms.Select(Harm))}|{Swap(v.Swap)}|{string.Join(",", v.UncheckedWatchIds)}|{string.Join(";", v.NoteList.Select(Note))}";
     }
 
     // ---- Random timetables ----
@@ -882,12 +810,7 @@ public sealed class GuidanceSpotTests(ITestOutputHelper output)
                     case SpotRank.Swap:
                         Assert.True(verdict.Fixes && verdict.Harms.Count == 0 && verdict.Swap is not null, at);
                         break;
-                    case SpotRank.OneMoreMove:
-                        Assert.NotNull(verdict.FurtherMove);
-                        AssertFurtherMoveIsClean(r.Route, r.Now, r.Current, spot, verdict);
-                        break;
                 }
-                if (verdict.Rank != SpotRank.OneMoreMove) Assert.Null(verdict.FurtherMove);
                 if (verdict.Rank != SpotRank.Swap) Assert.Null(verdict.Swap);
             }
         }
@@ -991,8 +914,7 @@ public sealed class GuidanceSpotTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// A cancelled token throws <see cref="OperationCanceledException"/> from a judgement that has further moves to
-    /// look at, and a cache shared with the cancelled call still gives the right verdicts afterwards.
+    /// A cancelled token throws <see cref="OperationCanceledException"/> from a judgement, and a cache shared with the cancelled call still gives the right verdicts afterwards.
     /// </summary>
     [Fact]
     public void Cancelling_Throws_AndNeverPoisonsTheCache()
@@ -1005,7 +927,6 @@ public sealed class GuidanceSpotTests(ITestOutputHelper output)
         var spot = SpotFor(inputs, b.Id, 0, 3, 9);
         var cache = new SpotCache(route, inputs, current);
         var expected = Describe(SpotJudge.Judge(route, inputs, current, spot));
-        Assert.Contains("OneMoreMove", expected);
 
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();

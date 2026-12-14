@@ -113,7 +113,7 @@ public sealed class GuidanceImprovedTests
     /// (d) The tutorial timetable, "I need to move this" on L. L to Tuesday 9:30 frees T3 but now overlaps T1 (Tuesday
     /// 9-10): T3 is no longer stranded (better) and T1 is (new harm against the start, where only T3 was). The
     /// declared problem is fixed (L left Monday 9:30), so the rank is not Worse (a declared spot always fixes): it
-    /// fixes with a new problem, or one more move (T1 can go elsewhere) when that puts it right. Improved is true all the same.
+    /// fixes with a new problem. Improved is true all the same.
     /// </summary>
     [Fact]
     public void AMove_ThatUnstrandsOneSectionAndStrandsAnother_IsImprovedAndHarms()
@@ -125,7 +125,7 @@ public sealed class GuidanceImprovedTests
 
         Assert.True(verdict.Fixes);
         Has(verdict.Harms, HarmKind.Stranded, "A", "X T1");
-        Assert.True(verdict.Rank is SpotRank.FixesWithNewProblems or SpotRank.OneMoreMove, verdict.Rank.ToString());
+        Assert.Equal(SpotRank.FixesWithNewProblems, verdict.Rank);
         Assert.True(verdict.Improved);
     }
 

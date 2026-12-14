@@ -6,7 +6,7 @@ using TermPoint.Services.Access.Guidance;
 namespace TermPoint.Tests;
 
 /// <summary>
-/// What the oracle works out about one timetable (a spot dropped, or a swap or further move too) on a route.
+/// What the oracle works out about one timetable (a spot dropped, or a swap too) on a route.
 /// </summary>
 /// <param name="State">The timetable judged.</param>
 /// <param name="Fixes">Whether the route's problem is fixed there; null when the oracle cannot say (see <see cref="OracleFacts.Exact"/>).</param>
@@ -34,7 +34,7 @@ internal sealed record OracleEval(
     bool Uncertain);
 
 /// <summary>
-/// The layer-2 oracle bound to one route: evaluates timetables (a spot dropped, a swap, a further move) for every watch
+/// The layer-2 oracle bound to one route: evaluates timetables (a spot dropped, or a swap) for every watch
 /// of the route, from scratch. It remembers an answer only under a key that is the whole of its input (the watch and the
 /// id and schedule of each of its sections), so it is a plain function of the timetable and the memo can never hide a
 /// disagreement; it shares nothing with the engine's caches.
@@ -250,7 +250,7 @@ internal sealed class GuidanceOracleRoute
     /// Evaluates a timetable: whether it fixes the problem, every watch's new harms (against the start and the timetable
     /// now), the seat shortages it adds, the new clashes, and whether it is better than now.
     /// </summary>
-    /// <param name="state">The timetable judged (the spot dropped, with a swap or further move when those are judged).</param>
+    /// <param name="state">The timetable judged (the spot dropped, with a swap when one is judged).</param>
     /// <param name="movedIds">The ids of the sections that moved.</param>
     /// <returns>What was found.</returns>
     public OracleEval Evaluate(AccessInputs state, IReadOnlyList<string> movedIds)
@@ -294,7 +294,7 @@ internal sealed class GuidanceOracleRoute
     }
 
     /// <summary>
-    /// Whether a timetable is clean (the test of a swap and of a further move): it fixes the problem, adds no clash, no
+    /// Whether a timetable is clean (the test of a swap): it fixes the problem, adds no clash, no
     /// watch is harmed, no seat shortage is added and no watch counted at the start is newly left unchecked in seats; and
     /// every watch covering a moved section was checked (but a watch that also covers the pressed section is exempt: the
     /// verdict already lists it as not checked). Registration risk is not modelled.

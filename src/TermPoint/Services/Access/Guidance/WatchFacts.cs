@@ -81,13 +81,27 @@ public sealed record WatchFacts(
         Assess(WatchSearch.Of(inputs, watch).Freed(freedIds), atStart).Facts;
 
     /// <summary>
+    /// Works out a watch's facts in a timetable that differs from the one now only in some moved sections, with what is
+    /// known now to skip most of the narrowing check's searches (<see cref="TogetherHint"/>). The facts are exactly
+    /// <see cref="Of(AccessInputs, AccessWatch, WatchFacts?)"/>'s.
+    /// </summary>
+    /// <param name="inputs">The timetable with the sections moved.</param>
+    /// <param name="watch">The watch.</param>
+    /// <param name="atStart">The route's starting facts for this watch, or null.</param>
+    /// <param name="hint">What is known now, for the moved sections.</param>
+    /// <returns>The facts.</returns>
+    internal static WatchFacts Of(AccessInputs inputs, AccessWatch watch, WatchFacts? atStart, TogetherHint hint) =>
+        Assess(WatchSearch.Of(inputs, watch), atStart, hint).Facts;
+
+    /// <summary>
     /// The facts of an already grouped watch, with the fewest-move plans they were worked out from, so a caller that
     /// needs both (<see cref="WatchProblems"/>) searches once.
     /// </summary>
     /// <param name="search">The grouped watch, with any sections already freed.</param>
     /// <param name="atStart">The route's starting facts for this watch, or null.</param>
+    /// <param name="hint">What is known from the timetable now, for the narrowing check (<see cref="TogetherHint"/>), or null.</param>
     /// <returns>The facts and the plans (empty with a full slate, or when no plan is within <see cref="MaxMoves"/>).</returns>
-    internal static WatchAssessment Assess(WatchSearch search, WatchFacts? atStart)
+    internal static WatchAssessment Assess(WatchSearch search, WatchFacts? atStart, TogetherHint? hint = null)
     {
         string id = search.Watch.TagId;
         var none = new SortedSet<string>(StringComparer.Ordinal);
@@ -103,7 +117,7 @@ public sealed record WatchFacts(
             IReadOnlySet<string> strandedAtStart = atStart is null
                 ? new HashSet<string>()
                 : atStart.StrandedIds.Union(atStart.EveryFixStrandedIds).ToHashSet(StringComparer.Ordinal);
-            var found = Narrowing.FindAll(search.Groups, search.Search, strandedAtStart);
+            var found = Narrowing.FindAll(search.Groups, search.Search, strandedAtStart, hint);
             return new WatchAssessment(new WatchFacts(id, WatchStatus.Checked, true, stranded, 0, none, found.Narrowings, found.InsideExposures), []);
         }
 

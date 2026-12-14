@@ -15,9 +15,9 @@ namespace TermPoint.Services.Access.Guidance;
 /// sections it conflicts with in that state (<see cref="SectionOverlap.Conflicts"/>, which honours permits; the
 /// campus rule cannot change with a move, except that a section with no time is not in person, which "has a time"
 /// covers). Two moves that leave a section in the same set of clashes share one set of facts, however different
-/// their days and times. With no moved section covered, the facts are the ones now. Whether a watch problem is
-/// fixed, and the schedules a section could already solve the problem with before the press, are cached the same
-/// way.</para>
+/// their days and times. A state's facts that are not shared still reuse, for the narrowing check, which pairs of
+/// sections can be together now (<see cref="TogetherNow"/>). With no moved section covered, the facts are the ones
+/// now. Whether a watch problem is fixed is cached the same way.</para>
 ///
 /// <para><b>Seats.</b> The seat state of a judged state (<see cref="SeatsIn"/>) depends only on the watches' clash graphs
 /// and the sections' seats, and a move changes only the former, so it is keyed by the facts keys of every watch of the
@@ -31,8 +31,6 @@ namespace TermPoint.Services.Access.Guidance;
 /// </summary>
 public sealed class SpotCache
 {
-    private const char Sep = '\u001f';
-
     private readonly RouteStart _route;
     private readonly AccessInputs _now;
     private readonly RouteProblem _current;
@@ -42,8 +40,8 @@ public sealed class SpotCache
     private readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<Section>>> _covered = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsNow = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsIn = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<TogetherNow>> _togetherNow = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<bool>> _fixes = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Lazy<IReadOnlySet<string>>> _solvingNow = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<SeatState>> _seatsIn = new(StringComparer.Ordinal);
     private readonly Lazy<SeatState> _seatsNow;
 
@@ -159,8 +157,17 @@ public sealed class SpotCache
         var key = FactsKey(watch, state);
         if (key is null) return FactsNow(watch);
         return _factsIn.GetOrAdd(key,
-            _ => new Lazy<WatchFacts>(() => WatchFacts.Of(state.Inputs, watch, _route.FactsAtStart(watch)))).Value;
+            _ => new Lazy<WatchFacts>(() => WatchFacts.Of(state.Inputs, watch, _route.FactsAtStart(watch), TogetherNowOf(watch).For(state.MovedIds)))).Value;
     }
+
+    /// <summary>
+    /// What is known about which of a watch's sections can be together now, shared by every state of the press, so the
+    /// narrowing check in a state searches only what a move can change (<see cref="TogetherHint"/>).
+    /// </summary>
+    /// <param name="watch">The watch.</param>
+    /// <returns>The record, filled in as pairs are asked about.</returns>
+    private TogetherNow TogetherNowOf(AccessWatch watch) =>
+        _togetherNow.GetOrAdd(watch.TagId, _ => new Lazy<TogetherNow>(() => new TogetherNow(WatchSearch.Of(_now, watch).Search))).Value;
 
     /// <summary>
     /// Whether the current problem is fixed in a state (<see cref="WatchProblems.IsFixed"/>). A declared problem is
@@ -184,17 +191,6 @@ public sealed class SpotCache
         return _fixes.GetOrAdd(key,
             _ => new Lazy<bool>(() => WatchProblems.IsFixed(_current, _route, state.Inputs))).Value;
     }
-
-    /// <summary>
-    /// The schedules a section could already be given before the press that would leave things clean, worked out once
-    /// per pressed section and section.
-    /// </summary>
-    /// <param name="pressedId">The pressed section's id.</param>
-    /// <param name="sectionId">The other section's id.</param>
-    /// <param name="compute">Works the set out; must not observe a cancellation token.</param>
-    /// <returns>The set of schedule keys (<see cref="Spot.KeyOf"/>).</returns>
-    internal IReadOnlySet<string> SolvingNow(string pressedId, string sectionId, Func<IReadOnlySet<string>> compute) =>
-        _solvingNow.GetOrAdd(pressedId + Sep + sectionId, _ => new Lazy<IReadOnlySet<string>>(compute)).Value;
 
     /// <summary>
     /// The cache key of a watch in a state: null when no moved section is covered by the watch (its facts are the

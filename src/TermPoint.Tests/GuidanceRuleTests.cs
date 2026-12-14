@@ -69,7 +69,7 @@ public sealed class GuidanceRuleTests(ITestOutputHelper output)
         $"{f.WatchId}/{f.CourseId}/{f.ComponentTypeId}/{Ids(f.SectionIds, map)}/{string.Join(",", f.ExposedToWatchIds)}/{f.BySeats}/{f.ExposedToOutsideStudents}/{Ids(f.NeededByIds, map)}/{Ids(f.OpenToIds, map)}";
 
     /// <summary>A watch's facts as text, every field.</summary>
-    private static string Text(WatchFacts f) =>
+    internal static string Text(WatchFacts f) =>
         $"{f.WatchId}|{f.Status}|{f.HasFullSlate}|{Ids(f.StrandedIds, x => x)}|{f.MovesNeeded}|{Ids(f.EveryFixStrandedIds, x => x)}|" +
         string.Join(";", f.Narrowings.Select(n => Text(n, x => x))) + "|" +
         string.Join(";", f.InsideExposures.Select(x => $"{x.Needy}/{x.Offered}/{string.Join(",", x.GroupIds)}/{string.Join(",", x.OptionIds)}/{string.Join(",", x.OutsiderIds)}/" +
@@ -444,17 +444,13 @@ public sealed class GuidanceRuleTests(ITestOutputHelper output)
         return current is null ? null : new Rebuilt(route, inputs, current, r);
     }
 
-    /// <summary>A spot written as text, with ids, days and starts mapped back.</summary>
-    private static string Text(Spot s, Back b) =>
-        $"{b.Id(s.SectionId)}#{s.MeetingIndex}@{b.Day(s.Day)}/{b.Start(s.StartMinutes)}:{Schedule(s.Schedule, b)}";
-
     /// <summary>A schedule as text, with days and starts mapped back.</summary>
     private static string Schedule(IEnumerable<SectionDaySchedule> schedule, Back b) =>
         string.Join("/", schedule.Select(m => $"{b.Day(m.Day)}|{b.Start(m.StartMinutes)}|{m.DurationMinutes}|{m.Frequency}|{m.RoomId}|{m.RoomTypeId}|{m.MeetingTypeId}"));
 
     /// <summary>
     /// A verdict as text in the original's terms: rank, fixes, improved, harms (a multiset, ids as sets), the swap
-    /// partner, unchecked watches, notes, and the further move (as a spot, or only whether there is one).
+    /// partner, unchecked watches and notes.
     /// <para>A seat shortage names "the sections short in the best seating", one of possibly several equally good seatings
     /// that the solver picks by its column order, which follows the section ids. So when ids change
     /// (<paramref name="shortSections"/> false) those sections are left out of the comparison; the shortage itself
@@ -462,14 +458,12 @@ public sealed class GuidanceRuleTests(ITestOutputHelper output)
     /// </summary>
     /// <param name="v">The verdict.</param>
     /// <param name="b">The way back to the original's terms.</param>
-    /// <param name="furtherIdentity">Whether the further move is written as a spot (else only whether there is one).</param>
     /// <param name="shortSections">Whether a seat shortage's named sections are compared.</param>
     /// <returns>The text.</returns>
-    private static string Canon(SpotVerdict v, Back b, bool furtherIdentity, bool shortSections) =>
+    private static string Canon(SpotVerdict v, Back b, bool shortSections) =>
         $"{v.Rank}|{v.Fixes}|{v.Improved}|{string.Join(";", v.Harms.Select(h => Text(shortSections || h.Kind != HarmKind.SeatShortage ? h : h with { SectionIds = [] }, b.Id)).Order(StringComparer.Ordinal))}|" +
         $"{(v.Swap is null ? "-" : $"{b.Id(v.Swap.SectionId)}#{v.Swap.MeetingIndex}:{Schedule(v.Swap.Schedule, b)}")}|" +
         $"{string.Join(",", v.UncheckedWatchIds.Order(StringComparer.Ordinal))}|" +
-        $"{(v.FurtherMove is null ? "-" : furtherIdentity ? Text(v.FurtherMove, b) : "yes")}|" +
         $"{string.Join(";", v.NoteList.Select(n => Text(n, b.Id)).Order(StringComparer.Ordinal))}";
 
     /// <summary>
@@ -478,12 +472,11 @@ public sealed class GuidanceRuleTests(ITestOutputHelper output)
     /// <param name="name">The transformation's name, for the output.</param>
     /// <param name="make">Builds the transformation for a route.</param>
     /// <param name="seats">Whether the timetables have seats.</param>
-    /// <param name="furtherIdentity">Whether the further move must be the same spot (false: only whether there is one).</param>
     /// <param name="seeds">The seeds.</param>
-    private void RunTwin(string name, Func<GuidanceRandomRoute, Transform> make, bool seats, bool furtherIdentity, IEnumerable<int> seeds)
+    private void RunTwin(string name, Func<GuidanceRandomRoute, Transform> make, bool seats, IEnumerable<int> seeds)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        int spots = 0, routes = 0, noMatch = 0, further = 0;
+        int spots = 0, routes = 0, noMatch = 0;
         foreach (var source in RoutesOf(seeds, seats))
         {
             // With seats, the typical signup keys its random draws on text, so every box is unticked (see the class remarks).
@@ -508,48 +501,44 @@ public sealed class GuidanceRuleTests(ITestOutputHelper output)
                     var v1 = SpotJudge.Judge(basis.Route, basis.Now, basis.Current, spot, baseCache);
                     var v2 = SpotJudge.Judge(twin.Route, twin.Now, twin.Current, mapped, twinCache);
                     spots++;
-                    if (v1.FurtherMove is not null) further++;
-                    string a = Canon(v1, Back.Identity, furtherIdentity, !t.Renames);
-                    string b = Canon(v2, t.Back, furtherIdentity, !t.Renames);
+                    string a = Canon(v1, Back.Identity, !t.Renames);
+                    string b = Canon(v2, t.Back, !t.Renames);
                     if (a != b)
                         Fail($"{At(source, p)}: the verdict changes under {t.Name}.\n  original: {a}\n  {t.Name}: {b}\n  original (raw): {GuidanceSpotTests.Describe(v1)}\n  {t.Name} (raw): {GuidanceSpotTests.Describe(v2)}");
                 }
             }
         }
-        output.WriteLine($"{(seats ? "seats" : "plain")}, {name}: {spots} spots on {routes} routes ({noMatch} routes without a matching problem, {further} further moves) in {clock.Elapsed.TotalSeconds:F1}s");
+        output.WriteLine($"{(seats ? "seats" : "plain")}, {name}: {spots} spots on {routes} routes ({noMatch} routes without a matching problem) in {clock.Elapsed.TotalSeconds:F1}s");
         Assert.True(spots > 100, $"too few spots: {spots}");
     }
 
-    /// <summary>Renaming every section (ids permuted so their order changes) changes no verdict, further move included.</summary>
+    /// <summary>Renaming every section (ids permuted so their order changes) changes no verdict.</summary>
     [Fact]
     public void RenamingTheSections_ChangesNothing() =>
-        RunTwin("rename", r => Rename(r.Now, r.Seed), seats: false, furtherIdentity: true, PlainSeeds);
+        RunTwin("rename", r => Rename(r.Now, r.Seed), seats: false, PlainSeeds);
 
     /// <summary>The same on seat timetables, with every watch's "Students choose" box unticked.</summary>
     [Fact]
     public void RenamingTheSections_ChangesNothing_OnSeatTimetables() =>
-        RunTwin("rename", r => Rename(r.Now, r.Seed), seats: true, furtherIdentity: true, SeatSeeds);
+        RunTwin("rename", r => Rename(r.Now, r.Seed), seats: true, SeatSeeds);
 
-    /// <summary>Moving every meeting and every legal start an hour later changes no verdict, swap and further move included.</summary>
+    /// <summary>Moving every meeting and every legal start an hour later changes no verdict, swap included.</summary>
     [Fact]
     public void ShiftingTheWeekAnHour_ChangesNothing() =>
-        RunTwin("shift", _ => ShiftHour(), seats: false, furtherIdentity: true, PlainSeeds);
+        RunTwin("shift", _ => ShiftHour(), seats: false, PlainSeeds);
 
     /// <summary>The shift on seat timetables (boxes unticked).</summary>
     [Fact]
     public void ShiftingTheWeekAnHour_ChangesNothing_OnSeatTimetables() =>
-        RunTwin("shift", _ => ShiftHour(), seats: true, furtherIdentity: true, SeatSeeds);
+        RunTwin("shift", _ => ShiftHour(), seats: true, SeatSeeds);
 
-    /// <summary>
-    /// Rotating the weekdays changes no verdict but for which further move is found (spots are tried in day order, so the
-    /// first clean one may differ; whether there is one may not).
-    /// </summary>
+    /// <summary>Rotating the weekdays changes no verdict.</summary>
     [Fact]
     public void RotatingTheWeekdays_ChangesNothing() =>
-        RunTwin("rotate", _ => RotateDays(), seats: false, furtherIdentity: false, PlainSeeds);
+        RunTwin("rotate", _ => RotateDays(), seats: false, PlainSeeds);
 
     /// <summary>The rotation on seat timetables (boxes unticked).</summary>
     [Fact]
     public void RotatingTheWeekdays_ChangesNothing_OnSeatTimetables() =>
-        RunTwin("rotate", _ => RotateDays(), seats: true, furtherIdentity: false, SeatSeeds);
+        RunTwin("rotate", _ => RotateDays(), seats: true, SeatSeeds);
 }

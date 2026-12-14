@@ -227,6 +227,56 @@ public sealed class SlateSearch
     }
 
     /// <summary>
+    /// One slate that contains every given section (see <see cref="ExistsWithAll"/>): the first the walk finds. The
+    /// access guidance keeps it as proof that the sections can be together, so a timetable that changes only sections
+    /// outside it needs no new search (<see cref="Guidance.TogetherNow"/>).
+    /// </summary>
+    /// <param name="fixedSections">The sections that must all be in the slate.</param>
+    /// <param name="avoid">Sections the slate must not use (by id; ids that are not candidates are ignored), or null for none.</param>
+    /// <returns>The slate, one section per group in walk order; null when none exists, a section is not a candidate, two different sections are of one group, or a fixed section is to be avoided.</returns>
+    internal IReadOnlyList<Section>? SlateWithAll(IReadOnlyList<Section> fixedSections, IReadOnlySet<string>? avoid = null)
+    {
+        var fixedOfGroup = new int[_groups.Count];
+        Array.Fill(fixedOfGroup, -1);
+        foreach (var section in fixedSections)
+        {
+            int i = IndexOf(section);
+            if (i < 0) return null;
+            int g = _groupOf[i];
+            if (fixedOfGroup[g] >= 0 && fixedOfGroup[g] != i) return null;
+            fixedOfGroup[g] = i;
+        }
+        bool[]? avoided = null;
+        if (avoid is not null)
+            foreach (string id in avoid)
+                if (_indexById.TryGetValue(id, out int i))
+                {
+                    if (fixedOfGroup[_groupOf[i]] == i) return null;
+                    (avoided ??= new bool[_sections.Length])[i] = true;
+                }
+        Section[]? slate = null;
+        Walk(AllGroups(), -1, -1, -1, pick => { slate = pick.Select(i => _sections[i]).ToArray(); return false; },
+            fixedOfGroup: fixedOfGroup, avoided: avoided);
+        return slate;
+    }
+
+    /// <summary>
+    /// Whether another search has the same candidates in the same groups and order, the same campus rule and no freed
+    /// sections in either: then the two differ at most in which candidates conflict in time.
+    /// </summary>
+    /// <param name="other">The other search.</param>
+    /// <returns><c>true</c> when the candidates, groups, campus rule match and neither has freed sections.</returns>
+    internal bool SameCandidatesAs(SlateSearch other)
+    {
+        if (_freed is not null || other._freed is not null || _oneCampusRule != other._oneCampusRule) return false;
+        if (_sections.Length != other._sections.Length || _groups.Count != other._groups.Count) return false;
+        for (int i = 0; i < _sections.Length; i++)
+            if (_groupOf[i] != other._groupOf[i] || !string.Equals(_sections[i].Id, other._sections[i].Id, StringComparison.Ordinal))
+                return false;
+        return true;
+    }
+
+    /// <summary>
     /// Whether at least one slate contains <paramref name="fixedSection"/> once one conflict is set aside: the test
     /// of rule 33 for a stranded section (an existence search with the section fixed, not a full recount).
     /// </summary>
@@ -347,6 +397,11 @@ public sealed class SlateSearch
         return result;
     }
 
+    /// <summary>The candidate section with an id, as this search holds it, or null when it is not a candidate.</summary>
+    /// <param name="id">The section id.</param>
+    /// <returns>The section, or null.</returns>
+    internal Section? Candidate(string id) => _indexById.TryGetValue(id, out int i) ? _sections[i] : null;
+
     /// <summary>The index of a candidate section, or -1 when it is not one.</summary>
     private int IndexOf(Section section) => _indexById.TryGetValue(section.Id, out int i) ? i : -1;
 
@@ -384,8 +439,9 @@ public sealed class SlateSearch
     /// For each group, the section index it must pick or -1 (several groups may be fixed at once); null for none.
     /// Used instead of <paramref name="fixedSection"/>, never together with it.
     /// </param>
+    /// <param name="avoided">For each section index, whether it must not be picked; null for none.</param>
     private void Walk(IReadOnlyList<int> groupIndexes, int fixedSection, int ignoreA, int ignoreB,
-        Func<int[], bool> onSlate, bool smallestFirst = true, int[]? fixedOfGroup = null)
+        Func<int[], bool> onSlate, bool smallestFirst = true, int[]? fixedOfGroup = null, bool[]? avoided = null)
     {
         int fixedGroup = fixedSection >= 0 ? _groupOf[fixedSection] : -1;
         int[] order = smallestFirst
@@ -401,6 +457,7 @@ public sealed class SlateSearch
             {
                 if (g == fixedGroup && s != fixedSection) continue;
                 if (fixedOfGroup is not null && fixedOfGroup[g] >= 0 && s != fixedOfGroup[g]) continue;
+                if (avoided is not null && avoided[s]) continue;
                 bool ok = true;
                 for (int d = 0; d < depth; d++)
                     if (!Compatible(pick[d], s, ignoreA, ignoreB)) { ok = false; break; }

@@ -12,7 +12,7 @@ namespace TermPoint.Tests;
 /// agree with <see cref="GuidanceOracle"/>, which lists every slate, makes the move and works everything out again for
 /// every watch of the route. For every spot tried the verdict must pass <see cref="VerdictCheck"/> and agree with the
 /// oracle on what it fixes, the harms it names (registration risk apart), whether it improves access, which watches it
-/// could not check, and its rank. A missed "One more move" is allowed (it is a hint); a false claim is not.
+/// could not check, and its rank. Every rank is determined by those facts, so the rank must match exactly.
 /// </summary>
 public sealed class GuidanceOracleTests(ITestOutputHelper output)
 {
@@ -37,9 +37,6 @@ public sealed class GuidanceOracleTests(ITestOutputHelper output)
 
         /// <summary>Spots ranked Swap whose swap state the oracle did not find unclean.</summary>
         public int SwapsConfirmed;
-
-        /// <summary>Spots ranked One more move whose further move the oracle confirmed clean.</summary>
-        public int FurtherMoves;
 
         /// <summary>Spots where the verdict said Improved.</summary>
         public int Improved;
@@ -68,7 +65,7 @@ public sealed class GuidanceOracleTests(ITestOutputHelper output)
         public override string ToString() =>
             $"{Spots} spots; ranks {string.Join(", ", Ranks.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key} {kv.Value}"))}; " +
             $"harms {string.Join(", ", Harms.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key} {kv.Value}"))}; " +
-            $"swaps confirmed {SwapsConfirmed}, confirmed further moves {FurtherMoves}, improved {Improved}, facts compared {FactsCompared}; " +
+            $"swaps confirmed {SwapsConfirmed}, improved {Improved}, facts compared {FactsCompared}; " +
             $"skipped: {SkippedSpots} spots ({OverflowSpots} with more than 200 plans), {SeatSkips} seatings over budget";
     }
 
@@ -237,7 +234,7 @@ public sealed class GuidanceOracleTests(ITestOutputHelper output)
     /// The rank checks (e): the rank is what the oracle's facts say SpotJudge's documentation promises. Solved exactly when
     /// the problem is fixed and nothing is harmed (and some judged watch was checked); Worse, Fixes with new problems and
     /// Harms nothing fit the fix, the harms and the clashes; a Swap's state is clean and, whenever the oracle finds a
-    /// clean partner and the spot is not Solved, the rank is Swap; a One more move's state is clean. Registration risk is
+    /// clean partner and the spot is not Solved, the rank is Swap. Registration risk is
     /// not modelled, so the exact checks need a route with no ticked watch, or a verdict whose own harms (the spot's)
     /// include them.
     /// </summary>
@@ -256,16 +253,6 @@ public sealed class GuidanceOracleTests(ITestOutputHelper output)
             if (!ticked && !spotEval.Uncertain && !spotEval.AnyChecked) fail("rank Swap, but no judged watch is checked");
             tally.SwapsConfirmed++;
             return;
-        }
-
-        if (verdict.Rank == SpotRank.OneMoreMove)
-        {
-            var further = verdict.FurtherMove!;
-            var state = further.ApplyTo(spot.ApplyTo(r.Now));
-            if (oracle.IsClean(state, [spot.SectionId, further.SectionId], spot.SectionId) == false)
-                fail("rank OneMoreMove, but the oracle finds the further move's state not clean");
-            if (spotEval.ClashCount > 0) fail("rank OneMoreMove, but the spot adds a clash");
-            tally.FurtherMoves++;
         }
 
         if (spotEval.Uncertain || spotEval.Fixes is not bool fixes) return;
@@ -323,8 +310,8 @@ public sealed class GuidanceOracleTests(ITestOutputHelper output)
 
     /// <summary>
     /// On seeded random timetables with no seats, every spot tried gets a verdict the oracle agrees with (fixes, harms,
-    /// improved, not-checked, rank, swaps and further moves). The runs must reach every rank but NotChecked and every
-    /// harm kind that does not need seats, and some swaps and further moves.
+    /// improved, not-checked, rank and swaps). The runs must reach every rank but NotChecked and every
+    /// harm kind that does not need seats, and some swaps.
     /// </summary>
     [Fact]
     public void Verdicts_AgreeWithTheOracle_OnRandomTimetables()
@@ -362,7 +349,7 @@ public sealed class GuidanceOracleTests(ITestOutputHelper output)
     /// <summary>Every how many spots the seat run judges.</summary>
     private const int SeatStride = 2;
 
-    /// <summary>Asserts a run reached what it must: ranks, harm kinds, swaps and further moves.</summary>
+    /// <summary>Asserts a run reached what it must: ranks, harm kinds and swaps.</summary>
     private static void AssertReached(Tally tally, bool ranks, params string[] harmKinds)
     {
         if (ranks)
@@ -370,6 +357,6 @@ public sealed class GuidanceOracleTests(ITestOutputHelper output)
                 Assert.True(tally.Ranks.GetValueOrDefault(rank) > 0, $"no spot was ranked {rank}: {tally}");
         foreach (var kind in harmKinds)
             Assert.True(tally.Harms.GetValueOrDefault(kind) > 0, $"no verdict had a {kind} harm: {tally}");
-        Assert.True(tally.Ranks.GetValueOrDefault(SpotRank.Swap) > 0 && tally.FurtherMoves > 0, $"no swap or no further move: {tally}");
+        Assert.True(tally.Ranks.GetValueOrDefault(SpotRank.Swap) > 0, $"no swap: {tally}");
     }
 }

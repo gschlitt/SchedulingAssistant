@@ -3,8 +3,7 @@ using TermPoint.Models;
 namespace TermPoint.Services.Access.Guidance;
 
 /// <summary>
-/// A timetable being judged: the one now with some sections moved (the pressed section, a swap partner, a further
-/// move). It holds the moved copies and builds the whole <see cref="AccessInputs"/> only when something needs it, so
+/// A timetable being judged: the one now with some sections moved (the pressed section, and a swap partner). It holds the moved copies and builds the whole <see cref="AccessInputs"/> only when something needs it, so
 /// the many states a press looks at that the <see cref="SpotCache"/> already knows the answer for never cost one.
 /// Immutable once built; thread-safe.
 /// </summary>

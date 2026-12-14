@@ -120,15 +120,23 @@ internal static class Narrowing
     /// <param name="groups">The watch's component groups, in stable order.</param>
     /// <param name="search">The slate search over those groups.</param>
     /// <param name="strandedAtStart">Sections stranded at the route's start: seats, but not demand.</param>
+    /// <param name="hint">
+    /// What is known from the timetable now, when <paramref name="search"/> is a timetable with some sections moved
+    /// (<see cref="TogetherHint"/>); null to search every pair. Used only when it fits the search; the answers are the
+    /// same either way, only faster.
+    /// </param>
     /// <returns>Both lists; empty without a full slate. Inside exposures are ordered by pair, then needy part (first before second), then the group's first section.</returns>
     internal static PairFindings FindAll(
-        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart) =>
-        Run(groups, search, strandedAtStart, withExposures: true);
+        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart,
+        TogetherHint? hint = null) =>
+        Run(groups, search, strandedAtStart, withExposures: true, hint);
 
     /// <summary>The one pass behind <see cref="Find"/> and <see cref="FindAll"/>.</summary>
     private static PairFindings Run(
-        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart, bool withExposures)
+        IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart, bool withExposures,
+        TogetherHint? hint = null)
     {
+        if (hint is not null && !hint.Fits(search)) hint = null;
         var findings = new List<NarrowingFinding>();
         var insideExposures = new List<InsideExposure>();
         if (!search.Exists()) return new PairFindings(findings, insideExposures);
@@ -149,7 +157,9 @@ internal static class Narrowing
                 var together = new bool[first.Seats.Count, second.Seats.Count];
                 for (int x = 0; x < first.Seats.Count; x++)
                     for (int y = 0; y < second.Seats.Count; y++)
-                        together[x, y] = search.ExistsWithAll([first.Seats[x], second.Seats[y]]);
+                        together[x, y] = hint is null
+                            ? search.ExistsWithAll([first.Seats[x], second.Seats[y]])
+                            : hint.Together(search, first.Seats[x], second.Seats[y]);
 
                 var forward = WorstOf(first, second, (x, y) => together[x, y]);
                 var backward = WorstOf(second, first, (x, y) => together[y, x]);

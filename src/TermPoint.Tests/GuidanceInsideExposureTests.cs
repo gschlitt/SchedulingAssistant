@@ -242,7 +242,7 @@ public sealed class GuidanceInsideExposureTests
     /// Monday 9, where it clashes with 101: 101 then fits L1 to L3, exactly its share of three, all open to 102. So the
     /// ticked watch's verdict carries exactly one inside note: SectionIds [L1, L2, L3] (what 101 depends on), NeededByIds
     /// [101], OpenToIds [102]. Notes never change the rank: the rank is the harm's alone. A ticked watch also gets a
-    /// typical signup, which the trap worsens (RegistrationRisk), so the spot is OneMoreMove, where the unticked watch
+    /// typical signup, which the trap worsens (RegistrationRisk), so the spot is FixesWithNewProblems, where the unticked watch
     /// (no signup, no note) is Solved.
     /// </summary>
     [Fact]
@@ -266,10 +266,10 @@ public sealed class GuidanceInsideExposureTests
         Assert.False(note.BySeats);
         Assert.False(note.ExposedToOutsideStudents);
         // The rank comes from the harm alone (the same spot is Solved with the box unticked, where there is no
-        // typical signup to worsen): the ticked watch's one harm is the typical signup's, and one further move puts it right.
+        // typical signup to worsen): the ticked watch's one harm is the typical signup's.
         Assert.Equal(HarmKind.RegistrationRisk, Assert.Single(verdict.Harms).Kind);
         Assert.Equal(SpotRank.Solved, unticked.Rank);
-        Assert.Equal(SpotRank.OneMoreMove, verdict.Rank);
+        Assert.Equal(SpotRank.FixesWithNewProblems, verdict.Rank);
     }
 
     /// <summary>(b) The same spot for the unticked watch: students do not choose their own sections, so no note.</summary>

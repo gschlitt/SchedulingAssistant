@@ -8,15 +8,15 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Next, the ledger's steps 1 and 2 (drop "One more move"; seating by column generation):** under "Decisions and
-  why", the three entries of 2026-12-14 (stranded "Why", column generation, "reports the effect of a move"); under
-  "Engine plan", "Layer 4 findings". Code: `SpotJudge.cs` (`FindRepair`, `FindRoom`, `SolvingNow`, `FirstClean`
-  go), `SpotVerdict.cs` (the OneMoreMove rank and `Further`), `VerdictCheck.cs`, the oracle
-  and rule tests that pin One more move; for seating, `Seats/SeatModel.cs` (it lists slates, limit 20,000),
-  `SeatCheck.cs`, `LpModel.cs`, `SeatSolver.cs`, `SlateSearch.cs`. Real-data tests: `GuidanceRealDataTests` (the
-  sweep, hours on UVic before the change; opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`) and
-  `GuidanceRealDataShapeTests` (seconds, in the full suite); UBC needs
-  `TERMPOINT_ACCESS_MEASURE_DB=C:\ProgramData\TermPoint\DEMO\FAS-TT.db`.
+- **Next, the ledger's steps 1 and 2 (the quick green test; seating by column generation):** under "Decisions and
+  why", the 2026-12-14 entries (green or yellow, signups build their own slate, speed on one core, column generation,
+  "reports the effect of a move"); under "Engine plan", "Layer 4 findings" (the probe's breakdown and the proof
+  slates). Code: `SpotJudge.cs` (the ranking; a green test stops early), `SpotCache.cs`, `TogetherNow.cs`,
+  `Narrowing.cs`, `WatchFacts.cs`; for seating, `Seats/SeatModel.cs` (it lists slates, limit 20,000), `SeatCheck.cs`,
+  `LpModel.cs`, `SeatSolver.cs`, `SignupSimulation.cs`, `SlateSearch.cs`. Real-data tests: `GuidanceRealDataTests`
+  (the sweep, 1.5 h on UVic; opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`; run one school with a filter) and
+  `GuidanceRealDataShapeTests` (seconds, in the full suite). For timing, a throwaway probe with step timers (removed
+  before commit) is quicker than the sweep: see the probe's description in "Layer 4 findings".
 - **For seats, signups and quiet notes (built 2026-12-11 and 12):** the charter's "How students get their sections" and
   "Seats" (the decisions), then `Services/Access/Guidance/Seats/` in this order: `SeatModel.cs`, `SeatCheck.cs` (its
   class remarks say why outside students are left out of the LPs), `SeatFacts.cs`, `TypicalSignup.cs`,
@@ -414,6 +414,32 @@ seat check and signups say "too many slates": UVic ENG-Y1 (2M+) and MECH-Y3 (80k
 nothing earlier caught it. GT ME-Y1 and NRE-Y1 have stranded sections with no options (not looked into). UofT has no
 problems at all. Reports: `%TEMP%\guidance-realdata-uvic.txt`, `guidance-shape-<school>.txt`.
 
+*After dropping One more move (2026-12-14):* the UVic sweep took 1.5 h (was 7.6), no broken promise; judging a
+press median 3.8 s plain, 7.2 s with seats (was 22 and 44); 16 presses just over the 20 s limit (ENGR120 A16 to A19,
+meeting #2, about 0.45 s a spot); the check after the drop unchanged (about 58 min wall). The 525 One more move spots
+became 480 Harms nothing, 42 Fixes with new problems, 3 Worse. Report `%TEMP%\guidance-realdata-uvic.txt` (the old one
+beside it as `-before`).
+*Where a spot's time goes (probe, 2026-12-14, 36 UVic presses, step timers in `SpotJudge`/`SpotCache`/`WatchFacts`,
+throwaway):* plain 87 ms a spot, of which 77 ms is narrowing on ENG-Y1 (`Narrowing.FindAll`, 98 ms a call: the
+`together` matrix asks `ExistsWithAll` for every pair of sections of every pair of parts); stranded 6 ms, the fix 2 ms,
+swaps 1.5 ms, all else under 1 ms. Seats 183 ms a spot: narrowing the same, plus the seat state 65 ms. ELEC-Y3 and
+MECH-Y3 take 1 to 5 ms a spot plain. With seats, ENG-Y1's narrowing is worked out and then dropped as harm (a watch
+counted in seats is judged on seat shortage); it is kept only as a shortage's "why" and for inside exposure notes,
+neither of which changes the rank. Report `%TEMP%\guidance-probe-uvic.txt`.
+
+*Proof slates for the narrowing check (built 2026-12-14, Greg's go-ahead):* `TogetherNow`/`TogetherHint` remember,
+per press, one full slate now proving each pair of sections can be together, and whether one exists that avoids the
+moved sections; in a moved timetable a pair whose proof avoids the moved sections needs no search, and a pair with no
+such slate now is searched only with a moved section fixed (`SlateSearch.SlateWithAll`, `SameCandidatesAs`,
+`Candidate`: additions only). Exact: `GuidanceTogetherHintTests` compares facts with and without it on 90 random
+timetables, swaps included, and caught three deliberate mistakes. UVic, per spot: plain 87 to 25 ms (median press
+1.8 to 0.75 s; ENGR120 A16 #2 436 to 30 ms a spot; CHEM150 A01 alone 207 to 54); seats 183 to 115 ms.
+*Not built: skipping narrowing for watches counted in seats* during the drag. It would save nothing today: ENG-Y1
+(over 20,000 slates) is not counted in seats, so its narrowing is real harm. Revisit after column generation.
+*What is slow now, with seats:* the seat state, 69 ms of the 115, even for ELEC-Y3 and MECH-Y3 (1 to 4 ms a spot
+plain, 110 to 120 with seats): every spot rebuilds the seat state of all the route's watches, ENG-Y1's listing up to
+20,001 slates before giving up. Column generation (ledger step 2) replaces that code, so it is not tuned now.
+
 **The ledger's engine steps in these terms:** *starting facts* = the `SlateSearch` additions, `DeepFewestMoves`,
 `WatchFacts` (without narrowing), `WatchHarm`, `RouteScope`, `WatchProblems`, `RouteAnalysis`; *narrowing* =
 `Narrowing` and its harm, problem and reasons; *spot verdicts* = `Placements`, `NewClashes`, `SpotJudge`, `Swaps`,
@@ -731,6 +757,26 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   540 students as a sanity check of UVic's timetable. Plain totals already say no if all take CHEM150 (470 lecture
   and 483 lab seats); the seat check could not say anything with clashes counted. Signups also start from the slate
   list and need their own rethink.
+- **Signups without a slate list: a student builds their own slate** (Greg, 2026-12-14, for ledger step 2). Today a
+  student takes a uniformly random open slate from the full list, which cannot exist for ENG-Y1 (2 million slates).
+  Instead, in each signup order, a student goes through their courses in random order and in each takes a random
+  section that still has a seat and can still complete a full slate with what they already hold (the existence search
+  with full sections left out); a student left with nothing is stranded. Greg: "with undirected registration that's
+  all we can assume". The odds differ from the uniform model (sections that fit with many others are favoured less),
+  so the signup tests' expected numbers change. Open: 500 orders of every student is likely seconds a timetable, too
+  slow for the map during a drag; whether the drag's colours leave registration risk out (and say so) or the trial
+  gets cheaper is decided with the map (step 5).
+- **The drag map is green or yellow; the rest is on hover** (Greg, 2026-12-14). During a drag each legal start is
+  green (Solved, or a clean Swap) or yellow (everything else: fixes with new problems, worse, harms nothing, not
+  checked). The full verdict (which watches, which harms, seats, notes, improved) is worked out only for the spot
+  hovered or dropped on. So the drag needs only "is it green?", which can stop early: a spot with a clash or no fix is
+  yellow unless a clean swap exists there (only where a same-length meeting sits at that time), and a fixing spot is
+  yellow at the first harm found. About half of UVic's spots do not fix, so they cost the fix test (about 2 ms) and no
+  watch facts or seats. Replaces the five-colour map of the wireframe and the charter's "first shape" (step 3 rewrites
+  it). Must hold: "green" from the quick path equals rank Solved or Swap from the full judge, on every spot tested.
+- **Speed is measured on one core** (Greg, 2026-12-14): his machine must not make the engine look better or worse,
+  so press and spot times are always reported single-threaded, and targets are set on one core. Running spots on
+  several cores is a bonus on the user's machine, never counted toward a target (and the web demo has one core).
 - **TermPoint reports the effect of a move instead of suggesting one** (Greg, 2026-12-14, after the UVic layer 4 run).
   Greg: the cheap first-level map (Solved and Swap) "may occasionally be useful, hence is worth keeping. But it may
   not be useful very often. Much more often there will be a move like the one you suggested … or more complicated

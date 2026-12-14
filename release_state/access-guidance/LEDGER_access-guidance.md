@@ -13,27 +13,26 @@ saved, which 1.2.5 keeps but can't edit). Nothing set on this trial branch.
 <summary><b>Access guidance in the app: engine, map and route panel</b> · In progress · <b>ACTIVE</b></summary>
 
 **Goal:** a user can start a route ("I need to move this", or "I want to fix this" on a watch's problem), see every drop
-spot coloured by what it would leave, see the effect of a move on seating (how many of each watch's students can be
+spot coloured green where it puts things right, see the effect of a move on seating (how many of each watch's students can be
 seated, and where the limit is), walk the route step by step in a panel, and trust that what it says is true. Done
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** Real data run 2026-12-13 and 14 (GT, UofT, UVic, UBC): judging a spot is fast, but "One more move" and
-listing slates don't scale. Greg decided TermPoint reports the effect of a move instead of suggesting one (item
-notes). Real-data sweep and shape survey added (the sweep opt-in: it takes hours until step 1); full suite passing.
+**State:** "One more move" dropped and the narrowing check sped up (UVic, one core: 25 ms a spot plain, 115 with
+seats); verdicts unchanged. Greg decided the drag map is green or yellow, with the full verdict on hover, and that
+signups build each student's slate course by course. Work continues on UVic only until it is fast enough.
 
 <details>
 <summary>Steps (7 left)</summary>
 
-1. Engine: drop "One more move" and its searches; rerun the real-data sweep on all four schools to confirm press
-   times.
+1. Engine: the quick "is it green?" test for the drag map, checked against the full verdict; probe UVic cold presses.
 2. Engine: seating by column generation (students seated per watch and together, the limiting sections, a moved
    section's reach), replacing the slate list; then make signups scale.
 3. Charter: rewrite the ranks and what guidance is for (effect of a move, not suggestions), for Greg's OK.
 4. The Access tab: the watch's checkbox and Students box, the overage setting, seat and risk lines on the watch
    cards (wording approved by Greg); the seat settings reach the engine.
-5. The map: first-level colours during a drag, worked out in the background, legend and bar; the seating effect after
-   a drop and on hover (wording approved by Greg).
+5. The map: green or yellow during a drag, worked out in the background, legend and bar; the full verdict and the
+   seating effect on hover and after a drop (wording approved by Greg).
 6. The route panel: the ways in, the problem list with a narrowing's and a stranding's "Why", options ranked by
    reach, the trail on the undo history, and the ways out.
 7. Greg's hand check, then a field test.
