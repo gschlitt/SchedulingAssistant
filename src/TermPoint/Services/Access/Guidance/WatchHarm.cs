@@ -16,7 +16,8 @@ public static class WatchHarm
     /// <see cref="HarmKind.Stranded"/>, <see cref="HarmKind.Narrowing"/> (one per finding, basis
     /// <see cref="GuidanceBasis.EvenShares"/>: it assumes sister sections are similar in size; for a watch counted in seats
     /// the caller drops it, see <see cref="SeatHarm.DropSeatNarrowing"/>),
-    /// <see cref="HarmKind.MoreMoves"/>, <see cref="HarmKind.EveryFixStranded"/>. A watch that had no full slate and has one now is judged by the
+    /// <see cref="HarmKind.MoreMoves"/>, <see cref="HarmKind.EveryFixStranded"/> (only when the moves did not rise: plans of
+    /// different sizes can't be compared). A watch that had no full slate and has one now is judged by the
     /// sections stranded now that were not already stranded under every fix at the start (those were there from the
     /// start, only hidden). A watch with no full slate at the start and unknown moves has no baseline: nothing.
     /// </summary>

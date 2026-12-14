@@ -9,8 +9,9 @@ namespace TermPoint.Tests;
 /// <summary>
 /// Checks the seat check against a brute-force search over whole students on seeded random tiny timetables: every way to
 /// give each student a full slate and each outside student a section is tried, and the fewest extra seats found must
-/// equal the rounded-up solver answer. The oracle shares no code with the engine: it lists slates itself (pairwise time
-/// conflicts), works out outside students from the written rule, and searches by depth-first branch and bound.
+/// equal the rounded-up solver answer. The oracle (<see cref="GuidanceOracle"/>, shared with the layer-2 route tests) shares
+/// no code with the engine: it lists slates itself (pairwise time conflicts), works out outside students from the written
+/// rule, and searches by depth-first search over the students.
 /// </summary>
 public sealed class GuidanceSeatOracleTests
 {
@@ -53,99 +54,31 @@ public sealed class GuidanceSeatOracleTests
 
     private static int? Seats(Section s, int overage) => s.Capacity is int cap ? cap * (100 + overage) / 100 : null;
 
-    /// <summary>A watch's full slates by brute force: one tagged section per course, no two in conflict.</summary>
+    /// <summary>A watch's full slates by brute force: one tagged section per course, no two in conflict (<see cref="OracleSlates"/>).</summary>
     private static List<Section[]> Slates(Case c, AccessWatch watch)
     {
-        var perCourse = c.Sections.Where(s => s.TagIds.Contains(watch.TagId)).GroupBy(s => s.CourseId!)
-            .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.ToList()).ToList();
-        var result = new List<Section[]>();
-        var pick = new List<Section>();
-        void Go(int i)
-        {
-            if (i == perCourse.Count) { result.Add(pick.ToArray()); return; }
-            foreach (var s in perCourse[i])
-            {
-                if (pick.Any(p => SectionOverlap.Conflicts(p, s))) continue;
-                pick.Add(s);
-                Go(i + 1);
-                pick.RemoveAt(pick.Count - 1);
-            }
-        }
-        Go(0);
-        return result;
-    }
-
-    /// <summary>Every distinct way to spread <paramref name="students"/> over options, as load vectors over <paramref name="width"/> sections.</summary>
-    private static List<int[]> Spread(int students, IReadOnlyList<int[]> optionSections, int width)
-    {
-        var seen = new HashSet<string>();
-        var result = new List<int[]>();
-        void Go(int option, int left, int[] load)
-        {
-            if (option == optionSections.Count - 1)
-            {
-                var final = (int[])load.Clone();
-                foreach (int v in optionSections[option]) final[v] += left;
-                if (seen.Add(string.Join(",", final))) result.Add(final);
-                return;
-            }
-            for (int n = 0; n <= left; n++)
-            {
-                var next = (int[])load.Clone();
-                foreach (int v in optionSections[option]) next[v] += n;
-                Go(option + 1, left - n, next);
-            }
-        }
-        Go(0, students, new int[width]);
-        return result;
+        var groups = c.Sections.Where(s => s.TagIds.Contains(watch.TagId)).GroupBy(s => s.CourseId!)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => new ComponentGroup(g.Key, null, g.ToList(), new HashSet<string>())).ToList();
+        return new OracleSlates(groups, oneCampus: false).List(int.MaxValue - 1).Slates;
     }
 
     /// <summary>
-    /// The fewest extra seats, in whole students, to seat the given watches and the outside students of their courses.
+    /// The fewest extra seats, in whole students, to seat the given watches and the outside students of their courses
+    /// (<see cref="GuidanceOracle.FewestExtraSeats"/>).
     /// </summary>
     private static int Brute(Case c, IReadOnlyList<AccessWatch> together, IReadOnlyDictionary<string, int> outside)
     {
+        var demands = together
+            .Select(w => new SeatDemand(w.Students!.Value, Slates(c, w).Select(sl => (IReadOnlyList<string>)sl.Select(s => s.Id).ToList()).ToList()))
+            .ToList();
         var courses = together.SelectMany(w => Slates(c, w).SelectMany(s => s).Select(s => s.CourseId!))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-        var all = c.Sections.Where(s => courses.Contains(s.CourseId!) || together.Any(w => s.TagIds.Contains(w.TagId))).ToList();
-        int Index(Section s) => all.IndexOf(s);
-
-        var components = new List<List<int[]>>();
-        foreach (var w in together)
-        {
-            var slates = Slates(c, w).Select(sl => sl.Select(Index).ToArray()).ToList();
-            components.Add(Spread(w.Students!.Value, slates, all.Count));
-        }
         foreach (var course in courses.Where(x => outside.GetValueOrDefault(x) > 0))
-        {
-            var options = c.Sections.Where(s => s.CourseId == course).Select(s => new[] { Index(s) }).ToList();
-            components.Add(Spread(outside[course], options, all.Count));
-        }
-        components.Sort((a, b) => a.Count.CompareTo(b.Count));
-
-        int Penalty(int[] load)
-        {
-            int total = 0;
-            for (int i = 0; i < all.Count; i++)
-                if (Seats(all[i], c.Overage) is int seats && load[i] > seats) total += load[i] - seats;
-            return total;
-        }
-
-        int best = int.MaxValue;
-        void Go(int i, int[] load)
-        {
-            int p = Penalty(load);
-            if (p >= best) return;
-            if (i == components.Count) { best = p; return; }
-            foreach (var option in components[i])
-            {
-                var next = new int[load.Length];
-                for (int k = 0; k < next.Length; k++) next[k] = load[k] + option[k];
-                Go(i + 1, next);
-            }
-        }
-        Go(0, new int[all.Count]);
-        return best;
+            demands.Add(new SeatDemand(outside[course],
+                c.Sections.Where(s => s.CourseId == course).Select(s => (IReadOnlyList<string>)[s.Id]).ToList()));
+        var byId = c.Sections.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        return GuidanceOracle.FewestExtraSeats(demands, id => Seats(byId[id], c.Overage), long.MaxValue)!.Value;
     }
 
     /// <summary>

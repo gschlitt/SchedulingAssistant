@@ -713,7 +713,7 @@ public sealed class GuidanceSpotTests(ITestOutputHelper output)
     }
 
     /// <summary>A verdict written as text, with everything that matters, so two verdicts can be compared.</summary>
-    private static string Describe(SpotVerdict v)
+    internal static string Describe(SpotVerdict v)
     {
         string Harm(Harm h) => $"{h.Kind}|{h.WatchId}|{string.Join(",", h.SectionIds)}|{h.ResourceId}|{h.MovesWas}|{h.MovesNow}|" +
             $"{h.Basis}|{h.Cause}|{h.SeatsWas}|{h.SeatsNow}|{string.Join(",", h.WithWatchIds ?? [])}|{h.RiskWas:R}|{h.RiskNow:R}|{h.Cohort}|" +

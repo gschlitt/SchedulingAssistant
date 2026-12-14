@@ -9,7 +9,7 @@ namespace TermPoint.Tests;
 
 /// <summary>
 /// The narrowing step of the access guidance engine: <see cref="SlateSearch.ExistsWithAll"/>, the exact max-flow
-/// <see cref="Narrowing.Find"/> (checked against a literal subset-enumerating oracle on seeded random timetables),
+/// <see cref="Narrowing.Find"/> (checked against a literal subset-enumerating oracle (<see cref="GuidanceOracle"/>) on seeded random timetables),
 /// seats versus demand, cross-course pairs, big parts, the unordered pair in <see cref="WatchHarm"/>, and the
 /// Narrowed problems of <see cref="WatchProblems"/>.
 /// </summary>
@@ -77,83 +77,7 @@ public sealed class GuidanceNarrowingTests
         Assert.False(ws.Search.ExistsWithAll([stranger]));
     }
 
-    // ---- The oracle: the wireframe's narrowings, literally ----
-
-    /// <summary>What the oracle expects of one finding; the shortfall is the exact fraction Numerator / Denominator.</summary>
-    private sealed record Expected(PartKey Narrowed, PartKey Reached, int Sister, int ReachedSize, int Seats,
-        List<string> SectionIds, List<string> ReachIds, List<string> OutIds, long Numerator, long Denominator);
-
-    /// <summary>
-    /// The wireframe's <c>narrowings</c>, followed literally and independently of <see cref="SlateSearch"/>: every
-    /// subset of a part's demand is tried, the shortfall is an exact fraction, and within a pair the worst wins with
-    /// ties going to the smaller set, then to the part earlier in group order.
-    /// </summary>
-    private static List<Expected> Oracle(IReadOnlyList<ComponentGroup> groups, bool oneCampus, IReadOnlySet<string> skip)
-    {
-        bool Conflict(Section a, Section b) => SectionOverlap.Conflicts(a, b) || (oneCampus && CampusRule.Splits(a, b));
-
-        // Whether a full slate holds the given sections (at most one per group).
-        bool Exists(params Section[] forced)
-        {
-            var pick = new List<Section>();
-            bool Go(int g)
-            {
-                if (g == groups.Count) return true;
-                var fixedHere = forced.FirstOrDefault(f => groups[g].Candidates.Contains(f));
-                foreach (var s in fixedHere is null ? groups[g].Candidates : [fixedHere])
-                {
-                    if (pick.Any(p => Conflict(p, s))) continue;
-                    pick.Add(s);
-                    if (Go(g + 1)) return true;
-                    pick.RemoveAt(pick.Count - 1);
-                }
-                return false;
-            }
-            return Go(0);
-        }
-
-        var result = new List<Expected>();
-        if (!Exists()) return result;
-        var parts = groups.Select((g, gi) =>
-        {
-            var seats = g.Candidates.Where(s => Exists(s)).ToList();
-            var demand = seats.Where(s => !skip.Contains(s.Id)).ToList();
-            return (Group: g, Seats: seats, Demand: demand);
-        }).Where(p => p.Demand.Count >= 2).ToList();
-
-        for (int i = 0; i < parts.Count; i++)
-            for (int j = i + 1; j < parts.Count; j++)
-            {
-                Expected? worst = null;
-                foreach (var (x, y) in new[] { (parts[i], parts[j]), (parts[j], parts[i]) })
-                {
-                    int bits = x.Demand.Count;
-                    var reach = x.Demand.Select(a => y.Seats.Select(s => Exists(a, s)).ToArray()).ToArray();
-                    for (int mask = 1; mask < (1 << bits); mask++)
-                    {
-                        var chosen = Enumerable.Range(0, bits).Where(k => (mask & (1 << k)) != 0).ToList();
-                        var reached = Enumerable.Range(0, y.Seats.Count).Where(m => chosen.Any(k => reach[k][m])).ToList();
-                        long num = (long)chosen.Count * y.Demand.Count - (long)reached.Count * x.Demand.Count;
-                        long den = (long)x.Demand.Count * y.Demand.Count;
-                        if (num <= 0) continue;
-                        bool better = worst is null
-                            || num * worst.Denominator > worst.Numerator * den
-                            || (num * worst.Denominator == worst.Numerator * den && chosen.Count < worst.SectionIds.Count);
-                        if (!better) continue;
-                        worst = new Expected(
-                            new PartKey(x.Group.CourseId, x.Group.ComponentTypeId),
-                            new PartKey(y.Group.CourseId, y.Group.ComponentTypeId),
-                            x.Demand.Count, y.Demand.Count, y.Seats.Count,
-                            chosen.Select(k => x.Demand[k].Id).ToList(),
-                            reached.Select(m => y.Seats[m].Id).ToList(),
-                            Enumerable.Range(0, y.Seats.Count).Where(m => !reached.Contains(m)).Select(m => y.Seats[m].Id).ToList(),
-                            num, den);
-                    }
-                }
-                if (worst is not null) result.Add(worst);
-            }
-        return result;
-    }
+    // ---- The oracle: the wireframe's narrowings, literally (GuidanceOracle.Narrowings) ----
 
     /// <summary>
     /// A seeded random timetable: 2 to 4 courses, single or Lecture + Lab, 2 to 7 sections per group, one meeting
@@ -191,7 +115,7 @@ public sealed class GuidanceNarrowingTests
     }
 
     /// <summary>
-    /// The max-flow finder agrees with the literal subset-enumerating oracle on 400 seeded random timetables, field
+    /// The max-flow finder agrees with the literal subset-enumerating oracle (<see cref="GuidanceOracle"/>) on 400 seeded random timetables, field
     /// by field, some with sections stranded at the start; and the seeds exercise findings in both directions.
     /// </summary>
     [Fact]
@@ -209,7 +133,7 @@ public sealed class GuidanceNarrowingTests
                 foreach (var s in ws.Candidates) if (rng.Next(4) == 0) skip.Add(s.Id);
             }
 
-            var expected = Oracle(ws.Groups, oneCampus: true, skip);
+            var expected = GuidanceOracle.Narrowings(ws.Groups, oneCampus: true, skip);
             var actual = Find(ws, skip);
             if (ws.Search.Exists()) fullSlates++;
             if (skip.Count > 0 && expected.Count > 0) withStart++;

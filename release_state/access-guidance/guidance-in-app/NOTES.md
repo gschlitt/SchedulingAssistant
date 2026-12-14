@@ -8,10 +8,11 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Next, step 1 (brute-force comparison and must-hold rules):** the charter's "How we'll know it's right" (layers 2
-  and 3); "The ledger's engine steps in these terms" below (the from-scratch check is `VerdictCheck`, the oracle and
-  the rule tests); `GuidanceSeatOracleTests` and `GuidanceInsideExposureOracleTests` (the brute-force pattern already
-  used for seats and exposures). The demo data is settled: "Time varies: invented times" below.
+- **Next, step 2 (real data: speed and surprises):** the charter's layer 4; under "Engine plan", the "**Layer 4:**"
+  sentence and the end of "Time varies: invented times" (the speed budget: every watch together 43–63 ms against 30,
+  GEOE-Y3 the worst); `AccessEngineMeasurementTests`, `AccessDragWhatIfMeasurementTests` and
+  `GuidanceInsideExposureCountTests` (the real-data pattern, `TERMPOINT_ACCESS_MEASURE_DB`); the open question on
+  other institutions' data. Layers 2 and 3 are built (`GuidanceOracle*`, `GuidanceRuleTests`, on `GuidanceRandom`).
 - **For seats, signups and quiet notes (built 2026-12-11 and 12):** the charter's "How students get their sections" and
   "Seats" (the decisions), then `Services/Access/Guidance/Seats/` in this order: `SeatModel.cs`, `SeatCheck.cs` (its
   class remarks say why outside students are left out of the LPs), `SeatFacts.cs`, `TypicalSignup.cs`,
@@ -366,14 +367,25 @@ moves, every subset for narrowing, work everything out after each move), against
 timetables shaped to reach what real data lacks (big parts, odd weeks, no times, permits, two campuses, shared
 instructors). A failure prints its seed. **Layer 3:** `GuidanceRuleTests` on the same timetables: undo restores the
 facts exactly, a solved drop leaves no new problem, un-stranding never adds narrowing, the order spots are worked out
-changes nothing, renaming sections or shifting every time changes nothing. *Still to build (2026-12-12):*
-`GuidanceOracle` and `GuidanceRuleTests` do not exist yet; what exists is `VerdictCheck` (built from the engine's own
-pieces, so a mistake shared by both would pass), the per-piece brute-force checks (narrowing, fewest moves, exact fit,
-seats, inside exposures), the 40-timetable random verdict check in `GuidanceSpotTests`, and one must-hold rule (a
-Solved or Swap spot on a route from a problem is Improved). *Proposed for the brief* (Opus, 2026-12-12; told to Greg,
-no answer yet): the oracle covers seat shortages by brute force on tiny timetables, as `GuidanceSeatOracleTests`
-does, and leaves the typical signup's numbers alone (500 random runs can't be brute-forced); its timetables stay small
-and its seeds few enough that the new tests add about two minutes. **Layer 4:** `GuidanceRealDataTests`, one
+changes nothing, renaming sections or shifting every time changes nothing.
+**Layers 2 and 3 built 2026-12-12** (Opus plan and the shared generator `GuidanceRandom`, Sonnet code, Opus review). No
+disagreement and no engine bug found. *Layer 2:* `GuidanceOracle` (partial files `GuidanceOracle`, `…Harm`, `…Seats`,
+`…Route`) restates by brute force, from the doc comments: slates, fewest moves (every set up to 5) and every-fix over
+all plans, narrowing (subsets) and inside exposures (its own max flow), `WatchHarm.Since` and `New`, clashes,
+`IsFixed`, `Improvement`, seat statuses, groups and shortages (whole students), the clean test and the swap search. It
+shares only 1.2.5 primitives (overlap, campus rule, a watch's candidates and status, placements, applying a spot), and
+judges every watch of the route, not only the moved sections' (one of the engine's shortcuts under test). The
+narrowing, inside-exposure and seat oracles moved into it from their own tests. Left out, as Opus proposed to Greg (no
+answer yet): registration risk and exposure notes, since 500 random signups can't be brute-forced; `VerdictCheck` still
+checks them on every spot. `GuidanceOracleTests`: plain seeds 1–100 and 21 chosen seat seeds (few seeds give seat
+shortages), every second spot: 18,509 spots, every rank and every harm kind but registration risk reached, nothing
+skipped. Fixes, harms, Improved, not-checked and rank agree; a clean swap the oracle finds must be ranked Swap; a
+missed One more move is allowed. *Layer 3:* `GuidanceRuleTests`, 13 tests (each rule plain and with seats; un-stranding
+plain only): undo restores facts, seats, problems, analysis and verdicts, and judging never changes the timetable; a
+Solved or Swap drop leaves no new problem, worse watch or clash; moving a section stranded at the start never harms
+that watch (3,031 checks); a shuffled order with a shared cache gives the same verdicts; renaming sections, shifting
+the week an hour and rotating the weekdays change nothing. Time: about 1.5 minutes (oracle) and 1 minute (rules).
+**Layer 4:** `GuidanceRealDataTests`, one
 per institution's database under `C:\ProgramData\TermPoint\<school>\`, skipped where missing: every spot of every
 problem's sections is dropped and checked from scratch (the wireframe's 1,423-drop sweep), times are reported, and a
 test fails only on a disagreement, an exception or a runaway press.
@@ -749,6 +761,14 @@ None yet in the app.
   still lists it as not checked.
 - **Too many weeks in a spot** is tested through `SeatState` directly, not through the judge (it has no way to lower
   the limit).
+- **Shared seat shortage, whole or fractional** (found building the oracle, 2026-12-12): the engine takes
+  `Whole(together − sum alone)` of the solver's fractions; the oracle counts whole students (whole together − sum of
+  whole alone). No seed differed (the LP answers came out whole), but a fractional solve could make them differ.
+- **A seat shortage's named sections depend on section ids** (found by the rename rule, 2026-12-12): the best seating
+  isn't unique and the solver breaks ties by column order, which follows the ids. The shortage itself doesn't change;
+  the approved wording already says "for example" for this reason. The rename rule compares shortages without them.
+- **Weak spots in layers 2 and 3:** a looser "deeper narrowing" tolerance in the oracle went unnoticed (deepening an
+  already-narrowed pair is rare in the random timetables); rules 2 to 4 were not mutation-checked.
 - **1.2.5's fewest moves works by component, not by section** (`FewestMoves` leaves whole groups out). That is enough
   to say whether a full slate exists, but not which sections every fix strands, which needs the section actually
   freed: one reason the route gets its own deeper search rather than extending it.

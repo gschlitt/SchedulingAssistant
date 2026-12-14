@@ -65,6 +65,7 @@ No hardcoded dimensions in ViewModels: pixel widths/heights and other view conce
   | Section card, list | `"FullyQualifiedName~Section"` |
   | Save, lock, checkout | `"FullyQualifiedName~Checkout\|FullyQualifiedName~Save\|FullyQualifiedName~Lock\|FullyQualifiedName~Restore\|FullyQualifiedName~Backup\|FullyQualifiedName~Network"` |
   | Imports | `"FullyQualifiedName~Import"` |
+  | Access guidance (branch `access-guidance`; ~4 min) | `"FullyQualifiedName~Guidance"` |
 - **Full suite with the harness** (~40 min, 4000+ tests; required for persistence work):
   `TERMPOINT_HARNESS=1 dotnet test src/TermPoint.Tests/TermPoint.Tests.csproj --nologo -v q -o <out> --logger "trx;LogFileName=<out>.trx"`.
   Without `TERMPOINT_HARNESS` the harness tests skip. It spawns its own testhosts for `RandomWalkShardTests` (they are not strays). Always write a .trx on full runs.
