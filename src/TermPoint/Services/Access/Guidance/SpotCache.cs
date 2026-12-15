@@ -37,12 +37,13 @@ public sealed class SpotCache
     private readonly Lazy<IReadOnlyDictionary<string, Section>> _nowById;
     private readonly Lazy<IReadOnlyList<AccessWatch>> _watches;
     private readonly Lazy<bool> _fixesNow;
-    private readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<Section>>> _covered = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsNow = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsIn = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Lazy<TogetherNow>> _togetherNow = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<Section>>> _covered;
+    private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsNow;
+    private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsIn;
+    private readonly ConcurrentDictionary<string, Lazy<TogetherNow>> _togetherNow;
     private readonly ConcurrentDictionary<string, Lazy<bool>> _fixes = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Lazy<SeatState>> _seatsIn = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<int, Lazy<bool>> _sectionProblemFixedNow = new();
+    private readonly ConcurrentDictionary<string, Lazy<SeatState>> _seatsIn;
     private readonly Lazy<SeatState> _seatsNow;
 
     /// <summary>Creates the cache for the spots of one press.</summary>
@@ -50,11 +51,60 @@ public sealed class SpotCache
     /// <param name="now">The timetable now.</param>
     /// <param name="current">The problem being solved.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public SpotCache(RouteStart route, AccessInputs now, RouteProblem current)
+    public SpotCache(RouteStart route, AccessInputs now, RouteProblem current) : this(route, now, current, null)
+    {
+    }
+
+    /// <summary>
+    /// A cache for a new timetable or a new problem on the same route, starting from what <paramref name="previous"/>
+    /// already knows that cannot have changed (Greg, 2026-12-14: the first drag after a drop must not start from
+    /// nothing). The answers are exactly a fresh cache's; only the work differs.
+    /// <list type="bullet">
+    /// <item><b>Same timetable</b> (a new problem, or the same): everything but "does it fix the problem?" is shared,
+    /// since a watch's facts, the proof slates and the seat states depend on the timetable alone.</item>
+    /// <item><b>A changed timetable</b> made from the same saved semester (<see cref="AccessInputs.SameSemesterAs"/>;
+    /// the changed sections are those that are not the same object in both): a watch that covers no changed section has
+    /// the same facts now and in every state, so they are kept; every proof slate that uses no changed section is kept
+    /// (<see cref="TogetherNow"/>); and the seat work, keyed by content (<see cref="SeatMemo"/>), is kept whole.</item>
+    /// <item>Anything else (another route, another semester, sections added or removed): a fresh cache.</item>
+    /// </list>
+    /// </summary>
+    /// <param name="previous">The cache of the timetable before (or of another problem on this one).</param>
+    /// <param name="now">The timetable now.</param>
+    /// <param name="current">The problem being solved.</param>
+    /// <returns>The new cache.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    public static SpotCache After(SpotCache previous, AccessInputs now, RouteProblem current)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        return new SpotCache(previous._route, now, current, previous);
+    }
+
+    /// <summary>The constructor behind <see cref="SpotCache(RouteStart, AccessInputs, RouteProblem)"/> and <see cref="After"/>.</summary>
+    private SpotCache(RouteStart route, AccessInputs now, RouteProblem current, SpotCache? previous)
     {
         _route = route ?? throw new ArgumentNullException(nameof(route));
         _now = now ?? throw new ArgumentNullException(nameof(now));
         _current = current ?? throw new ArgumentNullException(nameof(current));
+        var changed = previous is null ? null : ChangedSince(previous._now, now);
+        if (previous is not null && changed is { Count: 0 })
+        {
+            _covered = previous._covered;
+            _factsNow = previous._factsNow;
+            _factsIn = previous._factsIn;
+            _togetherNow = previous._togetherNow;
+            _seatsIn = previous._seatsIn;
+            Memo = previous.Memo;
+        }
+        else
+        {
+            _covered = new(StringComparer.Ordinal);
+            _factsNow = new(StringComparer.Ordinal);
+            _factsIn = new(StringComparer.Ordinal);
+            _togetherNow = new(StringComparer.Ordinal);
+            _seatsIn = new(StringComparer.Ordinal);
+            Memo = previous is not null && changed is not null ? previous.Memo : new SeatMemo();
+        }
         _nowById = new Lazy<IReadOnlyDictionary<string, Section>>(() =>
         {
             var map = new Dictionary<string, Section>(StringComparer.Ordinal);
@@ -64,13 +114,60 @@ public sealed class SpotCache
         _watches = new Lazy<IReadOnlyList<AccessWatch>>(() =>
             _route.StartedWith.Concat(_route.WatchesOn).DistinctBy(w => w.TagId, StringComparer.Ordinal).ToList());
         _fixesNow = new Lazy<bool>(() => WatchProblems.IsFixed(_current, _route, _now));
-        _seatsNow = new Lazy<SeatState>(() => ReferenceEquals(_now, _route.Inputs)
-            ? _route.SeatsAtStart
-            : SeatState.Of(_now, _route.AllWatches, Memo));
+        _seatsNow = previous is not null && changed is { Count: 0 }
+            ? previous._seatsNow
+            : new Lazy<SeatState>(() => ReferenceEquals(_now, _route.Inputs)
+                ? _route.SeatsAtStart
+                : SeatState.Of(_now, _route.AllWatches, Memo));
+        if (previous is not null && changed is { Count: > 0 }) CarryAcross(previous, changed);
     }
 
-    /// <summary>The work the press's seat states share (see <see cref="SeatMemo"/>).</summary>
-    internal SeatMemo Memo { get; } = new();
+    /// <summary>
+    /// The ids of the sections that may differ between two timetables of the same saved semester: those that are not
+    /// the same object in both. Null when nothing can be carried: another semester, or a section added or removed.
+    /// </summary>
+    private static HashSet<string>? ChangedSince(AccessInputs before, AccessInputs now)
+    {
+        if (!before.SameSemesterAs(now) || before.Sections.Count != now.Sections.Count) return null;
+        var old = new Dictionary<string, Section>(StringComparer.Ordinal);
+        foreach (var s in before.Sections) old.TryAdd(s.Id, s);
+        var changed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in now.Sections)
+        {
+            if (!old.TryGetValue(s.Id, out var was)) return null;
+            if (!ReferenceEquals(was, s)) changed.Add(s.Id);
+        }
+        return changed;
+    }
+
+    /// <summary>
+    /// Keeps what a change of some sections cannot have touched (see <see cref="After"/>): for each watch that covers
+    /// none of them, before or after, its facts now and in every state already worked out (a state's key names only
+    /// the watch's own sections, which are the same objects in both timetables); and for every watch, the proof slates
+    /// that use none of them.
+    /// </summary>
+    private void CarryAcross(SpotCache previous, HashSet<string> changed)
+    {
+        var before = changed.Select(previous.NowSection).OfType<Section>().ToList();
+        var after = changed.Select(NowSection).OfType<Section>().ToList();
+        foreach (var w in _route.AllWatches)
+        {
+            if (previous._togetherNow.TryGetValue(w.TagId, out var together) && together.IsValueCreated)
+            {
+                var was = together.Value;
+                _togetherNow.TryAdd(w.TagId, new Lazy<TogetherNow>(() => new TogetherNow(WatchSearch.Of(_now, w).Search, was, changed)));
+            }
+            if (before.Any(w.Covers) || after.Any(w.Covers)) continue;
+            if (previous._factsNow.TryGetValue(w.TagId, out var facts) && facts.IsValueCreated) _factsNow.TryAdd(w.TagId, facts);
+            if (previous._covered.TryGetValue(w.TagId, out var covered) && covered.IsValueCreated) _covered.TryAdd(w.TagId, covered);
+            string prefix = w.TagId + '\u001e';
+            foreach (var (key, value) in previous._factsIn)
+                if (value.IsValueCreated && key.StartsWith(prefix, StringComparison.Ordinal)) _factsIn.TryAdd(key, value);
+        }
+    }
+
+    /// <summary>The work the press's seat states share (see <see cref="SeatMemo"/>); carried across timetables by <see cref="After"/>.</summary>
+    internal SeatMemo Memo { get; }
 
     /// <summary>
     /// The seat state of the timetable now over the route's <see cref="RouteStart.AllWatches"/> (worked out once; the
@@ -117,6 +214,12 @@ public sealed class SpotCache
     internal bool IsFor(RouteStart route, AccessInputs now, RouteProblem current) =>
         ReferenceEquals(_route, route) && ReferenceEquals(_now, now) && ReferenceEquals(_current, current);
 
+    /// <summary>Whether this cache was made for exactly this route and timetable (same objects), whatever its problem.</summary>
+    /// <param name="route">The route's start.</param>
+    /// <param name="now">The timetable now.</param>
+    /// <returns><c>true</c> when both are the ones the cache was made for.</returns>
+    internal bool IsOn(RouteStart route, AccessInputs now) => ReferenceEquals(_route, route) && ReferenceEquals(_now, now);
+
     /// <summary>The watches of the route, as the judge sees them: those it started with, then the others on in the semester.</summary>
     internal IReadOnlyList<AccessWatch> Watches => _watches.Value;
 
@@ -141,12 +244,15 @@ public sealed class SpotCache
             : over.Plus(copies);
     }
 
-    /// <summary>A watch's facts in the timetable now (worked out once).</summary>
+    /// <summary>
+    /// A watch's facts in the timetable now (worked out once). Its narrowing check fills in, and uses, the proof slates
+    /// of <see cref="TogetherNowOf"/>, so the presses that follow (and a timetable after a drop) start with them.
+    /// </summary>
     /// <param name="watch">The watch.</param>
     /// <returns>The facts.</returns>
     internal WatchFacts FactsNow(AccessWatch watch) =>
         _factsNow.GetOrAdd(watch.TagId,
-            _ => new Lazy<WatchFacts>(() => WatchFacts.Of(_now, watch, _route.FactsAtStart(watch)))).Value;
+            _ => new Lazy<WatchFacts>(() => WatchFacts.Of(_now, watch, _route.FactsAtStart(watch), TogetherNowOf(watch).For([])))).Value;
 
     /// <summary>A watch's facts in a state (worked out once for every state with the same clashes among the watch's sections).</summary>
     /// <param name="watch">The watch.</param>
@@ -171,7 +277,8 @@ public sealed class SpotCache
 
     /// <summary>
     /// Whether the current problem is fixed in a state (<see cref="WatchProblems.IsFixed"/>). A declared problem is
-    /// read off the section itself; a watch problem is the answer now when no moved section is covered by its watch,
+    /// read off the section itself, then each problem it must also fix
+    /// (<see cref="RouteProblem.AlsoFix"/>) as a watch problem; a watch problem is the answer now when no moved section is covered by its watch,
     /// else worked out once per key (see the class remarks). A shared seat shortage depends on which watches group
     /// together, so it is keyed by every watch of the route (as <see cref="SeatsIn"/> is), not by its own watch alone.
     /// </summary>
@@ -182,7 +289,20 @@ public sealed class SpotCache
         if (_current.Kind == RouteProblemKind.Declared)
         {
             string id = _current.SectionIds[0];
-            return WatchProblems.DeclaredIsFixed(_current, state.Moved.GetValueOrDefault(id) ?? NowSection(id));
+            if (!WatchProblems.DeclaredIsFixed(_current, state.Moved.GetValueOrDefault(id) ?? NowSection(id))) return false;
+            // The section's problems the user ticked to fix too (RouteProblem.AlsoFix), each keyed by its watch as a
+            // watch problem is.
+            var own = _current.AlsoFix ?? [];
+            for (int i = 0; i < own.Count; i++)
+            {
+                var problem = own[i];
+                var ownKey = FactsKey(_route.WatchOf(problem.WatchId), state);
+                bool fixedThere = ownKey is null
+                    ? _sectionProblemFixedNow.GetOrAdd(i, _ => new Lazy<bool>(() => WatchProblems.IsFixed(problem, _route, _now))).Value
+                    : _fixes.GetOrAdd($"{i}\u001c{ownKey}", _ => new Lazy<bool>(() => WatchProblems.IsFixed(problem, _route, state.Inputs))).Value;
+                if (!fixedThere) return false;
+            }
+            return true;
         }
         var key = _current is { Kind: RouteProblemKind.SeatShortage, Cause: ShortCause.Shared }
             ? AllWatchesKey(state)

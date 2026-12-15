@@ -321,6 +321,19 @@
 	<!--  Label text while the drop is refused, e.g. "Overlaps its Wed 10:00 meeting"  -->
 	<SolidColorBrush x:Key="DragLabelRefusedText" Color="#C53030" />
 
+	<!--  ── Access guidance route (I need to move this): the drag map and the route bar  ──  -->
+	<!--  A spot that fixes the problem and harms nothing (or a clean swap)  -->
+	<SolidColorBrush x:Key="GuidanceSpotGreenFill" Color="#6648BB78" />
+	<SolidColorBrush x:Key="GuidanceSpotGreenBorder" Color="#2F855A" />
+	<!--  A spot that was checked and is anything else  -->
+	<SolidColorBrush x:Key="GuidanceSpotYellowFill" Color="#55F6C343" />
+	<SolidColorBrush x:Key="GuidanceSpotYellowBorder" Color="#B7791F" />
+	<!--  A spot not worked out yet: a faint outline, no fill  -->
+	<SolidColorBrush x:Key="GuidanceSpotPendingBorder" Color="#A0AEC0" />
+	<!--  The route bar under the grid  -->
+	<SolidColorBrush x:Key="RouteBarBackground" Color="#F2F6FF" />
+	<SolidColorBrush x:Key="RouteBarBorder" Color="#9ABED8" />
+
 	<!--  ── Help tooltips  ──────────────────────────────────────────────────  -->
 	<!--  Light indigo-white fill — distinct from the cooler TileFill (#E2EDF8)  -->
 	<SolidColorBrush x:Key="HelpTipBackground" Color="#F2F6FF" />

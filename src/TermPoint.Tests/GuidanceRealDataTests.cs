@@ -91,6 +91,26 @@ public sealed class GuidanceRealDataTests(ITestOutputHelper output)
     [FactRequiresGuidanceSweep]
     public void SweepUbcDemo() => Sweep(AccessEngineMeasurementTests.SourceDbPath, "ubc");
 
+    /// <summary>
+    /// UVic's drag-map times: for every press, the quick green test (<see cref="SpotJudge.IsGreen"/>) on every spot with
+    /// a fresh cache (as on the first drag after a drop), one thread, checked against the full judge's rank. Reports
+    /// cold press times to <c>%TEMP%\guidance-green-uvic.txt</c>; fails only on a disagreement or an exception.
+    /// Opt-in like the sweep; minutes, not hours (no check after the drop).
+    /// </summary>
+    [FactRequiresGuidanceSweep(UVic)]
+    public void GreenTimesVictoria() => Sweep(UVic, "uvic", green: true);
+
+    /// <summary>
+    /// UVic's drag-map times as a user meets them: for every press, the previous press is dragged first (its green
+    /// test on every spot) and dropped (on its first green spot, else its first spot, with the full verdict worked out
+    /// as on a drop), then this press's green test is timed on the cache carried across the drop
+    /// (<see cref="SpotCache.After"/>), one thread: once straight after the drop, and once after the timetable's own
+    /// work (every watch's facts and the seat state) was done, as it could be in the background while the user looks
+    /// at the drop. Reports to <c>%TEMP%\guidance-afterdrop-uvic.txt</c>. Opt-in like the sweep.
+    /// </summary>
+    [FactRequiresGuidanceSweep(UVic)]
+    public void AfterDropTimesVictoria() => Sweep(UVic, "uvic", afterDrop: true);
+
     /// <summary>One press: a section's meeting, moved with the meetings sharing its start or alone.</summary>
     private sealed record Press(Section Section, int Meeting, bool Alone);
 
@@ -103,12 +123,16 @@ public sealed class GuidanceRealDataTests(ITestOutputHelper output)
         public readonly Dictionary<RouteProblemKind, int> ProblemKinds = new();
         public readonly List<(double Ms, int Spots, string Where)> PressTimes = new();
         public double StartMs, CheckMs;
+        public int Green;
+        public readonly List<(double Ms, int Spots, string Where)> PreparedTimes = new();
     }
 
     /// <summary>Sweeps one database (see the class remarks).</summary>
     /// <param name="source">The database, only ever copied.</param>
     /// <param name="label">A short name for the report file.</param>
-    private void Sweep(string source, string label)
+    /// <param name="green">Time the drag map's quick green test instead (see <see cref="GreenTimesVictoria"/>).</param>
+    /// <param name="afterDrop">Time the green test just after a drop instead (see <see cref="AfterDropTimesVictoria"/>).</param>
+    private void Sweep(string source, string label, bool green = false, bool afterDrop = false)
     {
         string temp = Path.Combine(Path.GetTempPath(), $"guidance-realdata-{Guid.NewGuid():N}.db");
         File.Copy(source, temp);
@@ -152,8 +176,14 @@ public sealed class GuidanceRealDataTests(ITestOutputHelper output)
 
                 foreach (var (mode, watches) in new[] { ("plain", plain), ("seats", seated) })
                 {
-                    var tally = Pass(inputs, watches, grid, mode, $"{label}/{semester.Name}/{mode}", Name, tagName, failures);
-                    Report(Say, mode, tally);
+                    string where = $"{label}/{semester.Name}/{mode}";
+                    var tally = afterDrop
+                        ? AfterDropPass(inputs, watches, grid, mode, where, Name, tagName, failures)
+                        : green
+                            ? GreenPass(inputs, watches, grid, mode, where, Name, tagName, failures)
+                            : Pass(inputs, watches, grid, mode, where, Name, tagName, failures);
+                    if (afterDrop) ReportAfterDrop(Say, mode, tally);
+                    else Report(Say, mode, tally, green);
                 }
             }
         }
@@ -171,7 +201,7 @@ public sealed class GuidanceRealDataTests(ITestOutputHelper output)
             lines.Add("");
             lines.Add("All failures, broken promises and exceptions first:");
             lines.AddRange(failures.OrderBy(f => f.Contains("runaway press", StringComparison.Ordinal)).Select(f => "  " + f));
-            File.WriteAllLines(Path.Combine(Path.GetTempPath(), $"guidance-realdata-{label}.txt"), lines, new UTF8Encoding(false));
+            File.WriteAllLines(Path.Combine(Path.GetTempPath(), $"guidance-{(afterDrop ? "afterdrop" : green ? "green" : "realdata")}-{label}.txt"), lines, new UTF8Encoding(false));
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             foreach (var f in new[] { temp, temp + "-wal", temp + "-shm" })
                 try { File.Delete(f); } catch { /* best effort */ }
@@ -266,6 +296,157 @@ public sealed class GuidanceRealDataTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// One green pass over a semester (see <see cref="GreenTimesVictoria"/>): every problem's route, every press, every
+    /// spot's quick green test with a fresh cache for the press (timed), then the full judge with the route's shared
+    /// cache (not timed); a disagreement is a failure.
+    /// </summary>
+    private static Tally GreenPass(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, PlacementGrid grid, string mode,
+        string where, Func<string, string> name, IReadOnlyDictionary<string, string> tagName, ConcurrentQueue<string> failures)
+    {
+        var tally = new Tally { Watches = watches.Count };
+        var startClock = Stopwatch.StartNew();
+        var seatState = mode == "seats" ? SeatState.Of(inputs, watches) : null;
+        var problems = watches
+            .SelectMany(w => seatState is null ? WatchProblems.Of(inputs, w) : WatchProblems.Of(inputs, w, seatState, watches))
+            .Where(p => p.Options.Count > 0).ToList();
+        tally.StartMs = startClock.Elapsed.TotalMilliseconds;
+        var byId = inputs.Sections.ToDictionary(s => s.Id, StringComparer.Ordinal);
+
+        foreach (var problem in problems)
+        {
+            tally.Problems++;
+            tally.ProblemKinds[problem.Kind] = tally.ProblemKinds.GetValueOrDefault(problem.Kind) + 1;
+            string at = $"{where}, {problem.Kind} of {tagName.GetValueOrDefault(problem.WatchId ?? "", problem.WatchId ?? "-")}";
+            var route = RouteStart.Begin(inputs, watches, problem, grid);
+            var current = RouteAnalysis.Of(route, inputs).Current;
+            if (current is null) { tally.NoCurrent++; continue; }
+            var judgeCache = new SpotCache(route, inputs, current);
+
+            foreach (var press in PressesOf(problem.Options, byId))
+            {
+                tally.Presses++;
+                string pressAt = $"{at}, press {name(press.Section.Id)} #{press.Meeting}{(press.Alone ? " alone" : "")}";
+                var spots = Placements.Of(press.Section, press.Meeting, press.Alone, route.Grid);
+                var cold = new SpotCache(route, inputs, current);
+                var greens = new bool[spots.Count];
+                var sw = Stopwatch.StartNew();
+                for (int i = 0; i < spots.Count; i++)
+                {
+                    try { greens[i] = SpotJudge.IsGreen(route, inputs, current, spots[i], cold); }
+                    catch (Exception ex) { failures.Enqueue($"{pressAt}, spot {spots[i].Day}/{spots[i].StartMinutes}: the green test threw: {ex}"); }
+                }
+                tally.PressTimes.Add((sw.Elapsed.TotalMilliseconds, spots.Count, pressAt));
+
+                for (int i = 0; i < spots.Count; i++)
+                {
+                    try
+                    {
+                        var v = SpotJudge.Judge(route, inputs, current, spots[i], judgeCache);
+                        tally.Spots++;
+                        tally.Ranks[v.Rank] = tally.Ranks.GetValueOrDefault(v.Rank) + 1;
+                        if (greens[i]) tally.Green++;
+                        if (greens[i] != (v.Rank is SpotRank.Solved or SpotRank.Swap))
+                            failures.Enqueue($"{pressAt}, spot {spots[i].Day}/{spots[i].StartMinutes}: green {greens[i]} but the judge says {GuidanceSpotTests.Describe(v)}");
+                    }
+                    catch (Exception ex) { failures.Enqueue($"{pressAt}, spot {spots[i].Day}/{spots[i].StartMinutes}: judging threw: {ex}"); }
+                }
+            }
+        }
+        return tally;
+    }
+
+    /// <summary>
+    /// One after-drop pass over a semester (see <see cref="AfterDropTimesVictoria"/>): for each problem's route, each
+    /// press timed on a cache carried across the drop of the press before it.
+    /// </summary>
+    private static Tally AfterDropPass(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, PlacementGrid grid, string mode,
+        string where, Func<string, string> name, IReadOnlyDictionary<string, string> tagName, ConcurrentQueue<string> failures)
+    {
+        var tally = new Tally { Watches = watches.Count };
+        var seatState = mode == "seats" ? SeatState.Of(inputs, watches) : null;
+        var problems = watches
+            .SelectMany(w => seatState is null ? WatchProblems.Of(inputs, w) : WatchProblems.Of(inputs, w, seatState, watches))
+            .Where(p => p.Options.Count > 0).ToList();
+        var byId = inputs.Sections.ToDictionary(s => s.Id, StringComparer.Ordinal);
+
+        foreach (var problem in problems)
+        {
+            tally.Problems++;
+            string at = $"{where}, {problem.Kind} of {tagName.GetValueOrDefault(problem.WatchId ?? "", problem.WatchId ?? "-")}";
+            var route = RouteStart.Begin(inputs, watches, problem, grid);
+            var current = RouteAnalysis.Of(route, inputs).Current;
+            if (current is null) { tally.NoCurrent++; continue; }
+            var presses = PressesOf(problem.Options, byId).ToList();
+            for (int k = 0; k < presses.Count; k++)
+            {
+                var press = presses[k];
+                var before = presses[k == 0 ? 0 : k - 1];
+                string pressAt = $"{at}, press {name(press.Section.Id)} #{press.Meeting}{(press.Alone ? " alone" : "")}";
+                try
+                {
+                    // The drag and drop before: a fresh cache on the timetable now, the previous press's green test, a
+                    // drop. Done twice, so the two timings below share no work (the seat memo is carried whole).
+                    var beforeSpots = Placements.Of(before.Section, before.Meeting, before.Alone, route.Grid);
+                    if (beforeSpots.Count == 0) continue;
+                    Spot? drop = null;
+                    SpotCache DragBefore()
+                    {
+                        var c = new SpotCache(route, inputs, current);
+                        foreach (var spot in beforeSpots)
+                            if (SpotJudge.IsGreen(route, inputs, current, spot, c) && drop is null) drop = spot;
+                        drop ??= beforeSpots[0];
+                        SpotJudge.Judge(route, inputs, current, drop, c);
+                        return c;
+                    }
+                    var cache0 = DragBefore();
+                    var after = drop.ApplyTo(inputs);
+                    var analysis = RouteAnalysis.Of(route, after);
+                    var next = analysis.Current ?? analysis.WorseProblems.FirstOrDefault() ?? current;
+
+                    var section = after.Sections.First(s => s.Id == press.Section.Id);
+                    var spots = Placements.Of(section, press.Meeting, press.Alone, route.Grid);
+                    tally.Presses++;
+                    tally.Spots += spots.Count;
+
+                    var straight = SpotCache.After(cache0, after, next);
+                    var sw = Stopwatch.StartNew();
+                    foreach (var spot in spots)
+                        if (SpotJudge.IsGreen(route, after, next, spot, straight)) tally.Green++;
+                    tally.PressTimes.Add((sw.Elapsed.TotalMilliseconds, spots.Count, pressAt));
+
+                    var prepared = SpotCache.After(DragBefore(), after, next);
+                    foreach (var w in prepared.Watches) prepared.FactsNow(w);
+                    if (route.UsesSeats) _ = prepared.SeatsNow;
+                    sw.Restart();
+                    foreach (var spot in spots) SpotJudge.IsGreen(route, after, next, spot, prepared);
+                    tally.PreparedTimes.Add((sw.Elapsed.TotalMilliseconds, spots.Count, pressAt));
+                }
+                catch (Exception ex)
+                {
+                    failures.Enqueue($"{pressAt}: threw: {ex}");
+                }
+            }
+        }
+        return tally;
+    }
+
+    /// <summary>Writes an after-drop pass's press times.</summary>
+    private static void ReportAfterDrop(Action<string> say, string mode, Tally t)
+    {
+        void Line(string what, List<(double Ms, int Spots, string Where)> list)
+        {
+            var times = list.Select(p => p.Ms).Order().ToList();
+            double Pct(double q) => times.Count == 0 ? 0 : times[Math.Min(times.Count - 1, (int)(q * times.Count))];
+            say($"   [{mode}] {what}: median {Pct(0.5):F0} ms, 90% {Pct(0.9):F0} ms, max {(times.Count == 0 ? 0 : times[^1]):F0} ms");
+            foreach (var (ms, spots, where) in list.OrderByDescending(p => p.Ms).Take(3))
+                say($"      slow: {ms:F0} ms for {spots} spots: {where}");
+        }
+        say($"   [{mode}] presses {t.Presses}, spots {t.Spots}, green {t.Green}");
+        Line("green test on a press straight after a drop (one thread)", t.PressTimes);
+        Line("the same after the timetable's own work was done in the background", t.PreparedTimes);
+    }
+
+    /// <summary>
     /// The presses on a problem's options: for each section with meetings, one press per group of meetings sharing a
     /// start (the group moves together), and for a group of two or more, its first meeting moved alone.
     /// </summary>
@@ -291,8 +472,8 @@ public sealed class GuidanceRealDataTests(ITestOutputHelper output)
         return caps.Count == 0 ? null : Math.Max(1, caps[caps.Count / 2]);
     }
 
-    /// <summary>Writes one pass's counts and times.</summary>
-    private static void Report(Action<string> say, string mode, Tally t)
+    /// <summary>Writes one pass's counts and times (for a green pass, the cold green test's press times).</summary>
+    private static void Report(Action<string> say, string mode, Tally t, bool green = false)
     {
         var times = t.PressTimes.Select(p => p.Ms).Order().ToList();
         double Pct(double q) => times.Count == 0 ? 0 : times[Math.Min(times.Count - 1, (int)(q * times.Count))];
@@ -302,8 +483,12 @@ public sealed class GuidanceRealDataTests(ITestOutputHelper output)
         say($"   [{mode}] presses {t.Presses}, spots {t.Spots}: " +
             $"{string.Join(", ", t.Ranks.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value}"))}; swaps {t.Swaps}, improved {t.Improved}, with notes {t.NotedSpots}");
         say($"   [{mode}] harms: {(t.Harms.Count == 0 ? "none" : string.Join(", ", t.Harms.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value}")))}");
-        say($"   [{mode}] judging a press (all its spots, one thread): median {Pct(0.5):F0} ms, 90% {Pct(0.9):F0} ms, " +
-            $"max {(times.Count == 0 ? 0 : times[^1]):F0} ms; checks after the drop {t.CheckMs / 1000:F1} s wall");
+        if (green)
+            say($"   [{mode}] green spots {t.Green} of {t.Spots}; the green test on a press (all its spots, fresh cache, one thread): " +
+                $"median {Pct(0.5):F0} ms, 90% {Pct(0.9):F0} ms, max {(times.Count == 0 ? 0 : times[^1]):F0} ms");
+        else
+            say($"   [{mode}] judging a press (all its spots, one thread): median {Pct(0.5):F0} ms, 90% {Pct(0.9):F0} ms, " +
+                $"max {(times.Count == 0 ? 0 : times[^1]):F0} ms; checks after the drop {t.CheckMs / 1000:F1} s wall");
         foreach (var (ms, spots, where) in t.PressTimes.OrderByDescending(p => p.Ms).Take(3))
             say($"      slow: {ms:F0} ms for {spots} spots: {where}");
     }

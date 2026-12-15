@@ -209,10 +209,10 @@ public static class MeetingMover
     /// <summary>Three-letter English name of a day number (1 = Mon ... 7 = Sun).</summary>
     /// <param name="day">The day number.</param>
     /// <returns>The name, or empty when out of range.</returns>
-    private static string DayName(int day) => day >= 1 && day < DayAbbreviations.Length ? DayAbbreviations[day] : string.Empty;
+    internal static string DayName(int day) => day >= 1 && day < DayAbbreviations.Length ? DayAbbreviations[day] : string.Empty;
 
     /// <summary>Formats minutes from midnight as H:mm (24-hour, no leading zero on the hour).</summary>
     /// <param name="minutes">Minutes from midnight.</param>
     /// <returns>The formatted time.</returns>
-    private static string FormatTime(int minutes) => $"{minutes / 60}:{minutes % 60:D2}";
+    internal static string FormatTime(int minutes) => $"{minutes / 60}:{minutes % 60:D2}";
 }

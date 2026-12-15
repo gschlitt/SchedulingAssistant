@@ -5,6 +5,7 @@ using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.Services;
 using TermPoint.Services.Access;
+using TermPoint.Services.Access.Guidance;
 using TermPoint.ViewModels.Access;
 using TermPoint.ViewModels.Management;
 using System.Threading.Tasks;
@@ -137,6 +138,9 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// <summary>State for the right-click context menu on section tiles.</summary>
     public SectionContextMenuViewModel ContextMenu { get; }
 
+    /// <summary>The "I need to move this" route (Access guidance): its bar, its drag map and its background work.</summary>
+    public GuidanceRouteViewModel Route { get; }
+
     /// <summary>State for the right-click menu on a day header or a folded day's strip (collapse days).</summary>
     public DayHeaderMenuViewModel DayHeaderMenu { get; }
 
@@ -247,8 +251,9 @@ public partial class ScheduleGridViewModel : ViewModelBase
 
         // After a context-menu save, refresh the shared section cache so all views
         // (including this one via SectionsChanged below) reload in one shot.
+        Route = new GuidanceRouteViewModel(accessState, instructorRepo, roomRepo);
         ContextMenu = new SectionContextMenuViewModel(sectionRepo, ReloadSectionStore, lockService, cardState, Marks, picture, history,
-            Filter.ShowSectionsWithTags);
+            Filter.ShowSectionsWithTags, StartRoute, RouteOffered);
 
         // The "finish editing first" message a refused drag shows goes away when the card closes.
         _cardState.OpenCardChanged += OnOpenCardChanged;
@@ -373,9 +378,9 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// </summary>
     /// <param name="editedSectionId">
     /// The one existing section the save changed, so the section list replaces just its card instead of rebuilding
-    /// every card (seconds with many subjects in focus).
+    /// every card (seconds with many subjects in focus); null when several sections changed (a swap).
     /// </param>
-    private void ReloadSectionStore(string editedSectionId)
+    private void ReloadSectionStore(string? editedSectionId)
     {
         var semIds = _semesterContext.SelectedSemesters.Select(s => s.Semester.Id);
         _sectionStore.Reload(_sectionRepo, semIds, editedSectionId);
@@ -435,8 +440,13 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// </summary>
     /// <param name="session">The drag that is ending.</param>
     /// <param name="preview">The preview at the drop position.</param>
-    /// <returns>True when the section was saved.</returns>
-    public bool CommitMeetingDrag(MeetingDragSession session, MeetingDragPreview preview)
+    /// <param name="swap">
+    /// The partner of a swap the route promised (<see cref="GuidanceRouteViewModel.SwapFor"/>), or null. Its meeting moves
+    /// in the same undo step as the dragged one. Refused (false, nothing saved) when the partner is missing or its
+    /// meeting no longer sits at the spot the dragged meeting is going to.
+    /// </param>
+    /// <returns>True when the section (and a swap's partner) was saved.</returns>
+    public bool CommitMeetingDrag(MeetingDragSession session, MeetingDragPreview preview, SwapPartner? swap = null)
     {
         if (!preview.CanDrop || !IsWriteEnabled) return false;
 
@@ -458,11 +468,82 @@ public partial class ScheduleGridViewModel : ViewModelBase
         var moves = MeetingMove.Between(section.Schedule, preview.Result.Schedule!);
         var courseCode = section.CourseId is null ? null : _courseRepo.GetById(section.CourseId)?.CalendarCode;
         var label = HistoryText.Move(HistoryText.Heading(courseCode, section.SectionCode), moves);
-        section.Schedule = preview.Result.Schedule!;
-        _history.RecordOrRun(label, () => _sectionRepo.Update(section));
-        ReloadSectionStore(section.Id);
+        var newSchedule = preview.Result.Schedule!;
+        Section? partner = null;
+        if (swap is not null)
+        {
+            partner = _sectionRepo.GetById(swap.SectionId);
+            var meeting = partner is not null && swap.MeetingIndex < partner.Schedule.Count ? partner.Schedule[swap.MeetingIndex] : null;
+            var landing = newSchedule[session.MeetingIndex];
+            if (meeting is null || meeting.Day != landing.Day || meeting.StartMinutes != landing.StartMinutes
+                || meeting.DurationMinutes != landing.DurationMinutes)
+            {
+                App.Logger.LogWarning(
+                    $"Meeting swap dropped without saving: section {swap.SectionId} changed (or vanished) after the swap was offered.");
+                return false;
+            }
+            var partnerCode = partner!.CourseId is null ? null : _courseRepo.GetById(partner.CourseId)?.CalendarCode;
+            label += " and " + HistoryText.Move(HistoryText.Heading(partnerCode, partner.SectionCode),
+                MeetingMove.Between(partner.Schedule, swap.Schedule));
+            partner.Schedule = swap.Schedule.Select(m => m.Clone()).ToList();
+        }
+        section.Schedule = newSchedule;
+        _history.RecordOrRun(label, () =>
+        {
+            _sectionRepo.Update(section);
+            if (partner is not null) _sectionRepo.Update(partner);
+        });
+        ReloadSectionStore(partner is null ? section.Id : null);
         SelectSection(section.Id);
         return true;
+    }
+
+    /// <summary>
+    /// The semester access results that hold a section, or null. Reading <see cref="AccessState.Current"/> may recompute
+    /// the results after a change.
+    /// </summary>
+    /// <param name="sectionId">The section's id.</param>
+    /// <returns>The semester's results, or null when the section is in none.</returns>
+    private SemesterAccess? SemesterOf(string sectionId) =>
+        _accessState.Current.Semesters.Values.FirstOrDefault(s => s.Inputs.Sections.Any(x => x.Id == sectionId));
+
+    /// <summary>Whether the context menu offers "I need to move this" for a section: it is in a semester with at least one watch.</summary>
+    /// <param name="sectionId">The section's id.</param>
+    /// <returns><c>true</c> when a route can be started.</returns>
+    private bool RouteOffered(string sectionId)
+    {
+        try { return SemesterOf(sectionId) is { Watches.Count: > 0 }; }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "ScheduleGridViewModel.RouteOffered");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Starts an "I need to move this" route for a meeting (the context menu's item): finds the semester's access
+    /// results and the academic year's legal start times, and hands them to <see cref="Route"/>. Does nothing when the
+    /// section or meeting is gone. Never saves anything.
+    /// </summary>
+    /// <param name="sectionId">The section.</param>
+    /// <param name="meetingIndex">The meeting's index in its schedule.</param>
+    private void StartRoute(string sectionId, int meetingIndex)
+    {
+        try
+        {
+            var semester = SemesterOf(sectionId);
+            var section = semester?.Inputs.Sections.FirstOrDefault(s => s.Id == sectionId);
+            if (semester is null || section is null || meetingIndex < 0 || meetingIndex >= section.Schedule.Count) return;
+            var ayId = _semesterContext.SelectedAcademicYear?.Id;
+            IReadOnlyList<LegalStartTime> legal = string.IsNullOrEmpty(ayId) ? [] : _legalStartTimeRepo.GetAll(ayId);
+            var meeting = section.Schedule[meetingIndex];
+            Route.Start(semester, sectionId, meetingIndex, legal,
+                GuidanceText.Heading(GuidanceRouteViewModel.SectionName(semester.Inputs, section), meeting.Day, meeting.StartMinutes));
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "ScheduleGridViewModel.StartRoute");
+        }
     }
 
     // ── The drag line (Access Analyzer piece G, round 7b) ───────────────────────────────────────────
@@ -493,6 +574,8 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// <param name="preview">What a drop at the current spot would do.</param>
     public void UpdateDragAccess(MeetingDragSession session, MeetingDragPreview preview)
     {
+        // The route's drag map replaces this box (the route judges the spot with the full verdict in its own bar).
+        if (Route.IsActive) { ShowDragAccess([], false); return; }
         var schedule = preview.CanDrop ? preview.Result.Schedule : null;
         if (schedule is not null && _dragAccessAsked is not null && SameMeetings(schedule, _dragAccessAsked)) return;
         CancelDragAccess();
@@ -848,7 +931,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
     private void ReloadCore()
     {
         var semesters = _semesterContext.SelectedSemesters.ToList();
-        if (semesters.Count == 0) { _sectionStore.SetFilteredSectionIds(null); ClearDisplay(); return; }
+        if (semesters.Count == 0) { Route.Stop(); _sectionStore.SetFilteredSectionIds(null); ClearDisplay(); return; }
 
         // Detect semester changes and clear filter state when they occur.
         // Doing this here (rather than in a separate PropertyChanged subscription) ensures
@@ -869,6 +952,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
             Filter.ClearAll();
             Filter.FilterChanged += Reload;
             _lastSemesterKey = semesterKey;
+            Route.Stop();   // a route belongs to one semester
 
             // A different timetable opens with the full week (Q2a), like the cleared filters.
             SetFoldedDays([]);

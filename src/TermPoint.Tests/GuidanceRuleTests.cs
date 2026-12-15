@@ -90,7 +90,7 @@ public sealed class GuidanceRuleTests(ITestOutputHelper output)
         + "#" + string.Join(";", s.Exposures.Select(e => Text(e, x => x)));
 
     /// <summary>A route analysis as text.</summary>
-    private static string Text(RouteAnalysis a) =>
+    internal static string Text(RouteAnalysis a) =>
         $"{string.Join(",", a.Checked.Select(w => w.TagId))}|{string.Join(";", a.WorseThanStart.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + string.Join("/", kv.Value.Select(h => Text(h, x => x)))))}|" +
         $"{string.Join(";", a.WorseProblems.Select(Text))}|{a.RootFixed}|{(a.Current is null ? "-" : Text(a.Current))}|{a.AtFinish}";
 

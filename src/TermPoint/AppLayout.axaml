@@ -143,6 +143,11 @@
     <x:Double x:Key="MeetingDragAutoScrollBand">32</x:Double>
     <!--  Auto-scroll speed at and past the grid's edge, in pixels per second  -->
     <x:Double x:Key="MeetingDragAutoScrollSpeed">1200</x:Double>
+    <!--  Access guidance drag map: the frame of each spot band, and the gap left on each side of it in its day column  -->
+    <x:Double x:Key="GuidanceSpotBorderThickness">1</x:Double>
+    <x:Double x:Key="GuidanceSpotInset">2</x:Double>
+    <!--  The route bar under the grid  -->
+    <Thickness x:Key="RouteBarPadding">8,4</Thickness>
 
     <!--  The large eye before the open access watch's tag in Schedule View's "Filtered by:" header  -->
     <x:Double x:Key="FilterSummaryEyeWidth">22</x:Double>

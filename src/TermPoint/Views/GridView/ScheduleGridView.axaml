@@ -79,7 +79,7 @@
 
 	<Grid
 		Background="{StaticResource AppBackground}"
-		RowDefinitions="Auto,Auto,*,Auto">
+		RowDefinitions="Auto,Auto,*,Auto,Auto">
 
 		<!--  Row 0: Filter bar + Events toggle - always visible (the Access watches moved to the Access tab)  -->
 		<WrapPanel Grid.Row="0" Margin="0,0,0,4">
@@ -155,9 +155,44 @@
 			</Border>
 		</ScrollViewer>
 
-		<!--  Row 3: Footer bar - license status (left) + tile font size + zoom controls (right)  -->
+		<!--  Row 3: the route bar of Access guidance ("I need to move this"), only while a route is on. Draft wording  -->
+		<!--  (Greg approved building it, 2026-12-15); the text comes from GuidanceRouteViewModel.  -->
 		<Border
 			Grid.Row="3"
+			Padding="{StaticResource RouteBarPadding}"
+			Background="{StaticResource RouteBarBackground}"
+			BorderBrush="{StaticResource RouteBarBorder}"
+			BorderThickness="0,1,0,0"
+			IsVisible="{Binding Route.IsActive}">
+			<DockPanel>
+				<Button
+					Padding="6,1"
+					VerticalAlignment="Center"
+					Command="{Binding Route.StopCommand}"
+					Content="Stop"
+					DockPanel.Dock="Right"
+					FontSize="{StaticResource FontSizeAccessText}" />
+				<TextBlock
+					Margin="0,0,8,0"
+					VerticalAlignment="Center"
+					DockPanel.Dock="Left"
+					FontSize="{StaticResource FontSizeAccessText}"
+					FontWeight="SemiBold"
+					Foreground="{StaticResource TextPrimary}"
+					Text="{Binding Route.Heading}" />
+				<TextBlock
+					VerticalAlignment="Center"
+					FontSize="{StaticResource FontSizeAccessText}"
+					Foreground="{StaticResource TextPrimary}"
+					Text="{Binding Route.BarText}"
+					TextTrimming="CharacterEllipsis"
+					TextWrapping="NoWrap" />
+			</DockPanel>
+		</Border>
+
+		<!--  Row 4: Footer bar - license status (left) + tile font size + zoom controls (right)  -->
+		<Border
+			Grid.Row="4"
 			Height="26"
 			Padding="8,4"
 			Background="{StaticResource ChromeBackground}"
@@ -435,6 +470,12 @@
 							Command="{Binding ContextMenu.ToggleKeepInPlaceCommand}"
 							Content="{Binding ContextMenu.KeepItemText}"
 							IsVisible="{Binding ContextMenu.HasKeepItem}" />
+							<!--  Access guidance: start a route to move this meeting (draft wording, Greg 2026-12-15)  -->
+							<Button
+								Classes="CtxMenuItem"
+								Command="{Binding ContextMenu.StartRouteCommand}"
+								Content="I need to move this"
+								IsVisible="{Binding ContextMenu.HasRouteItem}" />
 						<!--  While a watch is open, for a writer: which overlapping sections students may take with this one
 						      (permitted overlaps). Each tick saves at once; approved wording (Greg, 2026-12-02).  -->
 						<Button
@@ -610,6 +651,61 @@
 						</DockPanel>
 					</Border>
 
+				</StackPanel>
+			</Border>
+		</Popup>
+
+		<!--
+			"Also fix": after "I need to move this" on a section that has problems at the start, which of them the route
+			must fix too (unticked at first; Greg, 2026-12-15). Opens where the tile menu was (placed in code-behind with it).
+			Draft wording approved 2026-12-15: "Also fix:", Start, Cancel.
+		-->
+		<Popup
+			x:Name="AlsoFixPopup"
+			Grid.RowSpan="4"
+			IsLightDismissEnabled="False"
+			IsOpen="{Binding Route.IsChoosing}"
+			Placement="AnchorAndGravity"
+			PlacementAnchor="TopLeft"
+			PlacementGravity="BottomRight">
+			<Border
+				Padding="8,6"
+				Background="{StaticResource AppBackground}"
+				BorderBrush="{StaticResource FilterExpanderBorder}"
+				BorderThickness="1"
+				BoxShadow="0 2 8 0 #33000000"
+				CornerRadius="4">
+				<StackPanel Spacing="4">
+					<TextBlock
+						FontSize="{StaticResource FontSizeAccessText}"
+						FontWeight="SemiBold"
+						Foreground="{StaticResource TextPrimary}"
+						Text="Also fix:" />
+					<ItemsControl ItemsSource="{Binding Route.Choices}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate>
+								<CheckBox
+									Classes="CtxCheck"
+									Content="{Binding Text}"
+									IsChecked="{Binding IsChecked}" />
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+					<StackPanel
+						HorizontalAlignment="Right"
+						Orientation="Horizontal"
+						Spacing="6">
+						<Button
+							Padding="8,1"
+							Command="{Binding Route.ConfirmChoicesCommand}"
+							Content="Start"
+							FontSize="{StaticResource FontSizeAccessText}" />
+						<Button
+							Padding="8,1"
+							Command="{Binding Route.CancelChoicesCommand}"
+							Content="Cancel"
+							FontSize="{StaticResource FontSizeAccessText}" />
+					</StackPanel>
 				</StackPanel>
 			</Border>
 		</Popup>

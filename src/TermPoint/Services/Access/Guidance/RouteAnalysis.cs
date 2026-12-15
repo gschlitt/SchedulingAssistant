@@ -32,20 +32,31 @@ public sealed record RouteAnalysis(
     /// <param name="route">The route's start.</param>
     /// <param name="now">The timetable now.</param>
     /// <param name="pickedWatchId">The tag id of the worse watch the user picked, when several are worse; otherwise null.</param>
+    /// <param name="cache">
+    /// A cache made for this route and timetable (for any problem), or null. When given, the watches' facts now, the
+    /// seat state and the seat states with a section freed come from it, so work the spots of the next press need
+    /// anyway is done once (Greg, 2026-12-15: after a drop, the analysis must not repeat the cache's work). After a
+    /// drop, make it with <see cref="SpotCache.After"/> from the press's cache and any problem, then make the next
+    /// press's cache from it with the analysis's problem: the timetable is the same, so everything is shared. The
+    /// answer is the same with or without it.
+    /// </param>
     /// <returns>The analysis.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="route"/> or <paramref name="now"/> is null.</exception>
-    /// <exception cref="NotImplementedException">The root is a narrowed problem, until the narrowing step is built.</exception>
-    public static RouteAnalysis Of(RouteStart route, AccessInputs now, string? pickedWatchId = null)
+    /// <exception cref="ArgumentException"><paramref name="cache"/> was made for another route or timetable.</exception>
+    public static RouteAnalysis Of(RouteStart route, AccessInputs now, string? pickedWatchId = null, SpotCache? cache = null)
     {
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(now);
+        if (cache is not null && !cache.IsOn(route, now))
+            throw new ArgumentException("The cache was made for another route or timetable.", nameof(cache));
         var watches = route.StartedWith.Concat(RouteScope.Joined(route, now)).ToList();
-        var memo = new SeatMemo();
+        var memo = cache?.Memo ?? new SeatMemo();
         SeatState? seats = null;
         IReadOnlyList<Harm> seatHarms = [];
         if (route.UsesSeats)
         {
-            seats = ReferenceEquals(now, route.Inputs) ? route.SeatsAtStart : SeatState.Of(now, route.AllWatches, memo);
+            seats = cache?.SeatsNow
+                ?? (ReferenceEquals(now, route.Inputs) ? route.SeatsAtStart : SeatState.Of(now, route.AllWatches, memo));
             seatHarms = SeatHarm.Since(route.SeatsAtStart, seats);
             var named = seatHarms.SelectMany(SeatHarm.NamedWatchIds).ToHashSet(StringComparer.Ordinal);
             watches.AddRange(route.AllWatches.Where(w => named.Contains(w.TagId) && watches.All(x => x.TagId != w.TagId)).ToList());
@@ -57,7 +68,8 @@ public sealed record RouteAnalysis(
         {
             var atStart = route.FactsAtStart(watch);
             var ws = WatchSearch.Of(now, watch);
-            var timeHarms = DropNarrowing(WatchHarm.Since(atStart, WatchFacts.Assess(ws, atStart).Facts), seats);
+            var factsNow = cache?.FactsNow(watch) ?? WatchFacts.Assess(ws, atStart).Facts;
+            var timeHarms = DropNarrowing(WatchHarm.Since(atStart, factsNow), seats);
             var mine = seatHarms.Where(h => SeatHarm.NamedWatchIds(h).Contains(watch.TagId)).ToList();
             if (timeHarms.Count == 0 && mine.Count == 0) continue;
             var harms = timeHarms.Concat(mine).ToList();
@@ -66,12 +78,12 @@ public sealed record RouteAnalysis(
             var options = ws.Candidates
                 .Where(x => WatchSearch.HasTime(x) && (timeHarms.Count > 0
                     ? DropNarrowing(WatchHarm.Since(atStart, WatchFacts.Assess(ws.Freed([x.Id]), atStart).Facts), seats).Count == 0
-                    : !SeatsHarmWhenFreed(route, now, x, watch, memo)))
+                    : !SeatsHarmWhenFreed(route, now, x, watch, memo, cache)))
                 .Select(x => x.Id).ToList();
             problems.Add(new RouteProblem(RouteProblemKind.WorseThanStart, watch.TagId, sections, options));
         }
 
-        bool rootFixed = WatchProblems.IsFixed(route.Root, route, now);
+        bool rootFixed = WatchProblems.IsFixed(route.Root, route, now, cache is null ? null : cache.FactsNow);
         RouteProblem? current = problems.Count switch
         {
             0 => rootFixed ? null : route.Root,
@@ -88,15 +100,16 @@ public sealed record RouteAnalysis(
     /// <summary>
     /// Whether a seat harm still names the watch when a section is freed (given no meetings): the seat state of the
     /// timetable with the section emptied, compared with the start. The timetable is built through a
-    /// <see cref="JudgedState"/>, as a spot's is.
+    /// <see cref="JudgedState"/>, as a spot's is; with a cache, its seat state is the cache's for that state.
     /// </summary>
-    private static bool SeatsHarmWhenFreed(RouteStart route, AccessInputs now, Section section, AccessWatch watch, SeatMemo memo)
+    private static bool SeatsHarmWhenFreed(RouteStart route, AccessInputs now, Section section, AccessWatch watch, SeatMemo memo,
+        SpotCache? cache)
     {
         var freed = new JudgedState(now, new Dictionary<string, Section>(StringComparer.Ordinal)
         {
             [section.Id] = Spot.CopyWith(section, []),
         });
-        var state = SeatState.Of(freed.Inputs, route.AllWatches, memo);
+        var state = cache?.SeatsIn(freed) ?? SeatState.Of(freed.Inputs, route.AllWatches, memo);
         return SeatHarm.Since(route.SeatsAtStart, state).Any(h => SeatHarm.NamedWatchIds(h).Contains(watch.TagId));
     }
 }

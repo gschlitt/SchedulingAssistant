@@ -5,7 +5,7 @@ it is pulled into an eventual 1.2.6 branch and this entry moves to that release'
 **Goal:** Access guidance as the charter describes it, in the app, with verdicts users can trust.
 **MinimumVersionToWrite:** Yes when this joins a release (a watch's size and checkbox and the overage setting are
 saved, which 1.2.5 keeps but can't edit). Nothing set on this trial branch.
-**Updated:** 2026-12-14
+**Updated:** 2026-12-15
 
 ## Work
 
@@ -18,24 +18,22 @@ seated, and where the limit is), walk the route step by step in a panel, and tru
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** "One more move" dropped and the narrowing check sped up (UVic, one core: 25 ms a spot plain, 115 with
-seats); verdicts unchanged. Greg decided the drag map is green or yellow, with the full verdict on hover, and that
-signups build each student's slate course by course. Work continues on UVic only until it is fast enough.
+**State:** On branch access-guidance. The plain version is on screen ("I need to move this", the "Also fix" box, the
+green or yellow drag map on several cores, the verdict in the bar) and Greg's first hand test led to "Also fix". Wording
+beyond the problem names is draft; the screen layer has no tests yet. Seat presses can still take about 3 s.
 
 <details>
-<summary>Steps (7 left)</summary>
+<summary>Steps (6 left)</summary>
 
-1. Engine: the quick "is it green?" test for the drag map, checked against the full verdict; probe UVic cold presses.
-2. Engine: seating by column generation (students seated per watch and together, the limiting sections, a moved
-   section's reach), replacing the slate list; then make signups scale.
-3. Charter: rewrite the ranks and what guidance is for (effect of a move, not suggestions), for Greg's OK.
-4. The Access tab: the watch's checkbox and Students box, the overage setting, seat and risk lines on the watch
-   cards (wording approved by Greg); the seat settings reach the engine.
-5. The map: green or yellow during a drag, worked out in the background, legend and bar; the full verdict and the
-   seating effect on hover and after a drop (wording approved by Greg).
-6. The route panel: the ways in, the problem list with a narrowing's and a stranding's "Why", options ranked by
-   reach, the trail on the undo history, and the ways out.
-7. Greg's hand check, then a field test.
+1. Greg's usability check of the on-screen version; adjust the plan from it (pale and bold green is one idea).
+2. Tests for the screen layer: the drop's spot, the swap save, the "Also fix" choices (including a subset).
+3. Engine: seating by column generation (students seated per watch and together, the limiting sections, a moved
+   section's reach), replacing the slate list; then make signups scale. Speed options noted in the item notes.
+4. Charter: rewrite the ranks and what guidance is for (effect of a move, not suggestions, "Also fix"), for Greg's OK.
+5. The Access tab and route panel: the watch's checkbox and Students box, the overage setting, seat and risk lines
+   (wording approved by Greg); the ways in, the problem list with its "Why", options ranked by reach, the trail and
+   the ways out; the map's legend; the draft wording approved.
+6. Greg's hand check, then a field test.
 
 </details>
 
@@ -43,6 +41,7 @@ signups build each student's slate course by course. Work continues on UVic only
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Should Boise Nursing (CSV only) be imported as a fifth school, and are real legal times wanted for GT, UofT, UVic?
 - The brute-force check leaves registration risk and exposure notes to the after-drop check: is that enough?
+- Should seat shortages be offered in "Also fix", and should "Done" or a save end a route?
 
 Notes, with the engine plan: [guidance-in-app/NOTES.md](guidance-in-app/NOTES.md) · Charter:
 [access-guidance-charter.md](../../designs/access-guidance/access-guidance-charter.md)

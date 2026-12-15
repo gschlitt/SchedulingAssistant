@@ -380,6 +380,7 @@ public partial class ScheduleGridView : UserControl
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.Marks.Changed   -= Render;
+            _vm.Route.SpotsChanged -= RedrawSpotLayer;
         }
 
         _vm = DataContext as ScheduleGridViewModel;
@@ -388,6 +389,7 @@ public partial class ScheduleGridView : UserControl
         {
             _vm.PropertyChanged += OnVmPropertyChanged;
             _vm.Marks.Changed   += Render;   // marks change rarely: a full render keeps tile heights right
+            _vm.Route.SpotsChanged += RedrawSpotLayer;
         }
 
         Render();
@@ -405,6 +407,7 @@ public partial class ScheduleGridView : UserControl
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.Marks.Changed   -= Render;
+            _vm.Route.SpotsChanged -= RedrawSpotLayer;
             _vm = null;
         }
         _resizeDebounce?.Stop();
@@ -1910,6 +1913,12 @@ public partial class ScheduleGridView : UserControl
         if (_tileContextPopup is null) return;
         _tileContextPopup.PlacementTarget = this;
         _tileContextPopup.PlacementRect = new Rect(e.GetPosition(this), new Size(1, 1));
+        // The "Also fix" box of a route started from this menu opens in the same place.
+        if (this.FindControl<Popup>("AlsoFixPopup") is { } alsoFix)
+        {
+            alsoFix.PlacementTarget = this;
+            alsoFix.PlacementRect = _tileContextPopup.PlacementRect;
+        }
     }
 
     /// <summary>
@@ -2010,6 +2019,11 @@ public partial class ScheduleGridView : UserControl
         public bool MoveGroup { get; set; }
         /// <summary>The last day under the pointer; kept when the pointer is over no unfolded day.</summary>
         public int? LastDay { get; set; }
+        /// <summary>
+        /// The "move alone" state the access-guidance route's drag map was last asked for (null before it was asked), so a
+        /// change of Alt asks again.
+        /// </summary>
+        public bool? RouteAlone { get; set; }
         /// <summary>
         /// The last pointer position relative to the grid's ScrollViewer (may lie outside it), so auto-scroll can keep
         /// the ghost under a pointer that is not moving while the grid scrolls beneath it.
@@ -2183,11 +2197,14 @@ public partial class ScheduleGridView : UserControl
         UpdateDrag(drag, e.GetPosition(_canvas));
         var session = drag.Session;
         var preview = drag.Preview;
+        // The route's swap partner is asked for before the drag ends (see GuidanceRouteViewModel.EndDrag).
+        var swap = session is not null && preview is { CanDrop: true } ? _vm?.Route.SwapFor(session, preview) : null;
 
         // End first: the commit reloads the grid, which re-renders (and would cancel) it anyway.
         EndDrag();
-        if (session is not null && preview is { CanDrop: true })
-            _vm?.CommitMeetingDrag(session, preview);
+        if (session is not null && preview is { CanDrop: true } && _vm is not null
+            && _vm.CommitMeetingDrag(session, preview, swap))
+            _vm.Route.Dropped(session, preview);
     }
 
     /// <summary>
@@ -2272,6 +2289,26 @@ public partial class ScheduleGridView : UserControl
         drag.Preview = session.Preview(day, rawStart, drag.Free, moveAlone: !drag.MoveGroup, data.FirstRowMinutes, data.LastRowMinutes);
         DrawDragVisuals(drag, pos);
         _vm.UpdateDragAccess(session, drag.Preview);
+        UpdateRoute(drag, session);
+    }
+
+    /// <summary>
+    /// Keeps the access-guidance route (when one is on) in step with the drag: asks for the map of spots when the meeting
+    /// is lifted and again whenever Alt changes what moves, and tells the route which spot the pointer is over.
+    /// </summary>
+    /// <param name="drag">The lifted drag, with its latest preview.</param>
+    /// <param name="session">The drag's rules.</param>
+    private void UpdateRoute(MeetingDragState drag, MeetingDragSession session)
+    {
+        if (_vm is null) return;
+        bool alone = !drag.MoveGroup;
+        if (drag.RouteAlone != alone)
+        {
+            drag.RouteAlone = alone;
+            _vm.Route.BeginDrag(session.SectionId, session.MeetingIndex, alone);
+        }
+        if (drag.Preview is { CanDrop: true, Result.Schedule: { } schedule } && session.MeetingIndex < schedule.Count)
+            _vm.Route.Hover(schedule[session.MeetingIndex].Day, schedule[session.MeetingIndex].StartMinutes, alone);
     }
 
     /// <summary>
@@ -2482,7 +2519,12 @@ public partial class ScheduleGridView : UserControl
         _drag = null;
         StopAutoScroll();
         ClearDragVisuals();
-        if (drag is { Lifted: true }) _vm?.EndDragAccess();
+        if (drag is { Lifted: true })
+        {
+            _vm?.EndDragAccess();
+            _vm?.Route.EndDrag();
+        }
+        ClearSpotLayer();
         UpdateDragAccessBox(); // _drag is null now, so this removes the box
         if (_dragTopLevel is { } top)
         {
@@ -2498,6 +2540,114 @@ public partial class ScheduleGridView : UserControl
             SetTileHoversEnabled(drag, true);
         }
         if (ReferenceEquals(drag.Pointer.Captured, _canvas)) drag.Pointer.Capture(null);
+    }
+
+    // ── The access-guidance drag map ────────────────────────────────────────────────────────────
+
+    /// <summary>The Z-order of the spot layer: just below the drag ghosts.</summary>
+    private const int SpotZIndex = DragZIndex - 1;
+
+    /// <summary>One spot's frame on the canvas and how it is drawn now.</summary>
+    private sealed record SpotVisual(Border Frame, SpotLook Look);
+
+    /// <summary>The spot frames on the canvas, by (stored day, start). Kept between redraws so only the colours of changed spots are touched.</summary>
+    private readonly Dictionary<(int Day, int Start), SpotVisual> _spotLayer = new();
+
+    /// <summary>
+    /// Draws the route's spots for the drag held now (<see cref="GuidanceRouteViewModel.Spots"/>): one frame per spot, in
+    /// the dragged tile's semester column of the spot's day, placed like a drag ghost, outlined while not worked out and
+    /// filled green or yellow once it is. Frames are reused: a redraw creates frames for new spots, repaints those whose
+    /// look changed and removes the rest. Nothing is drawn when no meeting is lifted or no route is on.
+    /// </summary>
+    private void RedrawSpotLayer()
+    {
+        if (_canvas is null || _vm is null || _drag is not { Lifted: true } drag
+            || _cachedDayXOffsets is null || _cachedDayColWidths is null || _cachedGridlineYOffsets is null
+            || _vm.Route.Spots.Count == 0)
+        {
+            ClearSpotLayer();
+            return;
+        }
+
+        var route = _vm.Route;
+        var data = _vm.GridData;
+        double padV = TilePaddingV;
+        double inset = Resource<double>("GuidanceSpotInset", 2);
+        var thickness = new Thickness(Resource<double>("GuidanceSpotBorderThickness", 1));
+        var seen = new HashSet<(int Day, int Start)>();
+        foreach (var spot in route.Spots)
+        {
+            var key = (spot.Day, spot.StartMinutes);
+            if (data.FirstColumnOfDay(spot.Day) is not int firstCol || data.DayColumns[firstCol].IsFolded) continue;
+            int flatCol = firstCol + drag.SubColumn;
+            if (flatCol >= data.DayColumns.Count || data.DayOfColumn(flatCol) != spot.Day) continue;
+            seen.Add(key);
+
+            var look = route.SpotLooks.TryGetValue(key, out var l) ? l : SpotLook.Pending;
+            if (_spotLayer.TryGetValue(key, out var visual))
+            {
+                if (visual.Look != look)
+                {
+                    PaintSpot(visual.Frame, look);
+                    _spotLayer[key] = visual with { Look = look };
+                }
+                continue;
+            }
+
+            var (x, w) = GetDayGroupContentBounds(flatCol, _cachedSemesterCount, _cachedDayXOffsets, _cachedDayColWidths);
+            double startY = _cachedEffectiveHeaderHeight
+                          + GridGeometry.YOfMinutes(spot.StartMinutes, data.FirstRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
+            double endY   = _cachedEffectiveHeaderHeight
+                          + GridGeometry.YOfMinutes(spot.StartMinutes + route.SpotDurationMinutes, data.FirstRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
+            var frame = new Border
+            {
+                Width            = Math.Max(w - inset * 2, 1),
+                Height           = Math.Max(endY - startY - padV * 2, 1),
+                BorderThickness  = thickness,
+                CornerRadius     = new CornerRadius(3),
+                IsHitTestVisible = false,
+                ZIndex           = SpotZIndex,
+            };
+            PaintSpot(frame, look);
+            Canvas.SetLeft(frame, x + inset);
+            Canvas.SetTop(frame, startY + padV);
+            _canvas.Children.Add(frame);
+            _spotLayer[key] = new SpotVisual(frame, look);
+        }
+
+        foreach (var key in _spotLayer.Keys.Where(k => !seen.Contains(k)).ToList())
+        {
+            _canvas.Children.Remove(_spotLayer[key].Frame);
+            _spotLayer.Remove(key);
+        }
+    }
+
+    /// <summary>Sets a spot frame's fill and outline for its look (all from the app's colour resources).</summary>
+    /// <param name="frame">The frame.</param>
+    /// <param name="look">How the spot is drawn.</param>
+    private static void PaintSpot(Border frame, SpotLook look)
+    {
+        frame.Background = look switch
+        {
+            SpotLook.Green  => Res("GuidanceSpotGreenFill"),
+            SpotLook.Yellow => Res("GuidanceSpotYellowFill"),
+            _               => Brushes.Transparent,
+        };
+        frame.BorderBrush = Res(look switch
+        {
+            SpotLook.Green  => "GuidanceSpotGreenBorder",
+            SpotLook.Yellow => "GuidanceSpotYellowBorder",
+            _               => "GuidanceSpotPendingBorder",
+        });
+    }
+
+    /// <summary>Removes every spot frame from the canvas.</summary>
+    private void ClearSpotLayer()
+    {
+        if (_spotLayer.Count == 0) return;
+        if (_canvas is not null)
+            foreach (var visual in _spotLayer.Values) _canvas.Children.Remove(visual.Frame);
+        _spotLayer.Clear();
     }
 
     /// <summary>

@@ -41,6 +41,11 @@ public enum RouteProblemKind
 /// </param>
 /// <param name="Cause">For <see cref="RouteProblemKind.SeatShortage"/>: why the watch is short (see <see cref="ShortCause"/>).</param>
 /// <param name="WithWatchIds">For a <see cref="ShortCause.Shared"/> shortage: the other watches of the group, ordinal sorted.</param>
+/// <param name="AlsoFix">
+/// For <see cref="RouteProblemKind.Declared"/>: the problems of the section at the start the user ticked to fix too
+/// (from <see cref="RouteStart.SectionProblems"/>; see <see cref="RouteStart.WithAlsoFix"/>). Null or empty: the move
+/// only has to leave the time and make nothing worse.
+/// </param>
 public sealed record RouteProblem(
     RouteProblemKind Kind,
     string? WatchId,
@@ -51,7 +56,8 @@ public sealed record RouteProblem(
     NarrowingFinding? Narrowing = null,
     int? MovesNeeded = null,
     ShortCause? Cause = null,
-    IReadOnlyList<string>? WithWatchIds = null)
+    IReadOnlyList<string>? WithWatchIds = null,
+    IReadOnlyList<RouteProblem>? AlsoFix = null)
 {
     /// <summary>"I need to move this": the meeting's current day and start are ruled out; Options is the section alone.</summary>
     /// <param name="section">The section to move.</param>

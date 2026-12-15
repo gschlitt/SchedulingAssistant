@@ -213,6 +213,19 @@ public sealed class SlateSearch
     /// </returns>
     internal bool ExistsWithAll(IReadOnlyList<Section> fixedSections)
     {
+        // The walk picks only sections that can all share a slate, so two fixed sections that cannot share one mean
+        // there is none: answered here without setting up a walk (the narrowing check asks this for many pairs that
+        // clash outright).
+        Span<int> index = fixedSections.Count <= 8 ? stackalloc int[fixedSections.Count] : new int[fixedSections.Count];
+        for (int k = 0; k < index.Length; k++)
+        {
+            index[k] = IndexOf(fixedSections[k]);
+            if (index[k] < 0) return false;
+            for (int l = 0; l < k; l++)
+                if (index[l] != index[k] && (_groupOf[index[l]] == _groupOf[index[k]] || !Compatible(index[l], index[k], -1, -1)))
+                    return false;
+        }
+
         var fixedOfGroup = new int[_groups.Count];
         Array.Fill(fixedOfGroup, -1);
         foreach (var section in fixedSections)
@@ -258,6 +271,50 @@ public sealed class SlateSearch
         Walk(AllGroups(), -1, -1, -1, pick => { slate = pick.Select(i => _sections[i]).ToArray(); return false; },
             fixedOfGroup: fixedOfGroup, avoided: avoided);
         return slate;
+    }
+
+    /// <summary>
+    /// A full slate made from another one by swapping out some sections: each listed section of
+    /// <paramref name="slateIds"/> is replaced by a section of its own group (itself first, then the group's others in
+    /// order) that fits every other pick, one group at a time. The result is checked whole, so it is always a full
+    /// slate; null when a swap finds nothing that fits (a search may still find a slate). Used to keep a proof slate
+    /// after a drop moves one of its sections (<see cref="Guidance.TogetherNow"/>).
+    /// </summary>
+    /// <param name="slateIds">The slate: one section id per group.</param>
+    /// <param name="changedIds">The sections to swap out where they are in the slate.</param>
+    /// <returns>The slate, one section per group in group order, or null.</returns>
+    internal IReadOnlyList<Section>? Repaired(IReadOnlySet<string> slateIds, IReadOnlySet<string> changedIds)
+    {
+        if (_freed is not null || slateIds.Count != _groups.Count) return null;
+        var pick = new int[_groups.Count];
+        Array.Fill(pick, -1);
+        foreach (string id in slateIds)
+        {
+            if (!_indexById.TryGetValue(id, out int i) || pick[_groupOf[i]] >= 0) return null;
+            pick[_groupOf[i]] = i;
+        }
+        var open = new List<int>();
+        for (int g = 0; g < pick.Length; g++)
+            if (changedIds.Contains(_sections[pick[g]].Id)) open.Add(g);
+        var was = open.ToDictionary(g => g, g => pick[g]);
+        foreach (int g in open) pick[g] = -1;
+        foreach (int g in open)
+        {
+            int found = -1;
+            foreach (int s in _members[g].OrderBy(s => s == was[g] ? 0 : 1))
+            {
+                bool fits = true;
+                for (int h = 0; h < pick.Length && fits; h++)
+                    if (h != g && pick[h] >= 0 && !Compatible(pick[h], s, -1, -1)) fits = false;
+                if (fits) { found = s; break; }
+            }
+            if (found < 0) return null;
+            pick[g] = found;
+        }
+        for (int g = 0; g < pick.Length; g++)
+            for (int h = g + 1; h < pick.Length; h++)
+                if (!Compatible(pick[g], pick[h], -1, -1)) return null;
+        return pick.Select(i => _sections[i]).ToList();
     }
 
     /// <summary>

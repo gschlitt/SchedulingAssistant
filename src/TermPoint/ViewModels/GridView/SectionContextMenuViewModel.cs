@@ -21,6 +21,8 @@ public partial class SectionContextMenuViewModel : ObservableObject
     private readonly SectionHistory? _history;
     private readonly AccessPicture? _picture;
     private readonly Action<IReadOnlyList<string>>? _showSectionsWithTags;
+    private readonly Action<string, int>? _startRoute;
+    private readonly Func<string, bool>? _routeOffered;
 
     /// <summary>CanExecute predicate for the Confirm command; refuses writes in reader mode.</summary>
     private bool CanConfirm() => _lockService.IsWriter;
@@ -146,10 +148,15 @@ public partial class SectionContextMenuViewModel : ObservableObject
     /// </param>
     /// <param name="history">The undo history; each Confirm is one step. Null (the tests) runs the save unrecorded.</param>
     /// <param name="showSectionsWithTags">Adds tags to the grid's Tags filter ("any" logic); null (the tests) leaves the item without effect.</param>
+    /// <param name="startRoute">Starts an "I need to move this" route for a section id and meeting index; null (the tests) leaves the item hidden.</param>
+    /// <param name="routeOffered">Whether a route can be offered for a section id (it is in a semester with a watch); null leaves the item hidden.</param>
     public SectionContextMenuViewModel(ISectionRepository sectionRepo, Action<string> onSaved, WriteLockService lockService,
         ISectionCardState cardState, SectionMarks marks, AccessPicture? picture = null, SectionHistory? history = null,
-        Action<IReadOnlyList<string>>? showSectionsWithTags = null)
+        Action<IReadOnlyList<string>>? showSectionsWithTags = null, Action<string, int>? startRoute = null,
+        Func<string, bool>? routeOffered = null)
     {
+        _startRoute = startRoute;
+        _routeOffered = routeOffered;
         _showSectionsWithTags = showSectionsWithTags;
         _history = history;
         _picture = picture;
@@ -238,6 +245,7 @@ public partial class SectionContextMenuViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowSameTagsTip));
         RefreshMarkState();
         RefreshPinState();
+        RefreshRouteState();
         FillOverlaps(section);
         FillDetails(section, detailsHeading, instructorList, tagList, sectionTypes, deliveryTypes);
 
@@ -568,6 +576,30 @@ public partial class SectionContextMenuViewModel : ObservableObject
     {
         if (_section is null) return;
         _showSectionsWithTags?.Invoke(_section.TagIds.ToList());
+        IsOpen = false;
+    }
+
+    /// <summary>
+    /// Whether the menu offers "I need to move this" (Access guidance route): the menu was opened on a meeting tile
+    /// whose index still names that meeting, we hold the write lock (a route's drops are saves), and the section is in a
+    /// semester with at least one watch. Set on <see cref="Load"/>.
+    /// </summary>
+    [ObservableProperty] private bool _hasRouteItem;
+
+    /// <summary>Sets <see cref="HasRouteItem"/> from the loaded section and the clicked meeting.</summary>
+    private void RefreshRouteState()
+    {
+        bool onMeeting = _section is not null && _meetingIndex >= 0 && _meetingIndex < _section.Schedule.Count
+            && _section.Schedule[_meetingIndex].Day == _meetingDay && _section.Schedule[_meetingIndex].StartMinutes == _meetingStart;
+        HasRouteItem = onMeeting && _lockService.IsWriter && _routeOffered?.Invoke(_section!.Id) == true;
+    }
+
+    /// <summary>Starts an "I need to move this" route for the right-clicked meeting and closes the menu. Never saves anything.</summary>
+    [RelayCommand]
+    private void StartRoute()
+    {
+        if (_section is null || _meetingIndex < 0) return;
+        _startRoute?.Invoke(_section.Id, _meetingIndex);
         IsOpen = false;
     }
 

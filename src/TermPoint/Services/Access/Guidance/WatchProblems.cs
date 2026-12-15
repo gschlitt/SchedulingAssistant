@@ -213,7 +213,8 @@ public static class WatchProblems
     /// <param name="state">The timetable to test.</param>
     /// <returns>
     /// <c>true</c> when the problem is gone in <paramref name="state"/>. Declared: the section (missing counts as
-    /// fixed) has no meeting at the ruled-out day and start. NoFullSlate: the watch has a full slate, or needs fewer
+    /// fixed) has no meeting at the ruled-out day and start, and every problem of its <see cref="RouteProblem.AlsoFix"/>
+    /// is fixed. NoFullSlate: the watch has a full slate, or needs fewer
     /// moves than when found (or its moves were unknown and are known now). Stranded: the section is in a full slate
     /// (which implies one exists). EveryFixStranded: every section is usable after a fix. Narrowed: the watch has a
     /// full slate and no finding for the problem's pair of parts (judged with the route's starting facts, so sections
@@ -225,13 +226,28 @@ public static class WatchProblems
     /// WorseThanStart compares nothing (see <see cref="WatchHarm"/>).
     /// </returns>
     /// <exception cref="ArgumentException">The problem names a watch the route does not know.</exception>
-    public static bool IsFixed(RouteProblem problem, RouteStart route, AccessInputs state)
+    public static bool IsFixed(RouteProblem problem, RouteStart route, AccessInputs state) =>
+        IsFixed(problem, route, state, null);
+
+    /// <summary>
+    /// <see cref="IsFixed(RouteProblem, RouteStart, AccessInputs)"/>, taking a watch's facts in
+    /// <paramref name="state"/> from <paramref name="factsOf"/> when given (a cache's facts now), for the kinds judged
+    /// on facts (WorseThanStart, Narrowed). The answer is the same.
+    /// </summary>
+    /// <param name="problem">The problem.</param>
+    /// <param name="route">The route the problem belongs to.</param>
+    /// <param name="state">The timetable to test.</param>
+    /// <param name="factsOf">A watch's facts in <paramref name="state"/>, judged with the route's starting facts; or null.</param>
+    /// <returns><c>true</c> when the problem is gone in <paramref name="state"/>.</returns>
+    /// <exception cref="ArgumentException">The problem names a watch the route does not know.</exception>
+    internal static bool IsFixed(RouteProblem problem, RouteStart route, AccessInputs state, Func<AccessWatch, WatchFacts>? factsOf)
     {
         ArgumentNullException.ThrowIfNull(problem);
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(state);
         if (problem.Kind == RouteProblemKind.Declared)
-            return DeclaredIsFixed(problem, state.Sections.FirstOrDefault(s => s.Id == problem.SectionIds[0]));
+            return DeclaredIsFixed(problem, state.Sections.FirstOrDefault(s => s.Id == problem.SectionIds[0]))
+                && (problem.AlsoFix ?? []).All(p => IsFixed(p, route, state, factsOf));
 
         var watch = route.WatchOf(problem.WatchId);
         switch (problem.Kind)
@@ -239,7 +255,7 @@ public static class WatchProblems
             case RouteProblemKind.WorseThanStart:
             {
                 var atStart = route.FactsAtStart(watch);
-                return WatchHarm.Since(atStart, WatchFacts.Of(state, watch, atStart)).Count == 0;
+                return WatchHarm.Since(atStart, factsOf?.Invoke(watch) ?? WatchFacts.Of(state, watch, atStart)).Count == 0;
             }
             case RouteProblemKind.NoFullSlate:
             {
@@ -273,7 +289,7 @@ public static class WatchProblems
             default:
             {
                 var atStart = route.FactsAtStart(watch);
-                var facts = WatchFacts.Of(state, watch, atStart);
+                var facts = factsOf?.Invoke(watch) ?? WatchFacts.Of(state, watch, atStart);
                 return facts.Status == WatchStatus.Checked && facts.HasFullSlate
                     && !facts.Narrowings.Any(f => f.SamePair(problem.Narrowing!));
             }

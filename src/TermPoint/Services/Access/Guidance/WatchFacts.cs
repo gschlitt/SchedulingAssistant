@@ -111,13 +111,22 @@ public sealed record WatchFacts(
         bool full = search.Search.Exists();
         if (full)
         {
+            // Whether each candidate is in some full slate: asked once, for both the stranded list and the narrowing check.
+            if (hint is not null && !hint.Fits(search.Search)) hint = null;
+            var inFullById = new Dictionary<string, bool>(StringComparer.Ordinal);
+            bool InFull(TermPoint.Models.Section s)
+            {
+                if (!inFullById.TryGetValue(s.Id, out bool yes))
+                    inFullById[s.Id] = yes = hint is null ? search.Search.ExistsWith(s) : hint.InFull(search.Search, s);
+                return yes;
+            }
             var stranded = new SortedSet<string>(
-                search.Candidates.Where(s => !search.FreedIds.Contains(s.Id) && !search.Search.ExistsWith(s)).Select(s => s.Id),
+                search.Candidates.Where(s => !search.FreedIds.Contains(s.Id) && !InFull(s)).Select(s => s.Id),
                 StringComparer.Ordinal);
             IReadOnlySet<string> strandedAtStart = atStart is null
                 ? new HashSet<string>()
                 : atStart.StrandedIds.Union(atStart.EveryFixStrandedIds).ToHashSet(StringComparer.Ordinal);
-            var found = Narrowing.FindAll(search.Groups, search.Search, strandedAtStart, hint);
+            var found = Narrowing.FindAll(search.Groups, search.Search, strandedAtStart, hint, InFull);
             return new WatchAssessment(new WatchFacts(id, WatchStatus.Checked, true, stranded, 0, none, found.Narrowings, found.InsideExposures), []);
         }
 

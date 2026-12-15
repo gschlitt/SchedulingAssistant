@@ -110,6 +110,15 @@ public sealed class AccessInputs
         new(_data, proposal);
 
     /// <summary>
+    /// Whether another timetable was made from the same saved semester (the same constructor call, through
+    /// <see cref="With"/>): then the two can differ only in the sections their proposals change, and a section that is
+    /// the same object in both is the same section. Used by the access guidance to carry work across a drop.
+    /// </summary>
+    /// <param name="other">The other timetable.</param>
+    /// <returns><c>true</c> when both share the same saved semester data.</returns>
+    internal bool SameSemesterAs(AccessInputs other) => ReferenceEquals(_data, other._data);
+
+    /// <summary>
     /// Whether a section type is a component type: once set up, the type's stored Component flag; before that,
     /// whether its name looks like a component (<see cref="ComponentNames.LooksLikeComponent"/>). A type that does
     /// not exist (deleted) is not one.

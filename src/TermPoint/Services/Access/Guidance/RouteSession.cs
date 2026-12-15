@@ -1,0 +1,241 @@
+namespace TermPoint.Services.Access.Guidance;
+
+/// <summary>What happened when a spot was dropped on a route. Immutable; pure data.</summary>
+/// <param name="Analysis">Where the route stands in the timetable after the drop.</param>
+/// <param name="Next">
+/// The next problem to show: the analysis's current problem. Null when nothing is left (<see cref="IsDone"/>) or when
+/// several watches are worse and none was picked (see <see cref="RouteAnalysis.WorseProblems"/>).
+/// </param>
+/// <param name="Disagreements">What the promised verdict got wrong; empty when it held or none was promised.</param>
+/// <param name="IsDone">The route's problem is fixed and no watch is worse than at the start.</param>
+/// <param name="RootLeft">
+/// When <paramref name="Next"/> is the declared root: the problems it must also fix
+/// (<see cref="RouteProblem.AlsoFix"/>) that are still not fixed, in that order; otherwise empty.
+/// </param>
+public sealed record DropResult(
+    RouteAnalysis Analysis, RouteProblem? Next, IReadOnlyList<Disagreement> Disagreements, bool IsDone,
+    IReadOnlyList<RouteProblem> RootLeft);
+
+/// <summary>
+/// One "I need to move this" route as the app runs it: the route's fixed start plus the timetable now, the problem
+/// being solved and the shared work (<see cref="SpotCache"/>) for them. Pure: no UI types, so it can be tested. One
+/// background worker may judge spots while the UI thread reads the properties: every change of state happens under a
+/// lock and a judgement works on one consistent snapshot (the cache itself is thread-safe).
+///
+/// <para><b>After a drop</b> the session carries the cache across (<see cref="SpotCache.After"/>), lets the route
+/// analysis use it, then carries it again to the next problem, so the next press starts with the work already done
+/// (Greg, 2026-12-15). This only carries when the new timetable was made from the previous one by
+/// <see cref="Spot.ApplyTo"/>, which the session always does.</para>
+/// </summary>
+public sealed class RouteSession
+{
+    /// <summary>The state a judgement reads: taken whole so a drop never gives it a timetable from one state and a cache from another.</summary>
+    private sealed record Snapshot(AccessInputs Now, RouteProblem Current, SpotCache Cache, RouteAnalysis? Analysis);
+
+    private readonly object _lock = new();
+    private readonly object _dropLock = new();
+    private Snapshot _state;
+
+    /// <summary>The route's fixed start.</summary>
+    public RouteStart Route { get; }
+
+    /// <summary>The timetable now (the start with every drop of the route applied).</summary>
+    public AccessInputs Now => State.Now;
+
+    /// <summary>The problem being solved.</summary>
+    public RouteProblem Current => State.Current;
+
+    /// <summary>The shared work for <see cref="Now"/> and <see cref="Current"/>.</summary>
+    public SpotCache Cache => State.Cache;
+
+    /// <summary>Where the route stood after the latest drop or rebase; null before either.</summary>
+    public RouteAnalysis? LastAnalysis => State.Analysis;
+
+    /// <summary>Whether the route's problem is fixed and nothing is worse than at the start (as of the latest analysis).</summary>
+    public bool IsDone => State.Analysis?.AtFinish == true;
+
+    private Snapshot State
+    {
+        get { lock (_lock) return _state; }
+    }
+
+    private RouteSession(RouteStart route, Snapshot state)
+    {
+        Route = route;
+        _state = state;
+    }
+
+    /// <summary>Starts a route that declares one meeting as the problem ("I need to move this").</summary>
+    /// <param name="inputs">The timetable.</param>
+    /// <param name="watchesOn">Every watch on in the semester.</param>
+    /// <param name="sectionId">The section pressed.</param>
+    /// <param name="meetingIndex">The pressed meeting's index.</param>
+    /// <param name="grid">The days and legal start times.</param>
+    /// <returns>The session; call <see cref="Warm"/> to do the work every first spot needs.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentException">The section is not in <paramref name="inputs"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="meetingIndex"/> is not a meeting of the section.</exception>
+    public static RouteSession Start(AccessInputs inputs, IReadOnlyList<AccessWatch> watchesOn, string sectionId,
+        int meetingIndex, PlacementGrid grid)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(watchesOn);
+        ArgumentNullException.ThrowIfNull(sectionId);
+        ArgumentNullException.ThrowIfNull(grid);
+        var section = inputs.Sections.FirstOrDefault(s => s.Id == sectionId)
+            ?? throw new ArgumentException("The timetable has no such section.", nameof(sectionId));
+        var root = RouteProblem.Declared(section, meetingIndex);
+        return From(RouteStart.Begin(inputs, watchesOn, root, grid));
+    }
+
+    /// <summary>
+    /// A session on a route already begun (for example one made with <see cref="RouteStart.WithAlsoFix"/> after the
+    /// user ticked what to fix too): its timetable now is the route's start and its problem the route's root.
+    /// </summary>
+    /// <param name="route">The route.</param>
+    /// <returns>The session; call <see cref="Warm"/> to do the work every first spot needs.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="route"/> is null.</exception>
+    public static RouteSession From(RouteStart route)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        return new RouteSession(route, new Snapshot(route.Inputs, route.Root, new SpotCache(route, route.Inputs, route.Root), null));
+    }
+
+    /// <summary>
+    /// Does the work every spot needs first: the facts now of every watch of the cache and, when any watch counts in
+    /// seats, the seat state now. After this the first spot judged is quick. Call it off the UI thread.
+    /// </summary>
+    public void Warm()
+    {
+        var cache = State.Cache;
+        foreach (var watch in cache.Watches) cache.FactsNow(watch);
+        if (Route.UsesSeats) _ = cache.SeatsNow;
+    }
+
+    /// <summary>The spots a meeting can go to in the timetable now.</summary>
+    /// <param name="sectionId">The section pressed.</param>
+    /// <param name="meetingIndex">The pressed meeting's index.</param>
+    /// <param name="moveAlone">Whether the meeting moves alone.</param>
+    /// <returns>The spots; empty when the section is not in the timetable now or the index is not one of its meetings.</returns>
+    public IReadOnlyList<Spot> SpotsFor(string sectionId, int meetingIndex, bool moveAlone)
+    {
+        var section = State.Now.Sections.FirstOrDefault(s => s.Id == sectionId);
+        if (section is null || (uint)meetingIndex >= (uint)section.Schedule.Count) return [];
+        return Placements.Of(section, meetingIndex, moveAlone, Route.Grid);
+    }
+
+    /// <summary>One spot, or null when the meeting cannot go there.</summary>
+    /// <param name="sectionId">The section pressed.</param>
+    /// <param name="meetingIndex">The pressed meeting's index.</param>
+    /// <param name="moveAlone">Whether the meeting moves alone.</param>
+    /// <param name="day">The stored day (1 = Monday).</param>
+    /// <param name="start">The start, in minutes from midnight.</param>
+    /// <returns>The spot, or null (also when the section is not in the timetable now).</returns>
+    public Spot? SpotAt(string sectionId, int meetingIndex, bool moveAlone, int day, int start)
+    {
+        var section = State.Now.Sections.FirstOrDefault(s => s.Id == sectionId);
+        if (section is null || (uint)meetingIndex >= (uint)section.Schedule.Count) return null;
+        return Placements.At(section, meetingIndex, moveAlone, day, start);
+    }
+
+    /// <summary>Whether a spot is green (Solved or a clean Swap) in the state now.</summary>
+    /// <param name="spot">The spot.</param>
+    /// <param name="cancel">Cancels the judging.</param>
+    /// <returns><c>true</c> when green.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
+    public bool IsGreen(Spot spot, CancellationToken cancel = default)
+    {
+        var s = State;
+        return SpotJudge.IsGreen(Route, s.Now, s.Current, spot, s.Cache, cancel);
+    }
+
+    /// <summary>The full verdict for a spot in the state now.</summary>
+    /// <param name="spot">The spot.</param>
+    /// <param name="cancel">Cancels the judging.</param>
+    /// <returns>The verdict.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
+    public SpotVerdict Judge(Spot spot, CancellationToken cancel = default)
+    {
+        var s = State;
+        return SpotJudge.Judge(Route, s.Now, s.Current, spot, s.Cache, cancel);
+    }
+
+    /// <summary>
+    /// A spot was dropped (and saved): applies it to the route's timetable, checks the promised verdict against what
+    /// happened, works out the next problem and carries the cache on. Drops are handled one at a time.
+    /// </summary>
+    /// <param name="spot">The spot dropped.</param>
+    /// <param name="promised">The verdict shown for the spot before the drop, or null when none was known. A swap's partner moves too.</param>
+    /// <returns>Where the route stands now and what the promise got wrong.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="spot"/> is null.</exception>
+    /// <exception cref="ArgumentException">The spot's section (or its swap partner) is not in the timetable.</exception>
+    public DropResult Dropped(Spot spot, SpotVerdict? promised)
+    {
+        ArgumentNullException.ThrowIfNull(spot);
+        lock (_dropLock)
+        {
+            var before = State;
+            var swap = promised?.Swap;
+            var after = spot.ApplyTo(before.Now, swap);
+
+            var disagreements = promised is null ? [] : VerdictCheck.Check(Route, before.Now, after, before.Current, promised,
+                swap is null ? [spot.SectionId] : [spot.SectionId, swap.SectionId]);
+
+            var forAnalysis = SpotCache.After(before.Cache, after, before.Current);
+            var analysis = RouteAnalysis.Of(Route, after, null, forAnalysis);
+            var next = analysis.Current ?? analysis.WorseProblems.FirstOrDefault();
+            var current = next ?? before.Current;
+            var cache = SpotCache.After(forAnalysis, after, current);
+            lock (_lock) _state = new Snapshot(after, current, cache, analysis);
+            IReadOnlyList<RouteProblem> rootLeft = analysis.Current is { Kind: RouteProblemKind.Declared }
+                ? (analysis.Current.AlsoFix ?? []).Where(p => !WatchProblems.IsFixed(p, Route, after, cache.FactsNow)).ToList()
+                : [];
+            return new DropResult(analysis, analysis.Current, disagreements, analysis.AtFinish, rootLeft);
+        }
+    }
+
+    /// <summary>
+    /// Whether a timetable the app has built is the one the route is on: the same sections, each with the same meetings
+    /// (day, start, length, weeks, room, room type and meeting type). Used to keep the carried cache when the app
+    /// rebuilt its inputs after saving the route's own drop. It looks at meetings only; a change of instructors or tags
+    /// made by another path is not seen (the next <see cref="Rebase"/> of the route would be).
+    /// </summary>
+    /// <param name="saved">The timetable the app holds now.</param>
+    /// <returns><c>true</c> when the route's timetable has the same sections and meetings.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="saved"/> is null.</exception>
+    public bool StillMatches(AccessInputs saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        var mine = State.Now.Sections.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        if (mine.Count != saved.Sections.Count) return false;
+        foreach (var s in saved.Sections)
+            if (!mine.TryGetValue(s.Id, out var m) || Spot.KeyOf(s.Schedule) != Spot.KeyOf(m.Schedule)) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The timetable changed some other way (an edit, an undo): takes it as the timetable now, with a fresh cache, and
+    /// works out where the route stands. The route's start is kept: the route still compares with where it began.
+    /// </summary>
+    /// <param name="saved">The timetable the app holds now.</param>
+    /// <returns>Where the route stands in it.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="saved"/> is null.</exception>
+    public RouteAnalysis Rebase(AccessInputs saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        lock (_dropLock)
+        {
+            var current = State.Current;
+            var cache = new SpotCache(Route, saved, current);
+            var analysis = RouteAnalysis.Of(Route, saved, null, cache);
+            var next = analysis.Current ?? analysis.WorseProblems.FirstOrDefault();
+            if (next is not null)
+            {
+                current = next;
+                cache = SpotCache.After(cache, saved, current);
+            }
+            lock (_lock) _state = new Snapshot(saved, current, cache, analysis);
+            return analysis;
+        }
+    }
+}

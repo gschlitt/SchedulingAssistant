@@ -58,6 +58,42 @@ public static class SpotJudge
         return new Judging(route, now, current, cache, cancel, pressed).Judge(spot);
     }
 
+    /// <summary>
+    /// Whether a spot is green on the drag map: exactly when <see cref="Judge"/> would rank it
+    /// <see cref="SpotRank.Solved"/> or <see cref="SpotRank.Swap"/>, worked out with as little as that needs (Greg,
+    /// 2026-12-14: during a drag a spot is green or yellow; the full verdict is worked out only on hover or after a drop).
+    ///
+    /// <para><b>Stops early.</b> A spot that fixes the problem and adds no clash is checked watch by watch and stops at
+    /// the first harm; seats are worked out only when no watch is harmed, or to see whether a narrowing counts (a watch
+    /// counted in seats is judged on seat shortage instead). Any other spot can be green only by a clean swap, so unless
+    /// a meeting of the same length sits at the spot it is yellow without looking at any watch. The checks are the
+    /// judge's own, in the judge's order of decisions, so the two can never disagree; a test holds them to it.</para>
+    /// </summary>
+    /// <param name="route">The route's start.</param>
+    /// <param name="now">The timetable now.</param>
+    /// <param name="current">The problem being solved.</param>
+    /// <param name="spot">The spot to judge.</param>
+    /// <param name="cache">Shared work for this press and state, or null (the call then makes its own).</param>
+    /// <param name="cancel">Cancels the judging.</param>
+    /// <returns><c>true</c> when the spot is Solved or a clean Swap.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="route"/>, <paramref name="now"/>, <paramref name="current"/> or <paramref name="spot"/> is null.</exception>
+    /// <exception cref="ArgumentException">The spot's section is not in <paramref name="now"/>, or <paramref name="cache"/> was made for another route, timetable or problem.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
+    public static bool IsGreen(RouteStart route, AccessInputs now, RouteProblem current, Spot spot,
+        SpotCache? cache = null, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        ArgumentNullException.ThrowIfNull(now);
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(spot);
+        if (cache is not null && !cache.IsFor(route, now, current))
+            throw new ArgumentException("The cache was made for another route, timetable or problem.", nameof(cache));
+        cache ??= new SpotCache(route, now, current);
+        var pressed = cache.NowSection(spot.SectionId)
+            ?? throw new ArgumentException("The spot's section is not in the timetable.", nameof(spot));
+        return new Judging(route, now, current, cache, cancel, pressed).IsGreen(spot);
+    }
+
     /// <summary>One judgement: the press's facts and the steps of the ranking.</summary>
     private sealed class Judging
     {
@@ -125,6 +161,46 @@ public static class SpotJudge
             }
             if (fixes) return Verdict(SpotRank.FixesWithNewProblems);
             return Verdict(harms.Count > 0 ? SpotRank.Worse : SpotRank.HarmsNothing);
+        }
+
+        /// <summary>
+        /// Whether the spot is Solved or a clean Swap (see <see cref="SpotJudge.IsGreen"/>), following
+        /// <see cref="Judge(Spot)"/>'s decisions: no judged watch checked and no seat harm means never green; fixes with no
+        /// harm (no clash, no watch or seat harm) is Solved; otherwise only a clean swap is green.
+        /// </summary>
+        /// <param name="spot">The spot.</param>
+        /// <returns>Whether it is green.</returns>
+        public bool IsGreen(Spot spot)
+        {
+            _cancel.ThrowIfCancellationRequested();
+            var state = _cache.State([(spot.SectionId, spot.Schedule)]);
+            var judged = JudgedWatches(state.MovedIds);
+            bool? anyChecked = null;
+            if (ClashesIn(state).Count == 0 && _cache.Fixes(state))
+            {
+                bool checkedOne = false, harmed = false;
+                foreach (var w in judged)
+                {
+                    var facts = _cache.FactsIn(w, state);
+                    if (facts.Status != WatchStatus.Checked) continue;
+                    checkedOne = true;
+                    var found = WatchHarm.New(_route.FactsAtStart(w), _cache.FactsNow(w), facts);
+                    if (found.Count == 0) continue;
+                    // Only narrowing can be set aside (for a watch counted in seats), so anything else is harm at once.
+                    if (found.Any(h => h.Kind != HarmKind.Narrowing) || WatchHarmsNew(w, facts, SeatsOf(state)).Count > 0)
+                    {
+                        harmed = true;
+                        break;
+                    }
+                }
+                if (!harmed && SeatHarmsIn(SeatsOf(state)).Count > 0) { checkedOne = true; harmed = true; }
+                if (!harmed) return checkedOne;
+                anyChecked = true;
+            }
+            if (!SwapCandidates(spot).Any()) return false;
+            anyChecked ??= judged.Any(w => _cache.FactsIn(w, state).Status == WatchStatus.Checked)
+                || SeatHarmsIn(SeatsOf(state)).Count > 0;
+            return anyChecked.Value && FindSwap(spot) is not null;
         }
 
         /// <summary>
@@ -245,12 +321,29 @@ public static class SpotJudge
         /// </summary>
         private SwapPartner? FindSwap(Spot spot)
         {
+            foreach (var candidate in SwapCandidates(spot))
+            {
+                _cancel.ThrowIfCancellationRequested();
+                var state = _cache.State([(spot.SectionId, spot.Schedule), (candidate.SectionId, candidate.Schedule)]);
+                if (Clean(state)) return candidate;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The possible swap partners of a spot, clean or not (see <see cref="FindSwap"/>): none unless the spot changes
+        /// exactly one meeting of the pressed section; then each other section's meeting at the spot's day and start, of
+        /// the pressed meeting's length, that can take the pressed meeting's old time. In the timetable's order, then
+        /// meeting order. Cheap: no watch is looked at.
+        /// </summary>
+        private IEnumerable<SwapPartner> SwapCandidates(Spot spot)
+        {
             var before = _pressed.Schedule;
-            if (spot.Schedule.Count != before.Count || (uint)spot.MeetingIndex >= (uint)before.Count) return null;
+            if (spot.Schedule.Count != before.Count || (uint)spot.MeetingIndex >= (uint)before.Count) yield break;
             int changed = 0;
             for (int i = 0; i < before.Count; i++)
                 if (spot.Schedule[i].Day != before[i].Day || spot.Schedule[i].StartMinutes != before[i].StartMinutes) changed++;
-            if (changed != 1) return null;
+            if (changed != 1) yield break;
 
             var meeting = before[spot.MeetingIndex];
             foreach (var partner in _now.Sections)
@@ -262,13 +355,9 @@ public static class SpotJudge
                     if (m.Day != spot.Day || m.StartMinutes != spot.StartMinutes || m.DurationMinutes != meeting.DurationMinutes)
                         continue;
                     var moved = MeetingMover.Move(partner.Schedule, mi, meeting.Day, meeting.StartMinutes, moveAlone: true);
-                    if (moved.Schedule is not { } schedule) continue;
-                    _cancel.ThrowIfCancellationRequested();
-                    var state = _cache.State([(spot.SectionId, spot.Schedule), (partner.Id, schedule)]);
-                    if (Clean(state)) return new SwapPartner(partner.Id, mi, schedule);
+                    if (moved.Schedule is { } schedule) yield return new SwapPartner(partner.Id, mi, schedule);
                 }
             }
-            return null;
         }
     }
 }

@@ -185,13 +185,30 @@ internal sealed class GuidanceOracleRoute
     /// </summary>
     /// <param name="state">The timetable.</param>
     /// <returns>The answer; null when the oracle cannot say (not exact facts, or the engine's 50-plan limit could differ).</returns>
-    public bool? FixedIn(AccessInputs state)
+    public bool? FixedIn(AccessInputs state) => FixedIn(Current, state);
+
+    /// <summary>
+    /// Whether a problem is fixed in a timetable (see <see cref="FixedIn(AccessInputs)"/>). A declared problem also needs
+    /// every problem the user ticked to fix too (<see cref="RouteProblem.AlsoFix"/>, each judged here by the oracle)
+    /// fixed; null when any of those is null.
+    /// </summary>
+    /// <param name="p">The problem.</param>
+    /// <param name="state">The timetable.</param>
+    /// <returns>The answer, or null when the oracle cannot say.</returns>
+    private bool? FixedIn(RouteProblem p, AccessInputs state)
     {
-        var p = Current;
         if (p.Kind == RouteProblemKind.Declared)
         {
             var section = state.Sections.FirstOrDefault(s => s.Id == p.SectionIds[0]);
-            return section is null || !section.Schedule.Any(m => m.Day == p.Day && m.StartMinutes == p.StartMinutes);
+            if (section is not null && section.Schedule.Any(m => m.Day == p.Day && m.StartMinutes == p.StartMinutes)) return false;
+            bool unsure = false;
+            foreach (var own in p.AlsoFix ?? [])
+            {
+                var answer = FixedIn(own, state);
+                if (answer == false) return false;
+                if (answer is null) unsure = true;
+            }
+            return unsure ? null : true;
         }
         var watch = Route.WatchOf(p.WatchId);
         if (p.Kind == RouteProblemKind.SeatShortage)

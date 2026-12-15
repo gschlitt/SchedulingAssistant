@@ -69,6 +69,12 @@ internal static class Narrowing
         /// <summary>The part's group.</summary>
         public required ComponentGroup Group { get; init; }
 
+        /// <summary>The group's index in the watch's groups.</summary>
+        public required int GroupIndex { get; init; }
+
+        /// <summary>Each seat's index in the group's candidates.</summary>
+        public required List<int> CandidateIndex { get; init; }
+
         /// <summary>The usable sections, in candidate order.</summary>
         public required List<Section> Seats { get; init; }
 
@@ -126,27 +132,39 @@ internal static class Narrowing
     /// same either way, only faster.
     /// </param>
     /// <returns>Both lists; empty without a full slate. Inside exposures are ordered by pair, then needy part (first before second), then the group's first section.</returns>
+    /// <param name="inFull">
+    /// Whether a section is in some full slate of <paramref name="search"/>, when the caller already asks it (exactly
+    /// <see cref="SlateSearch.ExistsWith"/>'s answer); null to ask the search.
+    /// </param>
     internal static PairFindings FindAll(
         IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart,
-        TogetherHint? hint = null) =>
-        Run(groups, search, strandedAtStart, withExposures: true, hint);
+        TogetherHint? hint = null, Func<Section, bool>? inFull = null) =>
+        Run(groups, search, strandedAtStart, withExposures: true, hint, inFull);
 
-    /// <summary>The one pass behind <see cref="Find"/> and <see cref="FindAll"/>.</summary>
+    /// <summary>
+    /// The one pass behind <see cref="Find"/> and <see cref="FindAll"/>. With a hint, two shortcuts that change no
+    /// answer: a pair's together table starts from the press's shared table (<see cref="TogetherHint.AvoidTableFor"/>),
+    /// and a pair's answer is looked up by everything it depends on (both parts' seats and demand, and the table), so a
+    /// pair a move did not change is not worked out again (<see cref="TogetherNow.Outcomes"/>).
+    /// </summary>
     private static PairFindings Run(
         IReadOnlyList<ComponentGroup> groups, SlateSearch search, IReadOnlySet<string> strandedAtStart, bool withExposures,
-        TogetherHint? hint = null)
+        TogetherHint? hint = null, Func<Section, bool>? inFull = null)
     {
+        inFull ??= search.ExistsWith;
         if (hint is not null && !hint.Fits(search)) hint = null;
         var findings = new List<NarrowingFinding>();
         var insideExposures = new List<InsideExposure>();
         if (!search.Exists()) return new PairFindings(findings, insideExposures);
 
         var parts = new List<Part>();
-        foreach (var group in groups)
+        for (int g = 0; g < groups.Count; g++)
         {
-            var seats = group.Candidates.Where(search.ExistsWith).ToList();
+            var group = groups[g];
+            var index = Enumerable.Range(0, group.Candidates.Count).Where(k => inFull(group.Candidates[k])).ToList();
+            var seats = index.Select(k => group.Candidates[k]).ToList();
             var demand = Enumerable.Range(0, seats.Count).Where(k => !strandedAtStart.Contains(seats[k].Id)).ToList();
-            if (demand.Count >= 2) parts.Add(new Part { Group = group, Seats = seats, Demand = demand });
+            if (demand.Count >= 2) parts.Add(new Part { Group = group, GroupIndex = g, CandidateIndex = index, Seats = seats, Demand = demand });
         }
 
         for (int i = 0; i < parts.Count; i++)
@@ -155,11 +173,61 @@ internal static class Narrowing
                 var first = parts[i];
                 var second = parts[j];
                 var together = new bool[first.Seats.Count, second.Seats.Count];
+                var shared = hint?.AvoidTableFor(first.GroupIndex, second.GroupIndex, first.Group, second.Group);
                 for (int x = 0; x < first.Seats.Count; x++)
                     for (int y = 0; y < second.Seats.Count; y++)
-                        together[x, y] = hint is null
+                        together[x, y] = shared is null
                             ? search.ExistsWithAll([first.Seats[x], second.Seats[y]])
-                            : hint.Together(search, first.Seats[x], second.Seats[y]);
+                            : hint!.Together(search, shared, first.Seats[x], first.CandidateIndex[x], second.Seats[y], second.CandidateIndex[y]);
+
+                if (hint is null)
+                {
+                    AddPair(PairOutcome(first, second, together, withExposures), findings, insideExposures);
+                    continue;
+                }
+                var key = OutcomeKey(first, second, together, withExposures);
+                AddPair(hint.Outcomes.GetOrAdd(key, _ => PairOutcome(first, second, together, withExposures)), findings, insideExposures);
+            }
+        return new PairFindings(findings, insideExposures);
+    }
+
+    /// <summary>Adds one pair's answer (a <see cref="NarrowingFinding"/> or a list of <see cref="InsideExposure"/>) to the lists.</summary>
+    private static void AddPair(object outcome, List<NarrowingFinding> findings, List<InsideExposure> insideExposures)
+    {
+        if (outcome is NarrowingFinding finding) findings.Add(finding);
+        else insideExposures.AddRange((IReadOnlyList<InsideExposure>)outcome);
+    }
+
+    /// <summary>
+    /// A key naming everything a pair's answer depends on: the two groups, each part's seats and demand, the together
+    /// table and whether exposures are wanted.
+    /// </summary>
+    private static string OutcomeKey(Part first, Part second, bool[,] together, bool withExposures)
+    {
+        var key = new System.Text.StringBuilder(withExposures ? "E" : "N");
+        foreach (var part in (Part[])[first, second])
+        {
+            key.Append('\u001d').Append(part.Group.CourseId).Append('\u001f').Append(part.Group.ComponentTypeId);
+            foreach (var s in part.Seats) key.Append('\u001f').Append(s.Id);
+            key.Append('\u001e');
+            foreach (int d in part.Demand) key.Append(d).Append(',');
+        }
+        key.Append('\u001d');
+        int bits = 0, n = 0;
+        foreach (bool t in together)
+        {
+            if (t) bits |= 1 << n;
+            if (++n == 15) { key.Append((char)('\u4e00' + bits)); bits = 0; n = 0; }
+        }
+        if (n > 0) key.Append((char)('\u4e00' + bits));
+        return key.ToString();
+    }
+
+    /// <summary>One pair of parts' answer: its narrowing finding, else its inside exposures (when wanted; else none).</summary>
+    private static object PairOutcome(Part first, Part second, bool[,] together, bool withExposures)
+    {
+        {
+            {
 
                 var forward = WorstOf(first, second, (x, y) => together[x, y]);
                 var backward = WorstOf(second, first, (x, y) => together[y, x]);
@@ -175,11 +243,11 @@ internal static class Narrowing
                     long right = forward.Value * backwardScale;
                     backwardWins = left > right || (left == right && backward.Demand.Count < forward.Demand.Count);
                 }
-                if (backwardWins) findings.Add(Build(second, first, backward!));
-                else if (forward is not null) findings.Add(Build(first, second, forward));
-                else if (withExposures) insideExposures.AddRange(InsideExposuresOf(first, second, together));
+                if (backwardWins) return Build(second, first, backward!);
+                if (forward is not null) return Build(first, second, forward);
+                return withExposures ? InsideExposuresOf(first, second, together) : (IReadOnlyList<InsideExposure>)[];
             }
-        return new PairFindings(findings, insideExposures);
+        }
     }
 
     /// <summary>

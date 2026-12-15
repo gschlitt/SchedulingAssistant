@@ -8,15 +8,18 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Next, the ledger's steps 1 and 2 (the quick green test; seating by column generation):** under "Decisions and
-  why", the 2026-12-14 entries (green or yellow, signups build their own slate, speed on one core, column generation,
-  "reports the effect of a move"); under "Engine plan", "Layer 4 findings" (the probe's breakdown and the proof
-  slates). Code: `SpotJudge.cs` (the ranking; a green test stops early), `SpotCache.cs`, `TogetherNow.cs`,
-  `Narrowing.cs`, `WatchFacts.cs`; for seating, `Seats/SeatModel.cs` (it lists slates, limit 20,000), `SeatCheck.cs`,
+- **Next, Greg's usability check of the on-screen version (ledger step 2), then column generation (step 3):** read
+  "On screen (2026-12-15)" and "Speed" at the end of this file, and the 2026-12-15 entries under "Decisions and why".
+  Screen code: `ViewModels/GridView/GuidanceRouteViewModel.cs` (route bar, "Also fix" box, drag map workers, drop),
+  `ViewModels/Access/GuidanceText.cs` (draft wording), `Services/Access/Guidance/RouteSession.cs` (one route's state;
+  the after-drop sequence), the spot layer and route hooks in `Views/GridView/ScheduleGridView.axaml.cs`
+  (`RedrawSpotLayer`, `UpdateRoute`, release), `ScheduleGridViewModel.CommitMeetingDrag` (swap save) and
+  `StartRoute`. Engine pieces added this day: `RouteStart.SectionProblems` / `WithAlsoFix`,
+  `RouteProblem.AlsoFix`, `SpotCache.After`, `RouteAnalysis.Of(..., cache)`, `SlateSearch.Repaired`, the carry in
+  `TogetherNow`. For column generation: `Seats/SeatModel.cs` (it lists slates, limit 20,000), `SeatCheck.cs`,
   `LpModel.cs`, `SeatSolver.cs`, `SignupSimulation.cs`, `SlateSearch.cs`. Real-data tests: `GuidanceRealDataTests`
-  (the sweep, 1.5 h on UVic; opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`; run one school with a filter) and
-  `GuidanceRealDataShapeTests` (seconds, in the full suite). For timing, a throwaway probe with step timers (removed
-  before commit) is quicker than the sweep: see the probe's description in "Layer 4 findings".
+  (opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`). For timing, write a throwaway probe test with step timers (removed before
+  commit): it is quicker than the sweep (see "Layer 4 findings").
 - **For seats, signups and quiet notes (built 2026-12-11 and 12):** the charter's "How students get their sections" and
   "Seats" (the decisions), then `Services/Access/Guidance/Seats/` in this order: `SeatModel.cs`, `SeatCheck.cs` (its
   class remarks say why outside students are left out of the LPs), `SeatFacts.cs`, `TypicalSignup.cs`,
@@ -440,6 +443,14 @@ timetables, swaps included, and caught three deliberate mistakes. UVic, per spot
 plain, 110 to 120 with seats): every spot rebuilds the seat state of all the route's watches, ENG-Y1's listing up to
 20,001 slates before giving up. Column generation (ledger step 2) replaces that code, so it is not tuned now.
 
+*The quick green test (built 2026-12-14):* `SpotJudge.IsGreen` follows the judge's decisions and stops early.
+`GuidanceGreenTests` (37,000 random spots, plain and seats) and `GreenTimesVictoria` (opt-in, 21 min: every UVic spot,
+11,342) find no disagreement with the full judge; dropping the seat-harm check is caught. Cold presses (a fresh cache
+per press, as on the first drag after a drop; one core): plain median 1.47 s, 90% 1.88 s, worst 2.27 s (PHYS111 B31,
+49 spots); seats median 1.53 s, 90% 5.4 s, worst 6.1 s. Cold is slower than the warm probe's full judge (0.75 s):
+each press starts by working out the timetable's own facts and proof slates, which do not depend on the press.
+Report `%TEMP%\guidance-green-uvic.txt`.
+
 **The ledger's engine steps in these terms:** *starting facts* = the `SlateSearch` additions, `DeepFewestMoves`,
 `WatchFacts` (without narrowing), `WatchHarm`, `RouteScope`, `WatchProblems`, `RouteAnalysis`; *narrowing* =
 `Narrowing` and its harm, problem and reasons; *spot verdicts* = `Placements`, `NewClashes`, `SpotJudge`, `Swaps`,
@@ -796,6 +807,25 @@ Full notes, with proofs and examples: [registration-safety.md](registration-safe
   Why: on UVic, both Greg's move (PHYS111 B07 onto the B03/B04 slot, Mon 14:30) and Opus's (Fri 18:30) un-strand B07;
   only the seating effect tells them apart, and what TermPoint cannot know (a free lab bench, an evening slot's
   acceptability) stays with the scheduler. The charter's "first shape" of ranks needs this change written in.
+- **Only work touched by a moved section is redone after a drop** (Greg, 2026-12-15: "why work out the whole conflict
+  table after a drop?"). Facts of watches that cover no changed section, proof slates, "not together" answers and pair
+  outcomes are carried; a proof that used the moved section is repaired within its group; "not together" stays so
+  unless a slate through the moved section joins the pair. The route analysis takes the same cache. Exactness is kept:
+  carried equals fresh (`GuidanceCacheCarryTests`, `GuidanceTogetherHintTests`).
+- **The plain version on screen before column generation** (Greg, 2026-12-15): plain routes were fast enough to judge
+  usability, and what Greg learns may change what the seat work must do.
+- **Spots not worked out yet are a faint outline, not yellow** (Greg OK'd, 2026-12-15): painting them yellow first
+  would claim "checked, not a clean fix" before it is known (rule 4, never confuse the user).
+- **"Also fix", unticked** (Greg, 2026-12-15). Testing BMEG230 L1C on the UBC demo, Fri 13:00 was green although L1C
+  stays stranded there: "I need to move this" only asked to leave the time with nothing worse, and an already stranded
+  section staying stranded is not worse. A strict rule (every problem of the section must be fixed) was tried and
+  dropped the same day: a user moving a section for their own reasons may not care about its problems, and insisting
+  hides spots they'd take. Now the section's problems at the start (`RouteStart.SectionProblems`: stranded, bottleneck,
+  no full slate when it is in a fix, every fix strands it; not seat shortages yet) are offered in a box, unticked; the
+  ticked ones ride on the root (`RouteProblem.AlsoFix`) and must be fixed for green. Greg's later idea, not built: pale
+  green for "no worse", bold for "also fixes the section's problems".
+- **The drag map uses every core but one** (Greg, 2026-12-15: a one-core desktop is unrealistic). One core stays the
+  way timings are measured, so numbers mean the same on any machine. The browser build stays on one thread.
 
 </details>
 
@@ -886,5 +916,51 @@ None yet in the app.
 - **1.2.5's fewest moves works by component, not by section** (`FewestMoves` leaves whole groups out). That is enough
   to say whether a full slate exists, but not which sections every fix strands, which needs the section actually
   freed: one reason the route gets its own deeper search rather than extending it.
+- **Screen layer gaps (2026-12-15):** the browser build judges spots on its single thread, which may freeze its UI
+  during a drag (needs a field check, or a yield); `RouteSession.StillMatches` compares meetings only, so a change of
+  instructors or tags made elsewhere keeps the old cache until the next rebase; a drop whose verdict was not worked
+  out yet saves without a swap; a route ends only on Stop or a semester switch (not on save, read-only, or "Done").
+- **Untested on screen (2026-12-15):** the view model (drop-to-spot mapping, swap save, parallel workers, the "Also
+  fix" box) has no tests; only compile checks and Greg's hand test. Random routes tick every "Also fix" problem,
+  never a subset.
 
 </details>
+
+## On screen (2026-12-15)
+
+Built for Greg's usability check (Opus layout, Sonnet code, Opus review). Right-click a meeting, "I need to move this".
+The route bar sits under the grid (heading, status, Stop). When the section has problems, an "Also fix" box opens
+where the menu was, unticked. While a route is on, dragging any meeting outlines every legal start; worker threads
+judge them nearest the pointer first and fill them green or yellow; the bar shows the full verdict of the spot under
+the pointer; the 1.2.5 drag box is hidden. A drop saves through the usual path (one undo step; a known swap moves both
+sections in that step), then the route works out the next problem and the bar shows it, "Done", or "Check: the map
+didn't show this…" when the from-scratch check disagrees. Wording in `GuidanceText` is draft beyond the approved
+problem names and the wireframe's bar lines; Greg approved building it, not the wording. Greg's first hand test found
+the BMEG230 L1C case (see "Also fix" under Decisions); after the change he reported it "looking better".
+
+## Speed: where it stands and options for later (2026-12-15)
+
+**Measured on UVic, one core.** Plain: starting a route about 0.85 s (almost all ENG-Y1); a warm press colours its
+spots in a median 0.31 s (worst 0.89 s, about 9 ms a spot); all the work after a drop 23-65 ms (once 299 ms). With
+seats: a median press 0.88 s, but presses with many greens 4-4.75 s (the seat state, about 80 ms a spot); after a drop
+100-366 ms.
+
+**On 3 workers (4-core machine, 2026-12-15):** plain median press 156 ms (worst 449 ms); seats median 357 ms (worst
+3.3 s). About 2-2.5x: spots often wait on the same shared work first. Greens identical to one core.
+
+**What got it there:** the cache is carried across a drop (`SpotCache.After`); proof slates, "not together" answers
+and pair outcomes are carried, and a proof that used the moved section is repaired by swapping it within its group;
+the route analysis takes the cache (`RouteAnalysis.Of(..., cache)`). Clash prechecks in the search gained nothing.
+
+**Options not taken yet (Greg: note them for later):**
+1. Several cores for the spots of a press: **built** (about 2-2.5x on 3 workers).
+2. Start on hover: begin a section's spots when the cursor rests on it, and after a drop the next problem's sections.
+3. Paint as answers arrive, nearest first: **built** (faint outline first, not yellow).
+4. Column generation for seats (ledger step 3): the 80 ms a spot.
+5. A cheap seat bound before the exact seat state, so only spots near the line pay for it (with 4, or instead).
+6. Route start: work out every watch's facts in the background on load and after each save, carried across saves as
+   across a drop (Greg asked whether this was already so, 2026-12-15: it is not); or only the pairs of parts the
+   problem touches first.
+7. Not worth it: a faster slate search (the clash precheck gained nothing).
+Untested guess: the slower after-drop cases (299 ms, 366 ms) are the options of a watch made worse, worked out by
+freeing each of its sections without the cache.
