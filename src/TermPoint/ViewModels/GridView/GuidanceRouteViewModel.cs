@@ -49,9 +49,12 @@ public sealed partial class FixChoice : ObservableObject
 
 /// <summary>
 /// The "I need to move this" route of the Schedule View (Access guidance, plain version for a usability check): a bar
-/// under the grid with a heading and a status line, and, while any meeting is dragged, a map of every spot the meeting
-/// could start at, outlined while not worked out, then green or yellow as background work answers (the spot under the
-/// pointer first). A drop saves as today; the route then works out the next problem in the background.
+/// under the grid with a heading and a status line, and a map of every spot one meeting could start at, outlined while
+/// not worked out, then green or yellow as background work answers (the spot under the pointer first). The map is shown
+/// for the meeting the route began with as soon as the route is ready, then for whichever meeting the user clicks or
+/// drags (<see cref="ShowMap"/>); it stays up until a drag ends, the user clicks empty grid or presses Esc
+/// (<see cref="HideMap"/>), as the wireframe's click on an option section did (Greg, 2026-12-15). A drop saves as today;
+/// the route then works out the next problem in the background.
 ///
 /// <para><b>Threads.</b> Everything the view reads (<see cref="IsActive"/>, <see cref="BarText"/>, <see cref="Spots"/>,
 /// <see cref="SpotLooks"/>) is set on the UI thread, except <see cref="SpotLooks"/>, which one background worker fills
@@ -86,6 +89,11 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     private Task _pending = Task.CompletedTask;
     private string _statusLine = string.Empty;
     private RouteStart? _choosingFor;
+    private (string SectionId, int MeetingIndex, bool Alone)? _firstMap;
+    private IReadOnlyList<int> _mapOtherDays = [];
+    private IReadOnlyList<int> _mapPatternDays = [];
+    private string _baseHeading = string.Empty;
+    private string _alsoFixingText = string.Empty;
 
     private CancellationTokenSource? _dragCts;
     private CancellationTokenSource? _hoverCts;
@@ -136,7 +144,11 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <summary>How each spot of <see cref="Spots"/> is drawn, by (stored day, start); a spot missing from it is <see cref="SpotLook.Pending"/>.</summary>
     public IReadOnlyDictionary<(int Day, int Start), SpotLook> SpotLooks => _looks;
 
-    private readonly ConcurrentDictionary<(int Day, int Start), SpotLook> _looks = new();
+    /// <summary>
+    /// The colours of the map shown now. Each map gets a new table (<see cref="RunDragAsync"/>), and its workers write
+    /// only into their own: a worker of the previous map that finishes just as the map changes cannot colour the new one.
+    /// </summary>
+    private volatile ConcurrentDictionary<(int Day, int Start), SpotLook> _looks = new();
 
     /// <summary>The length of the dragged meeting, so the view can give each spot its height.</summary>
     public int SpotDurationMinutes { get; private set; }
@@ -160,14 +172,22 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <param name="meetingIndex">The meeting's index.</param>
     /// <param name="legal">The academic year's legal start times; the spots are these on Monday to Friday.</param>
     /// <param name="heading">The bar's heading (<see cref="GuidanceText.Heading"/>).</param>
-    public void Start(SemesterAccess semester, string sectionId, int meetingIndex, IReadOnlyList<LegalStartTime> legal, string heading)
+    /// <param name="moveAlone">
+    /// Whether the route's first map moves the meeting alone (the default) or with every meeting of the section that
+    /// starts at the same time, keeping their days (Alt held while right-clicking; Greg, 2026-12-15).
+    /// </param>
+    public void Start(SemesterAccess semester, string sectionId, int meetingIndex, IReadOnlyList<LegalStartTime> legal, string heading,
+        bool moveAlone = true)
     {
         Stop();
         int generation = _generation;
         IsActive = true;
-        Heading = heading;
+        _baseHeading = heading;
+        _alsoFixingText = string.Empty;
+        UpdateHeading();
         BarText = GuidanceText.WorkingThisOut;
         _semesterId = semester.SemesterId;
+        _firstMap = (sectionId, meetingIndex, moveAlone);
         _names = BuildNames(semester);
         _ = StartAsync(generation, semester, sectionId, meetingIndex, legal);
     }
@@ -214,7 +234,8 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         var ticked = Choices.Where(c => c.IsChecked).Select(c => c.Problem).ToList();
         IsChoosing = false;
         _choosingFor = null;
-        Heading += GuidanceText.AlsoFixing(ticked);
+        _alsoFixingText = GuidanceText.AlsoFixing(ticked);
+        UpdateHeading();
         BarText = GuidanceText.WorkingThisOut;
         _ = BeginSessionAsync(_generation, ticked.Count == 0 ? route : route.WithAlsoFix(ticked));
     }
@@ -240,6 +261,8 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             if (generation != _generation) return;
             _session = session;
             ShowStatus(GuidanceText.DragHint);
+            // The meeting the route began with counts as clicked: its map shows without a drag.
+            if (_firstMap is { } first) ShowMap(first.SectionId, first.MeetingIndex, first.Alone);
         }
         catch (Exception ex)
         {
@@ -283,6 +306,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         _verdicts.Clear();
         _statusLine = string.Empty;
         _choosingFor = null;
+        _firstMap = null;
         IsChoosing = false;
         Choices.Clear();
         ClearSpots();
@@ -291,11 +315,11 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         BarText = string.Empty;
     }
 
-    /// <summary>Sets the status line and, when no drag is held, the bar's text.</summary>
+    /// <summary>Sets the status line and, when the pointer is over no spot of the map, the bar's text.</summary>
     private void ShowStatus(string text)
     {
         _statusLine = text;
-        if (_dragCts is null) BarText = text;
+        if (_hovered is null) BarText = text;
     }
 
     /// <summary>Logs a failure of background work and tells the user, unless the route was stopped or replaced meanwhile.</summary>
@@ -307,27 +331,53 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         Dispatcher.UIThread.Post(() => { if (generation == _generation) BarText = GuidanceText.Failed; });
     }
 
-    // ── The drag ────────────────────────────────────────────────────────────────────────────────
+    // ── The map ─────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The section whose map is shown (or being worked out), or null when none is.</summary>
+    public string? MapSectionId => _dragCts is null ? null : _dragSectionId;
+
+    /// <summary>The index of the meeting whose map is shown; meaningless when <see cref="MapSectionId"/> is null.</summary>
+    public int MapMeetingIndex => _dragMeetingIndex;
 
     /// <summary>
-    /// A meeting was lifted (or Alt changed what moves with it): draws every spot it could start at, outlined, and
-    /// works them out in the background. Does nothing while the route is still starting (the drag works as it does
+    /// Whether the shown map moves the meeting alone, or with every meeting of the section that starts at the same time
+    /// (its pattern, e.g. MWF at 9:00); meaningless when <see cref="MapSectionId"/> is null.
+    /// </summary>
+    public bool MapAlone => _dragAlone;
+
+    /// <summary>
+    /// For a pattern map: the days of the pattern's other meetings, which keep their days and take the same start, so
+    /// the view draws each spot on them too (Greg, 2026-12-15: the map should read "the pattern fits here"). Empty for a
+    /// meeting moving alone, or when no map is shown.
+    /// </summary>
+    public IReadOnlyList<int> MapOtherDays => _dragCts is null ? [] : _mapOtherDays;
+
+    /// <summary>
+    /// Shows the map of one meeting: every spot it could start at, outlined, worked out in the background. Called when
+    /// the route is ready (its own meeting), when the user clicks a meeting, when a meeting is lifted, and when Alt
+    /// changes what moves with it. The map already shown for the same meeting and Alt state is kept, so lifting a
+    /// clicked meeting finds its colours done. Does nothing while the route is still starting (a drag works as it does
     /// without a route). If the app's timetable changed since the route's last drop, the route first takes it as its own.
     /// </summary>
-    /// <param name="sectionId">The section dragged.</param>
-    /// <param name="meetingIndex">The dragged meeting's index.</param>
+    /// <param name="sectionId">The section.</param>
+    /// <param name="meetingIndex">The meeting's index.</param>
     /// <param name="moveAlone">Whether the meeting moves alone (Alt not held).</param>
-    public void BeginDrag(string sectionId, int meetingIndex, bool moveAlone)
+    public void ShowMap(string sectionId, int meetingIndex, bool moveAlone)
     {
         if (!IsActive || _session is not { } session) return;
+        if (_dragCts is not null && _dragSectionId == sectionId && _dragMeetingIndex == meetingIndex && _dragAlone == moveAlone)
+            return;
         CancelDrag();
         _verdicts.Clear();
         _hovered = null;
         _dragSectionId = sectionId;
         _dragMeetingIndex = meetingIndex;
         _dragAlone = moveAlone;
+        _mapOtherDays = moveAlone ? [] : PatternDays(session, sectionId, meetingIndex);
+        _mapPatternDays = moveAlone ? [] : [.. _mapOtherDays.Append(DayOf(session, sectionId, meetingIndex)).Order()];
         var cts = new CancellationTokenSource();
         _dragCts = cts;
+        UpdateHeading();   // after _dragCts: the map counts as shown from here
 
         AccessInputs saved;
         if (_semesterId is not null && _accessState.Current.Semesters.TryGetValue(_semesterId, out var semester))
@@ -338,6 +388,39 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             return;
         }
         _ = RunDragAsync(_generation, session, saved, sectionId, meetingIndex, moveAlone, cts);
+    }
+
+    /// <summary>
+    /// Sets the bar's heading: the route's own ("Moving ENGR120 A01 (Mon 9:00)"), what the user ticked to fix too, and,
+    /// while a pattern map is shown, ", moving the MWF pattern" (Greg, 2026-12-15), naming the section when the map is
+    /// another section's.
+    /// </summary>
+    private void UpdateHeading()
+    {
+        string pattern = string.Empty;
+        if (_dragCts is not null && _mapPatternDays.Count > 1 && _dragSectionId is { } mapId)
+            pattern = GuidanceText.PatternNote(_mapPatternDays, mapId == _firstMap?.SectionId ? null : _names.Section(mapId));
+        Heading = _baseHeading + _alsoFixingText + pattern;
+    }
+
+    /// <summary>The day of one meeting of a section in the route's timetable now, or 0 when the section or meeting is gone.</summary>
+    private static int DayOf(RouteSession session, string sectionId, int meetingIndex)
+    {
+        var schedule = session.Now.Sections.FirstOrDefault(s => s.Id == sectionId)?.Schedule;
+        return schedule is not null && (uint)meetingIndex < (uint)schedule.Count ? schedule[meetingIndex].Day : 0;
+    }
+
+    /// <summary>The days of the other meetings of a section that start when the given one does (its pattern), in schedule order.</summary>
+    /// <param name="session">The route, whose timetable now holds the section.</param>
+    /// <param name="sectionId">The section.</param>
+    /// <param name="meetingIndex">The pressed meeting.</param>
+    /// <returns>The days, the pressed meeting's own left out; empty when the section or meeting is gone.</returns>
+    private static IReadOnlyList<int> PatternDays(RouteSession session, string sectionId, int meetingIndex)
+    {
+        var schedule = session.Now.Sections.FirstOrDefault(s => s.Id == sectionId)?.Schedule;
+        if (schedule is null || (uint)meetingIndex >= (uint)schedule.Count) return [];
+        return MeetingMover.MovingIndices(schedule, meetingIndex, moveAlone: false)
+            .Where(i => i != meetingIndex).Select(i => schedule[i].Day).ToList();
     }
 
     /// <summary>
@@ -359,12 +442,13 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             }, token);
             if (token.IsCancellationRequested || generation != _generation) return;
 
-            _looks.Clear();
+            var looks = new ConcurrentDictionary<(int Day, int Start), SpotLook>();
+            _looks = looks;
             Spots = spots;
             SpotDurationMinutes = spots.Count == 0 ? 0 : spots[0].Schedule[meetingIndex].DurationMinutes;
             SpotsChanged?.Invoke();
             if (_hovered is { } h) BeginHover(session, h.Day, h.Start);
-            await Task.Run(() => JudgeSpots(session, spots, token), token);
+            await Task.Run(() => JudgeSpots(session, spots, looks, token), token);
             if (!token.IsCancellationRequested) Flush(force: true);
         }
         catch (OperationCanceledException) { /* the drag ended */ }
@@ -386,7 +470,12 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// spots that need the same work wait for it rather than repeat it). Each worker, when free, takes the spot nearest
     /// the pointer that no worker has taken yet.
     /// </summary>
-    private void JudgeSpots(RouteSession session, IReadOnlyList<Spot> spots, CancellationToken token)
+    /// <param name="session">The route.</param>
+    /// <param name="spots">The map's spots.</param>
+    /// <param name="looks">The map's own colour table (see <see cref="_looks"/>).</param>
+    /// <param name="token">Cancelled when the map is hidden or replaced.</param>
+    private void JudgeSpots(RouteSession session, IReadOnlyList<Spot> spots,
+        ConcurrentDictionary<(int Day, int Start), SpotLook> looks, CancellationToken token)
     {
         var remaining = spots.ToList();
         var gate = new object();
@@ -413,23 +502,29 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             }
         }
 
+        // A cancelled drag ends each worker quietly here, inside our own code: an OperationCanceledException leaving a
+        // Task.Run lambda makes Visual Studio break on it as "user-unhandled" (Just My Code), although RunDragAsync
+        // catches it later at its await (Greg, 2026-12-15).
         void Work()
         {
-            while (Next() is { } spot)
+            try
             {
-                token.ThrowIfCancellationRequested();
-                var key = (spot.Day, spot.StartMinutes);
-                if (_looks.ContainsKey(key)) continue;   // the hover already knows this one
-                _looks[key] = session.IsGreen(spot, token) ? SpotLook.Green : SpotLook.Yellow;
-                Flush(force: false);
+                while (!token.IsCancellationRequested && Next() is { } spot)
+                {
+                    var key = (spot.Day, spot.StartMinutes);
+                    if (looks.ContainsKey(key)) continue;   // the hover already knows this one
+                    looks[key] = session.IsGreen(spot, token) ? SpotLook.Green : SpotLook.Yellow;
+                    Flush(force: false);
+                }
             }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { /* the drag ended */ }
         }
 
         int workers = Math.Min(Workers, Math.Max(1, spots.Count));
         if (workers == 1) { Work(); return; }
         var tasks = new Task[workers];
-        for (int i = 0; i < workers; i++) tasks[i] = Task.Run(Work, token);
-        Task.WaitAll(tasks, token);
+        for (int i = 0; i < workers; i++) tasks[i] = Task.Run(Work);
+        Task.WaitAll(tasks);   // each worker returns soon after a cancel (the judge checks the token as it goes)
     }
 
     /// <summary>Announces changed spots on the UI thread, at most about every <see cref="FlushInterval"/> unless forced.</summary>
@@ -448,8 +543,8 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The pointer is over a spot while dragging: that spot is judged next, and the bar shows its full verdict as soon as
-    /// it is worked out ("Working this out" until then). Does nothing when no drag with a map is held.
+    /// The pointer is over a spot of the shown map (dragging or not): that spot is judged next, and the bar shows its full
+    /// verdict as soon as it is worked out ("Working this out" until then). Does nothing when no map is shown.
     /// </summary>
     /// <param name="day">The pressed meeting's day where a drop would put it.</param>
     /// <param name="startMinutes">The pressed meeting's start where a drop would put it.</param>
@@ -490,8 +585,13 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     {
         try
         {
-            var verdict = await Task.Run(() => session.Judge(spot, cts.Token), cts.Token);
-            if (cts.IsCancellationRequested || generation != _generation) return;
+            // The cancel is caught inside the lambda, not at the await, so Visual Studio does not break on it (see JudgeSpots).
+            var verdict = await Task.Run(() =>
+            {
+                try { return session.Judge(spot, cts.Token); }
+                catch (OperationCanceledException) when (cts.IsCancellationRequested) { return (SpotVerdict?)null; }
+            }, cts.Token);
+            if (verdict is null || cts.IsCancellationRequested || generation != _generation) return;
             _verdicts[key] = verdict;
             _looks[key] = verdict.Rank is SpotRank.Solved or SpotRank.Swap ? SpotLook.Green : SpotLook.Yellow;
             if (_hovered == key) BarText = GuidanceText.VerdictLine(key.Day, key.Start, verdict, _names, sectionId);
@@ -504,16 +604,30 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         }
     }
 
+    /// <summary>The pointer left every spot of the shown map: the bar shows the route's status line again.</summary>
+    public void Unhover()
+    {
+        if (_hovered is null) return;
+        _hoverCts?.Cancel();
+        _hovered = null;
+        if (IsActive) BarText = _statusLine;
+    }
+
     /// <summary>
-    /// The drag ended (dropped or cancelled): stops the background work, hides the map and puts the status line back.
-    /// The verdicts already worked out are kept until the next drag, so a drop can still use the one it was promised.
+    /// Hides the map (a drag ended, dropped or cancelled; the user clicked empty grid or pressed Esc): stops the
+    /// background work and puts the status line back. The verdicts already worked out are kept until the next map, so a
+    /// drop can still use the one it was promised.
     /// </summary>
-    public void EndDrag()
+    public void HideMap()
     {
         if (_dragCts is null) return;
         CancelDrag();
         ClearSpots();
-        if (IsActive) BarText = _statusLine;
+        if (IsActive)
+        {
+            BarText = _statusLine;
+            UpdateHeading();
+        }
     }
 
     /// <summary>Cancels the drag's workers.</summary>
@@ -532,7 +646,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     {
         bool had = Spots.Count > 0;
         Spots = [];
-        _looks.Clear();
+        _looks = new ConcurrentDictionary<(int Day, int Start), SpotLook>();
         SpotDurationMinutes = 0;
         if (had) SpotsChanged?.Invoke();
     }
@@ -587,7 +701,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             if (generation != _generation) return;
             string line = GuidanceText.AfterDrop(result, _names, movedId);
             _statusLine = line;
-            if (_dragCts is null) BarText = line;
+            if (_hovered is null) BarText = line;
         }
         catch (Exception ex)
         {

@@ -38,6 +38,12 @@ public partial class ScheduleGridView : UserControl
     private readonly List<EntryRowInfo> _entryRowRegistry = new();
 
     /// <summary>
+    /// The semester sub-column each section's lines sit in, filled by <see cref="Render"/>, so the route's map can be
+    /// drawn for a section the user did not press (the meeting a route began with).
+    /// </summary>
+    private readonly Dictionary<string, int> _sectionSubColumn = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Subject marker brushes by <c>#RRGGBB</c> string (case-insensitive), so a reload re-uses one brush per subject
     /// colour instead of allocating one per tile line. Colours come from the user's settings, so the cache stays tiny.
     /// </summary>
@@ -290,6 +296,8 @@ public partial class ScheduleGridView : UserControl
             _canvas.PointerMoved       += OnCanvasPointerMoved;
             _canvas.PointerReleased    += OnCanvasPointerReleased;
             _canvas.PointerCaptureLost += (_, _) => EndDrag();
+            // A press on empty grid reaches the canvas only when no tile or header handled it: it hides the route's map.
+            _canvas.PointerPressed     += OnCanvasPointerPressed;
         }
 
         if (slider is not null)
@@ -403,6 +411,7 @@ public partial class ScheduleGridView : UserControl
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         EndDrag();
+        ClearSpotLayer();   // also stops watching the window's Esc for the route's map
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
@@ -477,7 +486,9 @@ public partial class ScheduleGridView : UserControl
 
         EndDrag();   // a re-render mid-drag cancels the drag: the tiles it was lifted from are gone
         _canvas.Children.Clear();
+        _spotLayer.Clear();   // its frames went with the children; RedrawSpotLayer draws a shown map again below
         _entryRowRegistry.Clear();
+        _sectionSubColumn.Clear();
         _stripVisuals.Clear();
         _markControls.Clear();
         // The canvas (and any flash overlay on it) is gone: stop the running flash and start a fresh token.
@@ -1306,6 +1317,8 @@ public partial class ScheduleGridView : UserControl
                         _entryRowRegistry.Add(new EntryRowInfo(entryRow, entryLabel, entryId, entry.IsOverlay, entry.IsDeemphasized, isConflict ? conflictGlow : entryRowBg,
                                                                selectionRing, access));
 
+                    if (!entry.IsCommitment && entry.MeetingIndex >= 0) _sectionSubColumn[entry.SectionId] = subIdx;
+
                     entryRow.PointerPressed += (sender, e) =>
                     {
                         // Plain commitment tiles (instructor blocks) are display-only: they carry
@@ -1321,6 +1334,7 @@ public partial class ScheduleGridView : UserControl
                             if (!entry.IsMeeting && _vm is not null)
                             {
                                 var ctx = (TileClickContext)((Border)sender!).Tag!;
+                                _vm.RouteStartsAsPattern = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
                                 _vm.PrepareContextMenu(ctx.SectionId, ctx.Day, ctx.StartMinutes, ctx.MeetingIndex);
                                 AnchorTileMenuAt(e);
                                 _vm.ContextMenu.IsOpen = true;
@@ -1477,6 +1491,7 @@ public partial class ScheduleGridView : UserControl
 
         RenderGhostOverlay();
         RefreshStripMarks();
+        RedrawSpotLayer();   // the route's map, when one is shown, outlives a re-render
 
         }
         catch (Exception ex)
@@ -2025,6 +2040,11 @@ public partial class ScheduleGridView : UserControl
         /// </summary>
         public bool? RouteAlone { get; set; }
         /// <summary>
+        /// True when the lifted meeting's route map was showing its pattern (Alt pressed, or Alt held on the right-click,
+        /// before the drag): the drag then moves the pattern without Alt held (Greg, 2026-12-15).
+        /// </summary>
+        public bool PatternFromMap { get; set; }
+        /// <summary>
         /// The last pointer position relative to the grid's ScrollViewer (may lie outside it), so auto-scroll can keep
         /// the ghost under a pointer that is not moving while the grid scrolls beneath it.
         /// </summary>
@@ -2082,7 +2102,12 @@ public partial class ScheduleGridView : UserControl
     /// <param name="e">The move.</param>
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_drag is not { } drag || _vm is null) return;
+        if (_vm is null) return;
+        if (_drag is not { } drag)
+        {
+            HoverMap(e.GetPosition(_canvas));
+            return;
+        }
         var pos = e.GetPosition(_canvas);
 
         if (!drag.Lifted)
@@ -2096,6 +2121,8 @@ public partial class ScheduleGridView : UserControl
 
             drag.Session = session;
             drag.Lifted = true;
+            drag.PatternFromMap = _vm.Route.MapSectionId == drag.Context.SectionId
+                                  && _vm.Route.MapMeetingIndex == drag.Context.MeetingIndex && !_vm.Route.MapAlone;
             drag.SourceOpacity = drag.SourceRow.Opacity;
             drag.SourceRow.Opacity = Resource<double>("MeetingDragSourceOpacity", 0.4);
             SetTileHoversEnabled(drag, false);
@@ -2174,7 +2201,7 @@ public partial class ScheduleGridView : UserControl
     private static void ReadDragModifiers(MeetingDragState drag, KeyModifiers modifiers)
     {
         drag.Free = modifiers.HasFlag(KeyModifiers.Shift);
-        drag.MoveGroup = modifiers.HasFlag(KeyModifiers.Alt);
+        drag.MoveGroup = modifiers.HasFlag(KeyModifiers.Alt) || drag.PatternFromMap;
     }
 
     /// <summary>
@@ -2186,7 +2213,22 @@ public partial class ScheduleGridView : UserControl
     private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (_drag is not { } drag) return;
-        if (!drag.Lifted) { EndDrag(); return; }
+        if (!drag.Lifted)
+        {
+            // A click on a meeting while a route is on shows that meeting's map; Alt-click, moving with the meetings
+            // that share its start (as Alt does in a drag).
+            // A plain click on the meeting whose map is shown keeps that map as it is (alone or pattern).
+            var clicked = drag.Context;
+            bool alone = !e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+            EndDrag();
+            if (_vm?.Route is { IsActive: true } route)
+            {
+                if (alone && route.MapSectionId == clicked.SectionId && route.MapMeetingIndex == clicked.MeetingIndex)
+                    alone = route.MapAlone;
+                route.ShowMap(clicked.SectionId, clicked.MeetingIndex, alone);
+            }
+            return;
+        }
 
         var viewport = GridViewport();
         var inView = viewport is not null && e.GetPosition(viewport) is var p
@@ -2197,7 +2239,7 @@ public partial class ScheduleGridView : UserControl
         UpdateDrag(drag, e.GetPosition(_canvas));
         var session = drag.Session;
         var preview = drag.Preview;
-        // The route's swap partner is asked for before the drag ends (see GuidanceRouteViewModel.EndDrag).
+        // The route's swap partner is asked for before the drag ends (see GuidanceRouteViewModel.HideMap).
         var swap = session is not null && preview is { CanDrop: true } ? _vm?.Route.SwapFor(session, preview) : null;
 
         // End first: the commit reloads the grid, which re-renders (and would cancel) it anyway.
@@ -2257,7 +2299,7 @@ public partial class ScheduleGridView : UserControl
         }
         else if (e.Key is Key.LeftAlt or Key.RightAlt)
         {
-            drag.MoveGroup = false;
+            drag.MoveGroup = drag.PatternFromMap;
             UpdateDrag(drag, drag.LastPoint);
             e.Handled = true;
         }
@@ -2305,7 +2347,7 @@ public partial class ScheduleGridView : UserControl
         if (drag.RouteAlone != alone)
         {
             drag.RouteAlone = alone;
-            _vm.Route.BeginDrag(session.SectionId, session.MeetingIndex, alone);
+            _vm.Route.ShowMap(session.SectionId, session.MeetingIndex, alone);
         }
         if (drag.Preview is { CanDrop: true, Result.Schedule: { } schedule } && session.MeetingIndex < schedule.Count)
             _vm.Route.Hover(schedule[session.MeetingIndex].Day, schedule[session.MeetingIndex].StartMinutes, alone);
@@ -2522,9 +2564,9 @@ public partial class ScheduleGridView : UserControl
         if (drag is { Lifted: true })
         {
             _vm?.EndDragAccess();
-            _vm?.Route.EndDrag();
+            _vm?.Route.HideMap();   // a drag ends its map; a press that never lifted (a click) leaves a shown map up
+            ClearSpotLayer();
         }
-        ClearSpotLayer();
         UpdateDragAccessBox(); // _drag is null now, so this removes the box
         if (_dragTopLevel is { } top)
         {
@@ -2547,27 +2589,33 @@ public partial class ScheduleGridView : UserControl
     /// <summary>The Z-order of the spot layer: just below the drag ghosts.</summary>
     private const int SpotZIndex = DragZIndex - 1;
 
-    /// <summary>One spot's frame on the canvas and how it is drawn now.</summary>
-    private sealed record SpotVisual(Border Frame, SpotLook Look);
+    /// <summary>
+    /// One frame of a spot on the canvas, how it is drawn now, and the spot it belongs to (a pattern spot has one frame on
+    /// each day of the pattern, all for the pressed meeting's day and start).
+    /// </summary>
+    private sealed record SpotVisual(Border Frame, SpotLook Look, (int Day, int Start) Spot);
 
-    /// <summary>The spot frames on the canvas, by (stored day, start). Kept between redraws so only the colours of changed spots are touched.</summary>
+    /// <summary>The spot frames on the canvas, by the (stored day, start) each is drawn at. Kept between redraws so only the colours of changed spots are touched.</summary>
     private readonly Dictionary<(int Day, int Start), SpotVisual> _spotLayer = new();
 
     /// <summary>
-    /// Draws the route's spots for the drag held now (<see cref="GuidanceRouteViewModel.Spots"/>): one frame per spot, in
-    /// the dragged tile's semester column of the spot's day, placed like a drag ghost, outlined while not worked out and
-    /// filled green or yellow once it is. Frames are reused: a redraw creates frames for new spots, repaints those whose
-    /// look changed and removes the rest. Nothing is drawn when no meeting is lifted or no route is on.
+    /// Draws the route's map (<see cref="GuidanceRouteViewModel.Spots"/>), shown for a clicked or dragged meeting: one
+    /// frame per spot, in the section's semester column of the spot's day, placed like a drag ghost, outlined while not
+    /// worked out and filled green or yellow once it is. Frames are reused: a redraw creates frames for new spots,
+    /// repaints those whose look changed and removes the rest. Nothing is drawn when no map is shown. While a map is up,
+    /// Esc hides it (<see cref="OnMapKeyDown"/>).
     /// </summary>
     private void RedrawSpotLayer()
     {
-        if (_canvas is null || _vm is null || _drag is not { Lifted: true } drag
+        if (_canvas is null || _vm is null || _vm.Route.MapSectionId is not { } mapSectionId
+            || !_sectionSubColumn.TryGetValue(mapSectionId, out int subColumn)
             || _cachedDayXOffsets is null || _cachedDayColWidths is null || _cachedGridlineYOffsets is null
             || _vm.Route.Spots.Count == 0)
         {
             ClearSpotLayer();
             return;
         }
+        WatchMapKeys(true);
 
         var route = _vm.Route;
         var data = _vm.GridData;
@@ -2575,44 +2623,50 @@ public partial class ScheduleGridView : UserControl
         double inset = Resource<double>("GuidanceSpotInset", 2);
         var thickness = new Thickness(Resource<double>("GuidanceSpotBorderThickness", 1));
         var seen = new HashSet<(int Day, int Start)>();
+        var otherDays = route.MapOtherDays;
         foreach (var spot in route.Spots)
         {
-            var key = (spot.Day, spot.StartMinutes);
-            if (data.FirstColumnOfDay(spot.Day) is not int firstCol || data.DayColumns[firstCol].IsFolded) continue;
-            int flatCol = firstCol + drag.SubColumn;
-            if (flatCol >= data.DayColumns.Count || data.DayOfColumn(flatCol) != spot.Day) continue;
-            seen.Add(key);
-
-            var look = route.SpotLooks.TryGetValue(key, out var l) ? l : SpotLook.Pending;
-            if (_spotLayer.TryGetValue(key, out var visual))
+            var spotKey = (spot.Day, spot.StartMinutes);
+            var look = route.SpotLooks.TryGetValue(spotKey, out var l) ? l : SpotLook.Pending;
+            // A pattern spot is drawn on every day of the pattern: the verdict is for all its meetings at this start.
+            foreach (int day in otherDays.Prepend(spot.Day))
             {
-                if (visual.Look != look)
+                var key = (day, spot.StartMinutes);
+                if (data.FirstColumnOfDay(day) is not int firstCol || data.DayColumns[firstCol].IsFolded) continue;
+                int flatCol = firstCol + subColumn;
+                if (flatCol >= data.DayColumns.Count || data.DayOfColumn(flatCol) != day) continue;
+                seen.Add(key);
+
+                if (_spotLayer.TryGetValue(key, out var visual))
                 {
-                    PaintSpot(visual.Frame, look);
-                    _spotLayer[key] = visual with { Look = look };
+                    if (visual.Look != look || visual.Spot != spotKey)
+                    {
+                        PaintSpot(visual.Frame, look);
+                        _spotLayer[key] = visual with { Look = look, Spot = spotKey };
+                    }
+                    continue;
                 }
-                continue;
-            }
 
-            var (x, w) = GetDayGroupContentBounds(flatCol, _cachedSemesterCount, _cachedDayXOffsets, _cachedDayColWidths);
-            double startY = _cachedEffectiveHeaderHeight
-                          + GridGeometry.YOfMinutes(spot.StartMinutes, data.FirstRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
-            double endY   = _cachedEffectiveHeaderHeight
-                          + GridGeometry.YOfMinutes(spot.StartMinutes + route.SpotDurationMinutes, data.FirstRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
-            var frame = new Border
-            {
-                Width            = Math.Max(w - inset * 2, 1),
-                Height           = Math.Max(endY - startY - padV * 2, 1),
-                BorderThickness  = thickness,
-                CornerRadius     = new CornerRadius(3),
-                IsHitTestVisible = false,
-                ZIndex           = SpotZIndex,
-            };
-            PaintSpot(frame, look);
-            Canvas.SetLeft(frame, x + inset);
-            Canvas.SetTop(frame, startY + padV);
-            _canvas.Children.Add(frame);
-            _spotLayer[key] = new SpotVisual(frame, look);
+                var (x, w) = GetDayGroupContentBounds(flatCol, _cachedSemesterCount, _cachedDayXOffsets, _cachedDayColWidths);
+                double startY = _cachedEffectiveHeaderHeight
+                              + GridGeometry.YOfMinutes(spot.StartMinutes, data.FirstRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
+                double endY   = _cachedEffectiveHeaderHeight
+                              + GridGeometry.YOfMinutes(spot.StartMinutes + route.SpotDurationMinutes, data.FirstRowMinutes, _cachedGridlineYOffsets, HalfHourHeight);
+                var frame = new Border
+                {
+                    Width            = Math.Max(w - inset * 2, 1),
+                    Height           = Math.Max(endY - startY - padV * 2, 1),
+                    BorderThickness  = thickness,
+                    CornerRadius     = new CornerRadius(3),
+                    IsHitTestVisible = false,
+                    ZIndex           = SpotZIndex,
+                };
+                PaintSpot(frame, look);
+                Canvas.SetLeft(frame, x + inset);
+                Canvas.SetTop(frame, startY + padV);
+                _canvas.Children.Add(frame);
+                _spotLayer[key] = new SpotVisual(frame, look, spotKey);
+            }
         }
 
         foreach (var key in _spotLayer.Keys.Where(k => !seen.Contains(k)).ToList())
@@ -2641,13 +2695,106 @@ public partial class ScheduleGridView : UserControl
         });
     }
 
-    /// <summary>Removes every spot frame from the canvas.</summary>
+    /// <summary>Removes every spot frame from the canvas and stops watching Esc for the map.</summary>
     private void ClearSpotLayer()
     {
+        WatchMapKeys(false);
         if (_spotLayer.Count == 0) return;
         if (_canvas is not null)
             foreach (var visual in _spotLayer.Values) _canvas.Children.Remove(visual.Frame);
         _spotLayer.Clear();
+    }
+
+    /// <summary>The window whose Esc is watched while the route's map is shown, or null.</summary>
+    private TopLevel? _mapTopLevel;
+
+    /// <summary>Starts or stops watching the window's keys for <see cref="OnMapKeyDown"/> and <see cref="OnMapKeyUp"/>.</summary>
+    /// <param name="on">True while a map is shown.</param>
+    private void WatchMapKeys(bool on)
+    {
+        if (on && _mapTopLevel is null && TopLevel.GetTopLevel(this) is { } top)
+        {
+            _mapTopLevel = top;
+            top.AddHandler(InputElement.KeyDownEvent, OnMapKeyDown, RoutingStrategies.Tunnel);
+            top.AddHandler(InputElement.KeyUpEvent, OnMapKeyUp, RoutingStrategies.Tunnel);
+        }
+        else if (!on && _mapTopLevel is { } watched)
+        {
+            watched.RemoveHandler(InputElement.KeyDownEvent, OnMapKeyDown);
+            watched.RemoveHandler(InputElement.KeyUpEvent, OnMapKeyUp);
+            _mapTopLevel = null;
+            _mapAltDown = false;
+        }
+    }
+
+    /// <summary>True from an Alt press to its release while a map is shown, so the key's repeats do not switch the map again.</summary>
+    private bool _mapAltDown;
+
+    /// <summary>
+    /// Keys while the route's map is shown and no meeting is lifted: Esc hides the map; pressing Alt switches it between
+    /// the meeting alone and its pattern (every meeting of the section starting at the same time), worked out again
+    /// (Greg, 2026-12-15: "prior to a drag clicks Alt, rebuild the heat map"). Alt is marked handled, press and release,
+    /// so the window's menu does not take it (see <see cref="OnDragKeyDown"/>). While a meeting is lifted the drag's own
+    /// handler (added later, so it runs first) handles the keys.
+    /// </summary>
+    /// <param name="sender">The window.</param>
+    /// <param name="e">The key.</param>
+    private void OnMapKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || _drag is { Lifted: true } || _vm?.Route is not { MapSectionId: { } sectionId } route) return;
+        if (e.Key == Key.Escape)
+        {
+            route.HideMap();
+            e.Handled = true;
+        }
+        else if (e.Key is Key.LeftAlt or Key.RightAlt)
+        {
+            if (!_mapAltDown) route.ShowMap(sectionId, route.MapMeetingIndex, !route.MapAlone);
+            _mapAltDown = true;
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Alt let go while the route's map is shown: marked handled, so the window's menu does not open.</summary>
+    /// <param name="sender">The window.</param>
+    /// <param name="e">The key.</param>
+    private void OnMapKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.LeftAlt or Key.RightAlt) || !_mapAltDown) return;
+        _mapAltDown = false;
+        e.Handled = true;
+    }
+
+    /// <summary>A left press on empty grid (no tile or header handled it) hides the route's map.</summary>
+    /// <param name="sender">The canvas.</param>
+    /// <param name="e">The press.</param>
+    private void OnCanvasPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_vm?.Route.MapSectionId is null || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed) return;
+        _vm.Route.HideMap();
+    }
+
+    /// <summary>
+    /// The pointer moved over the grid with no meeting lifted: when the route's map is shown, the spot under the
+    /// pointer gets its verdict in the bar, as during a drag. Spots overlap (one every legal start, each as long as the
+    /// meeting), so the one whose middle is nearest the pointer is taken; off every spot, the bar shows the route's status.
+    /// </summary>
+    /// <param name="pos">The pointer, in canvas coordinates.</param>
+    private void HoverMap(Point pos)
+    {
+        if (_vm?.Route.MapSectionId is null || _spotLayer.Count == 0) return;
+        (int Day, int Start)? best = null;
+        double bestDistance = double.MaxValue;
+        foreach (var visual in _spotLayer.Values)
+        {
+            var frame = visual.Frame;
+            double left = Canvas.GetLeft(frame), top = Canvas.GetTop(frame);
+            if (pos.X < left || pos.X > left + frame.Width || pos.Y < top || pos.Y > top + frame.Height) continue;
+            double distance = Math.Abs(pos.Y - (top + frame.Height / 2));
+            if (distance < bestDistance) { bestDistance = distance; best = visual.Spot; }
+        }
+        if (best is { } spot) _vm.Route.Hover(spot.Day, spot.Start, _vm.Route.MapAlone);
+        else _vm.Route.Unhover();
     }
 
     /// <summary>

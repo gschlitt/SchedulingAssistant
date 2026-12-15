@@ -507,6 +507,13 @@ public partial class ScheduleGridViewModel : ViewModelBase
     private SemesterAccess? SemesterOf(string sectionId) =>
         _accessState.Current.Semesters.Values.FirstOrDefault(s => s.Inputs.Sections.Any(x => x.Id == sectionId));
 
+    /// <summary>
+    /// Set by the view when it opens a tile's right-click menu: whether Alt was held, so "I need to move this" starts
+    /// with the map of the meeting's pattern (every meeting of the section starting at the same time) rather than the
+    /// meeting alone (Greg, 2026-12-15).
+    /// </summary>
+    public bool RouteStartsAsPattern { get; set; }
+
     /// <summary>Whether the context menu offers "I need to move this" for a section: it is in a semester with at least one watch.</summary>
     /// <param name="sectionId">The section's id.</param>
     /// <returns><c>true</c> when a route can be started.</returns>
@@ -529,6 +536,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// <param name="meetingIndex">The meeting's index in its schedule.</param>
     private void StartRoute(string sectionId, int meetingIndex)
     {
+        // RouteStartsAsPattern: Alt was held on the right-click that opened the menu (set by the view).
         try
         {
             var semester = SemesterOf(sectionId);
@@ -538,7 +546,8 @@ public partial class ScheduleGridViewModel : ViewModelBase
             IReadOnlyList<LegalStartTime> legal = string.IsNullOrEmpty(ayId) ? [] : _legalStartTimeRepo.GetAll(ayId);
             var meeting = section.Schedule[meetingIndex];
             Route.Start(semester, sectionId, meetingIndex, legal,
-                GuidanceText.Heading(GuidanceRouteViewModel.SectionName(semester.Inputs, section), meeting.Day, meeting.StartMinutes));
+                GuidanceText.Heading(GuidanceRouteViewModel.SectionName(semester.Inputs, section), meeting.Day, meeting.StartMinutes),
+                moveAlone: !RouteStartsAsPattern);
         }
         catch (Exception ex)
         {

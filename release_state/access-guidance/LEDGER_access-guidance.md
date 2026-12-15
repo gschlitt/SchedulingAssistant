@@ -18,22 +18,21 @@ seated, and where the limit is), walk the route step by step in a panel, and tru
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** On branch access-guidance. The plain version is on screen ("I need to move this", the "Also fix" box, the
-green or yellow drag map on several cores, the verdict in the bar) and Greg's first hand test led to "Also fix". Wording
-beyond the problem names is draft; the screen layer has no tests yet. Seat presses can still take about 3 s.
+**State:** On branch access-guidance. The plain version is on screen and tested; Greg's usability check reshaped it
+(the map shows on a click, pattern maps with Alt, a "Done" line naming what was fixed). Column generation is next, by
+Greg's choice; the route panel's trail is what the usability check missed most. Seat presses can still take about 3 s.
 
 <details>
-<summary>Steps (6 left)</summary>
+<summary>Steps (5 left)</summary>
 
-1. Greg's usability check of the on-screen version; adjust the plan from it (pale and bold green is one idea).
-2. Tests for the screen layer: the drop's spot, the swap save, the "Also fix" choices (including a subset).
-3. Engine: seating by column generation (students seated per watch and together, the limiting sections, a moved
+1. Engine: seating by column generation (students seated per watch and together, the limiting sections, a moved
    section's reach), replacing the slate list; then make signups scale. Speed options noted in the item notes.
-4. Charter: rewrite the ranks and what guidance is for (effect of a move, not suggestions, "Also fix"), for Greg's OK.
-5. The Access tab and route panel: the watch's checkbox and Students box, the overage setting, seat and risk lines
+2. Greg's usability check goes on alongside (pale and bold green is one idea still open).
+3. Charter: rewrite the ranks and what guidance is for (effect of a move, not suggestions, "Also fix"), for Greg's OK.
+4. The Access tab and route panel: the watch's checkbox and Students box, the overage setting, seat and risk lines
    (wording approved by Greg); the ways in, the problem list with its "Why", options ranked by reach, the trail and
    the ways out; the map's legend; the draft wording approved.
-6. Greg's hand check, then a field test.
+5. Greg's hand check, then a field test.
 
 </details>
 
@@ -42,6 +41,8 @@ beyond the problem names is draft; the screen layer has no tests yet. Seat press
 - Should Boise Nursing (CSV only) be imported as a fifth school, and are real legal times wanted for GT, UofT, UVic?
 - The brute-force check leaves registration risk and exposure notes to the after-drop check: is that enough?
 - Should seat shortages be offered in "Also fix", and should "Done" or a save end a route?
+- Should the route panel (step 4) come before the charter, or even before column generation? Greg is holding it.
+- Should a pattern move to other days (the stored day patterns, e.g. MWF to TR)? Held until pattern maps are tried.
 
 Notes, with the engine plan: [guidance-in-app/NOTES.md](guidance-in-app/NOTES.md) · Charter:
 [access-guidance-charter.md](../../designs/access-guidance/access-guidance-charter.md)

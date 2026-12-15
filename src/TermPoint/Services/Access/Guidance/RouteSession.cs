@@ -12,9 +12,15 @@ namespace TermPoint.Services.Access.Guidance;
 /// When <paramref name="Next"/> is the declared root: the problems it must also fix
 /// (<see cref="RouteProblem.AlsoFix"/>) that are still not fixed, in that order; otherwise empty.
 /// </param>
+/// <param name="Fixed">
+/// When <paramref name="IsDone"/>: the problems the user chose to fix, now fixed, so the bar can say so (Greg,
+/// 2026-12-15: "the problem as selected by the user is actually solved. We should say so"): the route's root first
+/// (declared, or the watch problem the route began from), then, for a declared root, the problems ticked in "Also fix",
+/// in order. Empty when the route is not done.
+/// </param>
 public sealed record DropResult(
     RouteAnalysis Analysis, RouteProblem? Next, IReadOnlyList<Disagreement> Disagreements, bool IsDone,
-    IReadOnlyList<RouteProblem> RootLeft);
+    IReadOnlyList<RouteProblem> RootLeft, IReadOnlyList<RouteProblem> Fixed);
 
 /// <summary>
 /// One "I need to move this" route as the app runs it: the route's fixed start plus the timetable now, the problem
@@ -190,7 +196,8 @@ public sealed class RouteSession
             IReadOnlyList<RouteProblem> rootLeft = analysis.Current is { Kind: RouteProblemKind.Declared }
                 ? (analysis.Current.AlsoFix ?? []).Where(p => !WatchProblems.IsFixed(p, Route, after, cache.FactsNow)).ToList()
                 : [];
-            return new DropResult(analysis, analysis.Current, disagreements, analysis.AtFinish, rootLeft);
+            IReadOnlyList<RouteProblem> fixedNow = analysis.AtFinish ? [Route.Root, .. Route.Root.AlsoFix ?? []] : [];
+            return new DropResult(analysis, analysis.Current, disagreements, analysis.AtFinish, rootLeft, fixedNow);
         }
     }
 

@@ -45,6 +45,18 @@ public static class GuidanceText
     public static string AlsoFixing(IReadOnlyList<RouteProblem> problems) =>
         problems.Count == 0 ? string.Empty : ", also fixing: " + string.Join(", ", problems.Select(p => Name(p.Kind)).Distinct());
 
+    /// <summary>
+    /// The end of the bar's heading while the map moves a pattern (every meeting of a section that starts at the same
+    /// time): ", moving the MWF pattern", or ", moving the TR pattern of PHYS111 B07" for another section's. Approved
+    /// wording (Greg, 2026-12-15). Days use the grid's letters (M T W R F, Sa, Su).
+    /// </summary>
+    /// <param name="days">The pattern's stored days (1 = Monday), in order.</param>
+    /// <param name="otherSectionName">The section's name when it is not the route's own section; null otherwise.</param>
+    /// <returns>The text to append to the heading.</returns>
+    public static string PatternNote(IReadOnlyList<int> days, string? otherSectionName) =>
+        $", moving the {string.Concat(days.Select(GridView.FoldedDayStrip.Letter))} pattern"
+        + (otherSectionName is null ? string.Empty : " of " + otherSectionName);
+
     /// <summary>The bar's line when the background work failed.</summary>
     public const string Failed = "Couldn't work this out. Stop and try again.";
 
@@ -65,6 +77,12 @@ public static class GuidanceText
 
     /// <summary>The start of the line for a spot that cannot be judged.</summary>
     public const string NotCheckedLead = "Can't judge. Not checked: ";
+
+    /// <summary>
+    /// The line for a spot of a section no watch covers (for example one shown because its instructor is overlaid), so
+    /// only instructor and room clashes are judged. Approved wording (Greg, 2026-12-15).
+    /// </summary>
+    public const string NoWatchLine = "No watch covers this section; only clashes are checked.";
 
     /// <summary>The start of the line saying the map did not show something.</summary>
     public const string CheckLead = "Check: the map didn't show this";
@@ -175,6 +193,9 @@ public static class GuidanceText
             SpotRank.FixesWithNewProblems => FixesWithNewProblemsLead + harms,
             SpotRank.Worse => WorseLead + harms,
             SpotRank.HarmsNothing => HarmsNothingLine,
+            // Not checked with no watch named: the judge found no watch covering the section (SpotJudge.Judge lists every
+            // covering watch it could not check), so there was nothing to judge but clashes.
+            _ when verdict.UncheckedWatchIds.Count == 0 => NoWatchLine,
             _ => NotCheckedLead + string.Join(", ", verdict.UncheckedWatchIds.Select(names.Watch)),
         };
     }
@@ -188,7 +209,7 @@ public static class GuidanceText
     /// <returns>The line.</returns>
     public static string AfterDrop(DropResult result, GuidanceNames names, string? movedSectionId = null)
     {
-        string status = result.IsDone ? Done : NextLine(result, names, movedSectionId);
+        string status = result.IsDone ? DoneLine(result.Fixed, names) : NextLine(result, names, movedSectionId);
         return result.Disagreements.Count == 0 ? status : DisagreementLine(result.Disagreements, names, movedSectionId) + " " + status;
     }
 
@@ -204,6 +225,56 @@ public static class GuidanceText
             ? CheckLead + CheckTail
             : $"{CheckLead}: {HarmsText(harms, names, movedSectionId)}{CheckTail}";
     }
+
+    /// <summary>The end of every done line that names what it fixed.</summary>
+    private const string DoneTail = ". Nothing TermPoint checks got worse.";
+
+    /// <summary>
+    /// The line when the route is done, naming the problems the user chose to fix (approved wording, Greg, 2026-12-15):
+    /// for "I need to move this" with ticks, "Done: it's moved and no longer stranded in BMEG-Y2. Nothing TermPoint
+    /// checks got worse." (strandings share one clause; other kinds add theirs, joined with "and"); for a watch
+    /// problem's route, "Done: BMEG230 L1C is no longer stranded in BMEG-Y2. Nothing TermPoint checks got worse.";
+    /// with no tick, <see cref="Done"/>.
+    /// </summary>
+    /// <param name="fixedProblems">What the route fixed (<see cref="DropResult.Fixed"/>): its root first, then the ticked problems.</param>
+    /// <param name="names">The name lookups.</param>
+    /// <returns>The line.</returns>
+    public static string DoneLine(IReadOnlyList<RouteProblem> fixedProblems, GuidanceNames names)
+    {
+        if (fixedProblems.Count == 0) return Done;
+        if (fixedProblems[0].Kind != RouteProblemKind.Declared) return $"Done: {FixedClause(fixedProblems[0], names)}{DoneTail}";
+
+        var ticked = fixedProblems.Skip(1).ToList();
+        if (ticked.Count == 0) return Done;
+        static bool IsStranding(RouteProblem p) => p.Kind is RouteProblemKind.Stranded or RouteProblemKind.EveryFixStranded;
+        var clauses = new List<string>();
+        var strandedIn = ticked.Where(IsStranding).Select(p => names.Watch(p.WatchId ?? string.Empty)).Distinct().ToList();
+        if (strandedIn.Count > 0) clauses.Add("no longer stranded in " + JoinAnd(strandedIn));
+        clauses.AddRange(ticked.Where(p => !IsStranding(p)).Select(p => FixedClause(p, names)).Distinct());
+        return $"Done: it's moved and {JoinAnd(clauses)}{DoneTail}";
+    }
+
+    /// <summary>A fixed watch problem as a clause, "BMEG-Y2 has a full slate again".</summary>
+    /// <param name="p">The problem.</param>
+    /// <param name="names">The name lookups.</param>
+    /// <returns>The clause.</returns>
+    private static string FixedClause(RouteProblem p, GuidanceNames names)
+    {
+        string watch = names.Watch(p.WatchId ?? string.Empty);
+        return p.Kind switch
+        {
+            RouteProblemKind.Stranded or RouteProblemKind.EveryFixStranded when p.SectionIds.Count > 0 =>
+                $"{names.Section(p.SectionIds[0])} is no longer stranded in {watch}",
+            RouteProblemKind.NoFullSlate => $"{watch} has a full slate again",
+            RouteProblemKind.Narrowed => $"the bottleneck in {watch} is gone",
+            RouteProblemKind.SeatShortage => $"{watch} is no longer short of seats",
+            _ => $"{watch} is fixed",
+        };
+    }
+
+    /// <summary>Joins phrases as "a", "a and b", "a, b and c".</summary>
+    private static string JoinAnd(IReadOnlyList<string> parts) =>
+        parts.Count <= 1 ? string.Join(string.Empty, parts) : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1];
 
     /// <summary>"Next: ..." for the problem the route has now.</summary>
     private static string NextLine(DropResult result, GuidanceNames names, string? movedSectionId)

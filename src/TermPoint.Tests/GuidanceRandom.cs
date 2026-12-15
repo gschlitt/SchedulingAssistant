@@ -138,7 +138,8 @@ internal static class GuidanceRandom
     /// The routes of a seed's timetable: one declared on a random section with a time, and one from a random watch
     /// problem with options when there is one (with seats, problems as the app lists them: a seat shortage replaces
     /// Bottleneck for a counted watch), then a declared route on a section some problem names, with every problem of
-    /// its section ticked to fix too (<see cref="RouteStart.WithAlsoFix"/>). Each has presses on the problem's section and up to three options, and on a
+    /// its section ticked to fix too (<see cref="RouteStart.WithAlsoFix"/>), and, when it has two or more, the same route
+    /// with only a random part of them ticked. Each has presses on the problem's section and up to three options, and on a
     /// random other section with a time, each on a random meeting, moved alone one time in three.
     /// </summary>
     /// <param name="seed">The seed.</param>
@@ -189,6 +190,16 @@ internal static class GuidanceRandom
             var section = named[extra.Next(named.Count)];
             var plain = Declare(inputs, watches, section.Id, extra.Next(section.Schedule.Count));
             if (plain.SectionProblems.Count > 0) Add(plain.WithAlsoFix(plain.SectionProblems), [section.Id]);
+
+            // The same route with only some ticked (a non-empty part, never all), when there are two or more to choose
+            // from: an unticked problem must never hold a spot back. Drawn last, so the routes above stay as they were.
+            int count = plain.SectionProblems.Count;
+            if (count >= 2)
+            {
+                int mask = extra.Next(1, (1 << Math.Min(count, 20)) - 1);
+                var some = plain.SectionProblems.Where((_, i) => i < 20 && (mask & (1 << i)) != 0).ToList();
+                Add(plain.WithAlsoFix(some), [section.Id]);
+            }
         }
         return routes;
     }

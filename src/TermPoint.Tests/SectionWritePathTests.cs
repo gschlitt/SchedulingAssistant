@@ -131,7 +131,7 @@ public sealed class SectionWritePathTests : IDisposable
     /// </summary>
     private static readonly (string Caller, string Kind, string Test)[] KnownCallers =
     [
-        ("ScheduleGridViewModel.CommitMeetingDrag", "step", nameof(Drag_IsOneMoveStep)),
+        ("ScheduleGridViewModel.CommitMeetingDrag", "step", nameof(Drag_IsOneMoveStep) + ", " + nameof(Drag_WithSwap_IsOneStep_ForBothSections_AndOneUndoPutsBothBack)),
         ("SectionContextMenuViewModel.Confirm", "step", nameof(ContextMenu_IsOneStep_WithTheApprovedLabel)),
         ("SectionContextMenuViewModel.ToggleOverlap", "step", nameof(ContextMenu_PermitOverlap_IsOneStep_ForBothSections)),
         ("SectionListViewModel.CreateEditVm", "step", nameof(SectionList_Edit_IsOneEditStep) + ", " + nameof(SectionList_Add_IsOneAddStep) + ", " + nameof(SectionList_Copy_IsOneCopyStep)),
@@ -194,6 +194,44 @@ public sealed class SectionWritePathTests : IDisposable
 
         AssertOneNewStep(HistoryText.Move("HIST101 A", [new MeetingMove(4, 600, 5, 780)]));
     }
+
+    /// <summary>
+    /// Step 1b: a drop the route promised as a swap moves both sections in one step, labelled with both moves, and one
+    /// undo puts both back. The partner is seeded under a pause, so it is not a step and leaves the history uncut.
+    /// </summary>
+    [Fact]
+    public void Drag_WithSwap_IsOneStep_ForBothSections_AndOneUndoPutsBothBack()
+    {
+        string bId;
+        using (_history.PauseRecording())
+            bId = Seed(new Section
+            {
+                SemesterId = "fall", CourseId = "c1", SectionCode = "B",
+                Schedule = [new() { Day = 5, StartMinutes = 780, DurationMinutes = 90 }],
+            });
+        _sectionStore.Reload(_sections, ["fall"]);
+        var grid = NewGrid();
+        var session = grid.TryBeginMeetingDrag(_aId, 1)!;
+        var preview = session.Preview(5, 780, free: false, moveAlone: true, 480, 1080);
+        var swap = new TermPoint.Services.Access.Guidance.SwapPartner(bId, 0,
+            [new SectionDaySchedule { Day = 4, StartMinutes = 600, DurationMinutes = 90 }]);
+
+        Assert.True(grid.CommitMeetingDrag(session, preview, swap));
+
+        AssertOneNewStep(HistoryText.Move("HIST101 A", [new MeetingMove(4, 600, 5, 780)]) + " and " +
+                         HistoryText.Move("HIST101 B", [new MeetingMove(5, 780, 4, 600)]));
+        Assert.Equal([(2, 600), (5, 780)], Meetings(_aId));
+        Assert.Equal([(4, 600)], Meetings(bId));
+
+        Assert.True(_history.Undo().Done);
+        Assert.Equal([(2, 600), (4, 600)], Meetings(_aId));
+        Assert.Equal([(5, 780)], Meetings(bId));
+    }
+
+    /// <summary>A section's stored meetings as (day, start) pairs.</summary>
+    /// <param name="sectionId">The section's id.</param>
+    private List<(int Day, int Start)> Meetings(string sectionId) =>
+        _sections.GetById(sectionId)!.Schedule.Select(m => (m.Day, m.StartMinutes)).ToList();
 
     /// <summary>Step 2: each Confirm of the right-click menu is one step, labelled by the sub-panel.</summary>
     [Theory]

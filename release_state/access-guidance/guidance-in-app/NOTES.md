@@ -8,18 +8,18 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Next, Greg's usability check of the on-screen version (ledger step 2), then column generation (step 3):** read
-  "On screen (2026-12-15)" and "Speed" at the end of this file, and the 2026-12-15 entries under "Decisions and why".
-  Screen code: `ViewModels/GridView/GuidanceRouteViewModel.cs` (route bar, "Also fix" box, drag map workers, drop),
-  `ViewModels/Access/GuidanceText.cs` (draft wording), `Services/Access/Guidance/RouteSession.cs` (one route's state;
-  the after-drop sequence), the spot layer and route hooks in `Views/GridView/ScheduleGridView.axaml.cs`
-  (`RedrawSpotLayer`, `UpdateRoute`, release), `ScheduleGridViewModel.CommitMeetingDrag` (swap save) and
-  `StartRoute`. Engine pieces added this day: `RouteStart.SectionProblems` / `WithAlsoFix`,
-  `RouteProblem.AlsoFix`, `SpotCache.After`, `RouteAnalysis.Of(..., cache)`, `SlateSearch.Repaired`, the carry in
-  `TogetherNow`. For column generation: `Seats/SeatModel.cs` (it lists slates, limit 20,000), `SeatCheck.cs`,
-  `LpModel.cs`, `SeatSolver.cs`, `SignupSimulation.cs`, `SlateSearch.cs`. Real-data tests: `GuidanceRealDataTests`
-  (opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`). For timing, write a throwaway probe test with step timers (removed before
-  commit): it is quicker than the sweep (see "Layer 4 findings").
+- **Next, column generation (ledger step 1; Greg's choice, 2026-12-15):** read "Speed" at the end of this file (what
+  a seat press costs and why), then `Seats/SeatModel.cs` (it lists slates, limit 20,000), `SeatCheck.cs`,
+  `LpModel.cs`, `SeatSolver.cs`, `SignupSimulation.cs`, `SlateSearch.cs`; the seat decisions are in the charter's
+  "Seats". Real-data tests: `GuidanceRealDataTests` (opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`). For timing, write a
+  throwaway probe test with step timers (removed before commit): it is quicker than the sweep (see "Layer 4
+  findings"). The usability check goes on alongside: "On screen (2026-12-15)" at the end of this file holds what it
+  changed. Screen code: `ViewModels/GridView/GuidanceRouteViewModel.cs` (route bar, "Also fix" box, the map:
+  `ShowMap`/`HideMap`, workers, drop), `ViewModels/Access/GuidanceText.cs` (wording; approved lines are marked),
+  `Services/Access/Guidance/RouteSession.cs` (one route's state; the after-drop sequence), the map and route hooks in
+  `Views/GridView/ScheduleGridView.axaml.cs` (`RedrawSpotLayer`, `HoverMap`, `OnMapKeyDown`, `UpdateRoute`, release),
+  `ScheduleGridViewModel.CommitMeetingDrag` (swap save) and `StartRoute`. Screen tests: `GuidanceRouteViewModelTests`
+  (drives the view model over a temp database), `GuidanceAlsoFixTests`, `GuidanceDropSpotTests`.
 - **For seats, signups and quiet notes (built 2026-12-11 and 12):** the charter's "How students get their sections" and
   "Seats" (the decisions), then `Services/Access/Guidance/Seats/` in this order: `SeatModel.cs`, `SeatCheck.cs` (its
   class remarks say why outside students are left out of the LPs), `SeatFacts.cs`, `TypicalSignup.cs`,
@@ -920,9 +920,13 @@ None yet in the app.
   during a drag (needs a field check, or a yield); `RouteSession.StillMatches` compares meetings only, so a change of
   instructors or tags made elsewhere keeps the old cache until the next rebase; a drop whose verdict was not worked
   out yet saves without a swap; a route ends only on Stop or a semester switch (not on save, read-only, or "Done").
-- **Untested on screen (2026-12-15):** the view model (drop-to-spot mapping, swap save, parallel workers, the "Also
-  fix" box) has no tests; only compile checks and Greg's hand test. Random routes tick every "Also fix" problem,
-  never a subset.
+- **Screen layer tests (2026-12-15, ledger step done):** `GuidanceRouteViewModelTests` drives the real route view
+  model over a temp database (the "Also fix" box, its Cancel, a tick changing a spot's colour, the line after a drop:
+  "Done" or "Next: ..."), polling what the view reads; `GuidanceAlsoFixTests` is the hand-built case (A1 stranded in
+  two watches; Tuesday fixes one only); `GuidanceDropSpotTests` checks that every drop the preview saves maps to the
+  spot the map judged, with the same schedule; the swap save is in `MeetingDragCommitTests` (saved, partner moved,
+  partner gone) and `SectionWritePathTests` (one step, one undo puts both back). `GuidanceRandom.Routes` adds a route
+  with a random part of "Also fix" ticked. Still untested: the parallel workers' order (nearest first), the flush timing, and the spot layer in the view (Greg's hand test only).
 
 </details>
 
@@ -937,6 +941,32 @@ sections in that step), then the route works out the next problem and the bar sh
 didn't show this…" when the from-scratch check disagrees. Wording in `GuidanceText` is draft beyond the approved
 problem names and the wireframe's bar lines; Greg approved building it, not the wording. Greg's first hand test found
 the BMEG230 L1C case (see "Also fix" under Decisions); after the change he reported it "looking better".
+
+**Usability check (Greg, 2026-12-15):** dragging a section no watch covers (shown because its instructor was
+overlaid) said "Can't judge. Not checked:" with no watch named. It now says "No watch covers this section; only
+clashes are checked." (approved wording, `GuidanceText.NoWatchLine`); the spot stays yellow. A new instructor or room clash on its
+own is not a route problem as long as access didn't change (Greg, 2026-12-15): after such a drop the route says
+"Done" and the next press is judged for itself. Open: the Done line ("nothing TermPoint checks got worse") is not
+quite true after a clash; Greg: a spot that adds an instructor or room clash stays yellow.
+**The done line names what was fixed** (Greg, 2026-12-15, approved wording): "Done: it's moved and no longer stranded
+in BMEG-Y2. Nothing TermPoint checks got worse." for ticked problems; "Done: BMEG230 L1C is no longer stranded in
+BMEG-Y2. ..." for a watch problem's route (Access panel, later). `DropResult.Fixed`, `GuidanceText.DoneLine`. A press
+after "Done" is judged against the fixed root: in effect on its own, with the fix protected.
+**The map shows on a click, not only on a drag** (Greg, 2026-12-15, as the wireframe's click on an option
+section): the route's own meeting shows its map as soon as the route is ready; while a route is on, clicking a meeting
+shows its map (Alt-click: with the meetings sharing its start); pointing at a spot gives its verdict; a drag of the
+shown meeting keeps its colours; a drag's end, Esc or a click on empty grid hides it; after a drop nothing is
+redrawn until the user clicks. `GuidanceRouteViewModel.ShowMap` / `HideMap` / `Unhover`; the view's `HoverMap`,
+`OnMapKeyDown`, `OnCanvasPointerPressed`, `_sectionSubColumn`. Readers get no click map (no press tracking for them).
+**Patterns (meetings of a section starting at the same time on several days)** (Greg, 2026-12-15): the default
+stays one meeting alone. Alt held on the right-click starts the route with the pattern's map; with a map up and no
+drag, an Alt press switches it between the meeting alone and its pattern; a drag of a meeting whose map shows its
+pattern moves the pattern without Alt held. A pattern spot is one verdict for all its meetings and is drawn on every
+day of the pattern (`MapOtherDays`). Not built, held until this is tried: "part A green here, part B there" (left
+to separate moves) and moving a pattern to other days (the stored day patterns, e.g. MWF to TTh; same-time spots of
+different patterns would overlap on shared days). Each map now has its own colour table, so a worker of the previous
+map cannot colour the next. While a pattern map is shown the bar's heading ends ", moving the MWF pattern" ("... of
+PHYS111 B07" for another section's; approved wording, `GuidanceText.PatternNote`, grid day letters M T W R F).
 
 ## Speed: where it stands and options for later (2026-12-15)
 
