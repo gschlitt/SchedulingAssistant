@@ -49,9 +49,19 @@ public sealed class RouteStart
 
     /// <summary>
     /// What seats, signups and exposure say about the timetable at the start, over <see cref="AllWatches"/> (worked out
-    /// once, thread-safe, with no shared memo).
+    /// once, thread-safe, with no shared memo and no seeds: it is where the route's seeds come from).
     /// </summary>
     public SeatState SeatsAtStart => _seatsAtStart.Value;
+
+    /// <summary>
+    /// The route's seeds: the slates the seat programs of <see cref="SeatsAtStart"/> ended with. Fixed for the route
+    /// (they never change once worked out, and are shared with a route made by <see cref="WithAlsoFix"/>): every other
+    /// seat state of the route, the press's states, the states after a drop and <see cref="VerdictCheck"/>'s
+    /// from-scratch ones, is built from them. Seeds never come from those states, so an answer never depends on
+    /// thread timing or the order spots are judged (see <see cref="SeatSeeds"/>). Working them out forces
+    /// <see cref="SeatsAtStart"/>.
+    /// </summary>
+    internal SeatSeeds Seeds => SeatsAtStart.Seeds;
 
     /// <summary>
     /// Whether any watch of the route has a size or the "Students choose their own sections" box ticked. When none has,

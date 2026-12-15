@@ -51,14 +51,43 @@ public static class OutsideExposureFinder
     /// <param name="model">The seat model of the same inputs and watches; null when no watch has a size.</param>
     /// <returns>The findings; empty when there are none.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
-    internal static IReadOnlyList<ExposureFinding> Find(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatModel? model)
+    internal static IReadOnlyList<ExposureFinding> Find(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatModel? model) =>
+        Find(inputs, watches, model, takeUsableFromModel: true);
+
+    /// <summary>
+    /// The exposure notes, choosing where a counted watch's usable sections come from. The model already knows them
+    /// (<see cref="WatchPart.UsableIds"/>, proved while it was built), so asking the search again for every candidate of
+    /// every watch repeats the work; with <paramref name="takeUsableFromModel"/> false the search is asked, which
+    /// is the plain recomputation the tests compare against. The findings are the same either way.
+    /// </summary>
+    /// <param name="inputs">The timetable (for the seat caps, overage and course parts).</param>
+    /// <param name="watches">Every watch, in the order the findings should come out.</param>
+    /// <param name="model">The seat model of the same inputs and watches; null when no watch has a size.</param>
+    /// <param name="takeUsableFromModel">Whether a watch the model counts takes its usable sections (and its search) from the model.</param>
+    /// <returns>The findings; empty when there are none.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
+    internal static IReadOnlyList<ExposureFinding> Find(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatModel? model,
+        bool takeUsableFromModel)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(watches);
 
+        var counted = new Dictionary<string, CountedWatch>(StringComparer.Ordinal);
+        if (takeUsableFromModel)
+            foreach (var w in model?.Counted ?? []) counted.TryAdd(w.WatchId, w);
         var searches = new List<(WatchSearch Search, IReadOnlyList<IReadOnlyList<Section>> Usable)>();
         foreach (var watch in watches)
         {
+            // A watch the model counts already has its search and its usable sections per group (the same set the
+            // search below would find, in the same candidate order); only the other watches are searched here.
+            if (counted.TryGetValue(watch.TagId, out var known))
+            {
+                var usableIds = known.Parts.Select(p => p.UsableIds.ToHashSet(StringComparer.Ordinal)).ToList();
+                searches.Add((known.Search, known.Search.Groups
+                    .Select((g, i) => (IReadOnlyList<Section>)g.Candidates.Where(s => usableIds[i].Contains(s.Id)).ToList())
+                    .ToList()));
+                continue;
+            }
             var search = WatchSearch.Of(inputs, watch);
             if (search.Status != WatchStatus.Checked || !search.Search.Exists()) continue;
             var usable = search.Groups

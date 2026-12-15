@@ -274,6 +274,96 @@ public sealed class SlateSearch
     }
 
     /// <summary>
+    /// Puts sections of this search into group order (the order <see cref="List"/> gives each slate in), as a full
+    /// slate found by the walk (which visits the smallest group first) comes back in walk order.
+    /// </summary>
+    /// <param name="sections">Candidates of this search, at most one per group.</param>
+    /// <returns>The same sections, ordered by their group.</returns>
+    /// <exception cref="ArgumentException">A section is not a candidate of this search.</exception>
+    internal IReadOnlyList<Section> InGroupOrder(IEnumerable<Section> sections) =>
+        sections.OrderBy(s => IndexOf(s) is var i && i >= 0 ? _groupOf[i] : throw new ArgumentException("Not a candidate.", nameof(sections)))
+            .ToList();
+
+    /// <summary>
+    /// The full slate with the least total price, when that total is under a limit. Each section has a price; a slate
+    /// costs the sum of its sections' prices. This is the "pricing" step of the seat check's column generation: the
+    /// slates are far too many to list, so the seat program asks only for the one slate that would help it most.
+    /// Depth-first branch and bound over the groups, smallest group first like the walk; in each group the sections
+    /// are tried cheapest first (equal prices keep their group order), and a branch is dropped once its sum plus the
+    /// cheapest section of every group still to fill cannot beat the best slate so far. Compatibility is exactly the
+    /// walk's: time, the campus rule and freed sections. The answer is the first slate found at the least total, so it
+    /// is the same every time.
+    /// </summary>
+    /// <param name="priceOf">The price of a candidate section by its id; never negative.</param>
+    /// <param name="below">The slate must cost strictly less than this.</param>
+    /// <returns>The slate, one section per group in group order; null when no full slate costs less than <paramref name="below"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="priceOf"/> is null.</exception>
+    internal IReadOnlyList<Section>? CheapestSlate(Func<string, double> priceOf, double below)
+    {
+        ArgumentNullException.ThrowIfNull(priceOf);
+        var price = new double[_sections.Length];
+        for (int i = 0; i < price.Length; i++) price[i] = priceOf(_sections[i].Id);
+
+        int[] order = Enumerable.Range(0, _groups.Count).OrderBy(g => _members[g].Length).ToArray();
+        var byPrice = order.Select(g => _members[g].OrderBy(s => price[s]).ToArray()).ToArray();
+        // restMin[d]: the cheapest the groups from depth d on can possibly add.
+        var restMin = new double[order.Length + 1];
+        for (int d = order.Length - 1; d >= 0; d--)
+            restMin[d] = restMin[d + 1] + (byPrice[d].Length == 0 ? 0 : price[byPrice[d][0]]);
+
+        var pick = new int[order.Length];
+        int[]? bestPick = null;
+        double best = below;
+
+        void Recurse(int depth, double sum)
+        {
+            if (depth == order.Length)
+            {
+                if (sum < best) { best = sum; bestPick = (int[])pick.Clone(); }
+                return;
+            }
+            foreach (int s in byPrice[depth])
+            {
+                if (sum + price[s] + restMin[depth + 1] >= best) break;   // the rest of this group costs at least as much
+                bool ok = true;
+                for (int d = 0; d < depth; d++)
+                    if (!Compatible(pick[d], s, -1, -1)) { ok = false; break; }
+                if (!ok) continue;
+                pick[depth] = s;
+                Recurse(depth + 1, sum + price[s]);
+            }
+        }
+
+        Recurse(0, 0);
+        if (bestPick is null) return null;
+        var slate = new Section[_groups.Count];
+        for (int d = 0; d < order.Length; d++) slate[order[d]] = _sections[bestPick[d]];
+        return slate;
+    }
+
+    /// <summary>
+    /// A text that says which candidates can never be in one slate together under this search's rules: every pair of
+    /// candidates of different groups that is not compatible (a time clash, the one-campus rule, less any freed
+    /// section), as two ids with the smaller first, the pairs sorted. Two searches with the same candidates in the same
+    /// groups and the same signature have the same full slates, whatever order the sections were given in; the seat
+    /// check's memo is keyed on it (<see cref="Guidance.SeatKeys"/>).
+    /// </summary>
+    /// <returns>The signature; empty when nothing clashes.</returns>
+    internal string ClashSignature()
+    {
+        var pairs = new List<string>();
+        for (int i = 0; i < _sections.Length; i++)
+            for (int j = i + 1; j < _sections.Length; j++)
+            {
+                if (_groupOf[i] == _groupOf[j] || Compatible(i, j, -1, -1)) continue;
+                string a = _sections[i].Id, b = _sections[j].Id;
+                pairs.Add(string.CompareOrdinal(a, b) <= 0 ? a + "," + b : b + "," + a);
+            }
+        pairs.Sort(StringComparer.Ordinal);
+        return string.Join(';', pairs);
+    }
+
+    /// <summary>
     /// A full slate made from another one by swapping out some sections: each listed section of
     /// <paramref name="slateIds"/> is replaced by a section of its own group (itself first, then the group's others in
     /// order) that fits every other pick, one group at a time. The result is checked whole, so it is always a full
@@ -453,6 +543,37 @@ public sealed class SlateSearch
         }, smallestFirst: false);
         return result;
     }
+
+    /// <summary>
+    /// Whether some section ids make a full slate of this search: exactly one candidate per group (every group filled,
+    /// none twice), every pair compatible under this search's rules (time, the campus rule and freed sections, exactly
+    /// as <see cref="Walk"/> and <see cref="List"/> judge them). The ids may be in any order. Used to check that a slate
+    /// remembered from another timetable of the same route (a seed of the seat check) is still a slate here.
+    /// </summary>
+    /// <param name="ids">The section ids.</param>
+    /// <returns><c>true</c> when they are a full slate; <c>false</c> for an id that is not a candidate, a group missing or filled twice, or a clashing pair.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="ids"/> is null.</exception>
+    internal bool IsFullSlate(IReadOnlyList<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count != _groups.Count) return false;
+        var picks = new int[ids.Count];
+        var filled = new bool[_groups.Count];
+        for (int k = 0; k < ids.Count; k++)
+        {
+            if (!_indexById.TryGetValue(ids[k], out int i)) return false;
+            if (filled[_groupOf[i]]) return false;
+            filled[_groupOf[i]] = true;
+            picks[k] = i;
+        }
+        for (int a = 0; a < picks.Length; a++)
+            for (int b = a + 1; b < picks.Length; b++)
+                if (!Compatible(picks[a], picks[b], -1, -1)) return false;
+        return true;
+    }
+
+    /// <summary>The component groups this search runs over, in the order they were given (a section's group is the one whose candidates hold it).</summary>
+    internal IReadOnlyList<ComponentGroup> Groups => _groups;
 
     /// <summary>The candidate section with an id, as this search holds it, or null when it is not a candidate.</summary>
     /// <param name="id">The section id.</param>

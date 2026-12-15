@@ -10,14 +10,23 @@ namespace TermPoint.Services.Access.Guidance;
 /// <para><b>Keys.</b> Every entry is keyed by a canonical string of exactly what its answer depends on, so two states
 /// with the same key have the same answer whatever else differs between them:</para>
 /// <list type="bullet">
-/// <item>An <b>alone</b> seat program: the watch id, its students, every full slate (section ids, in the engine's order)
-/// and the whole seats of every section the slates use (<see cref="SeatKeys.Alone"/>).</item>
+/// <item>An <b>alone</b> seat program: the watch id, its students, its groups' candidates (in order, each with its
+/// whole seats) and which candidates clash (<see cref="SeatKeys.Alone"/>). Those fix the watch's full slates, so the key
+/// stands for the slate set without listing it.</item>
 /// <item>A group's <b>together</b> program: its members' alone keys in order. A group of one watch is its alone program.</item>
-/// <item>A group's <b>typical signup</b>: its together key, plus each of its course parts' outside students and its
+/// <item>A group's <b>typical signup</b>: its together key (which stands for its members' slate sets), plus each of its course parts' outside students and its
 /// sections with their seats, plus the number of runs. Which of the group's watches are ticked is not in the key: every
 /// member signs up the same way, and the ticked ones are picked out afterwards.</item>
 /// <item>An <b>even-share signup</b>: the watch id, its usable slates and the number of runs.</item>
 /// </list>
+///
+/// <para><b>Seeds.</b> A program's start slates depend on the route's seeds (<see cref="SeatSeeds"/>), and which best
+/// seating the solver finds depends on its start slates, so a key's answer is a function of the key AND the seeds. The
+/// seeds are not in the key because they cannot differ for one memo: the seeds are fixed for a route
+/// (<see cref="RouteStart.Seeds"/>), and a memo never outlives or leaves its route (the <see cref="SpotCache"/> that
+/// owns it is made for one route, <see cref="SpotCache.After"/> carries it only into a cache of the same route, and
+/// <see cref="RouteAnalysis"/> without a cache makes its own). Anyone who shares a memo between states built with
+/// different seeds would get answers that name different sections for the same key: do not.</para>
 ///
 /// <para><b>Thread safety and cancellation.</b> Every entry is a <see cref="Lazy{T}"/> in a
 /// <see cref="ConcurrentDictionary{TKey, TValue}"/>, so each piece of work is done once however many threads ask. Cached
@@ -27,7 +36,7 @@ namespace TermPoint.Services.Access.Guidance;
 public sealed class SeatMemo
 {
     private readonly ConcurrentDictionary<string, Lazy<SeatCheck.Seating>> _seatings = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Lazy<int[][]>> _groupSignups = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<int[][]?>> _groupSignups = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<SignupRisk>> _evenShares = new(StringComparer.Ordinal);
     private int _solves;
     private int _simulations;
@@ -51,10 +60,10 @@ public sealed class SeatMemo
 
     /// <summary>The students each member of a group leaves without a full slate in every run, worked out once per key.</summary>
     /// <param name="key">The group's signup key (see the class remarks).</param>
-    /// <param name="simulate">Runs the signups: for each member of the group in order, the number left out in each run; must not observe a cancellation token.</param>
-    /// <returns>The left-out counts, one array per member of the group.</returns>
-    internal int[][] GroupSignup(string key, Func<int[][]> simulate) =>
-        _groupSignups.GetOrAdd(key, _ => new Lazy<int[][]>(() =>
+    /// <param name="simulate">Runs the signups: for each member of the group in order, the number left out in each run, or null when a member has too many slates to sign up; must not observe a cancellation token.</param>
+    /// <returns>The left-out counts, one array per member of the group; null when a member has too many slates.</returns>
+    internal int[][]? GroupSignup(string key, Func<int[][]?> simulate) =>
+        _groupSignups.GetOrAdd(key, _ => new Lazy<int[][]?>(() =>
         {
             Interlocked.Increment(ref _simulations);
             return simulate();
@@ -80,9 +89,10 @@ internal static class SeatKeys
     private const char Block = '\u001d';
 
     /// <summary>
-    /// The key of a counted watch's alone seat program: its id, its students, every slate (section ids joined by
-    /// commas, slates by bars, in the model's order) and the whole seats of every section the slates use (ordinal by
-    /// section id; "-" for no limit).
+    /// The key of a counted watch's alone seat program: its id, its students, then for each group in order its
+    /// candidates in order, each with its whole seats ("-" for no limit), then the clash signature of its search
+    /// (<see cref="SlateSearch.ClashSignature"/>). The slates are not listed (there may be millions): the same
+    /// candidates with the same clashes have the same full slates, and so the same program.
     /// </summary>
     /// <param name="model">The seat model (for the sections' seats).</param>
     /// <param name="watch">The counted watch.</param>
@@ -91,10 +101,13 @@ internal static class SeatKeys
     {
         var text = new StringBuilder();
         text.Append(watch.WatchId).Append(Field).Append(watch.Students).Append(Field);
-        foreach (var slate in watch.Slates) text.AppendJoin(',', slate).Append('|');
-        text.Append(Field);
-        foreach (var id in watch.Slates.SelectMany(s => s).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
-            text.Append(id).Append('=').Append(model.SeatsOf(id)?.ToString() ?? "-").Append(Record);
+        foreach (var group in watch.Search.Groups)
+        {
+            foreach (var section in group.Candidates)
+                text.Append(section.Id).Append('=').Append(model.SeatsOf(section.Id)?.ToString() ?? "-").Append(Record);
+            text.Append(Block);
+        }
+        text.Append(Field).Append(watch.Search.Search.ClashSignature());
         return text.ToString();
     }
 

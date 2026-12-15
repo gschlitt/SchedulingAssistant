@@ -237,6 +237,8 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
         _vm.Hover(Tuesday9.Day, Tuesday9.Start, moveAlone: true);
 
         await Until(() => _vm.BarText.EndsWith(GuidanceText.NoWatchLine, StringComparison.Ordinal), "the no-watch line");
+        // The bar's verdict and the spot's colour come from different workers: wait for the colour too (it raced under load).
+        await Until(() => _vm.SpotLooks.ContainsKey(Tuesday9), "the colour of the spot");
         Assert.Equal(SpotLook.Yellow, _vm.SpotLooks[Tuesday9]);
     }
 

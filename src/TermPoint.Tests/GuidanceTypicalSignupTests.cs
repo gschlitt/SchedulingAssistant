@@ -215,8 +215,8 @@ public sealed class GuidanceTypicalSignupTests(ITestOutputHelper output)
             S("X", "L1", Lecture, At(0, 9, 10), 10, "A"), S("X", "L2", Lecture, At(1, 9, 10), 10, "A"),
             S("X", "P1", Lab, At(2, 9, 10), 10, "A"), S("X", "P2", Lab, At(3, 9, 10), 10, "A"),
         ], Crs("X", Lecture, Lab));
-        var model = SeatModel.Build(many, [W("A", 5)], maxWeeks: 3);
-        var tooMany = Of(TypicalSignup.Run(many, [W("A", 5)], model, TypicalSignup.Runs), "A");
+        var model = SeatModel.Build(many, [W("A", 5)]);
+        var tooMany = Of(TypicalSignup.Run(many, [W("A", 5)], model, TypicalSignup.Runs, maxSlates: 3), "A");
         Assert.Equal(SignupStatus.TooManyWeeks, tooMany.Status);
     }
 

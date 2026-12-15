@@ -135,8 +135,7 @@ internal sealed class GuidanceOracleRoute
             if (f.Status != WatchStatus.Checked) { status[w.TagId] = SeatStatus.NotChecked; continue; }
             if (!f.HasFullSlate) { status[w.TagId] = SeatStatus.NoFullSlate; continue; }
             if (!f.Space!.Groups.SelectMany(g => g.Candidates).Any(s => inputs.CapOf(s).HasValue)) { status[w.TagId] = SeatStatus.NoCaps; continue; }
-            var (slates, capped) = f.Space.List(SeatModel.DefaultMaxWeeks);
-            if (capped) { status[w.TagId] = SeatStatus.TooManyWeeks; continue; }
+            var (slates, _) = f.Space.List(int.MaxValue - 1);
             status[w.TagId] = SeatStatus.Counted;
             var demand = new SeatDemand(w.Students!.Value, slates.Select(s => (IReadOnlyList<string>)s.Select(x => x.Id).ToList()).ToList());
             counted[w.TagId] = (f, demand, f.Space.Groups.Select(g => (g.CourseId, g.ComponentTypeId)).ToHashSet());

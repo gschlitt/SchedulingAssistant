@@ -237,12 +237,12 @@ public sealed class GuidanceSeatTests
 
     /// <summary>
     /// Watches that are not counted. A has no full slate (its two courses meet at the same time), C is incomplete (course Q
-    /// needs a lab it lacks), D has too many full slates (four, with the limit lowered to three). Their statuses say why.
-    /// B is counted with 3 students on course X (10 seats): A's 4 students are not subtracted, so X has 10 - 3 = 7 outside
+    /// needs a lab it lacks). D has four full slates and is counted all the same: there is no limit on slates. Their
+    /// statuses say why. B is counted with 3 students on course X (10 seats): A's 4 students are not subtracted, so X has 10 - 3 = 7 outside
     /// students.
     /// </summary>
     [Fact]
-    public void NotCounted_NoFullSlate_Incomplete_TooManyWeeks()
+    public void NotCounted_NoFullSlate_Incomplete_ManySlatesAreCounted()
     {
         var inputs = In(
         [
@@ -254,15 +254,15 @@ public sealed class GuidanceSeatTests
         ], 0, Crs("X", Lecture), Crs("Y", Lecture), Crs("Q", Lecture, Lab), Crs("M", Lecture), Crs("N", Lecture));
         var watches = new[] { W("A", 4), W("B", 3), W("C", 2), W("D", 1) };
 
-        var facts = SeatCheck.Check(inputs, watches, maxWeeks: 3);
+        var facts = SeatCheck.Check(inputs, watches);
 
         Assert.Equal(SeatStatus.NoFullSlate, Of(facts, "A").Status);
         Assert.Equal(SeatStatus.Counted, Of(facts, "B").Status);
         Assert.Equal(SeatStatus.NotChecked, Of(facts, "C").Status);
-        Assert.Equal(SeatStatus.TooManyWeeks, Of(facts, "D").Status);
+        Assert.Equal(SeatStatus.Counted, Of(facts, "D").Status);
         Assert.Equal(7, facts.Outside.Single(o => o.CourseId == "X").Students);
         Assert.Equal(["A", "B", "C", "D"], facts.Watches.Select(w => w.WatchId));
-        Assert.All(facts.Watches.Where(w => w.Status != SeatStatus.Counted), w => Assert.Null(w.GroupId));
+        Assert.All(facts.Watches.Where(w => w.Status is SeatStatus.NoFullSlate or SeatStatus.NotChecked), w => Assert.Null(w.GroupId));
     }
 
     /// <summary>The same timetable with sections and watches in other orders gives the same facts, field by field.</summary>

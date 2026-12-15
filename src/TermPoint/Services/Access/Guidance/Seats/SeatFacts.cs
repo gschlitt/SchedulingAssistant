@@ -24,6 +24,14 @@ public enum ShortCause
 public sealed record PartSeats(string CourseId, string? ComponentTypeId, int Seats, int Students);
 
 /// <summary>
+/// A section's price in a seat program: how much one seat there is worth to the shortfall (see <see cref="WatchSeats.Limits"/>
+/// for exactly what a price promises). Immutable.
+/// </summary>
+/// <param name="SectionId">The section.</param>
+/// <param name="Price">The price, above <see cref="SeatFacts.Tolerance"/> and at most 1.</param>
+public sealed record SectionPrice(string SectionId, double Price);
+
+/// <summary>
 /// The seat facts of one sized watch. Immutable; pure data.
 /// </summary>
 /// <param name="WatchId">The watch's tag id.</param>
@@ -38,6 +46,7 @@ public sealed record PartSeats(string CourseId, string? ComponentTypeId, int Sea
 /// <param name="StrandedIds">For <see cref="ShortCause.Stranded"/>: the candidate sections, in those parts, that are in no full slate; ordinal sorted. Empty otherwise.</param>
 /// <param name="CauseSectionIds">For <see cref="ShortCause.CourseSmaller"/>: the watch's candidate sections in the cause parts; for <see cref="ShortCause.Stranded"/>: its usable sections in those parts; for <see cref="ShortCause.Bottleneck"/>: the sections that need extra seats in its best seating alone (one best seating of possibly several, the same for the same timetable). Ordinal sorted; empty otherwise.</param>
 /// <param name="GroupId">The id of the <see cref="SeatGroup"/> the watch is in; null when not counted.</param>
+/// <param name="LimitList">The limiting sections (see <see cref="Limits"/>); null for none.</param>
 public sealed record WatchSeats(
     string WatchId,
     SeatStatus Status,
@@ -47,10 +56,23 @@ public sealed record WatchSeats(
     IReadOnlyList<PartSeats> CauseParts,
     IReadOnlyList<string> StrandedIds,
     string? GroupId,
-    IReadOnlyList<string>? CauseSectionIds = null)
+    IReadOnlyList<string>? CauseSectionIds = null,
+    IReadOnlyList<SectionPrice>? LimitList = null)
 {
     /// <summary>The sections of the cause parts (see the constructor's <c>CauseSectionIds</c>); empty when there are none.</summary>
     public IReadOnlyList<string> CauseSections => CauseSectionIds ?? [];
+
+    /// <summary>
+    /// The limiting sections of the watch's seat program alone: the capped sections whose price is above
+    /// <see cref="SeatFacts.Tolerance"/>, ordinal by section id. Empty unless the watch is counted and short alone
+    /// (<see cref="AloneShort"/> above the tolerance). What a price promises is exactly what linear programming duality
+    /// guarantees, no more: a section with no price is one where extra seats would not reduce the shortfall at all; a
+    /// section with price p would lose at least p seats' worth of shortfall to one seat fewer (the shortfall rises by at
+    /// least p), and one seat more there saves at most p. "Limiting" means price above 0: seats added anywhere else cannot
+    /// help. Like the named short sections, the prices can differ between equally good seatings; they are the same for
+    /// the same timetable because the programs start from the same seeds on a route (see <see cref="SeatSeeds"/>).
+    /// </summary>
+    public IReadOnlyList<SectionPrice> Limits => LimitList ?? [];
 }
 
 /// <summary>A section that is short of seats when a group's watches are seated together. Immutable.</summary>
@@ -67,12 +89,22 @@ public sealed record SectionShort(string SectionId, double Extra, IReadOnlyList<
 /// <param name="TogetherShort">The fewest extra seats so every watch of the group can be seated at once (outside students always fit: see <see cref="SeatCheck"/>).</param>
 /// <param name="SharedShort">How much of <see cref="TogetherShort"/> comes from sharing: <see cref="TogetherShort"/> less the sum of the watches' alone shortages, never below 0.</param>
 /// <param name="ShortSections">The sections that need extra seats in the best joint seating, ordinal by section id.</param>
+/// <param name="LimitList">The limiting sections (see <see cref="Limits"/>); null for none.</param>
 public sealed record SeatGroup(
     string GroupId,
     IReadOnlyList<string> WatchIds,
     double TogetherShort,
     double SharedShort,
-    IReadOnlyList<SectionShort> ShortSections);
+    IReadOnlyList<SectionShort> ShortSections,
+    IReadOnlyList<SectionPrice>? LimitList = null)
+{
+    /// <summary>
+    /// The limiting sections of the group's joint seat program: the capped sections whose price is above
+    /// <see cref="SeatFacts.Tolerance"/>, ordinal by section id. Empty unless <see cref="TogetherShort"/> is above the
+    /// tolerance. The meaning is that of <see cref="WatchSeats.Limits"/>, for the group's shortfall.
+    /// </summary>
+    public IReadOnlyList<SectionPrice> Limits => LimitList ?? [];
+}
 
 /// <summary>Students from outside every counted watch who take seats in one course part. Immutable.</summary>
 /// <param name="CourseId">The course id.</param>

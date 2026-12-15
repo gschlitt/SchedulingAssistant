@@ -18,15 +18,15 @@ seated, and where the limit is), walk the route step by step in a panel, and tru
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** On branch access-guidance. The plain version is on screen and tested; Greg's usability check reshaped it
-(the map shows on a click, pattern maps with Alt, a "Done" line naming what was fixed). Column generation is next, by
-Greg's choice; the route panel's trail is what the usability check missed most. Seat presses can still take about 3 s.
+**State:** On branch access-guidance. The plain version is on screen and tested. Seats are now worked out without a
+slate limit, quickly (about 1 s a press on UVic with shortages), with the limiting sections and a moved section's reach
+as facts (none of it on screen yet). Signups still list slates; the route panel's trail is the usability check's gap.
 
 <details>
 <summary>Steps (5 left)</summary>
 
-1. Engine: seating by column generation (students seated per watch and together, the limiting sections, a moved
-   section's reach), replacing the slate list; then make signups scale. Speed options noted in the item notes.
+1. Engine: signups without a slate list (the limiting sections and a moved section's reach are in); more seat
+   speed if wanted. Speed options noted in the item notes.
 2. Greg's usability check goes on alongside (pale and bold green is one idea still open).
 3. Charter: rewrite the ranks and what guidance is for (effect of a move, not suggestions, "Also fix"), for Greg's OK.
 4. The Access tab and route panel: the watch's checkbox and Students box, the overage setting, seat and risk lines
@@ -37,11 +37,12 @@ Greg's choice; the route panel's trail is what the usability check missed most. 
 </details>
 
 **Open questions:**
+- Seats: count the fewest extra seats (the charter) or the students that can be seated (the goal)?
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Should Boise Nursing (CSV only) be imported as a fifth school, and are real legal times wanted for GT, UofT, UVic?
 - The brute-force check leaves registration risk and exposure notes to the after-drop check: is that enough?
 - Should seat shortages be offered in "Also fix", and should "Done" or a save end a route?
-- Should the route panel (step 4) come before the charter, or even before column generation? Greg is holding it.
+- Should the route panel (step 4) come before the signups and the charter? Greg is holding it.
 - Should a pattern move to other days (the stored day patterns, e.g. MWF to TR)? Held until pattern maps are tried.
 
 Notes, with the engine plan: [guidance-in-app/NOTES.md](guidance-in-app/NOTES.md) · Charter:

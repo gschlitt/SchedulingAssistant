@@ -41,6 +41,8 @@ public sealed class SpotCache
     private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsNow;
     private readonly ConcurrentDictionary<string, Lazy<WatchFacts>> _factsIn;
     private readonly ConcurrentDictionary<string, Lazy<TogetherNow>> _togetherNow;
+    private readonly ConcurrentDictionary<string, Lazy<ReachSide?>> _reachBefore;
+    private readonly ConcurrentDictionary<string, Lazy<ReachSide?>> _reachIn;
     private readonly ConcurrentDictionary<string, Lazy<bool>> _fixes = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<int, Lazy<bool>> _sectionProblemFixedNow = new();
     private readonly ConcurrentDictionary<string, Lazy<SeatState>> _seatsIn;
@@ -94,6 +96,8 @@ public sealed class SpotCache
             _factsIn = previous._factsIn;
             _togetherNow = previous._togetherNow;
             _seatsIn = previous._seatsIn;
+            _reachBefore = previous._reachBefore;
+            _reachIn = previous._reachIn;
             Memo = previous.Memo;
         }
         else
@@ -103,6 +107,8 @@ public sealed class SpotCache
             _factsIn = new(StringComparer.Ordinal);
             _togetherNow = new(StringComparer.Ordinal);
             _seatsIn = new(StringComparer.Ordinal);
+            _reachBefore = new(StringComparer.Ordinal);
+            _reachIn = new(StringComparer.Ordinal);
             Memo = previous is not null && changed is not null ? previous.Memo : new SeatMemo();
         }
         _nowById = new Lazy<IReadOnlyDictionary<string, Section>>(() =>
@@ -118,7 +124,7 @@ public sealed class SpotCache
             ? previous._seatsNow
             : new Lazy<SeatState>(() => ReferenceEquals(_now, _route.Inputs)
                 ? _route.SeatsAtStart
-                : SeatState.Of(_now, _route.AllWatches, Memo));
+                : SeatState.Of(_now, _route.AllWatches, Memo, _route.Seeds));
         if (previous is not null && changed is { Count: > 0 }) CarryAcross(previous, changed);
     }
 
@@ -163,7 +169,54 @@ public sealed class SpotCache
             string prefix = w.TagId + '\u001e';
             foreach (var (key, value) in previous._factsIn)
                 if (value.IsValueCreated && key.StartsWith(prefix, StringComparison.Ordinal)) _factsIn.TryAdd(key, value);
+            // A section's reach in a watch no changed section touches is the same too (both sides depend on that
+            // watch's search alone).
+            foreach (var (key, value) in previous._reachBefore)
+                if (value.IsValueCreated && key.StartsWith(prefix, StringComparison.Ordinal)) _reachBefore.TryAdd(key, value);
+            foreach (var (key, value) in previous._reachIn)
+                if (value.IsValueCreated && key.StartsWith(prefix, StringComparison.Ordinal)) _reachIn.TryAdd(key, value);
         }
+    }
+
+    /// <summary>
+    /// The "before" side of a moved section's reach in a watch: how many of each other part's sections it can be in a
+    /// full slate with in the timetable now, and whether it is in any full slate. Worked out once per press and
+    /// (section, watch), whatever the spot, by asking the watch's search directly (<see cref="ReachMath.Direct"/>). The
+    /// press's proof slates (<see cref="TogetherNow.ProofNow(Section, Section)"/>) answer the same question, but they
+    /// build a slate for every pair: on UVic ENG-Y1 that took about 0.83 s for ENGR120 A01 against at most 15 ms asked
+    /// directly (probe, 2026-12-15). Never observes a cancellation token (see the class remarks).
+    /// </summary>
+    /// <param name="watch">The watch.</param>
+    /// <param name="sectionId">The section's id.</param>
+    /// <returns>The side; null when the watch is not fully checked now or the section is not one of its candidates.</returns>
+    internal ReachSide? ReachBefore(AccessWatch watch, string sectionId) =>
+        _reachBefore.GetOrAdd(watch.TagId + '\u001e' + sectionId, _ => new Lazy<ReachSide?>(() =>
+        {
+            // The search's own status, not FactsNow: that would work out the watch's whole facts (narrowing and all;
+            // about 0.8 s on UVic ENG-Y1) only to read the status.
+            var search = WatchSearch.Of(_now, watch);
+            return search.Status == WatchStatus.Checked ? ReachMath.Direct(search.Search, sectionId) : null;
+        })).Value;
+
+    /// <summary>
+    /// The "after" side of a moved section's reach in a watch, in a state where that section has moved: asked directly
+    /// of the state's search (a moved section's pairs are not answered by what is known now, see <see cref="TogetherHint"/>).
+    /// Worked out once for every state with the same clashes among the watch's sections (as <see cref="FactsIn"/> is).
+    /// Never observes a cancellation token.
+    /// </summary>
+    /// <param name="watch">The watch; it must cover the section.</param>
+    /// <param name="state">The state.</param>
+    /// <param name="sectionId">The moved section's id.</param>
+    /// <returns>The side; null when the watch is not fully checked in the state or the section is not one of its candidates.</returns>
+    internal ReachSide? ReachIn(AccessWatch watch, JudgedState state, string sectionId)
+    {
+        var key = FactsKey(watch, state);
+        if (key is null) return null;
+        return _reachIn.GetOrAdd(key + '\u001b' + sectionId, _ => new Lazy<ReachSide?>(() =>
+        {
+            var search = WatchSearch.Of(state.Inputs, watch);
+            return search.Status == WatchStatus.Checked ? ReachMath.Direct(search.Search, sectionId) : null;
+        })).Value;
     }
 
     /// <summary>The work the press's seat states share (see <see cref="SeatMemo"/>); carried across timetables by <see cref="After"/>.</summary>
@@ -186,7 +239,7 @@ public sealed class SpotCache
         var key = AllWatchesKey(state);
         if (key is null) return SeatsNow;
         return _seatsIn.GetOrAdd(key,
-            _ => new Lazy<SeatState>(() => SeatState.Of(state.Inputs, _route.AllWatches, Memo))).Value;
+            _ => new Lazy<SeatState>(() => SeatState.Of(state.Inputs, _route.AllWatches, Memo, _route.Seeds))).Value;
     }
 
     /// <summary>

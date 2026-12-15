@@ -20,9 +20,6 @@ public enum SeatStatus
     /// <summary>The watch could not be checked in full (see <see cref="WatchStatus"/>); its students count as outside students.</summary>
     NotChecked,
 
-    /// <summary>The watch has more full slates than the seat check will list.</summary>
-    TooManyWeeks,
-
     /// <summary>This build has no solver (the browser demo), so seats are not checked.</summary>
     NoSolver,
 
@@ -45,16 +42,25 @@ internal sealed record SeatWatch(string WatchId, int Students, SeatStatus Status
 /// <summary>One course part of a counted watch. Immutable.</summary>
 /// <param name="Part">The part.</param>
 /// <param name="CandidateIds">The watch's candidate sections in the part, ordinal sorted.</param>
-/// <param name="UsableIds">The candidates that are in some full slate of the watch, ordinal sorted.</param>
+/// <param name="UsableIds">The candidates that are in some full slate of the watch (each was proved by finding one), ordinal sorted.</param>
 internal sealed record WatchPart(SeatPart Part, IReadOnlyList<string> CandidateIds, IReadOnlyList<string> UsableIds);
 
-/// <summary>A counted watch: its students and every full slate. Immutable.</summary>
+/// <summary>
+/// A counted watch: its students and what is needed to find its full slates. The slates themselves are not listed (a
+/// watch can have millions): the seat check starts from a few, <see cref="StartSlates"/>, and asks the search for more
+/// only when the program needs them (column generation, see <see cref="SeatCheck"/>). Immutable.
+/// </summary>
 /// <param name="WatchId">The watch's tag id.</param>
 /// <param name="Students">The number of students.</param>
-/// <param name="Slates">Every full slate, each as section ids in the engine's group order; the slates in the engine's order.</param>
+/// <param name="Search">The watch's grouped search, which can find the cheapest full slate for any prices.</param>
+/// <param name="StartSlates">
+/// A few full slates that between them use every usable section: each is section ids in the engine's group order.
+/// First the route's seed slates for the watch that are still full slates (<see cref="SeatSeeds"/>, in seed order);
+/// then, for each candidate (in group order) not yet in an earlier start slate, one slate through it.
+/// </param>
 /// <param name="Parts">The watch's course parts, in group order.</param>
 internal sealed record CountedWatch(
-    string WatchId, int Students, IReadOnlyList<IReadOnlyList<string>> Slates, IReadOnlyList<WatchPart> Parts);
+    string WatchId, int Students, WatchSearch Search, IReadOnlyList<IReadOnlyList<string>> StartSlates, IReadOnlyList<WatchPart> Parts);
 
 /// <summary>A course part touched by counted watches, with its outside students. Immutable.</summary>
 /// <param name="Part">The part.</param>
@@ -78,9 +84,6 @@ internal sealed record SeatModelGroup(string Id, IReadOnlyList<string> WatchIds)
 /// </summary>
 internal sealed class SeatModel
 {
-    /// <summary>The most full slates a watch may have to be counted (the seat check lists every one).</summary>
-    public const int DefaultMaxWeeks = 20000;
-
     /// <summary>Every sized watch, ordinal by id, counted or not.</summary>
     public IReadOnlyList<SeatWatch> Sized { get; }
 
@@ -132,17 +135,17 @@ internal sealed class SeatModel
 
     /// <summary>
     /// Builds the model. Each watch with a size is looked at in this order: not fully checked (<see cref="SeatStatus.NotChecked"/>),
-    /// no full slate (<see cref="SeatStatus.NoFullSlate"/>), no candidate with a cap (<see cref="SeatStatus.NoCaps"/>),
-    /// more than <paramref name="maxWeeks"/> full slates (<see cref="SeatStatus.TooManyWeeks"/>); a watch that passes
-    /// is <see cref="SeatStatus.Counted"/>. A watch that is not counted is not subtracted from any part's outside
-    /// students, so its students are outside students of its courses (deliberate).
+    /// no full slate (<see cref="SeatStatus.NoFullSlate"/>), no candidate with a cap (<see cref="SeatStatus.NoCaps"/>);
+    /// a watch that passes is <see cref="SeatStatus.Counted"/>, however many full slates it has. A watch that is not
+    /// counted is not subtracted from any part's outside students, so its students are outside students of its
+    /// courses (deliberate).
     /// </summary>
     /// <param name="inputs">The timetable, with its seat rules.</param>
     /// <param name="watches">Every watch, in any order; watches with no size are left out.</param>
-    /// <param name="maxWeeks">The most full slates a counted watch may have (a parameter so a test can lower it).</param>
+    /// <param name="seeds">The route's seed slates (see <see cref="SeatSeeds"/>); null is the same as no seeds.</param>
     /// <returns>The model.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
-    public static SeatModel Build(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, int maxWeeks = DefaultMaxWeeks)
+    public static SeatModel Build(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatSeeds? seeds = null)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(watches);
@@ -160,13 +163,8 @@ internal sealed class SeatModel
             else if (!search.Candidates.Any(s => inputs.CapOf(s).HasValue)) status = SeatStatus.NoCaps;
             else
             {
-                var slates = search.Search.List(maxWeeks + 1);
-                if (slates.Count > maxWeeks) status = SeatStatus.TooManyWeeks;
-                else
-                {
-                    status = SeatStatus.Counted;
-                    entry = MakeCounted(watch.TagId, students, search, slates);
-                }
+                status = SeatStatus.Counted;
+                entry = MakeCounted(watch.TagId, students, search, (seeds ?? SeatSeeds.Empty).For(watch.TagId));
             }
             sized.Add(new SeatWatch(watch.TagId, students, status, search.Status));
             if (entry is not null) counted.Add(entry);
@@ -176,22 +174,51 @@ internal sealed class SeatModel
         var byId = new Dictionary<string, Section>(StringComparer.Ordinal);
         foreach (var section in inputs.Sections) byId.TryAdd(section.Id, section);
         var seats = new Dictionary<string, int?>(StringComparer.Ordinal);
-        foreach (var id in parts.SelectMany(p => p.SectionIds).Concat(counted.SelectMany(w => w.Slates.SelectMany(s => s))))
+        foreach (var id in parts.SelectMany(p => p.SectionIds).Concat(counted.SelectMany(w => w.Parts.SelectMany(p => p.CandidateIds))))
             if (byId.TryGetValue(id, out var found)) seats[id] = inputs.SeatsOf(found);
 
         return new SeatModel(sized, counted, parts, BuildGroups(counted), seats);
     }
 
-    /// <summary>Makes a counted watch's record from its search and its listed slates.</summary>
-    private static CountedWatch MakeCounted(string watchId, int students, WatchSearch search, IReadOnlyList<IReadOnlyList<Section>> slates)
+    /// <summary>
+    /// Makes a counted watch's record from its search. The start slates are, first, the seed slates that are still full
+    /// slates of this search (<see cref="SlateSearch.IsFullSlate"/>), put in group order and kept once, in seed order;
+    /// then the walk over the candidates in group order: for each one not yet in a start slate, a full slate through
+    /// it. A candidate with none is not usable; every other is (it is in a seed slate, which is a full slate, or the
+    /// walk found one), so the usable sections stay exact and are settled without listing any slates. Same inputs and
+    /// same seeds always give the same slates in the same order.
+    /// </summary>
+    /// <param name="watchId">The watch's tag id.</param>
+    /// <param name="students">The watch's students.</param>
+    /// <param name="search">The watch's search.</param>
+    /// <param name="seedSlates">The route's seed slates for the watch (section ids); possibly stale.</param>
+    private static CountedWatch MakeCounted(string watchId, int students, WatchSearch search, IReadOnlyList<IReadOnlyList<string>> seedSlates)
     {
-        var slateIds = slates.Select(s => (IReadOnlyList<string>)s.Select(x => x.Id).ToList()).ToList();
-        var usedIds = slateIds.SelectMany(s => s).ToHashSet(StringComparer.Ordinal);
+        var usedIds = new HashSet<string>(StringComparer.Ordinal);
+        var slateIds = new List<IReadOnlyList<string>>();
+        var knownSlates = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var seed in seedSlates)
+        {
+            if (!search.Search.IsFullSlate(seed)) continue;
+            var ids = search.Search.InGroupOrder(seed.Select(id => search.Search.Candidate(id)!)).Select(x => x.Id).ToList();
+            if (!knownSlates.Add(SeatCheck.SlateKey(ids))) continue;
+            slateIds.Add(ids);
+            usedIds.UnionWith(ids);
+        }
+        foreach (var candidate in search.Candidates)
+        {
+            if (usedIds.Contains(candidate.Id)) continue;
+            var slate = search.Search.SlateWithAll([candidate]);
+            if (slate is null) continue;
+            var ids = search.Search.InGroupOrder(slate).Select(x => x.Id).ToList();
+            slateIds.Add(ids);
+            usedIds.UnionWith(ids);
+        }
         var parts = search.Groups.Select(g => new WatchPart(
             new SeatPart(g.CourseId, g.ComponentTypeId),
             g.Candidates.Select(s => s.Id).Order(StringComparer.Ordinal).ToList(),
             g.Candidates.Where(s => usedIds.Contains(s.Id)).Select(s => s.Id).Order(StringComparer.Ordinal).ToList())).ToList();
-        return new CountedWatch(watchId, students, slateIds, parts);
+        return new CountedWatch(watchId, students, search, slateIds, parts);
     }
 
     /// <summary>The parts touched by counted watches, each with its sections and outside students.</summary>

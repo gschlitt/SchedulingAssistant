@@ -22,13 +22,17 @@ public enum DisagreementKind
 
     /// <summary>Whether the timetable after is better for access differs from the promise.</summary>
     ImprovedWrong,
+
+    /// <summary>A moved section's reach (how many sections of each other part it can share a full slate with) differs from the promise, is missing, or was not promised.</summary>
+    ReachDiffers,
 }
 
 /// <summary>One difference between a verdict and what happened. Immutable.</summary>
 /// <param name="Kind">The kind of difference.</param>
 /// <param name="Harm">The harm concerned, for the harm kinds.</param>
 /// <param name="Note">The exposure note concerned, for the note kinds.</param>
-public sealed record Disagreement(DisagreementKind Kind, Harm? Harm = null, ExposureFinding? Note = null);
+/// <param name="Reach">The reach concerned, for <see cref="DisagreementKind.ReachDiffers"/>: what really happened, or the promised one when nothing happened for it.</param>
+public sealed record Disagreement(DisagreementKind Kind, Harm? Harm = null, ExposureFinding? Note = null, SectionReach? Reach = null);
 
 /// <summary>Checks a verdict against the real result of the drop (charter principle 12). Pure and static.</summary>
 public static class VerdictCheck
@@ -42,7 +46,9 @@ public static class VerdictCheck
     /// (those it started with, then the others on in the semester) that covers a moved section in either timetable,
     /// with narrowing dropped for watches counted in seats in the timetable after, then
     /// <see cref="SeatHarm.New"/> of the seat states at the start (<see cref="RouteStart.SeatsAtStart"/>), before and
-    /// after (each worked out here with no memo, over <see cref="RouteStart.AllWatches"/>), then
+    /// after (each worked out here with no memo, over <see cref="RouteStart.AllWatches"/>, from the route's
+    /// <see cref="RouteStart.Seeds"/> like every other state of the route: the optimum does not depend on the start but
+    /// the best seating found, and so the sections a harm names, can, and the check must agree with the map), then
     /// <see cref="NewClashes.Of(AccessInputs, AccessInputs, IReadOnlyCollection{string})"/>. Harms are compared as
     /// a multiset, field by field (<c>Harm.SameAs</c>). The exposure notes of the seat state after that the one before
     /// does not have (<see cref="SeatHarm.NewNotes"/>), and the inside exposure notes of every ticked watch that covers a
@@ -50,6 +56,11 @@ public static class VerdictCheck
     /// are compared the same way with the promised notes. Improved is <see cref="Improvement.InWatch"/> of the facts after
     /// against before for those same watches, or <see cref="Improvement.InSeats"/> of the seat states: worked out here,
     /// never read from a cache.</para>
+    ///
+    /// <para><b>Reach.</b> Each moved section's reach (<see cref="SectionReach"/>) is worked out again with no cache, by
+    /// asking <see cref="SlateSearch.ExistsWithAll"/> directly of fresh searches of each covering watch before and after, and
+    /// compared field by field with the promised one; any difference, missing or unpromised entry is
+    /// <see cref="DisagreementKind.ReachDiffers"/> (whatever the verdict says must be true).</para>
     /// </summary>
     /// <param name="route">The route's start.</param>
     /// <param name="before">The timetable before the drop.</param>
@@ -82,8 +93,8 @@ public static class VerdictCheck
         SeatState? seatsAfter = null;
         if (route.UsesSeats)
         {
-            seatsBefore = SeatState.Of(before, route.AllWatches);
-            seatsAfter = SeatState.Of(after, route.AllWatches);
+            seatsBefore = SeatState.Of(before, route.AllWatches, null, route.Seeds);
+            seatsAfter = SeatState.Of(after, route.AllWatches, null, route.Seeds);
         }
         foreach (var watch in route.StartedWith.Concat(route.WatchesOn).DistinctBy(w => w.TagId, StringComparer.Ordinal))
         {
@@ -124,6 +135,45 @@ public static class VerdictCheck
             else unmatchedNotes.RemoveAt(at);
         }
         foreach (var note in unmatchedNotes) differences.Add(new Disagreement(DisagreementKind.NoteNotThere, Note: note));
+
+        var foundReach = ReachFromScratch(route, before, after, movedIds);
+        var unmatchedReach = promised.ReachList.ToList();
+        foreach (var reach in foundReach)
+        {
+            int at = unmatchedReach.FindIndex(p => p.SectionId == reach.SectionId && p.WatchId == reach.WatchId);
+            if (at < 0 || !unmatchedReach[at].SameAs(reach)) differences.Add(new Disagreement(DisagreementKind.ReachDiffers, Reach: reach));
+            if (at >= 0) unmatchedReach.RemoveAt(at);
+        }
+        foreach (var reach in unmatchedReach) differences.Add(new Disagreement(DisagreementKind.ReachDiffers, Reach: reach));
         return differences;
+    }
+
+    /// <summary>
+    /// The reach of every moved section in every watch that covers it, worked out from scratch (see
+    /// <see cref="SectionReach"/>): a fresh search of the watch in the timetable before and one in the timetable after,
+    /// and <see cref="SlateSearch.ExistsWithAll"/> asked directly for each pair, with no cache and none of the judge's
+    /// code. A watch not fully checked in either timetable is left out, as the judge leaves it out.
+    /// </summary>
+    private static List<SectionReach> ReachFromScratch(RouteStart route, AccessInputs before, AccessInputs after,
+        IReadOnlyCollection<string> movedIds)
+    {
+        var found = new List<SectionReach>();
+        var searches = new Dictionary<string, (WatchSearch Before, WatchSearch After)>(StringComparer.Ordinal);
+        var watches = route.StartedWith.Concat(route.WatchesOn).DistinctBy(w => w.TagId, StringComparer.Ordinal).ToList();
+        foreach (var id in movedIds.Distinct(StringComparer.Ordinal))
+        {
+            var section = before.Sections.FirstOrDefault(s => s.Id == id);
+            if (section is null) continue;
+            foreach (var watch in watches)
+            {
+                if (!watch.Covers(section)) continue;
+                if (!searches.TryGetValue(watch.TagId, out var pair))
+                    searches[watch.TagId] = pair = (WatchSearch.Of(before, watch), WatchSearch.Of(after, watch));
+                if (pair.Before.Status != WatchStatus.Checked || pair.After.Status != WatchStatus.Checked) continue;
+                if (ReachMath.Join(id, watch.TagId, ReachMath.Direct(pair.Before.Search, id), ReachMath.Direct(pair.After.Search, id)) is { } reach)
+                    found.Add(reach);
+            }
+        }
+        return [.. ReachMath.Ordered(found)];
     }
 }

@@ -29,7 +29,7 @@ internal static class SeatSolver
     /// <param name="model">The model; it is not changed.</param>
     /// <param name="maximize"><c>true</c> to maximise the objective, <c>false</c> to minimise it.</param>
     /// <returns>
-    /// The solution; one that is not <see cref="LpSolution.Optimal"/> when the solver did not prove optimality (a time
+    /// The solution, with its row duals; one that is not <see cref="LpSolution.Optimal"/> when the solver did not prove optimality (a time
     /// limit, an error passing the model). <c>null</c> when this build has no solver.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
@@ -58,12 +58,15 @@ internal static class SeatSolver
         solver.setBoolOptionValue("output_flag", 0);
         solver.setDoubleOptionValue("time_limit", TimeLimitSeconds);
         solver.setDoubleOptionValue("primal_feasibility_tolerance", FeasibilityTolerance);
-        if (solver.passLp(highs) == HighsStatus.kError) return new LpSolution(false, 0, []);
+        if (solver.passLp(highs) == HighsStatus.kError) return new LpSolution(false, 0, [], []);
         solver.run();
-        if (solver.GetModelStatus() != HighsModelStatus.kOptimal) return new LpSolution(false, 0, []);
-        var values = solver.getSolution()?.colvalue;
-        if (values is null || values.Length < model.ColumnCount) return new LpSolution(false, 0, []);
-        return new LpSolution(true, solver.getObjectiveValue(), values);
+        if (solver.GetModelStatus() != HighsModelStatus.kOptimal) return new LpSolution(false, 0, [], []);
+        var solution = solver.getSolution();
+        var values = solution?.colvalue;
+        var duals = solution?.rowdual;
+        if (values is null || values.Length < model.ColumnCount || duals is null || duals.Length < model.RowCount)
+            return new LpSolution(false, 0, [], []);
+        return new LpSolution(true, solver.getObjectiveValue(), values, duals);
 #endif
     }
 }

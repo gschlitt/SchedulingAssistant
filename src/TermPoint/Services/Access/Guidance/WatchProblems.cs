@@ -279,7 +279,7 @@ public static class WatchProblems
             }
             case RouteProblemKind.SeatShortage:
             {
-                var facts = SeatCheck.Check(state, route.AllWatches);
+                var facts = SeatCheck.Check(state, route.AllWatches, route.Seeds);
                 var mine = facts.Watches.FirstOrDefault(w => w.WatchId == problem.WatchId);
                 if (mine is null || mine.Status != SeatStatus.Counted) return false;
                 if (problem.Cause != ShortCause.Shared) return SeatFacts.Whole(mine.AloneShort) == 0;

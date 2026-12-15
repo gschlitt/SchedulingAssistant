@@ -8,12 +8,15 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Next, column generation (ledger step 1; Greg's choice, 2026-12-15):** read "Speed" at the end of this file (what
-  a seat press costs and why), then `Seats/SeatModel.cs` (it lists slates, limit 20,000), `SeatCheck.cs`,
-  `LpModel.cs`, `SeatSolver.cs`, `SignupSimulation.cs`, `SlateSearch.cs`; the seat decisions are in the charter's
-  "Seats". Real-data tests: `GuidanceRealDataTests` (opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`). For timing, write a
-  throwaway probe test with step timers (removed before commit): it is quicker than the sweep (see "Layer 4
-  findings"). The usability check goes on alongside: "On screen (2026-12-15)" at the end of this file holds what it
+- **Next, signups without a slate list (ledger step 1):** read the three 2026-12-15 sections at the end of this file
+  ("Seating by column generation", its seeding and speed, the limiting sections, a moved section's reach), then the
+  decision "Signups without a slate list" (2026-12-14, under Decisions), then `Seats/TypicalSignup.cs` (it still lists
+  up to 20,000 slates per watch, `MaxSlates`), `SignupSimulation.cs`, `SeatMemo.cs`, `SeatState.cs`, and
+  `SlateSearch.cs` (`ExistsWithAll`, `CheapestSlate`, `IsFullSlate`). The seat check itself: `SeatModel.cs`,
+  `SeatCheck.cs`, `SeatSeeds.cs`, `LpModel.cs`, `SeatSolver.cs`; the seat decisions are in the charter's "Seats".
+  Real-data databases: `C:\ProgramData\TermPoint\` (GT, UOFT, UVIC; the UBC demo through `TERMPOINT_ACCESS_MEASURE_DB`, see CLAUDE.md). Real-data tests:
+  `GuidanceRealDataTests` (opt-in with `TERMPOINT_GUIDANCE_SWEEP=1`). For timing, write a throwaway probe test with
+  step timers (removed before commit): it is quicker than the sweep (see "Layer 4 findings"). The usability check goes on alongside: "On screen (2026-12-15)" at the end of this file holds what it
   changed. Screen code: `ViewModels/GridView/GuidanceRouteViewModel.cs` (route bar, "Also fix" box, the map:
   `ShowMap`/`HideMap`, workers, drop), `ViewModels/Access/GuidanceText.cs` (wording; approved lines are marked),
   `Services/Access/Guidance/RouteSession.cs` (one route's state; the after-drop sequence), the map and route hooks in
@@ -986,7 +989,7 @@ the route analysis takes the cache (`RouteAnalysis.Of(..., cache)`). Clash prech
 1. Several cores for the spots of a press: **built** (about 2-2.5x on 3 workers).
 2. Start on hover: begin a section's spots when the cursor rests on it, and after a drop the next problem's sections.
 3. Paint as answers arrive, nearest first: **built** (faint outline first, not yellow).
-4. Column generation for seats (ledger step 3): the 80 ms a spot.
+4. Column generation for seats: **built** (see "Seating by column generation" below).
 5. A cheap seat bound before the exact seat state, so only spots near the line pay for it (with 4, or instead).
 6. Route start: work out every watch's facts in the background on load and after each save, carried across saves as
    across a drop (Greg asked whether this was already so, 2026-12-15: it is not); or only the pairs of parts the
@@ -994,3 +997,75 @@ the route analysis takes the cache (`RouteAnalysis.Of(..., cache)`). Clash prech
 7. Not worth it: a faster slate search (the clash precheck gained nothing).
 Untested guess: the slower after-drop cases (299 ms, 366 ms) are the options of a watch made worse, worked out by
 freeing each of its sections without the cache.
+
+## Seating by column generation (2026-12-15)
+
+**Built** (Opus brief, Sonnet code, Opus review): the seat check no longer lists slates. Each counted watch starts
+from a few slates that cover its usable sections (which also gives its usable sections exactly); the program is solved,
+each capped section gets a price and each watch a value from the solver's duals, and the cheapest full slate at those
+prices (`SlateSearch.CheapestSlate`, branch and bound) is added while it costs less than the watch's value. The program
+is the same as before (fewest extra seats), so the answers are the same; only the 20,000-slate limit is gone, and with
+it `SeatStatus.TooManyWeeks`. Dual signs (HiGHS, minimising): a watch's value is its row dual as is; a section's price is
+minus its row dual. Prices are kept in `SeatCheck.Seating.Prices` but not yet in `SeatFacts`. The memo's alone key is
+now the candidates with their seats plus `SlateSearch.ClashSignature()` (every pair that can't be together). At most
+500 rounds, then `SolverFailed`. Tests: `GuidanceColumnGenerationTests` (Greg's worked example with its prices, a
+65,536-slate watch, `CheapestSlate` against brute force, the signature); the oracle tests pass unchanged.
+**Real data, GT (UVic is under `C:\ProgramData\TermPoint\UVIC`; Opus missed it, so it was not compared):** a throwaway probe compared it with the full listing
+on every GT watch that can be listed, at five sizes each (including short ones): 15 checks, 0 mismatches; ME-Y3 (23,588
+slates) 6–38 ms against 200 ms listed. The 2M+ watches are now counted: ME-Y1 0.3–0.9 s, NRE-Y1 0.16–1.3 s, ME-Y2
+16–86 ms (one core, cold). Report kept in Claude's scratchpad only (`cgprobe-gt.txt`).
+**What changes for users:** big watches (UVic ENG-Y1, GT ME-Y1 …) are now in the seat check, so their narrowing is no
+longer harm (a seat shortage replaces it), and their students are taken off their parts' outside students. **Interim:**
+signups still list slates (limit 20,000, now `TypicalSignup.MaxSlates`); a seat group with a bigger member says "too
+many slates" for every ticked member, where before the big watch was simply left out of the group.
+**Seeded from the route start (built 2026-12-15, same day).** A probe (step timers, throwaway; kept in Claude's
+scratchpad only) timed drag-map presses with seats on, sizes "short" (the smallest part's seats + 10%, so watches are
+short and the program needs rounds). Each spot took about 30 rounds, each re-solving from nothing at 4-10 ms; the
+cheapest-slate search was negligible; the covering walk (~12 ms a state) and the exposure finder (~14 ms, the same
+"usable" work again) were the rest. Now every seat program of a route starts from the slates the route's start found
+(`SeatSeeds`, from `RouteStart.SeatsAtStart`; stale ones dropped by `SlateSearch.IsFullSlate`), the covering walk
+runs only for candidates no seed covers, and the exposure finder takes counted watches' usable sections from the model.
+**The seeds are fixed for the route, and the after-drop check uses them too:** the optimum never depends on the start,
+but which best seating is found (and so which sections a harm names) can, and harms are compared field by field, so
+the map and the check must start alike (seeds from spot states would also make answers depend on thread timing). A
+`SeatMemo` belongs to one route, so its keys need no seed. Tests: `GuidanceSeatSeedTests` (any seeds, even stale or
+junk, give the same optimum; identical facts twice and on 6 threads; `IsFullSlate` against brute force; exposure
+reuse identical).
+*Effect (one core, 18 UVic / 20 GT presses):* UVic short, median press 2.4 s to 1.1 s, worst 9.8 to 2.3 s (rounds
+8,954 to 1,816); GT short, median 3.6 s to 0.17 s, worst 20 to 1.0 s; the exposure notes 3.8 s to 0.04 s in total.
+With signups ticked, UVic's median is 2.0 s: the signups list 20,001 slates of ENG-Y1 per state before giving up
+(gone with the signup rewrite). *What is left on UVic:* the covering walk, 3.5 s over 282 states: mostly candidates
+that are in no full slate (stranded), each a failing search every state; and about 6 rounds a spot.
+**Next, in order:** (1) more speed if wanted: carry "in no full slate" across states where no moved section could
+change it, and fewer rounds (keep the solver warm between rounds); (2) ~~Surface the limiting sections~~ built, below. (3) ~~A moved section's reach~~ built, below. (4)
+Signups without a slate list (decision of 2026-12-14).
+**Open, for Greg: which measure.** The charter says "the fewest extra seats that would seat everyone"; the
+2026-12-14 decisions and the ledger goal say "how many of each watch's students can be seated". They differ: one
+student who can't be seated may need an extra seat in each of their sections. Column generation works the same for
+either, so it was built on today's measure and the change is a small one once Greg picks.
+
+**Limiting sections (built 2026-12-15).** `WatchSeats.Limits` (alone) and `SeatGroup.Limits` (together): the capped
+sections with a price above 0, as `SectionPrice` (id, price 0..1), ordinal; empty unless short. What a price promises
+(LP duality, no more): a section with no price is one where added seats cannot reduce the shortfall at all, so the
+limits are the only places a seat can help; a section with price p would cost at least p more if it had one seat fewer,
+and one seat more saves at most p (several limits may need seats together, as in Greg's example, A and B at 1).
+Like the named short sections, prices can differ between equally good seatings; they are stable because the start is
+fixed per route. Not yet in harms, problems or wording: whether a shortage's "why" should name its limits instead of one
+seating's short sections is for the route panel and charter steps. Tests: `GuidanceLimitingSectionsTests` (Greg's
+example; an oracle on 80 random timetables re-solving with a cap changed, which found no broken promise; determinism).
+
+**A moved section's reach (built 2026-12-15).** `SpotVerdict.Reach` (`SectionReach`, `PartReach` in
+`SectionReach.cs`): for each moved section (a swap partner too) and each judged watch covering it, whether it is in a
+full slate before and at the spot, and for each other part of the watch how many of its sections it can share a full
+slate with, before and after, out of the total ("B07 now fits 22 of 22 ENGR120 lectures, was 0"). Filled by `Judge`
+only (hover and drop), never by `IsGreen`. "Before" is per press (`SpotCache.ReachBefore`), the spot side keyed like the
+watch facts (`ReachIn`). `VerdictCheck` recomputes both sides from scratch with plain existence searches and reports
+`DisagreementKind.ReachDiffers`. Tests: `GuidanceReachTests` (the B07 shape, a swap, a tampered promise, a brute-force
+oracle on random timetables with and without seats, across a drop). The real case on UVic: ECE365 B07 dropped where
+MECH-Y3 gets a full slate shows e.g. MECH330 lecture 0 to 11 of 11.
+*Speed (UVic, probe, throwaway):* hovering a spot after the drag took a median 0.7 ms, 90% 7 ms. The before side first
+cost ~0.83 s on ENGR120 in ENG-Y1 because it read the watch's status through `FactsNow`, which works out the watch's
+whole facts with narrowing; it now reads the search's status (12-17 ms). The first hover of an ENGR120 press still
+takes ~0.85 s: that is the verdict's own facts for ENG-Y1 (Speed option 6, facts worked out in the background).
+Parts are listed per component group, so a course with a lecture and a lab appears twice; the wording step names the
+component. Not yet: wording, the screen, and ranking a problem's options by reach.

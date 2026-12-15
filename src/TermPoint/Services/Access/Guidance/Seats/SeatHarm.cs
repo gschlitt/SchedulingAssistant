@@ -111,7 +111,7 @@ public static class SeatHarm
 
     /// <summary>
     /// The watches that were counted in seats at the start but cannot be judged in the spot: their status there is
-    /// "too many weeks", "solver failed", "no solver" (the browser demo) or "not checked"; and the ticked watches that
+    /// "solver failed", "no solver" (the browser demo) or "not checked"; and the ticked watches that
     /// had a typical signup at the start and have none in the spot for a reason other than having no full slate
     /// (no full slate is already harm, see <see cref="WatchHarm"/>). They belong in the verdict's not-checked list: never
     /// counted as harmless (charter principle 9).
@@ -128,8 +128,7 @@ public static class SeatHarm
         foreach (var w in start.Seats.Watches)
         {
             if (w.Status != SeatStatus.Counted) continue;
-            if (spot.SeatsOf(w.WatchId)?.Status is SeatStatus.TooManyWeeks or SeatStatus.SolverFailed
-                or SeatStatus.NoSolver or SeatStatus.NotChecked)
+            if (spot.SeatsOf(w.WatchId)?.Status is SeatStatus.SolverFailed or SeatStatus.NoSolver or SeatStatus.NotChecked)
                 ids.Add(w.WatchId);
         }
         foreach (var r in start.Signups)

@@ -23,27 +23,38 @@ public sealed record SeatState(
     /// <returns>The state.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
     public static SeatState Of(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatMemo? memo = null) =>
-        Of(inputs, watches, memo, SeatModel.DefaultMaxWeeks);
+        Of(inputs, watches, memo, null);
 
     /// <summary>
-    /// Works out the state with a lower limit on the full slates a counted watch may have (for tests).
+    /// Works out the state of a timetable from a route's seeds (see the other overload for the rest).
     /// </summary>
     /// <param name="inputs">The timetable, with its seat rules.</param>
-    /// <param name="watches">Every watch of the route.</param>
+    /// <param name="watches">Every watch of the route, in a fixed order.</param>
     /// <param name="memo">Work shared with other states of the same press; null computes everything.</param>
-    /// <param name="maxWeeks">The most full slates a counted watch may have.</param>
-    /// <returns>The state.</returns>
+    /// <param name="seeds">
+    /// The route's seeds (<see cref="SeatSeeds"/>): every state of one route is built with the same seeds, and none
+    /// without them but the route's start itself, which produces them. Null is the same as no seeds.
+    /// </param>
+    /// <returns>The state; its <see cref="Seeds"/> are the slates its seat programs ended with.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
-    internal static SeatState Of(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatMemo? memo, int maxWeeks)
+    internal static SeatState Of(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatMemo? memo, SeatSeeds? seeds)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(watches);
-        var model = SeatModel.Build(inputs, watches, maxWeeks);
+        var model = SeatModel.Build(inputs, watches, seeds);
+        var check = SeatCheck.Check(model, memo, out var produced);
         return new SeatState(
-            SeatCheck.Check(model, memo),
+            check,
             TypicalSignup.Run(inputs, watches, model, TypicalSignup.Runs, memo),
-            OutsideExposureFinder.Find(inputs, watches, model));
+            OutsideExposureFinder.Find(inputs, watches, model)) { Seeds = produced };
     }
+
+    /// <summary>
+    /// The slates this state's seat programs ended with (see <see cref="SeatSeeds"/>). Only the state at a route's start
+    /// hands them on: <see cref="RouteStart"/> keeps them as the route's seeds and every other state of the route is
+    /// built from those, never from its own.
+    /// </summary>
+    internal SeatSeeds Seeds { get; init; } = SeatSeeds.Empty;
 
     /// <summary>Whether a watch's students are counted in the seat check.</summary>
     /// <param name="watchId">The watch's tag id.</param>

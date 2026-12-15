@@ -163,13 +163,13 @@ internal static partial class GuidanceOracle
 
     /// <summary>
     /// The watches counted in seats at the start that a state cannot judge (restated from <c>SeatHarm.Unchecked</c>,
-    /// without signups): their status there is "too many weeks" or "not checked".
+    /// without signups): their status there is "not checked".
     /// </summary>
     /// <param name="start">The seat state at the route's start.</param>
     /// <param name="state">The seat state judged.</param>
     /// <returns>The watch ids, ordinal sorted.</returns>
     public static List<string> SeatUnchecked(OracleSeats start, OracleSeats state) =>
         start.Watches.Where(w => w.Status == SeatStatus.Counted
-                && state.Of(w.WatchId)?.Status is SeatStatus.TooManyWeeks or SeatStatus.NotChecked)
+                && state.Of(w.WatchId)?.Status is SeatStatus.NotChecked)
             .Select(w => w.WatchId).Order(StringComparer.Ordinal).ToList();
 }

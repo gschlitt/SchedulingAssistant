@@ -81,4 +81,9 @@ internal sealed class LpModel
 /// <param name="Optimal">Whether the solver proved the solution optimal; when <c>false</c>, <see cref="Objective"/> and <see cref="X"/> mean nothing.</param>
 /// <param name="Objective">The objective value at the optimum.</param>
 /// <param name="X">The value of every column, in column order (empty when not optimal).</param>
-internal sealed record LpSolution(bool Optimal, double Objective, double[] X);
+/// <param name="RowDual">
+/// The dual value of every row, in row order (empty when not optimal), in the solver's sign convention (HiGHS): for a
+/// minimising program, the rate the objective rises per unit more of a row's bound. So an equality row's dual is
+/// free in sign, and a "sum at most" row's dual is never positive.
+/// </param>
+internal sealed record LpSolution(bool Optimal, double Objective, double[] X, double[] RowDual);

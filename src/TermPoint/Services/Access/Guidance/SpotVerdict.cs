@@ -39,6 +39,12 @@ public enum SpotRank
 /// <see cref="Improvement"/>). Independent of the rank: a Declared move can be Solved with no improvement, and a
 /// spot can improve one watch while harming another. Clashes are not access and do not count.
 /// </param>
+/// <param name="Reach">
+/// For each moved section (the dragged one, and a swap partner) and each watch that covers it, how many sections of
+/// each other course part of the watch it can be in a full slate with, before and after the move (see
+/// <see cref="SectionReach"/>). Filled by <see cref="SpotJudge.Judge"/> only, never by the quick drag test; ordered by
+/// section id, then watch id. Quiet: never changes the rank. Null means none (see <see cref="ReachList"/>).
+/// </param>
 public sealed record SpotVerdict(
     SpotRank Rank,
     bool Fixes,
@@ -46,8 +52,12 @@ public sealed record SpotVerdict(
     SwapPartner? Swap,
     IReadOnlyList<string> UncheckedWatchIds,
     IReadOnlyList<ExposureFinding>? Notes = null,
-    bool Improved = false)
+    bool Improved = false,
+    IReadOnlyList<SectionReach>? Reach = null)
 {
     /// <summary>The notes, never null.</summary>
     public IReadOnlyList<ExposureFinding> NoteList => Notes ?? [];
+
+    /// <summary>The moved sections' reach, never null.</summary>
+    public IReadOnlyList<SectionReach> ReachList => Reach ?? [];
 }

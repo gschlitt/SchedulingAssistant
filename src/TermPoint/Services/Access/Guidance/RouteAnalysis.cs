@@ -56,7 +56,7 @@ public sealed record RouteAnalysis(
         if (route.UsesSeats)
         {
             seats = cache?.SeatsNow
-                ?? (ReferenceEquals(now, route.Inputs) ? route.SeatsAtStart : SeatState.Of(now, route.AllWatches, memo));
+                ?? (ReferenceEquals(now, route.Inputs) ? route.SeatsAtStart : SeatState.Of(now, route.AllWatches, memo, route.Seeds));
             seatHarms = SeatHarm.Since(route.SeatsAtStart, seats);
             var named = seatHarms.SelectMany(SeatHarm.NamedWatchIds).ToHashSet(StringComparer.Ordinal);
             watches.AddRange(route.AllWatches.Where(w => named.Contains(w.TagId) && watches.All(x => x.TagId != w.TagId)).ToList());
@@ -109,7 +109,7 @@ public sealed record RouteAnalysis(
         {
             [section.Id] = Spot.CopyWith(section, []),
         });
-        var state = cache?.SeatsIn(freed) ?? SeatState.Of(freed.Inputs, route.AllWatches, memo);
+        var state = cache?.SeatsIn(freed) ?? SeatState.Of(freed.Inputs, route.AllWatches, memo, route.Seeds);
         return SeatHarm.Since(route.SeatsAtStart, state).Any(h => SeatHarm.NamedWatchIds(h).Contains(watch.TagId));
     }
 }

@@ -296,13 +296,13 @@ public sealed class GuidanceSeatHarmTests
     }
 
     /// <summary>
-    /// (h) A counted watch that cannot be judged. A has two lectures of X and two of Y, none clashing: 4 full slates. Seen
-    /// with a limit of 3 slates it is "too many weeks": not counted, so no shortage can be compared, and it is listed as
-    /// not checked, never taken as harmless. Its ticked box shows too: its signup has no figure. A watch with no full
-    /// slate is not listed (that is already harm).
+    /// (h) A counted watch that cannot be judged. A has two lectures of X and two of Y, none clashing: 4 full slates, counted
+    /// at the start. In a spot where the solver failed for it (a state made by hand) it is not counted, so no shortage
+    /// can be compared, and it is listed as not checked, never taken as harmless. Its ticked box shows too: its signup
+    /// has no figure. A watch with no full slate is not listed (that is already harm).
     /// </summary>
     [Fact]
-    public void ACountedWatchWithTooManyWeeksInTheSpot_IsListedAsNotChecked()
+    public void ACountedWatchTheSpotCannotJudge_IsListedAsNotChecked()
     {
         var inputs = In(
         [
@@ -311,11 +311,13 @@ public sealed class GuidanceSeatHarmTests
         ], Crs("X", Lecture), Crs("Y", Lecture));
         var watches = new[] { W("A", 6, true) };
         var start = SeatState.Of(inputs, watches);
-        var spot = SeatState.Of(inputs, watches, null, maxWeeks: 3);
+        var spot = new SeatState(
+            new SeatFacts([new WatchSeats("A", SeatStatus.SolverFailed, 6, 0, null, [], [], null)], [], []),
+            [new SignupRisk("A", SignupStatus.TooManyWeeks, SignupBasis.None, 0, 0, 0)], []);
 
         Assert.True(start.IsCounted("A"));
         Assert.False(spot.IsCounted("A"));
-        Assert.Equal(SeatStatus.TooManyWeeks, spot.SeatsOf("A")!.Status);
+        Assert.Equal(SeatStatus.SolverFailed, spot.SeatsOf("A")!.Status);
         Assert.Equal(["A"], SeatHarm.Unchecked(start, spot));
         Assert.Empty(SeatHarm.Since(start, spot));
         Assert.Empty(SeatHarm.New(start, start, spot));

@@ -30,6 +30,11 @@ public static class SpotJudge
     /// ticked watch gains; notes never change the rank. A watch that counted in seats at the start and cannot be
     /// judged in the spot is listed as not checked, and a state that makes one so is not clean.</para>
     ///
+    /// <para><b>Reach.</b> The verdict also carries each moved section's reach in the watches that cover it
+    /// (<see cref="SpotVerdict.Reach"/>): how many sections of each other course part it can share a full slate with,
+    /// before and after. Facts only; the rank ignores them. The quick drag test (<see cref="IsGreen"/>) never works
+    /// them out.</para>
+    ///
     /// <para>The rank is never better than what is true: every judgement is made on the timetable with the drop
     /// applied, with the same facts the check after a drop (<see cref="VerdictCheck"/>) works out again.</para>
     /// </summary>
@@ -145,7 +150,7 @@ public static class SpotJudge
             var notes = NotesIn(seats).Concat(InsideNotesIn(state, judged)).ToList();
             bool improved = ImprovedIn(state, seats, judged);
 
-            SpotVerdict Verdict(SpotRank rank) => new(rank, fixes, harms, null, notChecked, notes, improved);
+            SpotVerdict Verdict(SpotRank rank) => new(rank, fixes, harms, null, notChecked, notes, improved, ReachIn(state));
 
             if (!anyChecked)
                 return Verdict(clashes.Count > 0 ? (fixes ? SpotRank.FixesWithNewProblems : SpotRank.Worse) : SpotRank.NotChecked);
@@ -157,7 +162,7 @@ public static class SpotJudge
                 var swapSeats = SeatsOf(swapState);
                 var swapNotes = NotesIn(swapSeats).Concat(InsideNotesIn(swapState, JudgedWatches(swapState.MovedIds))).ToList();
                 return new SpotVerdict(SpotRank.Swap, true, [], swap, NotChecked(judgedNotChecked, swapSeats), Notes: swapNotes,
-                    Improved: ImprovedIn(swapState, swapSeats, JudgedWatches(swapState.MovedIds)));
+                    Improved: ImprovedIn(swapState, swapSeats, JudgedWatches(swapState.MovedIds)), Reach: ReachIn(swapState));
             }
             if (fixes) return Verdict(SpotRank.FixesWithNewProblems);
             return Verdict(harms.Count > 0 ? SpotRank.Worse : SpotRank.HarmsNothing);
@@ -211,6 +216,35 @@ public static class SpotJudge
         {
             var moved = movedIds.Select(_cache.NowSection).OfType<Section>().ToList();
             return _cache.Watches.Where(w => moved.Any(w.Covers)).ToList();
+        }
+
+        /// <summary>
+        /// The reach of every section a state moves, in every judged watch that covers it (<see cref="SectionReach"/>):
+        /// the "before" side from the press's cache (worked out once per press), the "after" side from the state's
+        /// search. A watch that is not fully checked is left out. Cancellation is checked between watches, never inside
+        /// the cached work.
+        /// </summary>
+        /// <param name="state">The state the verdict is about (the spot's, or the swap's two moves).</param>
+        /// <returns>The reach, ordered by section id then watch id.</returns>
+        /// <exception cref="OperationCanceledException">The judging was cancelled.</exception>
+        private IReadOnlyList<SectionReach> ReachIn(JudgedState state)
+        {
+            var list = new List<SectionReach>();
+            var judged = JudgedWatches(state.MovedIds);
+            foreach (var id in state.MovedIds)
+            {
+                var section = _cache.NowSection(id);
+                if (section is null) continue;
+                foreach (var w in judged)
+                {
+                    if (!w.Covers(section)) continue;
+                    _cancel.ThrowIfCancellationRequested();
+                    var before = _cache.ReachBefore(w, id);
+                    if (before is null) continue;
+                    if (ReachMath.Join(id, w.TagId, before, _cache.ReachIn(w, state, id)) is { } reach) list.Add(reach);
+                }
+            }
+            return ReachMath.Ordered(list);
         }
 
         /// <summary>
