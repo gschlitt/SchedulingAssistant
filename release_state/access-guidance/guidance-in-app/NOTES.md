@@ -1069,3 +1069,39 @@ whole facts with narrowing; it now reads the search's status (12-17 ms). The fir
 takes ~0.85 s: that is the verdict's own facts for ENG-Y1 (Speed option 6, facts worked out in the background).
 Parts are listed per component group, so a course with a lecture and a lab appears twice; the wording step names the
 component. Not yet: wording, the screen, and ranking a problem's options by reach.
+
+**Can the seat program spot registration traps without simulating? (2026-12-18, Greg with Opus; no code changed).**
+Greg's own write-up of the program, its dual and column generation: `docs/dev/LPstrategy.tex`. In his terms a watch is
+a multipartite graph, a slate an N-clique (one section per part), and his program maximises the number of slates
+within the caps; the app's seat check instead fixes the students and minimises extra seats.
+*Greg's decisions:* caps are hard, so "add seats here" is not realistic advice; the flag is "the students placed would
+likely fall below a fraction of the target the user sets" (a flag for one student lost is useless); the user's
+reserves are the capacities and the rest of the class is left out (do not assume every course fills); the objective
+is watch students placed, not seats filled. Still open (Greg): flag on the average loss, or on the risk of a bad year.
+*Literature:* the price test is standard: network revenue management's bid-price control (Talluri and van Ryzin 1998;
+a leg = a section, an itinerary = a slate, accept if fare >= the sum of bid prices). It is built to refuse customers,
+not to predict uncontrolled losses, and non-unique prices (degeneracy) are a known problem there. Müller and Murray,
+"Comprehensive approach to student sectioning" (2010, UniTime) place students themselves; they judge free
+self-registration by simulation (10 runs) and steer with per-section "expected space". Nothing found predicts an
+unguided registration's loss for a given timetable without simulating.
+*Findings (throwaway probes, removed; details in Claude's scratchpad only):*
+(1) Early-stopped signups work: batches of 10, at least 20 runs, stop when mean loss +- 2.58 standard errors is wholly
+on one side of the cutoff. On UVic and GT watches alone (median and tight sizes) and the made-up shapes, at cutoffs
+90/95/98/99%, it never disagreed with 500 runs; nearly all stop at 20 runs (about 1/25 of the cost); only losses within
+a fraction of a percent of the cutoff run long (ENG-Y1 tight at 99%: 500). The watch's own choices lose little on real
+data: 0 at median sizes, at most 2.6% at tight.
+(2) A sampling flag (imaginary students with every seat open; flag a priced section whose expected demand is over its
+seats) fails: it fires where nobody is lost and its size does not track the loss. Over-demand only says a section fills
+early; students are lost when the seats left over cannot form slates. It cost no less than 20 signup runs.
+(3) The app's prices at one student past the max price every full section at 1 (that student needs a seat in every full
+part): they are not Greg's program's prices. Naming traps needs his program solved.
+(4) Greg's program re-solved after every student of simulated signups (made-up shapes, every slate listed): every
+wasteful choice (z before - 1 > z after) was priced above 1 at that moment by the most favourable optimal prices (the
+LP "max y(S) over optimal prices"); the solver's one set caught 67-100%. Most traps bite from the first student; squeeze
+shapes first waste 56-74% of the way through, where starting prices see nothing. Comparing the best allocations before
+and after names who is shut out (3-course chain: one student on A1+B2+C2 costs an A1+B1+C1 place and an A2+B3+C2
+place); the allocation is not unique either, so a stable comparison (least change) is needed.
+*Where it stands (Opus's suggestion, not decided):* build the "whether" first (early-stopped signups, no outside
+students, a cutoff). Before building the "why" (Greg's program with column generation, the best-price LP, the stable
+comparison, approved wording), probe the real watches that lose students (ENG-Y1 and ME-Y3 tight) to see whether real
+timetables have traps worth naming. Also open: whether to replace the app's extra-seats program with Greg's.

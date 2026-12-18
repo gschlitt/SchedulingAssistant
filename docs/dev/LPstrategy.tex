@@ -1,0 +1,198 @@
+\documentclass[12pt]{article}
+\usepackage{amsmath,amsthm}
+\newtheorem{theorem}{Theorem}
+%opening
+\title{}
+\author{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+
+\end{abstract}
+
+\section{The problem $P_{\mathcal{S}}$}
+
+Suppose we have a vertex-weighted multipartite graph $G$ with vertex set $V$ a disjoint union of $V_1\dots V_n$. Thus edges only exist between vertices in different $V_i$. Attached to each vertex $v$ is a integer capacity $c_v\geq 0$
+
+A \emph{slate} $S$ is a set of vertices $\{v_1\dots v_n\}$ so that $v_i\in V_i$ and $v_i,v_j$ are pairwise connected in $G$. Let $\mathcal{S}$ denote a set of slates of $G$ (not necessarily all of them).
+
+
+The problem $P_{\mathcal{S}}$: Find integer values $w_S \geq 0$ so that 
+
+\begin{itemize}
+	\item $P_{\mathcal{S}}(a)$: $\sum_{v\in S,S\in \mathcal{S}}w_S \leq c_v$ for each $v\in V$
+	\item $P_{\mathcal{S}}(b)$: $\sum_{S\in \mathcal{S}}w_S$ is as large as possible
+\end{itemize}
+
+So $w_S$ can be thought of as the number of times the slate $S$ is used, its multiplicity. This is a linear programming problem (actually an integer programming problem, but we can work with fractional answers, so relax the restriction on $w_S$ being an integer.) The fractional optimum will be an upper bound on the integer one. 
+
+
+\section{The dual problem $D_{\mathcal{S}}$}
+
+The dual problem seeks to attach values $y_v\geq 0$ to each $v\in V$ (these will be called 'prices' for reasons that will appear eventually) so that
+
+\begin{itemize}
+	\item $D_{\mathcal{S}}(a)$: $\sum_{v\in S}y_v \geq 1$ for each $S\in \mathcal{S}$ and
+	\item $D_{\mathcal{S}}(b)$: $\sum_{v\in V}y_vc_v$ is as small possible
+\end{itemize}
+
+\section{Their relation}
+
+\subsection{Weak duality}
+
+Given the above the following is easy
+$$\sum_{S\in \mathcal{S}}w_S \leq \sum_{S\in \mathcal{S}}( w_S\sum_{v\in S}y_v ) = \sum_{v\in V}y_v(\sum_{S\ni v}w_S) \leq \sum_{v\in V}y_vc_v$$
+
+\subsection{Strong duality}
+\begin{theorem}The maximum value of the lefthand summand $P_{\mathcal{S}}(b)$ subject to constraints $P_{\mathcal{S}}(a)$ is equal to the minimum value of the righthand summand $D_{\mathcal{S}}(b)$ subject to constraints $D_{\mathcal{S}}(a)$\end{theorem}
+\textbf{Proof} Later
+
+\subsection{Making use of this}
+
+
+Suppose then we have a method (which we do) for efficiently solving small linear programming problems of the \emph{form} P/D above. Such a method would not work for the full P/D situation because the number of slates is too large.
+There is a method (the `column generation') method for iteratively building up to a full solution of P/D, finding the optimum values and the corresponding weights.
+
+\subsection{The `column generation' method to solving $P_{\mathcal{S}}/D_{\mathcal{S}}$}
+
+We are searching for an optimal solution to the original problem $P_{\mathcal{S}}/D_{\mathcal{S}}$, with slates chosen from $\mathcal{S}$ and multiplicities $w_S$ for $S\in \mathcal{S}$. We can do this iteratively, by progressively solving smaller problems:
+
+If $\mathcal{K}\subset \mathcal{S}$, we can look at the restricted problems $P_\mathcal{K}$ and $D_\mathcal{K}$ which are just the problems above with $\mathcal{K}$ in place of $\mathcal{S}$. Suppose a solver gives us a solution
+
+\begin{itemize} 
+\item an optimal choice of $w_S$ for each $S\in \mathcal{K}$ 
+\item an optimal choice of $y_v$ for each $v\in V$.
+\end{itemize}
+
+We may be done: this may in fact be an optimal solution for the unrestricted problem $P_{\mathcal{S}}$ if we set $w_T=0$ for any slates $S\in\mathcal{S}\backslash\mathcal{K}$. Or we may not be. We decide by searching for a slate $S$ according to a criteria below and proceed accordingly. The process
+eventually terminates.
+
+Suppose then we have such a $\mathcal{K}$ and its optimal solution, and the common min/max value is $W_{\mathcal K}$.
+
+Search among slates in $\mathcal{S}$ for a slate $S$ for which $\sum_{v\in S}y_v < 1$. There are two cases:
+
+\textbf{Case 1} No such $S$ exists. Then $\sum_{v\in S}y_v \geq 1$ for all slates $S\in \mathcal{S}$, so all constraints of the full problem $D$ are satisfied. Thus the weak-duality inequality above holds, and the maximum value $\sum_{S\in \mathcal{S}}w_S$ could
+ever have is $W_{\mathcal K}$ no matter what the weights. But we have an allocation giving us this with $w_S=0$ for $S\not\in \mathcal{K}$. Thus we're done. 
+
+
+\textbf{Case 2} There is such an $S$. $S$ can't be in $\mathcal{K}$, since for every slate $T$ in $\mathcal{K}$, $\sum_{v\in T}y_v \geq 1$. So we add it to $\mathcal{K}$ to obtain the larger $\mathcal{K}'$ Now run the solver again. There are only finitely many slates so the process has to stop.
+
+Note that here in case 2 we are adding a new slate, not just increasing the multiplicity of one we used before (that's already in $\mathcal{K}$.) We already knew the best possible allocation of multiplicities for slates restricted to come from $\mathcal{K}$.
+
+That's the formal argument. There are things left to do: understanding a proof of the theorems above, and just as importantly, getting an intuitive feel for what the dual model is doing and significance of the weights $y_v$, the `prices'. 
+
+
+
+
+\section{Getting a feel for what the $y_v$ tell us}
+
+First notice 
+
+\textbf{Observation 1}
+Let $c_0$ denote the vector of capacities of $G$, 
+and let $z_{\mathcal{S}}(c)$ be the function giving us the optimum as a function of the capacities of $G$ (letting those vary). Let $y$ denote the optimal vector of `prices' at $c_0$. Note that if we vary the capacities of $G$, $y$ will still be a valid constraint assignment (although probably not optimal). Furthermore let $\delta$ be a vector of changes to capacity. Then weak duality gives us
+$$\text{(Inequality 1)}\ z_{\mathcal{S}}(c_0+\delta) \leq (c_0+\delta)y = z_{\mathcal{S}}(c_0) + \delta \cdot y$$
+(dot product at the end). 
+
+The first glimpse of intuition then: adding capacity gains at most the `prices` involved in the change, and reducing capacity loses at least the price, so in particular $y_v$ is a roof on the increase in optimal value per unit increase in capacity of $v$ (increase from the $c_0$ value at $v$) This doesn't seem really too helpful as stated directly, because nobody is talking about changing the capacities, they're supposed to be an absolute roof. And why one would call that a price is unclear. The price of what? More work below might clarify.
+
+
+
+
+
+
+\textbf{Observation 2: The slow and painful version of column generation}
+Suppose we have a graph $G$ and we are progressing towards an optimal allocation of slates, naively solving problem $P_{\mathcal{S}}$. That is we are in just the position of the column generation step. We have a set of slates $\mathcal{K}\subseteq S$  and 
+
+\begin{itemize} 
+	\item an optimal choice of $w_S$ for each $S\in \mathcal{K}$ 
+	\item an optimal choice of $y_v$ for each $v\in V$.
+\end{itemize}
+	
+And again we are wondering: are we done? Could this be an optimal solution for $P_{\mathcal{S}}$? Would adding a new slate $S$ to those in $\mathcal{K}$ (with weight $w_S=1$) help in increasing the optimum? Note that there's no point in discussing altering the multiplicities of slates in $\mathcal{K}$: we already have the optimal multiplicities $w_S$ for those.	
+
+
+Imagine we have such a slate $S$ under consideration, and have checked that it's a candidate by checking that  $\mathcal{K}\cup \{S\}$ is a permissible allocation for $G$ (stays within capacities). 
+Fix a real number $t$ so that $0\leq t \leq \text{min}_{v\in S}c_v$.
+
+
+Let $G_t$ denote the graph of $G$ but with capacities on the vertices of $S$ reduced by $t$ (which leaves them $\geq 0$ by the choice of $t$).
+Let $W_{G,\mathcal{K},S,t}$ denote the result of an optimal allocation of slates using $\mathcal{K}\cup \{S\}$ with multiplicity on $S$ exactly $t$ and $W_{G_t,\mathcal{K}}$ the result of an optimal allocation of slates for $G_t$ which uses slates 
+from  $\mathcal{K}$ only. Then
+$$\text{Equation 2}\ W_{G,\mathcal{K},S,t} = W_{G_t,\mathcal{K}} + t$$
+
+Why is that? Consider two sets $E_t$ and $F_t$
+
+$E_t$ is the set of all possible allocations of slates and multiplicities for $G$ with slates chosen from $\mathcal{K}\cup {S}$ which use $S$ at capacity exactly $t$
+
+$F_t$ is the set of all possible allocations of slates for $G_t$ with slates chosen from $\mathcal{K}$ 
+
+If we take an allocation in $E_t$ and reduce the weight on $S$ by $t$, we have an allocation in $F$, and vice versa: if we have an allocation in $F$ and increase the weight on $S$ by $t$ we have an allocation in $E$. This is a bijective correspondence between the two sets and note that for an allocation $e$ in $E$ and corresponding $f \in F$, the sum of weights for e is the sum of weights for $f$ plus t.
+
+Hence the maximum value for all the sums of allocations in $E_t$ is $t$ greater than the greatest of of all sum in $F_t$, which is the claim.
+
+Now: return to our question: is it worth it to add the slate $S$? Consider Inequality 1 above, where we choose $\delta$ to be $-t$ on the vertices of $S$ and $0$ otherwise.. We have $W_{G_t,\mathcal{K}} \leq W_{G,\mathcal{K}} -t\sum_{v\in S}y_v$. Together with Equation 2, we have $W_{G,K,S,t}\leq W_{G,K}+t(1-\sum_{v\in S}y_v)$. 
+
+Now every allocation within  $\mathcal{K}\cup S$ which uses $S$ uses it with some multiplicity $t$, and so $W_{G,K\cup \{S\}} = \text{max}_t W_{G,\mathcal{K},S,t}$. If $\sum_{v\in S}y_v \geq 1$ that maximum could never be more than $W_{G,\mathcal{K}}$
+
+This gives a more direct, if much more painful, way to see why $S$ should be included as a candidate only if $\sum_{v\in S}y_v < 1$.
+
+
+
+
+
+
+
+
+
+	
+	
+	
+	
+	
+	
+	
+	
+	
+
+
+
+	
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+	
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+\end{document}
