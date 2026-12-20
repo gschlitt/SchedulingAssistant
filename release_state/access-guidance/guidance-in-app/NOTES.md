@@ -1105,3 +1105,38 @@ place); the allocation is not unique either, so a stable comparison (least chang
 students, a cutoff). Before building the "why" (Greg's program with column generation, the best-price LP, the stable
 comparison, approved wording), probe the real watches that lose students (ENG-Y1 and ME-Y3 tight) to see whether real
 timetables have traps worth naming. Also open: whether to replace the app's extra-seats program with Greg's.
+
+**Probe: what naming traps costs on real watches (2026-12-19, Opus; throwaway, removed; no other code changed).**
+Report, probe code and raw output are outside the repo, on GregDesktop only: Claude's session notes folder,
+`trap-cost-probe-2026-12-19.md` and `ZzTrapCostProbe.cs.txt`. Data: UVic `ENG-TT.db` and GT `ENGR-TT.db`, caps as
+the seats, no outside students, tight sizes (each watch at the most students that just fit; watches sharing a usable
+section register together, scaled down by one common factor until all fit: GT ME-Y1 311 + NRE-Y1 513). Debug build,
+one core, 3 replays per group.
+*Whether:* early-stopped signups with linked watches together take 0.16 s for 20 runs on ENG-Y1 (470 students) and
+0.42 s on ME-Y1 + NRE-Y1 (824); 500 runs take 4-10 s. The early stop again never disagreed with 500 runs (ENG-Y1 at
+99%: 140 runs; ME-Y3 at 98%: 50; everything else 20).
+*Why:* Greg's program by column generation (slates priced by `SlateSearch.CheapestSlate` with the section duals), in
+one `HighsLpSolver` kept open for the whole replay: after each student, lower the seats of that student's sections and
+the watch's students by one (`changeRowsBoundsBySet`) and re-run from the last basis. A warm solve takes 0.1-0.8 ms
+(the worst about 320 ms), a whole replay 0.04-1.2 s. Solving from scratch takes 7-360 ms each, 40 s to 5 min a replay,
+so the warm solver is what makes the why affordable; the app's seat check does not solve this way today. Halving
+(placed so far + most still placeable never rises, so its drops are found by bisection) found the same wasteful
+choices as solving after every student in all 9 replays, and needs 2 solves when there are none; with warm solves it
+saves little, without them it is the fallback. The best-price LP (row generation) takes 2-6 ms per wasteful choice
+and priced all 53 above 1; the solver's own prices missed 3, each the first wasteful choice of its run. The dual
+objective matched z in every solve.
+*What real traps look like:* 53 wasteful choices (ENG-Y1 37, ME-Y3 16; ME-Y1 + NRE-Y1 none). Every one cost only the
+chooser's own watch, none crossed watches, so the cross-watch check (one watch's only option, one of several for
+another) explained none. In each run the first came 74-86% of the way through registration: squeezes, as the made-up
+shapes predicted. Average losses at these tight sizes are small (ENG-Y1 0.9%, ME-Y3 2.7%). ENG-Y1: CHEM150 labs B03
+and B04 fit only ENGR141 lecture A01, while B01, B02 and B05 fit A01 or A02; late on, students taking A01 with B01 use
+the A01 seats B03 and B04 needed. Between the two sections the best prices name, the rule "the chosen lab also fits
+another lecture; some other lab fits only this one" labelled 37 of 37 ("A student took CHEM150 B01 with ENGR141 A01.
+B01 also fits A02; but CHEM150 B03 and B04 fit only A01."). ME-Y3: recitation ME3017R A01 fits only three of
+ME3345R's five recitations, while C01 fits all five; the looser rule ("fits fewer" instead of "fits only") labelled 12
+of 16, and 4 got no label.
+*Not tested:* whether these zigzags can be found without the prices (the built inside-exposure finder may spot ENGR141
+A01); real sizes (fewer traps expected); a Release build. UBC's linked watches were covered on 2026-12-18.
+*Where it stands:* real watches have nameable traps, and the why step is affordable in the background, for flagged
+watches only, with the warm solver. Still open: switching the seat check to Greg's program; the label wording (Greg
+approves wording before coding).
