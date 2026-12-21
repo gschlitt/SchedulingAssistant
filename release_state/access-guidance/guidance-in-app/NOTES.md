@@ -8,6 +8,10 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
+- **Drag first (Greg, 2026-12-21; ledger step 2):** read "Direction: drag first, the map switched off" at the
+  end of this file, then `SpotJudge.cs` (`Judge`: one place), `SpotCache.cs` (what places share),
+  `Seats/SeatSolver.cs` (it opens a fresh solver for every solve), and the map in
+  `ViewModels/GridView/GuidanceRouteViewModel.cs` (`ShowMap`, the bar under the pointer) for the switch.
 - **Next, signups without a slate list (ledger step 1):** read the three 2026-12-15 sections at the end of this file
   ("Seating by column generation", its seeding and speed, the limiting sections, a moved section's reach), then the
   decision "Signups without a slate list" (2026-12-14, under Decisions), then `Seats/TypicalSignup.cs` (it still lists
@@ -1140,3 +1144,72 @@ A01); real sizes (fewer traps expected); a Release build. UBC's linked watches w
 *Where it stands:* real watches have nameable traps, and the why step is affordable in the background, for flagged
 watches only, with the warm solver. Still open: switching the seat check to Greg's program; the label wording (Greg
 approves wording before coding).
+
+**Fixing a section whose problem needs several meetings moved (Greg with Opus, 2026-12-20/21; probe, no code
+changed).** The case: ECON101 A meets Mon, Wed, Fri 10:00 and is stranded because Mon and Wed clash with MATH100 001
+(Mon, Wed 10:00, the only section). Moving one meeting alone never fixes it, so every spot of that meeting's map is
+yellow ("Harms nothing, but doesn't fix it"), and a first drop reads as a dead end. The worked example with sister
+tutorials STAT200 T1 (Mon 13:00, Thu 13:00) and T2 (Mon 15:00, Wed 13:00) and ENGL100 001 (Wed 15:00-17:50) shows
+the pitfall: with Wednesday ignored, Mon 13:00 and Mon 15:00 both look fine, but only Mon 15:00 leads to a fix (then
+Wed 13:00); Mon 13:00 forces T2, which takes Wednesday's only free time.
+*Greg's proposal (not decided):* "I need to move this" stays one meeting at a time, colouring safety only. "I want to
+fix this" knows the problem, so TermPoint finds which meetings are involved (leave each out and search again: cheap).
+(1) If they follow a meeting pattern (same start; possibly a box "keep the pattern in any solution"), one map moves
+them together, at the cost of one meeting's map. (2) Otherwise the meetings are numbered 1, 2 on the grid; meeting 1's
+map marks a time if meeting 1 can move there without harm *and* some time for meeting 2 then completes a fix that
+harms nothing. That mark is not today's green (fixed and nothing worse): it is "something to try", shown as a
+separate look (a green frame), and step 2's map is today's exact map. Opus's additions: pointing at a framed spot
+says where meeting 2 could then go; the user may start with either meeting.
+*Shortcut idea:* a move's effect depends only on what the section then runs into (its clash list: watch sections,
+instructor and room bookings), and a shorter list never does more harm (more slates, no new stranding or bottleneck,
+seats no worse), so meeting 1 need only be paired with meeting 2's unbeaten times (no other time runs into a subset).
+Not true for registration risk: an extra option can make a trap (the CHEM150 zigzag).
+*Probe (throwaway, removed; report, code and raw output outside the repo, on GregDesktop only: Claude's session notes
+folder, `two-meeting-probe-2026-12-21.md`, `ZzTwoMeetingProbe.cs.txt`).* UVic `ENG-TT.db` and GT `ENGR-TT.db`,
+Spring; plain and seats (median section cap, students placed); one core, Debug build, cold caches.
+(1) Real two-meeting problems: UVic none (its 7 stranded sections meet once); GT 12 (8 sections), every one with both
+meetings at the same start. The together map found 3 greens for MATH2551 A01-A04 and none for ECE3710 R, MATH2551 R1
+and R02, ME3017 R, where trying every pair of separate times found no fix either: on this data moving them separately
+never found a fix that together missed. The together map costs 10-30 ms (about 100 ms with seats).
+(2) The 1-2 map costs about 1.5-2 times today's map of one meeting: GT real 0.2-2.3 s (today's 0.04-0.14 s); made-up
+"move both meetings" cases on ENG-Y1 sections 2.2-12.5 s (today's 1.3-6.1 s; nearly every spot there harms nothing,
+so each pays the full harm check) and on GT ME-Y1 sections 1.2-3.0 s (0.7-1.7 s). Most of it is meeting 1's own harm
+check; with a fix, the first or second partner time usually works; with none, every partner fails in about 0.3 ms.
+(3) The shortcut never disagreed with trying every pair (22 cases), except where its only clean partner time
+collided with meeting 1's new time (Fri 18:30 with a clean Fri 18:30 or 19:00): skip those and take the next best.
+It saves little: trying every partner time and stopping at the first that works is nearly as fast, and at UVic most
+times are unbeaten anyway (median 33 of 47); at GT a meeting has 2-3 (evening times that run into nothing).
+(4) Seats are most of a joint check's cost (20-50 ms against 1-15 ms plain); the warm solver is the next saving.
+*Not covered:* registration risk; Release-build times; caches carried between presses as the app does.
+
+**Direction: drag first, the map switched off (Greg, 2026-12-21; decided, not built).**
+*Why.* Real timetables stray from the official grid. UVic's Spring timetable against UVic's own sequence sheet:
+about 60% of lectures sit exactly on one block, labs and tutorials much less (ENGR120's Wed/Fri 9:00 and 11:00,
+ECE's Mon/Thu 1:30 labs, tutorials at 6:00 pm); full counts outside the repo, on GregDesktop only, Claude's session
+notes folder, `uvic-sequence-adherence-2026-12-21.txt`. TermPoint's start-time lists are also the same every day (UVic's
+differ: Mon/Thu 80-minute blocks, Tue/Wed/Fri hourly) and match a meeting only of exactly their length (backlog
+line, 2026-12-21). The analysis needs neither: it works on actual times, to the minute. Only the map's list of places
+to try does. And the map only ever answered "one move or one trade from here": "nothing works" would mislead, since
+some fix always exists, often one only the user can see because it involves other considerations.
+*Decision.* Put off proposing where to move (the map). Make experimentation painless instead: good answers while
+dragging and after the drop, and easy back-out, so the map's first-move predictions are not much missed.
+*Shape (example: Bob and ECON101 A, stranded by Mon and Wed 10:00).* (1) The answer while holding: the bar asks the
+judge about the place under the pointer when it rests ("Still stranded: Wednesday 10:00 clashes too"), and drops the
+question if the pointer moves on. A two-meeting problem says which other meeting must move too (the leave-out test).
+(2) A running "since you started" summary: the net effect of the moves so far ("ECON101 A fixed, 3 moves, nothing
+worse"); the judge already measures harms against the route's start. (3) Back-out at two sizes: Undo for one move,
+one step to put the whole experiment back. (4) Order: instant parts first (stranding, new clashes, narrowing), then
+seats with a small progress mark the user may wait for rather than drop (Greg's idea), then registration risk on a
+longer rest or after the drop.
+*Keep the map returnable.* One judge for the hover, the drop and, later, the map (never a second, simpler one: they
+could disagree). The candidate lists (legal starts, patterns, trades) stay map-only. The map's code and tests stay,
+switched off behind a developer setting, not deleted, so they keep compiling and passing.
+*Engine as it stands.* The judge takes any day and start, off-grid included; the check after a drop works on any
+before and after. The shared store keys seat answers by the moved section's clashes (places with the same clashes
+share one answer), never re-solves seat groups a move doesn't touch, and keeps work finished for a place the pointer
+has left. Missing: a warm seat solver kept open across hovered places and into the drop (each solve opens a fresh one;
+2026-12-19 probe: a re-solve takes 0.1-0.8 ms warm against 7-360 ms fresh). Seats cost about 0.02-0.05 s a place fresh
+at GT and UVic sizes, so the progress mark matters mainly on UBC-size watches and for registration risk.
+*Open.* Wording (Greg approves before coding); the "put it all back" control and where the summary sits; whether the
+1.2.5 drag box becomes this or sits beside it; whether registration risk waits for the drop; the ledger entry's steps
+(not yet changed).
