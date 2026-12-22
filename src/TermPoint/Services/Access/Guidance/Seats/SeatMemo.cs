@@ -37,7 +37,7 @@ namespace TermPoint.Services.Access.Guidance;
 public sealed class SeatMemo
 {
     private readonly ConcurrentDictionary<string, Lazy<SeatCheck.Seating>> _seatings = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Lazy<int[][]>> _groupSignups = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<SignupRuns>> _groupSignups = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<SignupRisk>> _evenShares = new(StringComparer.Ordinal);
     private int _solves;
     private int _simulations;
@@ -45,7 +45,7 @@ public sealed class SeatMemo
     /// <summary>How many seat programs were actually solved (not answered from the memo). For tests.</summary>
     internal int Solves => Volatile.Read(ref _solves);
 
-    /// <summary>How many typical signups were actually simulated (not answered from the memo). For tests.</summary>
+    /// <summary>How many typical signups were actually made (not answered from the memo); each is then run only as far as asked. For tests.</summary>
     internal int Simulations => Volatile.Read(ref _simulations);
 
     /// <summary>A seat program's answer, worked out once per key.</summary>
@@ -59,12 +59,16 @@ public sealed class SeatMemo
             return solve();
         })).Value;
 
-    /// <summary>The students each member of a group leaves without a full slate in every run, worked out once per key.</summary>
+    /// <summary>
+    /// A group's signup runs (the students each member leaves without a full slate in each run), made once per key; the
+    /// runs themselves are worked out as far as anyone asks (<see cref="SignupRuns"/>), so every state with the key
+    /// shares them.
+    /// </summary>
     /// <param name="key">The group's signup key (see the class remarks).</param>
-    /// <param name="simulate">Runs the signups: for each member of the group in order, the number left out in each run; must not observe a cancellation token.</param>
-    /// <returns>The left-out counts, one array per member of the group.</returns>
-    internal int[][] GroupSignup(string key, Func<int[][]> simulate) =>
-        _groupSignups.GetOrAdd(key, _ => new Lazy<int[][]>(() =>
+    /// <param name="simulate">Makes the group's runs; must not observe a cancellation token.</param>
+    /// <returns>The runs, one member per watch of the group in order.</returns>
+    internal SignupRuns GroupSignup(string key, Func<SignupRuns> simulate) =>
+        _groupSignups.GetOrAdd(key, _ => new Lazy<SignupRuns>(() =>
         {
             Interlocked.Increment(ref _simulations);
             return simulate();

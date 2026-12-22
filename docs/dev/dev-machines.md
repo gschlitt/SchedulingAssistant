@@ -9,6 +9,9 @@ oddly, or before writing large output to disk.
   processes you started.
 - **Git Bash `sed -i` turns CRLF files into LF.** Edit with the Edit tool or a byte-exact script.
 - **Controlled Folder Access** blocks test runners from writing into `Documents`.
+- **A source edit saved while a build is compiling can be left out for good:** the DLL ends up newer than the file,
+  so later builds call it up to date (seen 2026-12-21: tests ran an old `Equals`). If tests contradict the code, `touch`
+  the edited files and rebuild.
 - `src/TermPoint/Properties/launchSettings.json` is local. `grep.exe.stackdump` in the repo root is untracked junk:
   never commit it.
 - **HTML wireframes (`designs/wireframes/`) in Claude's browser pane:** the pane shows a local file as a `data:`

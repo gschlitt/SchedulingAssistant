@@ -227,33 +227,36 @@ internal sealed class SignupSimulation
     /// <summary>How many cores the runs are split over: every core (Greg, 2026-12-21, to get a feel for it); one in the browser.</summary>
     internal static int Cores => OperatingSystem.IsBrowser() ? 1 : Math.Max(1, Environment.ProcessorCount);
 
+    /// <summary>How many watches the simulation counts (the length of a result's outer array).</summary>
+    internal int WatchCount => _watches.Length;
+
     /// <summary>
-    /// Runs the signup <paramref name="runs"/> times split over <see cref="Cores"/> cores, each with its own
-    /// simulation (a simulation reuses its working arrays, so it serves one thread). A run's draws come from its run
-    /// number alone, so the answer is exactly that of <see cref="Run(int)"/> on one simulation. The simulations are
-    /// built one after another before the runs start (building one may set up the searches' shared bit sets).
+    /// Runs the signup orders numbered <paramref name="from"/> to <paramref name="to"/> (exclusive) split over the
+    /// given simulations, one thread each, runs dealt out in turn. A run's draws come from its run number alone, so each
+    /// column is exactly what <see cref="Run(int)"/> would write there. Used by <see cref="SignupRuns"/> to extend a
+    /// signup a batch at a time.
     /// </summary>
-    /// <param name="make">Builds a simulation; every call must build the same one.</param>
-    /// <param name="runs">How many random signup orders.</param>
-    /// <returns>For each watch the number of its students left out in each run, as <see cref="Run(int)"/>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="runs"/> is below 1.</exception>
-    internal static int[][] RunOnCores(Func<SignupSimulation> make, int runs)
+    /// <param name="sims">Simulations built by the same factory (each serves one thread); at least one.</param>
+    /// <param name="from">The first run number.</param>
+    /// <param name="to">One past the last run number.</param>
+    /// <param name="result">For each watch, the left-out counts by run number; columns <paramref name="from"/> to <paramref name="to"/> are written (they must start at 0).</param>
+    /// <exception cref="ArgumentNullException"><paramref name="sims"/> or <paramref name="result"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="sims"/> is empty.</exception>
+    internal static void RunRange(IReadOnlyList<SignupSimulation> sims, int from, int to, int[][] result)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(runs, 1);
-        int cores = Math.Min(Cores, runs);
-        var first = make();
-        if (cores <= 1) return first.Run(runs);
-        var sims = new SignupSimulation[cores];
-        sims[0] = first;
-        for (int c = 1; c < cores; c++) sims[c] = make();
-        var result = new int[first._watches.Length][];
-        for (int i = 0; i < result.Length; i++) result[i] = new int[runs];
-        // Runs dealt out in turn, so each core gets a similar mix; every run writes only its own column.
-        Parallel.For(0, cores, new ParallelOptions { MaxDegreeOfParallelism = cores }, c =>
+        ArgumentNullException.ThrowIfNull(sims);
+        ArgumentNullException.ThrowIfNull(result);
+        if (sims.Count == 0) throw new ArgumentException("At least one simulation is needed.", nameof(sims));
+        int threads = Math.Min(sims.Count, Math.Max(1, to - from));
+        if (threads <= 1)
         {
-            for (int r = c; r < runs; r += cores) sims[c].RunOnce(r, result);
+            for (int r = from; r < to; r++) sims[0].RunOnce(r, result);
+            return;
+        }
+        Parallel.For(0, threads, new ParallelOptions { MaxDegreeOfParallelism = threads }, c =>
+        {
+            for (int r = from + c; r < to; r += threads) sims[c].RunOnce(r, result);
         });
-        return result;
     }
 
     /// <summary>One signup order: arrival keys from the run number, then every student in arrival order.</summary>

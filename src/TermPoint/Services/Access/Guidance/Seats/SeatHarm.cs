@@ -8,7 +8,8 @@ namespace TermPoint.Services.Access.Guidance;
 /// <item>A move is harm when it raises a sized watch's seat shortage by at least one whole seat
 /// (<see cref="SeatFacts.Whole"/>), alone or shared with the other watches of its group.</item>
 /// <item>A move is harm when a typical signup leaves clearly more of a ticked watch's students without a full slate
-/// (<see cref="TypicalSignup.IsWorse"/>: one more student, or with even shares one more in a hundred).</item>
+/// (<see cref="TypicalSignup.IsWorse"/>: one more student, or with even shares one more in a hundred, on as many
+/// paired runs as it takes to be clear, see <see cref="TypicalSignup.Compare"/>).</item>
 /// <item>For a watch counted in seats a seat shortage replaces narrowing as harm (<see cref="DropSeatNarrowing"/>); the
 /// narrowing stays in the watch's facts, as the shortage's "why".</item>
 /// <item>Exposure risk is a quiet note, never harm (<see cref="NewNotes"/>).</item>
@@ -64,9 +65,11 @@ public static class SeatHarm
 
         foreach (var n in now.Signups)
         {
-            if (start.SignupOf(n.WatchId) is not { } before || !TypicalSignup.IsWorse(before, n)) continue;
-            harms.Add(new Harm(HarmKind.RegistrationRisk, n.WatchId, [], Basis: BasisOf(n), RiskWas: before.Mean,
-                RiskNow: n.Mean, Cohort: n.Cohort));
+            if (start.SignupOf(n.WatchId) is not { } before) continue;
+            var compared = TypicalSignup.Compare(before, n);
+            if (!compared.Worse) continue;
+            harms.Add(new Harm(HarmKind.RegistrationRisk, n.WatchId, [], Basis: BasisOf(n), RiskWas: compared.Was,
+                RiskNow: compared.Now, Cohort: n.Cohort));
         }
 
         return harms.OrderBy(h => h.WatchId, StringComparer.Ordinal).ThenBy(Rank).ToList();
@@ -77,7 +80,8 @@ public static class SeatHarm
     /// ("worse still", as <see cref="WatchHarm.New"/>). A seat harm of the spot counts when <paramref name="now"/> has no
     /// harm of that kind for that watch (or group), or the spot's figure is worse than now's; the harm is then reported
     /// from now's figure (<see cref="Harm.SeatsWas"/> or <see cref="Harm.RiskWas"/> is now's, so the spot is blamed
-    /// only for the step it adds). A risk is worse than now's by <see cref="TypicalSignup.IsWorse"/>.
+    /// only for the step it adds). A risk is worse than now's by <see cref="TypicalSignup.IsWorse"/>; its two figures
+    /// are then that comparison's (now against the spot, over the runs it used).
     /// A seats-only <paramref name="spot"/> (<see cref="SeatState.SignupsRun"/> false) has no signup records, so it adds
     /// no registration risk and only seat shortages can be found; <see cref="Since"/> and
     /// <see cref="Improvement.InSeats"/> behave the same with an empty signup list (they read the signup records of the
@@ -105,9 +109,9 @@ public static class SeatHarm
                 if (harm.SeatsNow > already.SeatsNow) added.Add(harm with { SeatsWas = already.SeatsNow });
             }
             else if (now.SignupOf(harm.WatchId!) is { } nowRisk && spot.SignupOf(harm.WatchId!) is { } spotRisk
-                && TypicalSignup.IsWorse(nowRisk, spotRisk))
+                && TypicalSignup.Compare(nowRisk, spotRisk) is { Worse: true } step)
             {
-                added.Add(harm with { RiskWas = nowRisk.Mean });
+                added.Add(harm with { RiskWas = step.Was, RiskNow = step.Now });
             }
         }
         return added;

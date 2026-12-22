@@ -22,26 +22,25 @@ whether it goes into 1.2.6.
 
 **State:** On branch access-guidance, committed and pushed. In the app: drag first with coloured watch rows by the
 pointer, the watch's Students box and "Students choose" box, a students figure leading each watch's line and the drag
-box, signups on every core. Registration checks after a drop are still slow on UVic with 300 students.
+box, signups on every core. Registration harm now stops early (a tenth of the time on UVic and GT); not yet timed in the app.
 
 <details>
-<summary>Steps (7 left)</summary>
+<summary>Steps (6 left)</summary>
 
-1. Build early-stopped signups for the route's harm check (Greg's chosen route to feasible registration checks).
-2. Time the after-drop wait on UVic with a sized, ticked watch; then the warm seat solver if the seat stages are slow.
-3. The watch's line: the next figures Greg asked for (the students seated with the other watches, the goal).
-4. Route panel, the rest: the overage setting, the problem list with its "Why", options ranked by reach, the trail
+1. Time the after-drop wait on UVic with a sized, ticked watch; then the warm seat solver if the seat stages are slow.
+2. The watch's line: the next figures Greg asked for (the students seated with the other watches, the goal).
+3. Route panel, the rest: the overage setting, the problem list with its "Why", options ranked by reach, the trail
    and the ways out, the "since you started" summary and putting it all back; draft wording approved.
-5. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
-6. Greg's usability check goes on alongside.
-7. Greg's hand check, then a field test.
+4. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
+5. Greg's usability check goes on alongside.
+6. Greg's hand check, then a field test.
 
 </details>
 
 **Open questions:**
 - Wording drafts to approve (item notes): the rows by the pointer and their small line, "Counting seats…", "No seat limit", the drag box's students figure, the hovers.
 - After a drop the bar got wrong, the line says "the map didn't show this": what should it say now there is no map?
-- Early-stopped signups: stop against the harm line (one more student lost on average); what does the bad-year figure rest on?
+- Early-stopped signups stop against the harm line (built): the bad-year figure now rests on the first 20 runs and nothing shows it; what should it rest on?
 - Signups: most simulated losses come from outside students filling every part exactly (the watch's own choices lose 0-5): keep assuming every course fills?
 - Signups: does a student register in one sitting (now), or a course at a time with others in between, late students taking whatever fits? Decide by comparing both on UVic's moves.
 - Seats: harms still count the fewest extra seats; the watch's figure counts students seated (Greg, 2026-12-21). Should harms switch to students too?

@@ -13,9 +13,10 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
   and its line, the drag box's students figure, signups on every core. Code: `GuidanceText.PlaceRows`/`PlaceFooter`,
   `ScheduleGridView.MarkedLine` and `UpdateDragAccessBox`, `AccessWatchDetailViewModel` (`SaveSetting`,
   `CommitStudents`), `Seats/SeatCheck.cs` (`MostSeated`, `MostHosted`, the `mostSeated` program), `AccessState`
-  (`HostedOf`, seat rules in `Compute`), `ScheduleGridViewModel.RunDragAccessAsync`, `SignupSimulation.RunOnCores`.
-  Next, early-stopped signups: "Can the seat program spot registration traps without simulating? (2026-12-18)",
-  finding (1), then `TypicalSignup.cs` (`Run`, `RunGroup`, `IsWorse`).
+  (`HostedOf`, seat rules in `Compute`), `ScheduleGridViewModel.RunDragAccessAsync`.
+- **Early-stopped signups (built 2026-12-21, ledger step 1 done):** the last section of this file, then
+  `Seats/SignupRuns.cs`, `TypicalSignup.Compare` and `FirstLook`, `SeatHarm.Since`/`New`; tests
+  `GuidanceEarlyStopTests`. Next is ledger step 1 now: time the after-drop wait in the app on UVic.
 - **Drag first (Greg, 2026-12-21; ledger step 2):** read "Direction: drag first, the map switched off" and "Drag
   first: judging in stages, the map switched off (built 2026-12-21)" at the end of this file, then `JudgeStage.cs`,
   `SpotJudge.cs` (`Judge` with a stage; `Effective`), `SpotCache.cs` (`SeatsOnlyIn`), `Seats/SeatState.cs`
@@ -1433,3 +1434,34 @@ checks is early-stopped signups (ledger); meanwhile `SignupSimulation.RunOnCores
 (one simulation per core, built one after another first; runs dealt out in turn). A run's draws come from its run
 number alone, so the figures are exactly as before (the guidance tests pass unchanged). The seat programs, the drag
 box's figure and the route's quick and seat stages stay on one core.
+
+## Early-stopped signups for the route's harm check (built 2026-12-21)
+
+Greg's chosen route to registration checks a route can afford (ledger step 1). Opus coded it (design-heavy, one
+area). *What changed for a user:* nothing on screen; the registration stage after the seat stage and the check after
+a drop come back several times sooner (below).
+*How it works.* A typical signup is no longer 500 runs up front. It is made with a **first look** of 20 runs
+(`TypicalSignup.FirstRuns`; the record's `Mean` and `BadYear` rest on those, `SignupRisk.Runs` says so), and keeps
+its runs behind it (`SignupRisk.Source`, a `SignupRuns`: thread-safe, extended a batch at a time, simulations kept
+until all 500 are done; shared through the memo per group key as before). The harm check compares two signups with
+`TypicalSignup.Compare`: run i of each is paired (same students' draws), and it adds 10 runs at a time until the
+average per-run difference, give or take 2.58 standard errors, lies wholly on one side of the harm line (one student;
+one in a hundred of the cohort for even shares); at 500 the average alone decides, which is exactly the old rule. A
+run never changes once made, so the answer is the same however much was worked out before (the check after a drop,
+which starts from scratch, agrees with the promise). Two records with the same runs (a group the move doesn't touch)
+are equal without a run more. A harm's `RiskWas`/`RiskNow` are now the comparison's averages over the runs it used.
+`IsWorse` is `Compare(...).Worse`. `SignupSimulation.RunOnCores` is gone (`RunRange` replaces it).
+*Equality.* `SignupRisk` equality ignores the runs behind it (two signups worked out separately for the same
+timetable are equal), so the determinism tests still hold.
+*Evidence.* Probe on UVic and GT (Spring; every watch ticked; median-cap and "tight" sizes; 284 moves, 1,462
+comparisons): **no disagreement with 500 runs**; 1,434 stopped at the first look; the long ones sit within a fraction
+of a student of the line (ME-Y1 1.02: 500 runs; ME-Y3 0.74: 270). Cost a move (after's first look plus the
+comparisons; 4 cores, Debug): 86-239 ms against 0.7-3.3 s more for 500 runs. Report, code and raw output outside the
+repo, on GregDesktop only: Claude's session notes folder, `early-stop-harm-probe-2026-12-21.md`,
+`ZzEarlyStopProbe.cs.txt`, `zzes-*.txt`. Tests: `GuidanceEarlyStopTests` (5; on 296 random crowded timetables none
+answered differently from 500 runs, average 49 runs); guidance area passes.
+*Caveats.* The stop rule's error rate is about 1 in 200 per check, and it checks up to 49 times, so a wrong early stop
+is possible very near the line, never far from it (the tests assert agreement beyond half a student). A comparison
+that needs more runs can't be cancelled mid-batch (the old 500 runs couldn't either). The bad-year figure now rests on
+20 runs (the second worst); nothing shows it, and what it should rest on is still Greg's question. Not timed in the
+running app yet (ledger step 1 now).

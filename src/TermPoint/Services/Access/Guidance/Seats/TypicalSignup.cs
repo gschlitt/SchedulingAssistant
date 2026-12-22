@@ -8,6 +8,13 @@ namespace TermPoint.Services.Access.Guidance;
 /// (<see cref="StableRandom"/>), so an unchanged timetable gives exactly the same number. A bad year sits beside the
 /// typical one: the count that 1 signup in 20 is worse than. The worst possible order is never built.
 ///
+/// <para><b>Early stop</b> (Greg's chosen route to registration checks a route can afford, 2026-12-21): a signup is
+/// made with a first look of <see cref="FirstRuns"/> runs, and a comparison of two signups (<see cref="Compare"/>)
+/// works out more, <see cref="Batch"/> at a time, only until it is clear which side of the harm line the difference
+/// falls (at most <see cref="Runs"/>). The two timetables' runs are paired (run i of each uses the same students'
+/// draws), so their difference is far steadier than either figure: most comparisons stop at the first look. The
+/// 2026-12-18 and 12-19 probes found this early stop never disagreed with 500 runs on a cutoff.</para>
+///
 /// <para><b>With seats</b> (the watch is counted by the <see cref="SeatModel"/>): the signup is in students. Every
 /// counted watch of a seat group (ticked or not: where the department would place the unticked ones' students is not
 /// known, so they sign up the same way) and the outside students of every course part the group touches arrive in
@@ -29,8 +36,20 @@ namespace TermPoint.Services.Access.Guidance;
 /// </summary>
 public static class TypicalSignup
 {
-    /// <summary>How many random signup orders are run.</summary>
+    /// <summary>The most random signup orders a comparison works out (the figure all runs used before the early stop).</summary>
     internal const int Runs = 500;
+
+    /// <summary>The runs of a signup's first look: its figures, and where every comparison starts.</summary>
+    public const int FirstRuns = 20;
+
+    /// <summary>How many more runs a comparison asks for when the first look leaves it unclear.</summary>
+    internal const int Batch = 10;
+
+    /// <summary>
+    /// How many standard errors the average difference must clear the harm line by to stop early: 2.58, so a stop on the
+    /// wrong side happens about 1 time in 200 at any one check (two-sided 99%).
+    /// </summary>
+    internal const double StopZ = 2.58;
 
     /// <summary>The smallest even-share cohort.</summary>
     private const int MinCohort = 100;
@@ -59,7 +78,7 @@ public static class TypicalSignup
     /// <param name="inputs">The timetable, with its seat rules.</param>
     /// <param name="watches">Every watch, in any order.</param>
     /// <param name="model">The seat model of the same inputs and watches; built here when null.</param>
-    /// <param name="runs">How many random signup orders to run.</param>
+    /// <param name="runs">The most random signup orders a comparison may work out; the first look runs <see cref="FirstRuns"/> of them (all when fewer).</param>
     /// <param name="memo">Work shared between states of one press (see <see cref="SeatMemo"/>); null computes everything.</param>
     /// <returns>One record per ticked watch, ordered by watch id (ordinal).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
@@ -89,24 +108,64 @@ public static class TypicalSignup
     }
 
     /// <summary>
-    /// Whether a move made a watch's typical signup clearly worse: with seats one more student left out; otherwise (or
-    /// when the two records are in different units) one more in a hundred of the cohort. Without a figure on both sides
-    /// the answer is no.
+    /// Whether a move made a watch's typical signup clearly worse: with seats one more student left out on average;
+    /// otherwise (or when the two records are in different units) one more in a hundred of the cohort. Without a figure
+    /// on both sides the answer is no. See <see cref="Compare"/> for how many runs it rests on.
     /// </summary>
     /// <param name="before">The record before the move.</param>
     /// <param name="after">The record after the move.</param>
     /// <returns><c>true</c> when <paramref name="after"/> is worse than <paramref name="before"/> by the threshold.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public static bool IsWorse(SignupRisk before, SignupRisk after)
+    public static bool IsWorse(SignupRisk before, SignupRisk after) => Compare(before, after).Worse;
+
+    /// <summary>
+    /// Compares two typical signups of a watch against the harm line (<see cref="IsWorse"/>'s threshold), with the early
+    /// stop: from the first look (<see cref="FirstRuns"/> runs), it adds <see cref="Batch"/> runs at a time to both
+    /// until the average per-run difference (after less before, run i against run i), give or take
+    /// <see cref="StopZ"/> standard errors, lies wholly on one side of the line; at <see cref="Runs"/> the average alone
+    /// decides (the rule before the early stop). The first <c>n</c> runs never change, so the answer is the same every
+    /// time. Records without runs behind them (made by hand) are compared on their figures alone; two records with the
+    /// same runs are equal without a run more.
+    /// </summary>
+    /// <param name="before">The record before the move.</param>
+    /// <param name="after">The record after the move.</param>
+    /// <returns>Whether it is worse, and the two averages and the number of runs the answer rests on.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    public static SignupComparison Compare(SignupRisk before, SignupRisk after)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
-        if (before.Status != SignupStatus.Run || after.Status != SignupStatus.Run) return false;
+        var asIs = new SignupComparison(false, before.Mean, after.Mean, Math.Min(before.Runs, after.Runs));
+        if (before.Status != SignupStatus.Run || after.Status != SignupStatus.Run) return asIs;
         const double tolerance = 1e-9;
-        if (before.Basis == SignupBasis.Seats && after.Basis == SignupBasis.Seats)
-            return after.Mean >= before.Mean + 1 - tolerance;
-        if (before.Cohort <= 0 || after.Cohort <= 0) return false;
-        return after.Mean / after.Cohort >= before.Mean / before.Cohort + 0.01 - tolerance;
+        bool students = before.Basis == SignupBasis.Seats && after.Basis == SignupBasis.Seats;
+        if (!students && (before.Cohort <= 0 || after.Cohort <= 0)) return asIs;
+        double line = students ? 1 : 0.01;
+        double perBefore = students ? 1 : before.Cohort, perAfter = students ? 1 : after.Cohort;
+
+        if (before.Source is null || after.Source is null)
+            return asIs with { Worse = after.Mean / perAfter >= before.Mean / perBefore + line - tolerance };
+        if (ReferenceEquals(before.Source, after.Source) && before.Member == after.Member) return asIs;
+
+        int max = Math.Min(before.Source.Max, after.Source.Max);
+        int n = Math.Min(FirstRuns, max);
+        while (true)
+        {
+            var b = before.Source.Left(before.Member, n);
+            var a = after.Source.Left(after.Member, n);
+            double sum = 0, sumB = 0, sumA = 0;
+            for (int i = 0; i < n; i++) { sum += a[i] / perAfter - b[i] / perBefore; sumB += b[i]; sumA += a[i]; }
+            double mean = sum / n;
+            double squares = 0;
+            for (int i = 0; i < n; i++) { double d = a[i] / perAfter - b[i] / perBefore - mean; squares += d * d; }
+            double se = n > 1 ? Math.Sqrt(squares / (n - 1) / n) : 0;
+            bool? worse = mean - StopZ * se >= line - tolerance ? true
+                : mean + StopZ * se < line - tolerance ? false
+                : n >= max ? mean >= line - tolerance
+                : null;
+            if (worse is { } answer) return new SignupComparison(answer, sumB / n, sumA / n, n);
+            n = Math.Min(n + Batch, max);
+        }
     }
 
     /// <summary>
@@ -154,6 +213,17 @@ public static class TypicalSignup
         _ => SignupStatus.NotChecked,
     }, SignupBasis.None, 0, 0, 0);
 
+    /// <summary>
+    /// A member's record from its runs: the first look's mean and bad year (<see cref="FirstRuns"/> runs, or all of them
+    /// when fewer may be run), with the runs kept behind it for comparisons.
+    /// </summary>
+    private static SignupRisk FirstLook(string watchId, SignupBasis basis, int cohort, SignupRuns runs, int member)
+    {
+        var left = runs.Left(member, Math.Min(FirstRuns, runs.Max));
+        var (mean, bad) = Summarise(left);
+        return new SignupRisk(watchId, SignupStatus.Run, basis, cohort, mean, bad) { Source = runs, Member = member, Runs = left.Length };
+    }
+
     /// <summary>The count that 1 run in 20 is worse than, and the mean, from the runs' left-out counts.</summary>
     private static (double Mean, int BadYear) Summarise(int[] leftOut)
     {
@@ -178,7 +248,7 @@ public static class TypicalSignup
             .Select(p => model.PartOf(p)!).OrderBy(p => p.Part.CourseId, StringComparer.Ordinal)
             .ThenBy(p => p.Part.ComponentTypeId, StringComparer.Ordinal).ToList();
 
-        int[][] Simulate()
+        SignupRuns Simulate()
         {
             var index = new Dictionary<string, int>(StringComparer.Ordinal);
             int Index(string id) { if (!index.TryGetValue(id, out int i)) index[id] = i = index.Count; return i; }
@@ -195,7 +265,7 @@ public static class TypicalSignup
 
             var seats = new int[index.Count];
             foreach (var (id, i) in index) seats[i] = model.SeatsOf(id) ?? int.MaxValue;
-            return SignupSimulation.RunOnCores(() => new SignupSimulation(index.Count, seats, simWatches, outside), runs);
+            return new SignupRuns(members.Count, runs, () => new SignupSimulation(index.Count, seats, simWatches, outside));
         }
 
         var left = memo is null
@@ -204,8 +274,7 @@ public static class TypicalSignup
         for (int i = 0; i < members.Count; i++)
         {
             if (!ticked.Any(t => t.TagId == members[i].WatchId)) continue;
-            var (mean, bad) = Summarise(left[i]);
-            records[members[i].WatchId] = new SignupRisk(members[i].WatchId, SignupStatus.Run, SignupBasis.Seats, members[i].Students, mean, bad);
+            records[members[i].WatchId] = FirstLook(members[i].WatchId, SignupBasis.Seats, members[i].Students, left, i);
         }
     }
 
@@ -248,8 +317,7 @@ public static class TypicalSignup
         }
         var sim = new SimWatch(watch.TagId, cohort, slateSearch, simOfCandidate);
         var seatArray = seatList.ToArray();
-        var left = SignupSimulation.RunOnCores(() => new SignupSimulation(index.Count, seatArray, [sim], []), runs);
-        var (mean, bad) = Summarise(left[0]);
-        return new SignupRisk(watch.TagId, SignupStatus.Run, SignupBasis.EvenShares, cohort, mean, bad);
+        var runsOf = new SignupRuns(1, runs, () => new SignupSimulation(index.Count, seatArray, [sim], []));
+        return FirstLook(watch.TagId, SignupBasis.EvenShares, cohort, runsOf, 0);
     }
 }
