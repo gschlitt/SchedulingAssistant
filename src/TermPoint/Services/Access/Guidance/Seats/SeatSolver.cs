@@ -6,8 +6,8 @@ namespace TermPoint.Services.Access.Guidance;
 
 /// <summary>
 /// The one place the seat check calls the linear-program solver (HiGHS, MIT licence). Desktop only: the browser (WASM
-/// demo) build has no solver and says seats are not checked. A new solver is made for every call, so calls may run
-/// at the same time.
+/// demo) build has no solver and says seats are not checked. Every program opened has a solver of its own, so
+/// programs may be solved at the same time.
 /// </summary>
 internal static class SeatSolver
 {
@@ -35,38 +35,110 @@ internal static class SeatSolver
     /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
     internal static LpSolution? Solve(LpModel model, bool maximize)
     {
+        using var program = Open(model, maximize);
+        return program?.Solve();
+    }
+
+    /// <summary>
+    /// Opens a program that is solved, given more columns and solved again (the seat check's column generation). Each
+    /// solve starts from the last one's answer, which the new columns leave valid, so it takes a few steps instead of
+    /// the whole way: starting afresh each round was about 95% of the seat figures' time (Greg, 2026-12-21).
+    /// </summary>
+    /// <param name="model">The program to start from; it is not changed.</param>
+    /// <param name="maximize"><c>true</c> to maximise the objective, <c>false</c> to minimise it.</param>
+    /// <returns>The open program, to be disposed; <c>null</c> when this build has no solver.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
+    internal static OpenProgram? Open(LpModel model, bool maximize)
+    {
         ArgumentNullException.ThrowIfNull(model);
 #if BROWSER
         return null;
 #else
-        var highs = new HighsModel
+        return new OpenProgram(model, maximize);
+#endif
+    }
+
+    /// <summary>A program held by a solver between solves (see <see cref="Open"/>). Not thread-safe.</summary>
+    internal sealed class OpenProgram : IDisposable
+    {
+#if BROWSER
+        /// <summary>Never called: this build has no solver.</summary>
+        internal LpSolution Solve() => new(false, 0, [], []);
+
+        /// <summary>Never called: this build has no solver.</summary>
+        internal int AddColumn(double cost, IReadOnlyList<int> rows) => -1;
+
+        /// <inheritdoc/>
+        public void Dispose() { }
+#else
+        private readonly HighsLpSolver _solver = new();
+        private readonly System.Diagnostics.Stopwatch _spent = new();
+        private readonly int _rows;
+        private int _columns;
+        private bool _failed;
+
+        /// <summary>Hands the program to a new solver.</summary>
+        /// <param name="model">The program.</param>
+        /// <param name="maximize">Whether to maximise.</param>
+        internal OpenProgram(LpModel model, bool maximize)
         {
-            sense = maximize ? HighsObjectiveSense.kMaximize : HighsObjectiveSense.kMinimize,
-            colcost = model.Cost.ToArray(),
-            collower = model.ColumnLower.ToArray(),
-            colupper = model.ColumnUpper.ToArray(),
-            rowlower = model.RowLower.ToArray(),
-            rowupper = model.RowUpper.ToArray(),
-            a_format = HighsMatrixFormat.kRowwise,
-            astart = model.RowStart.ToArray(),
-            aindex = model.Index.ToArray(),
-            avalue = model.Value.ToArray(),
-            highs_integrality = null,
-            offset = 0,
-        };
-        using var solver = new HighsLpSolver();
-        solver.setBoolOptionValue("output_flag", 0);
-        solver.setDoubleOptionValue("time_limit", TimeLimitSeconds);
-        solver.setDoubleOptionValue("primal_feasibility_tolerance", FeasibilityTolerance);
-        if (solver.passLp(highs) == HighsStatus.kError) return new LpSolution(false, 0, [], []);
-        solver.run();
-        if (solver.GetModelStatus() != HighsModelStatus.kOptimal) return new LpSolution(false, 0, [], []);
-        var solution = solver.getSolution();
-        var values = solution?.colvalue;
-        var duals = solution?.rowdual;
-        if (values is null || values.Length < model.ColumnCount || duals is null || duals.Length < model.RowCount)
-            return new LpSolution(false, 0, [], []);
-        return new LpSolution(true, solver.getObjectiveValue(), values, duals);
+            _rows = model.RowCount;
+            _columns = model.ColumnCount;
+            var highs = new HighsModel
+            {
+                sense = maximize ? HighsObjectiveSense.kMaximize : HighsObjectiveSense.kMinimize,
+                colcost = model.Cost.ToArray(),
+                collower = model.ColumnLower.ToArray(),
+                colupper = model.ColumnUpper.ToArray(),
+                rowlower = model.RowLower.ToArray(),
+                rowupper = model.RowUpper.ToArray(),
+                a_format = HighsMatrixFormat.kRowwise,
+                astart = model.RowStart.ToArray(),
+                aindex = model.Index.ToArray(),
+                avalue = model.Value.ToArray(),
+                highs_integrality = null,
+                offset = 0,
+            };
+            _solver.setBoolOptionValue("output_flag", 0);
+            _solver.setDoubleOptionValue("primal_feasibility_tolerance", FeasibilityTolerance);
+            _failed = _solver.passLp(highs) == HighsStatus.kError;
+        }
+
+        /// <summary>Solves the program as it is now.</summary>
+        /// <returns>As <see cref="SeatSolver.Solve"/>; once a solve or a new column has failed, never optimal again.</returns>
+        internal LpSolution Solve()
+        {
+            var none = new LpSolution(false, 0, [], []);
+            if (_failed) return none;
+            // The solver may count its time over all its runs, so the limit is moved on by what is already spent.
+            _solver.setDoubleOptionValue("time_limit", _spent.Elapsed.TotalSeconds + TimeLimitSeconds);
+            _spent.Start();
+            _solver.run();
+            _spent.Stop();
+            var solution = _solver.GetModelStatus() == HighsModelStatus.kOptimal ? _solver.getSolution() : null;
+            if (solution?.colvalue is not { } values || values.Length < _columns
+                || solution.rowdual is not { } duals || duals.Length < _rows)
+            {
+                _failed = true;
+                return none;
+            }
+            return new LpSolution(true, _solver.getObjectiveValue(), values, duals);
+        }
+
+        /// <summary>Adds a column, at least 0, with coefficient 1 in the given rows.</summary>
+        /// <param name="cost">The objective coefficient.</param>
+        /// <param name="rows">The rows it is in.</param>
+        /// <returns>The new column's index.</returns>
+        internal int AddColumn(double cost, IReadOnlyList<int> rows)
+        {
+            if (_solver.addCol(cost, 0, double.PositiveInfinity, rows.ToArray(), Enumerable.Repeat(1.0, rows.Count).ToArray())
+                == HighsStatus.kError)
+                _failed = true;
+            return _columns++;
+        }
+
+        /// <summary>Frees the solver.</summary>
+        public void Dispose() => _solver.Dispose();
 #endif
     }
 }

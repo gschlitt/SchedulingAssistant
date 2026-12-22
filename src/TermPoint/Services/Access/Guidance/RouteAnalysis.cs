@@ -28,6 +28,11 @@ public sealed record RouteAnalysis(
     /// sections with a time whose move would leave it no worse than at the start (the wireframe's <c>lostProblem</c>);
     /// when its only harms are seat harms, they are its sections with a time whose freeing (no meetings) leaves no seat
     /// harm naming it.
+    ///
+    /// <para><b>The options are worked out only when read</b> (<see cref="DeferredList{T}"/>). Every section of the watch
+    /// is freed in turn, and for seat harms each needs its own seat state and signups: on UVic's ENG-Y1 that took 27 to
+    /// 110 seconds (2026-12-21), while the route bar, which needs only the harms, waited. Whoever shows the options reads
+    /// them off the UI thread.</para>
     /// </summary>
     /// <param name="route">The route's start.</param>
     /// <param name="now">The timetable now.</param>
@@ -75,11 +80,11 @@ public sealed record RouteAnalysis(
             var harms = timeHarms.Concat(mine).ToList();
             worse[watch.TagId] = harms;
             var sections = harms.SelectMany(h => h.SectionIds).Distinct().Order(StringComparer.Ordinal).ToList();
-            var options = ws.Candidates
+            var options = new DeferredList<string>(() => ws.Candidates
                 .Where(x => WatchSearch.HasTime(x) && (timeHarms.Count > 0
                     ? DropNarrowing(WatchHarm.Since(atStart, WatchFacts.Assess(ws.Freed([x.Id]), atStart).Facts), seats).Count == 0
                     : !SeatsHarmWhenFreed(route, now, x, watch, memo, cache)))
-                .Select(x => x.Id).ToList();
+                .Select(x => x.Id).ToList());
             problems.Add(new RouteProblem(RouteProblemKind.WorseThanStart, watch.TagId, sections, options));
         }
 

@@ -20,30 +20,30 @@ every drop spot stays in the code, switched off, for later (Greg, 2026-12-21). D
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** On branch access-guidance, committed and pushed. In the app: drag first with coloured watch rows by the
-pointer, the watch's Students box and "Students choose" box, a students figure leading each watch's line and the drag
-box, signups on every core. Registration harm now stops early (a tenth of the time on UVic and GT); not yet timed in the app.
+**State:** On branch access-guidance, committed and pushed. In the app: drag first with coloured watch rows, watch settings,
+the watch's line with both students figures ("470 (410) students", or a red note), a faster seat solver, and no more
+minutes-long stall after a drop (usual wait 0.3 s, worst 3.4 s, by probe). Today's work has not been seen on screen.
 
 <details>
-<summary>Steps (6 left)</summary>
+<summary>Steps (5 left)</summary>
 
-1. Time the after-drop wait on UVic with a sized, ticked watch; then the warm seat solver if the seat stages are slow.
-2. The watch's line: the next figures Greg asked for (the students seated with the other watches, the goal).
-3. Route panel, the rest: the overage setting, the problem list with its "Why", options ranked by reach, the trail
-   and the ways out, the "since you started" summary and putting it all back; draft wording approved.
-4. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
-5. Greg's usability check goes on alongside.
-6. Greg's hand check, then a field test.
+1. The watch's line, both figures: Greg's eye pass on GT (UVic's watches share no capped sections, so nothing shows there).
+2. Route panel, the rest: the overage setting, the problem list with its "Why", options ranked by reach (slow for
+   seat harms, so in the background), the trail and the ways out, the "since you started" summary and putting it all back; draft wording approved.
+3. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
+4. Greg's usability check goes on alongside.
+5. Greg's hand check, then a field test.
 
 </details>
 
 **Open questions:**
-- Wording drafts to approve (item notes): the rows by the pointer and their small line, "Counting seats…", "No seat limit", the drag box's students figure, the hovers.
+- Wording drafts to approve (item notes): the rows by the pointer and their small line, "Counting seats…", "No seat limit" and its hover, the drag box's students figure.
 - After a drop the bar got wrong, the line says "the map didn't show this": what should it say now there is no map?
 - Early-stopped signups stop against the harm line (built): the bad-year figure now rests on the first 20 runs and nothing shows it; what should it rest on?
 - Signups: most simulated losses come from outside students filling every part exactly (the watch's own choices lose 0-5): keep assuming every course fills?
 - Signups: does a student register in one sitting (now), or a course at a time with others in between, late students taking whatever fits? Decide by comparing both on UVic's moves.
 - Seats: harms still count the fewest extra seats; the watch's figure counts students seated (Greg, 2026-12-21). Should harms switch to students too?
+- The students hovers say "at or below capacity", but the figures count overage seats when an overage is set: reword then?
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Should Boise Nursing (CSV only) be imported as a fifth school, and are real legal times wanted for GT, UofT, UVic?
 - The brute-force check leaves registration risk and exposure notes to the after-drop check: is that enough?

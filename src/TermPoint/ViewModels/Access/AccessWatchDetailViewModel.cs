@@ -778,7 +778,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
             phrases.Add($"{AccessText.Plural(a.PinnedSectionIds.Count, "section", "sections")} pinned");
         // A watch leads with its seats in place of the full slates (Greg, 2026-12-21); a course checked alone keeps them.
         HealthPhrase? seats = !check && _picture.Semester is { } shown && _picture.TagId is { } watchId
-            ? AccessText.HostedPhrase(_state.HostedOf(shown.SemesterId, watchId), _state.SeatsPending)
+            ? AccessText.HostedPhrase(_state.HostedOf(shown.SemesterId, watchId), _state.SeatsPending, shown.WatchName)
             : null;
         phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions, watchName: check ? null : name, courseAlone: check, seats: seats));
         if (PermittedOverlapsPhrase(inputs) is { } permits) phrases.Add(permits);

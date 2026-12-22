@@ -337,13 +337,14 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         foreach (var (semester, watch) in byTag)
         {
             var analysis = watch.Analysis;
-            var line = AccessText.HealthLine(semester.Inputs, analysis, CampusName,
-                AccessText.HostedPhrase(_state.HostedOf(semester.SemesterId, watch.Tag.Id), _state.SeatsPending));
+            var seats = AccessText.HostedPhrase(_state.HostedOf(semester.SemesterId, watch.Tag.Id), _state.SeatsPending,
+                semester.WatchName);
+            var line = AccessText.HealthLine(semester.Inputs, analysis, CampusName, seats);
             if (several)
                 line = $"{(semesterNames.TryGetValue(semester.SemesterId, out var sn) ? sn : semester.SemesterId)}: {line}";
             if (!old.TryGetValue(watch.Tag.Id, out var row))
                 row = new AccessWatchRowViewModel(watch.Tag.Name, line, analysis.Health, watch.Tag.Id, semester.SemesterId);
-            row.HealthTip = AccessText.RowTip(semester.Inputs, analysis, watch.Tag.Name);
+            row.HealthTip = AccessText.RowTip(semester.Inputs, analysis, watch.Tag.Name) ?? seats?.Tip;
             row.MarkTip = AccessText.OkMarkTip(analysis);
             row.HasConflicts = analysis.ConflictCount > 0;
             row.Update(watch.Tag.Name, line, analysis.Health, semester.SemesterId,

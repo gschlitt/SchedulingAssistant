@@ -361,6 +361,9 @@ public sealed class GuidanceSeatHarmTests
         Assert.Equal(6, harm.SeatsNow);
         Assert.Contains(analysis.WorseThanStart["A"], h => h.Kind == HarmKind.SeatShortage);
         var problem = analysis.WorseProblems.Single(p => p.WatchId == "B");
+        // Listing the options is slow for seat harms, so the analysis must not do it: only reading them does.
+        var options = Assert.IsType<DeferredList<string>>(problem.Options);
+        Assert.False(options.IsWorkedOut);
         Assert.Equal(["X L1"], problem.Options);
         Assert.Equal(["X P1"], problem.SectionIds);
         Assert.Null(analysis.Current);

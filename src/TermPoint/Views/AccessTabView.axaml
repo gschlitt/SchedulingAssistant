@@ -201,8 +201,8 @@
 														FontSize="{StaticResource FontSizeAccessText}"
 														Foreground="{StaticResource TextPrimary}"
 														IsVisible="{Binding !IsExpanded}"
-														Text="{Binding HealthLine}"
 														ToolTip.Tip="{Binding HealthTip}"
+														h:InlineFormatter.Text="{Binding HealthLine}"
 														TextWrapping="Wrap" />
 													<!--  The conflict switch, on any watch with conflicts (open or closed, so red lines on the grid can be traced to
 														      their watch): on (red) marks all its conflicts, off (bold blue, so it isn't missed) only those that cost

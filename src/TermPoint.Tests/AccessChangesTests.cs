@@ -128,7 +128,7 @@ public sealed class AccessChangesTests : IDisposable
     {
         var hosted = await HostedAsync(_fall);
         Assert.True(hosted?.Unlimited);
-        Assert.Equal("No seat limit", AccessText.HostedPhrase(hosted, pending: false)?.Text);
+        Assert.Equal("No seat limit", AccessText.HostedPhrase(hosted, pending: false, id => id)?.Text);
 
         var a = Get(_fall, "A");
         a.Capacity = 20;
@@ -136,9 +136,9 @@ public sealed class AccessChangesTests : IDisposable
         _store.Reload(_sectionRepo, [_fall]);
         hosted = await HostedAsync(_fall);
         Assert.Equal(20, hosted?.Hosted);
-        Assert.Equal("20 students", AccessText.HostedPhrase(hosted, pending: false)?.Text);
+        Assert.Equal("20 students", AccessText.HostedPhrase(hosted, pending: false, id => id)?.Text);
         Assert.StartsWith("20 students", AccessText.HealthLine(_state.Current.Semesters[_fall].Inputs,
-            _state.Current.Semesters[_fall].Watches.Single().Analysis, _ => "", AccessText.HostedPhrase(hosted, false)));
+            _state.Current.Semesters[_fall].Watches.Single().Analysis, _ => "", AccessText.HostedPhrase(hosted, false, id => id)));
 
         _tag.WatchStudents = 30;
         _envRepo.Update(_tag);
@@ -153,9 +153,9 @@ public sealed class AccessChangesTests : IDisposable
     [Fact]
     public void TheSeatPhrase_WhileCounting_AndWhenItCantBeWorkedOut()
     {
-        Assert.Equal("Counting seats…", AccessText.HostedPhrase(null, pending: true)?.Text);
-        Assert.Null(AccessText.HostedPhrase(null, pending: false));
-        Assert.Null(AccessText.HostedPhrase(new("t", null, TermPoint.Services.Access.Guidance.SeatStatus.NoSolver, false), false));
+        Assert.Equal("Counting seats…", AccessText.HostedPhrase(null, pending: true, id => id)?.Text);
+        Assert.Null(AccessText.HostedPhrase(null, pending: false, id => id));
+        Assert.Null(AccessText.HostedPhrase(new("t", null, TermPoint.Services.Access.Guidance.SeatStatus.NoSolver, false), false, id => id));
     }
 
     [Fact]

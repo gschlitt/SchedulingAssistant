@@ -121,7 +121,18 @@ public sealed record WatchSeated(string WatchId, int Students, int? Seated, Seat
 /// <param name="Hosted">The most students, whole; 0 with no full slate; null when there is no limit or it was not worked out.</param>
 /// <param name="Status">Whether the watch could be counted, and if not why not.</param>
 /// <param name="Unlimited">True when some full slate has no capped section at all (or no candidate has a cap): no limit.</param>
-public sealed record WatchHosted(string WatchId, int? Hosted, SeatStatus Status, bool Unlimited);
+/// <param name="WithOthers">
+/// The most students the watch can hold while every watch it is linked to still seats its number of students (its
+/// minimum); at most <paramref name="Hosted"/>. Null when no linked watch has a number, when their numbers can't be met
+/// (<paramref name="OthersShort"/>), or when it was not worked out. Two watches' figures are not reachable together: each
+/// leaves the other only its minimum. Only <see cref="SeatCheck.MostHostedWithOthers"/> fills it.
+/// </param>
+/// <param name="OthersShort">
+/// The linked watches that can't seat their numbers even with no student of this watch: those that can't alone, or,
+/// when each can alone, all of the linked watches (they can't together). Null when there are none.
+/// </param>
+public sealed record WatchHosted(string WatchId, int? Hosted, SeatStatus Status, bool Unlimited,
+    int? WithOthers = null, IReadOnlyList<string>? OthersShort = null);
 
 /// <summary>Students from outside every counted watch who take seats in one course part. Immutable.</summary>
 /// <param name="CourseId">The course id.</param>

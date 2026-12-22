@@ -75,12 +75,16 @@ public static partial class AccessText
         public void Dispose() => t_linkSections = before;
     }
 
-    /// <summary>The text with every section link replaced by its label (for hovers and other unclickable places).</summary>
-    /// <param name="text">Text that may hold section links; null gives null.</param>
+    /// <summary>The text with every section link replaced by its label and every colour taken off (for hovers and other plain places).</summary>
+    /// <param name="text">Text that may hold section links and coloured words; null gives null.</param>
     /// <returns>The plain text.</returns>
     [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(text))]
     public static string? Plain(string? text) =>
-        text is null ? null : SectionLinkRegex().Replace(text, "$1");
+        text is null ? null : ColourRegex().Replace(SectionLinkRegex().Replace(text, "$1"), "$1");
+
+    /// <summary>Matches coloured words: <c>{colour}words{/}</c> (see <see cref="Helpers.InlineFormatter"/>).</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"\{[^{}/]+\}(.*?)\{/\}")]
+    private static partial System.Text.RegularExpressions.Regex ColourRegex();
 
     /// <summary>Matches a section link: <c>[label](section:id)</c>.</summary>
     [System.Text.RegularExpressions.GeneratedRegex(@"\[([^\]]+)\]\(section:[^)]*\)")]

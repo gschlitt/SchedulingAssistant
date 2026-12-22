@@ -43,6 +43,11 @@ public sealed class WatchAccess
 /// <param name="Watches">One entry per watched tag, in the tags' sort order.</param>
 public sealed record SemesterAccess(string SemesterId, AccessInputs Inputs, IReadOnlyList<WatchAccess> Watches)
 {
+    /// <summary>A watch's name (its tag's).</summary>
+    /// <param name="tagId">The watch's tag id.</param>
+    /// <returns>The name; "another watch" for a tag that is not one of <see cref="Watches"/>.</returns>
+    public string WatchName(string tagId) => Watches.FirstOrDefault(w => w.Tag.Id == tagId)?.Tag.Name ?? "another watch";
+
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Suggestion, IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)>> _effects =
         new(ReferenceEqualityComparer.Instance);
 

@@ -82,8 +82,8 @@ public sealed class AccessState : IDisposable
         new Dictionary<(string SemesterId, string TagId), WatchHosted>();
 
     /// <summary>
-    /// The most students a watch's sections can hold in a semester, goal or not (<see cref="SeatCheck.MostHosted"/>;
-    /// Greg, 2026-12-21: the first figure of the watch's line). Worked out in the background once per snapshot,
+    /// The most students a watch's sections can hold in a semester, goal or not, and the most with every linked watch at
+    /// its minimum (<see cref="SeatCheck.MostHostedWithOthers"/>; Greg, 2026-12-21: the start of the watch's line). Worked out in the background once per snapshot,
     /// starting at the first call after a change, so this answers null until <see cref="SeatsChanged"/> is raised.
     /// </summary>
     /// <param name="semesterId">The semester.</param>
@@ -121,7 +121,7 @@ public sealed class AccessState : IDisposable
         {
             var found = new Dictionary<(string SemesterId, string TagId), WatchHosted>();
             foreach (var (semesterId, inputs, watches) in sized)
-                foreach (var hosted in SeatCheck.MostHosted(inputs, watches))
+                foreach (var hosted in SeatCheck.MostHostedWithOthers(inputs, watches))
                     found[(semesterId, hosted.WatchId)] = hosted;
             return found;
         }

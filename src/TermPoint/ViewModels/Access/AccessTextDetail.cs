@@ -86,21 +86,45 @@ public static partial class AccessText
     /// number of students. "Counting seats…" while it is worked out; "No seat limit" when a full slate has no capped
     /// section. Null when it can't be worked out (no solver, the solver failed, not checked): the line then says the
     /// full slates as before.
+    /// <para>"470 (410) students" when linked watches have a number of students, their minimum: the second figure is the
+    /// most with every one of them at its minimum. When they can't all meet it, "470 students (note)", the note in red,
+    /// and the hover says which (Greg, 2026-12-21).</para>
     /// </summary>
     /// <param name="hosted">The figure (<see cref="AccessState.HostedOf"/>), or null when not known yet.</param>
     /// <param name="pending">True while the figures are still being worked out.</param>
+    /// <param name="watchName">Gives a watch's name from its tag id, for the note's hover.</param>
     /// <returns>The phrase, or null.</returns>
-    // approved wording (Greg, 2026-12-21: "470 students"); "Counting seats…", "No seat limit" and the hovers are drafts
-    public static HealthPhrase? HostedPhrase(TermPoint.Services.Access.Guidance.WatchHosted? hosted, bool pending)
+    // approved wording (Greg, 2026-12-21: "470 students", "470 (410) students", "470 students (note)",
+    // and the hovers of both figures and the note); "Counting seats…" and "No seat limit" with its hover are drafts
+    public static HealthPhrase? HostedPhrase(TermPoint.Services.Access.Guidance.WatchHosted? hosted, bool pending,
+        Func<string, string> watchName)
     {
         if (hosted is null) return pending ? new HealthPhrase("Counting seats…") : null;
         if (hosted.Unlimited)
             return new HealthPhrase("No seat limit", "Some full slate of this watch has no section with a cap.");
         if (hosted is not { Hosted: { } n, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted }) return null;
-        return new HealthPhrase(Plural(n, "student", "students"),
-            "The most students this watch's sections can hold, each with a full slate, within the sections' caps, " +
-            "with no other watch taking seats.");
+        string students = Plural(n, "student", "students");
+        const string CanEnroll = "can enroll in all of the courses in this watch, with each section at or below capacity.";
+        string tip = $"{students} {CanEnroll} This figure does not take into account registration in courses shared with " +
+            "other watches.";
+        if (hosted.OthersShort is { Count: > 0 } others)
+        {
+            var names = JoinAnd(others.Select(watchName).Order(StringComparer.OrdinalIgnoreCase).ToList());
+            return new HealthPhrase($"{students} {{{NoteColour}}}(note){{/}}", tip + "\n\n" + (others.Count == 1
+                ? $"Note: {names} shares courses with this watch and isn't meeting its minimum yet. It can't seat the number " +
+                  "in its Students box, even with this watch taking no seats."
+                : $"Note: {names} share courses with this watch and aren't all meeting their minimums yet. They can't all seat " +
+                  "the number in their Students boxes, even with this watch taking no seats."));
+        }
+        if (hosted.WithOthers is not { } with) return new HealthPhrase(students, tip);
+        string figure = with.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        return new HealthPhrase(students.Insert(students.IndexOf(' '), $" ({figure})"), tip + "\n\n" +
+            $"({figure}) {Plural(with, "student", "students")} {CanEnroll} This figure allows for registration in courses " +
+            "shared with other watches, allowing them to meet their minimums.");
     }
+
+    /// <summary>The resource key of the note's red (<c>AppColors.axaml</c>).</summary>
+    private const string NoteColour = "AccessMarkAttention";
 
     /// <summary>The link that ticks every course again.</summary>
     // approved wording (round 3)

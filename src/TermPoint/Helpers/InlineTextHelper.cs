@@ -25,7 +25,7 @@ namespace TermPoint.Helpers
     ///   <item><c>[label](url)</c> — an underlined link; click opens the URL via the OS handler. A target that
     ///         isn't a web URL is an in-app link: plain text that underlines on hover, its click sent to
     ///         <c>InlineFormatter.LinkCommand</c>.</item>
-    ///   <item><c>{color}…{/}</c> — legacy colored text (named color or <c>#hex</c>); still used elsewhere.</item>
+    ///   <item><c>{color}…{/}</c> — colored text: a brush's resource key (<c>AccessMarkAttention</c>), or a legacy named color or <c>#hex</c>.</item>
     /// </list>
     ///
     /// <para>Markup does not nest. Pills and web links render as atomic inline boxes
@@ -329,9 +329,11 @@ namespace TermPoint.Helpers
                     GetResourceBrush(fgKey) ?? Brushes.Black);
         }
 
-        /// <summary>Parses the legacy {color} name or #hex into a foreground brush (red fallback).</summary>
+        /// <summary>The foreground brush of a {color}: an app resource's by its key, else a legacy name or #hex (red fallback).</summary>
         private static IBrush ParseColorBrush(string colorText)
         {
+            if (GetResourceBrush(colorText) is { } resource)
+                return resource;
             try
             {
                 if (colorText.StartsWith("#", StringComparison.Ordinal))

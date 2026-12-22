@@ -31,7 +31,7 @@ public enum RouteProblemKind
 /// <param name="Kind">What kind of problem.</param>
 /// <param name="WatchId">The watch; null for <see cref="RouteProblemKind.Declared"/>.</param>
 /// <param name="SectionIds">Declared: the section; Stranded and EveryFixStranded: the section; Narrowed: S; SeatShortage: the sections that matter for the cause (see <see cref="WatchProblems.Of(AccessInputs, AccessWatch, SeatState, IReadOnlyList{AccessWatch}?)"/>).</param>
-/// <param name="Options">The sections whose move could fix it (never a section with no meetings).</param>
+/// <param name="Options">The sections whose move could fix it (never a section with no meetings). For <see cref="RouteProblemKind.WorseThanStart"/> they are worked out when first read, which can take long (see <see cref="RouteAnalysis.Of"/>).</param>
 /// <param name="Day">Declared: the ruled-out day (stored day, 1 = Monday).</param>
 /// <param name="StartMinutes">Declared: the ruled-out start, in minutes from midnight.</param>
 /// <param name="Narrowing">The finding, for <see cref="RouteProblemKind.Narrowed"/>.</param>

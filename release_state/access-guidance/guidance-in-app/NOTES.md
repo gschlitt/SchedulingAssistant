@@ -8,22 +8,25 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Start here (2026-12-21, the session that built the seat figures):** read the sections at the end of this file
+- **Start here (2026-12-21, latest session):** the last two sections of this file, "The after-drop wait on UVic" and "The
+  watch's line: alone, then with the others". Code: `SeatCheck.MostHostedWithOthers`, `SeatSolver.Open`,
+  `AccessText.HostedPhrase`, `DeferredList`. Next is Greg's eye pass on GT, then the route panel (ledger steps 1 and 2).
+- **The seat figures and the rows by the pointer (2026-12-21):** read the sections at the end of this file
   from "The answer by the pointer" on: the rows by the pointer, the watch's own settings, the seat figure on a watch
   and its line, the drag box's students figure, signups on every core. Code: `GuidanceText.PlaceRows`/`PlaceFooter`,
   `ScheduleGridView.MarkedLine` and `UpdateDragAccessBox`, `AccessWatchDetailViewModel` (`SaveSetting`,
   `CommitStudents`), `Seats/SeatCheck.cs` (`MostSeated`, `MostHosted`, the `mostSeated` program), `AccessState`
   (`HostedOf`, seat rules in `Compute`), `ScheduleGridViewModel.RunDragAccessAsync`.
-- **Early-stopped signups (built 2026-12-21, ledger step 1 done):** the last section of this file, then
+- **Early-stopped signups (built 2026-12-21):** "Early-stopped signups for the route's harm check" near the end of this file, then
   `Seats/SignupRuns.cs`, `TypicalSignup.Compare` and `FirstLook`, `SeatHarm.Since`/`New`; tests
-  `GuidanceEarlyStopTests`. Next is ledger step 1 now: time the after-drop wait in the app on UVic.
+  `GuidanceEarlyStopTests`.
 - **Drag first (Greg, 2026-12-21; ledger step 2):** read "Direction: drag first, the map switched off" and "Drag
   first: judging in stages, the map switched off (built 2026-12-21)" at the end of this file, then `JudgeStage.cs`,
   `SpotJudge.cs` (`Judge` with a stage; `Effective`), `SpotCache.cs` (`SeatsOnlyIn`), `Seats/SeatState.cs`
   (`SeatsOnly`, `WithSignups`), `VerdictCheck.cs` (a promise checked as far as it went), and in
   `ViewModels/GridView/GuidanceRouteViewModel.cs` `Hold`, `HoverInStagesAsync` and the switch
-  (`MapSwitchVariable`). What is left of step 2, the warm seat solver: `Seats/SeatSolver.cs` (it opens a fresh solver
-  for every solve) and `Seats/SeatCheck.cs`.
+  (`MapSwitchVariable`). The warm seat solver is built: `Seats/SeatSolver.cs`
+  (`Open`) and `Seats/SeatCheck.cs`; see "The watch's line" at the end of this file.
 - **Next: signups' speed (Greg's choice of options), then more seat speed if wanted.** Read "Signups without a slate
   list (built 2026-12-15)" at the end of this file first. Background for the seat engine: the three 2026-12-15 sections before it
   ("Seating by column generation", its seeding and speed, the limiting sections, a moved section's reach), then the
@@ -1463,5 +1466,66 @@ answered differently from 500 runs, average 49 runs); guidance area passes.
 *Caveats.* The stop rule's error rate is about 1 in 200 per check, and it checks up to 49 times, so a wrong early stop
 is possible very near the line, never far from it (the tests assert agreement beyond half a student). A comparison
 that needs more runs can't be cancelled mid-batch (the old 500 runs couldn't either). The bad-year figure now rests on
-20 runs (the second worst); nothing shows it, and what it should rest on is still Greg's question. Not timed in the
-running app yet (ledger step 1 now).
+20 runs (the second worst); nothing shows it, and what it should rest on is still Greg's question. Timed since: next section.
+
+## The after-drop wait on UVic (timed and fixed 2026-12-21)
+
+*What a user met.* Bob drops ENGR120 A08 on Thursday 11:30. The move is saved at once, but the route bar said it was
+working this out for almost two minutes, and the next drag's checks waited behind it. Now: about 2 s.
+*Cause.* When a drop makes a watch worse, `RouteAnalysis.Of` lists the sections whose move could put it right. If the
+only harm is in seats or registration, that means freeing every section of the watch in turn, each with its own seat
+state and signup comparison (up to 500 runs near the line). ENG-Y1 took 27-110 s. Nothing on screen reads the list.
+*Fix.* The list is worked out when first read (`DeferredList`, `RouteAnalysis.Of`); the answer is the same. **The route
+panel must read it off the UI thread**, and will need it faster, or shown as it comes, before it can rank options for a
+seat or registration harm.
+*Times* (probe calling `RouteSession` as the app does, Debug, 4 cores, 32 drops per setting; every watch ticked; "tight" =
+the most students each watch can hold, "short" = 10% more):
+
+| | tight: median / 90% / worst | short: median / 90% / worst |
+|---|---|---|
+| Route start | 0.73 / 0.81 / 1.3 s | 0.75 / 0.79 / 0.80 s |
+| Resting on a place: quick | 3 / 29 / 55 ms | 3 / 35 / 66 ms |
+| then seats | 29 / 44 / 57 ms | 27 / 42 / 55 ms |
+| then registration | 0.14 / 0.26 / 2.0 s | 0.11 / 0.31 / 2.9 s |
+| After a drop, before the fix | 0.29 / 0.87 / 32.7 s | 0.30 / 1.9 / 111.8 s |
+| After a drop, now | 0.32 / 0.81 / 2.4 s | 0.30 / 0.75 / 3.4 s |
+
+No promise was wrong in any run. *So a route didn't need the warm seat solver* (built later the same day for the watch's line). What is left of the worst waits is the
+from-scratch check repeating a signup comparison that sits close to the harm line. The watch's students figure, alone:
+ENG-Y1 0.30-0.36 s, the others under 0.1 s, so the drag box's figure trails the pointer by about that on ENG-Y1.
+*Not covered:* the running app, where the Access tab recounts seats on the same cores after a save. The stored UVic
+watches had no students and no tick when copied; the probe's sizes were set on the copy. Tests: the guidance area
+passes (328, 8 skipped); `AGroupMateHarmedThroughSeats_IsWorseAndChecked` pins that the analysis does not list the
+options. Probe code and raw output: Claude's session notes folder on GregDesktop (`ZzAfterDropProbe.cs.txt`, `zzad-*.txt`).
+
+## The watch's line: alone, then with the others (Greg, built 2026-12-21)
+
+Greg: how to trade seats between watches is the user's call, not the app's. "470 (410) students": the most the watch can
+hold alone, then the most it can hold while every linked watch still seats its minimum. When they can't: "470 students
+(note)", the note in red, the hover naming the watch. The minimum is the Students box (Opus's reading: Greg wrote
+"minimum" and asked for no second box). The figures, the note and the
+hovers are approved wording (Greg, 2026-12-21).
+*Linked* = a watch with a number, sharing a capped section, directly or through another such watch. No linked watch with a
+number: no second figure. A linked watch that can't be checked (too many courses, solver failed): no second figure
+either, and nothing says why yet. The hovers say "at or below capacity"; with an overage set the figures count those
+seats too (ledger question).
+*Engine:* `SeatCheck.MostHostedWithOthers`. First the linked watches alone (anyone left over: `OthersShort`: those short on
+their own, else all of them); then the watch filled with the others held (no unseated column), starting from the first
+program's slates so it always has an answer. A price may be above 1 there (one seat can free several).
+*Truth:* two watches' brackets are not reachable together.
+The drag box still compares the figure alone ("would hold 452 students (470 now)").
+*Tests:* `GuidanceHostedWithOthersTests`; on 300 random timetables the same as the whole program written out.
+*Real data:* **UVic's four watches share no capped section, so no bracket ever shows there; use GT.** GT with minimums at
+60%: ME-Y1 500 (330), NRE-Y1 824 (524). Time for all watches before the warm solver: UVic 0.4-0.5 s, GT 4.3 s.
+*Why GT is slower (probe, first figure alone):* about 95% of the time is the solver, starting from nothing every round, 5-7 ms
+a round on both schools; finding the next slate takes under 10 ms in all. GT needs more rounds, in two big first-year
+watches: NRE-Y1 143 rounds, 0.95 s; ME-Y1 82, 0.57 s (one part of 96 sections, one of 50). UVic has one big watch, ENG-Y1:
+61 rounds, 0.35 s (largest part 35). The number of slates is not the cause (ENG-Y1 2 billion combinations, NRE-Y1 38
+million) (`zzwhy.txt`, session notes).
+*The warm solver (built the same day):* the program is written once, each new slate is added as a column and the solver
+goes on from its last answer (`SeatSolver.Open`, `OpenProgram`). GT 4.3 to 1.2 s (first figure 2.0 to 0.5 s), UVic to
+0.14 s; every figure the same. Every seat check uses it, routes included (not timed again there). Which of several equally
+good seatings is found may differ from before, so a harm may name other sections; a route and its after-drop check still
+start alike, so they agree. The solver's 10 s limit is per solve, as before.
+*The red note* comes from inline markup (`{AccessMarkAttention}`, `InlineFormatter` now takes a brush's resource key), on the
+closed row and the open watch's line. Not checked on screen.

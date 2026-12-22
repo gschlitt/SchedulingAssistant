@@ -76,10 +76,13 @@ public sealed partial class AccessWatchRowViewModel : CommunityToolkit.Mvvm.Comp
     /// <summary>The semester the row speaks of (the watch's worst one), which opening the watch and the detail look at first.</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string _semesterId = string.Empty;
 
-    /// <summary>The one-line health, e.g. "3 slates · 1 section stranded · 2 conflicts" (see <see cref="AccessText.HealthLine"/>).</summary>
+    /// <summary>The one-line health, e.g. "3 slates · 1 section stranded · 2 conflicts" (see <see cref="AccessText.HealthLine"/>); inline markup, for the note's colour (<see cref="Helpers.InlineFormatter"/>).</summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string _healthLine = string.Empty;
 
-    /// <summary>The health line's hover: only an Incomplete watch has one (<see cref="AccessText.RowTip"/>).</summary>
+    /// <summary>
+    /// The health line's hover: what is missing from an Incomplete watch (<see cref="AccessText.RowTip"/>), else what the
+    /// students figures mean (<see cref="AccessText.HostedPhrase"/>); none without either.
+    /// </summary>
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] private string? _healthTip;
 
     /// <summary>The worst health of the watch's semesters.</summary>
