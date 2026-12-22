@@ -2,6 +2,7 @@
 	x:Class="TermPoint.Views.AccessWatchDetailView"
 	xmlns="https://github.com/avaloniaui"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:b="using:TermPoint.Behaviors"
 	xmlns:h="using:TermPoint.Helpers"
 	x:CompileBindings="False">
 
@@ -268,6 +269,45 @@
 			IsVisible="{Binding ShowMultiCampus}"
 			ToolTip.ShowOnDisabled="True"
 			ToolTip.Tip="{Binding MultiCampusTip}" />
+
+		<!--
+			The watch's own settings (Greg, 2026-12-21; charter, How students get their sections and Seats): whether its
+			students choose their own sections, and how many there are. Blank Students: no seat checks for the watch.
+		-->
+		<CheckBox
+			MinHeight="0"
+			Content="{Binding StudentsChooseLabel}"
+			FontSize="{StaticResource FontSizeAccessText}"
+			IsChecked="{Binding StudentsChoose}"
+			IsEnabled="{Binding CanChange}"
+			IsVisible="{Binding ShowWatchSettings}"
+			ToolTip.ShowOnDisabled="True"
+			ToolTip.Tip="{Binding StudentsChooseTip}" />
+		<StackPanel
+			Orientation="Horizontal"
+			Spacing="4"
+			IsVisible="{Binding ShowWatchSettings}"
+			ToolTip.ShowOnDisabled="True"
+			ToolTip.Tip="{Binding StudentsTip}">
+			<TextBlock Classes="body" VerticalAlignment="Center" FontSize="{StaticResource FontSizeAccessText}" Text="{Binding StudentsLabel}" />
+			<TextBox
+				Width="{StaticResource AccessStudentsBoxWidth}"
+				MinHeight="0"
+				Padding="3,1"
+				b:EnterKeyCommandBehavior.Command="{Binding CommitStudentsCommand}"
+				b:LostFocusCommandBehavior.Command="{Binding CommitStudentsCommand}"
+				Classes.invalid="{Binding StudentsIsInvalid}"
+				FontSize="{StaticResource FontSizeAccessText}"
+				IsEnabled="{Binding CanChange}"
+				Text="{Binding StudentsText}">
+				<TextBox.Styles>
+					<!--  one box, so a class style is cheap here; the theme's own border is in the template  -->
+					<Style Selector="TextBox.invalid /template/ Border#PART_BorderElement">
+						<Setter Property="BorderBrush" Value="{StaticResource AccessDragBoxBadBorder}" />
+					</Style>
+				</TextBox.Styles>
+			</TextBox>
+		</StackPanel>
 
 
 		<!--  Quieter facts, folded: "More about this watch (2)"  -->

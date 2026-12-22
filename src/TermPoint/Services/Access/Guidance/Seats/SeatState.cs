@@ -39,15 +39,66 @@ public sealed record SeatState(
     /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
     internal static SeatState Of(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatMemo? memo, SeatSeeds? seeds)
     {
+        var (model, seatsOnly) = SeatsOnly(inputs, watches, memo, seeds);
+        return WithSignups(seatsOnly, model, inputs, watches, memo);
+    }
+
+    /// <summary>
+    /// Works out a timetable's seat state without the typical signups (the slow part, 2 to 5 s a timetable): the seat
+    /// check and the exposure notes, from one seat model that is handed back so <see cref="WithSignups"/> can finish
+    /// the state later without building the model or solving the seat programs again. The state's
+    /// <see cref="Signups"/> are empty and <see cref="SignupsRun"/> is false, so it says nothing about registration risk.
+    /// </summary>
+    /// <param name="inputs">The timetable, with its seat rules.</param>
+    /// <param name="watches">Every watch of the route, in a fixed order.</param>
+    /// <param name="memo">Work shared with other states of the same press; null computes everything.</param>
+    /// <param name="seeds">The route's seeds (see <see cref="Of(AccessInputs, IReadOnlyList{AccessWatch}, SeatMemo?, SeatSeeds?)"/>).</param>
+    /// <returns>The seat model the state was built from, and the seats-only state (its <see cref="Seeds"/> set as <c>Of</c> sets them).</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
+    internal static (SeatModel Model, SeatState State) SeatsOnly(AccessInputs inputs, IReadOnlyList<AccessWatch> watches,
+        SeatMemo? memo, SeatSeeds? seeds)
+    {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(watches);
         var model = SeatModel.Build(inputs, watches, seeds);
         var check = SeatCheck.Check(model, memo, out var produced);
-        return new SeatState(
-            check,
-            TypicalSignup.Run(inputs, watches, model, TypicalSignup.Runs, memo),
-            OutsideExposureFinder.Find(inputs, watches, model)) { Seeds = produced };
+        var state = new SeatState(check, [], OutsideExposureFinder.Find(inputs, watches, model))
+        {
+            Seeds = produced,
+            SignupsRun = false,
+        };
+        return (model, state);
     }
+
+    /// <summary>
+    /// Completes a seats-only state (<see cref="SeatsOnly"/>) with the typical signups, from the model it was built from:
+    /// the seat check is not run again.
+    /// </summary>
+    /// <param name="seatsOnly">The seats-only state.</param>
+    /// <param name="model">The seat model <see cref="SeatsOnly"/> returned with it.</param>
+    /// <param name="inputs">The timetable the state is of.</param>
+    /// <param name="watches">The watches the state was worked out over.</param>
+    /// <param name="memo">Work shared with other states of the same press; null computes everything.</param>
+    /// <returns>The same state with its signups run (<see cref="SignupsRun"/> true); its seeds are kept.</returns>
+    /// <exception cref="ArgumentNullException">An argument other than <paramref name="memo"/> is null.</exception>
+    internal static SeatState WithSignups(SeatState seatsOnly, SeatModel model, AccessInputs inputs,
+        IReadOnlyList<AccessWatch> watches, SeatMemo? memo)
+    {
+        ArgumentNullException.ThrowIfNull(seatsOnly);
+        ArgumentNullException.ThrowIfNull(model);
+        return seatsOnly with
+        {
+            Signups = TypicalSignup.Run(inputs, watches, model, TypicalSignup.Runs, memo),
+            SignupsRun = true,
+        };
+    }
+
+    /// <summary>
+    /// Whether the typical signups were run for this state. False for a state made by <see cref="SeatsOnly"/>: its
+    /// <see cref="Signups"/> are then empty and say nothing (not "no ticked watch"), so a comparison that reads them
+    /// (<see cref="SeatHarm.Unchecked"/>) must not treat the missing records as unchecked watches.
+    /// </summary>
+    internal bool SignupsRun { get; init; } = true;
 
     /// <summary>
     /// The slates this state's seat programs ended with (see <see cref="SeatSeeds"/>). Only the state at a route's start

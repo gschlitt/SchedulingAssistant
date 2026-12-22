@@ -614,7 +614,9 @@ public partial class ScheduleGridViewModel : ViewModelBase
         moved.Schedule = schedule;
         var cancel = new CancellationTokenSource();
         _dragAccessCancel = cancel;
-        _ = RunDragAccessAsync(saved, moved, cancel);
+        // The watches' students figures now, read here on the UI thread (worked out in the background after each change).
+        var hostedNow = saved.Watches.ToDictionary(w => w.Tag.Id, w => _accessState.HostedOf(saved.SemesterId, w.Tag.Id));
+        _ = RunDragAccessAsync(saved, moved, cancel, hostedNow);
     }
 
     /// <summary>
@@ -624,8 +626,10 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// <param name="saved">The semester's saved results.</param>
     /// <param name="moved">The dragged section with its meetings where the drop would put them.</param>
     /// <param name="cancel">This what-if's cancellation; it is the newest while it is <see cref="_dragAccessCancel"/>.</param>
+    /// <param name="hostedNow">Each watch's students figure now (null where not known), compared with the figure after the drop.</param>
     /// <returns>A task that completes when the lines are shown or dropped.</returns>
-    private async Task RunDragAccessAsync(SemesterAccess saved, Section moved, CancellationTokenSource cancel)
+    private async Task RunDragAccessAsync(SemesterAccess saved, Section moved, CancellationTokenSource cancel,
+        IReadOnlyDictionary<string, WatchHosted?> hostedNow)
     {
         var token = cancel.Token;
         try
@@ -635,7 +639,15 @@ public partial class ScheduleGridViewModel : ViewModelBase
             {
                 if (AccessChanges.WhatIf(saved, new Proposal([moved], []), token) is not var (view, changes)) return null;
                 var names = saved.Watches.ToDictionary(w => w.Tag.Id, w => w.Tag.Name);
-                return new { Lines = AccessText.WhatIfLines(view, changes, id => names[id]), Bad = changes.Any(c => c.HasLoss) };
+                // The students figure after the drop, for the touched watches only (Greg, 2026-12-21: it leads the line
+                // in place of the full slates); a line is bad when its watch would hold fewer.
+                var touched = changes.Select(c => c.WatchId).ToHashSet(StringComparer.Ordinal);
+                var then = SeatCheck.MostHosted(view, saved.Watches.Where(w => touched.Contains(w.Tag.Id)).Select(w => w.Watch).ToList())
+                    .ToDictionary(h => h.WatchId);
+                if (token.IsCancellationRequested) return null;
+                var lines = AccessText.WhatIfLines(view, changes, id => names[id],
+                    id => then.TryGetValue(id, out var h) ? AccessText.WouldHoldText(hostedNow.GetValueOrDefault(id), h) : null);
+                return new { Lines = lines, Bad = lines.Any(l => l.IsLoss) };
             });
             if (answer is not null && _dragAccessCancel == cancel) ShowDragAccess(answer.Lines, answer.Bad);
         }

@@ -244,6 +244,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         _setup.CanSaveChanged += OnCanToggleChanged;
         // Never unsubscribed: singletons that live as long as the services of one database.
         _state.Changed += Refresh;
+        _state.SeatsChanged += Refresh;
         _toggler.CanToggleChanged += OnCanToggleChanged;
         Refresh();
     }
@@ -336,7 +337,8 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         foreach (var (semester, watch) in byTag)
         {
             var analysis = watch.Analysis;
-            var line = AccessText.HealthLine(semester.Inputs, analysis, CampusName);
+            var line = AccessText.HealthLine(semester.Inputs, analysis, CampusName,
+                AccessText.HostedPhrase(_state.HostedOf(semester.SemesterId, watch.Tag.Id), _state.SeatsPending));
             if (several)
                 line = $"{(semesterNames.TryGetValue(semester.SemesterId, out var sn) ? sn : semester.SemesterId)}: {line}";
             if (!old.TryGetValue(watch.Tag.Id, out var row))

@@ -329,4 +329,80 @@ public sealed class GuidanceSeatTests
 
         Assert.Empty(OutsideExposureFinder.Find(Labs(20), [W("A", 30)]));
     }
+
+    /// <summary>
+    /// Most seated (<see cref="SeatCheck.MostSeated"/>), the stranded case above: only T1 and T2 (48 seats) can be used,
+    /// so at most 48 of 60 are seated.
+    /// </summary>
+    [Fact]
+    public void MostSeated_Stranded_SeatsOnlyWhatTheUsableTutorialsHold()
+    {
+        var inputs = In(
+        [
+            S("X", "L", Lecture, At(0, 9, 10), null, "A"),
+            S("X", "T1", Discussion, At(1, 9, 10), 24, "A"), S("X", "T2", Discussion, At(2, 9, 10), 24, "A"),
+            S("X", "T3", Discussion, At(0, 9.5, 10.5), 24, "A"),
+        ], 0, Crs("X", Lecture, Discussion));
+
+        Assert.Equal(new WatchSeated("A", 60, 48, SeatStatus.Counted), Assert.Single(SeatCheck.MostSeated(inputs, [W("A", 60)])));
+    }
+
+    /// <summary>
+    /// Why this is not the extra seats: three parts of 10 seats each, 12 students. Two students are short in every
+    /// part, so 6 extra seats are needed, but 10 students can be seated.
+    /// </summary>
+    [Fact]
+    public void MostSeated_CountsStudents_NotExtraSeats()
+    {
+        var inputs = In(
+        [
+            S("X", "L", Lecture, At(0, 9, 10), 10, "A"), S("X", "B", Lab, At(1, 9, 10), 10, "A"),
+            S("X", "D", Discussion, At(2, 9, 10), 10, "A"),
+        ], 0, Crs("X", Lecture, Lab, Discussion));
+
+        Assert.Equal(6, Of(SeatCheck.Check(inputs, [W("A", 12)]), "A").AloneShort, 6);
+        Assert.Equal(10, Assert.Single(SeatCheck.MostSeated(inputs, [W("A", 12)])).Seated);
+    }
+
+    /// <summary>
+    /// The bottleneck above: slates (A,Q) and (B,P) each hold 2 (Q and B hold 2), so at most 4 of 12, though every part
+    /// holds 12.
+    /// </summary>
+    [Fact]
+    public void MostSeated_Bottleneck_IsLimitedByTheSlates()
+    {
+        var inputs = In(
+        [
+            S("X", "A", Lecture, At(0, 9, 10), 10, "T"), S("X", "B", Lecture, At(1, 9, 10), 2, "T"),
+            S("X", "P", Lab, At(0, 9, 10), 10, "T"), S("X", "Q", Lab, At(1, 9, 10), 2, "T"),
+        ], 0, Crs("X", Lecture, Lab));
+
+        Assert.Equal(4, Assert.Single(SeatCheck.MostSeated(inputs, [W("T", 12)])).Seated);
+    }
+
+    /// <summary>
+    /// Everyone fits; two watches sharing one section of 10 each seat all 6 alone (the figure is per watch: together
+    /// they would be 2 short); overage adds seats; a watch without a size gets no entry.
+    /// </summary>
+    [Fact]
+    public void MostSeated_EachWatchAlone_WithOverage_AndOnlySizedWatches()
+    {
+        var inputs = In([S("X", "1", Lecture, At(0, 9, 10), 10, "A", "B", "C")], 0, Crs("X", Lecture));
+        var seated = SeatCheck.MostSeated(inputs, [W("B", 6), W("A", 6), W("C", null)]);
+        Assert.Equal([new WatchSeated("A", 6, 6, SeatStatus.Counted), new WatchSeated("B", 6, 6, SeatStatus.Counted)], seated);
+
+        var over = In([S("X", "1", Lecture, At(0, 9, 10), 10, "A")], 20, Crs("X", Lecture));
+        Assert.Equal(12, Assert.Single(SeatCheck.MostSeated(over, [W("A", 15)])).Seated);
+    }
+
+    /// <summary>A watch whose lecture and lab always clash has no full slate: none seated. No caps at all: not worked out.</summary>
+    [Fact]
+    public void MostSeated_NoFullSlateSeatsNone_AndNoCapsSaysNothing()
+    {
+        var clash = In([S("X", "L", Lecture, At(0, 9, 10), 10, "A"), S("X", "B", Lab, At(0, 9, 10), 10, "A")], 0, Crs("X", Lecture, Lab));
+        Assert.Equal(new WatchSeated("A", 5, 0, SeatStatus.NoFullSlate), Assert.Single(SeatCheck.MostSeated(clash, [W("A", 5)])));
+
+        var uncapped = In([S("X", "1", Lecture, At(0, 9, 10), null, "A")], 0, Crs("X", Lecture));
+        Assert.Equal(new WatchSeated("A", 5, null, SeatStatus.NoCaps), Assert.Single(SeatCheck.MostSeated(uncapped, [W("A", 5)])));
+    }
 }

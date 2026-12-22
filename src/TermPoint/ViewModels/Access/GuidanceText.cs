@@ -15,6 +15,28 @@ public sealed record GuidanceNames(
     Func<string, string> Section, Func<string, string> Watch, Func<string, string> Instructor, Func<string, string> Room);
 
 /// <summary>
+/// How a watch's row by the pointer is marked (Greg, 2026-12-21). Grey was tried and dropped: it reads as "not working"
+/// or "not applicable", while nothing worse is good news; and a problem solved must stand apart from a steady green.
+/// </summary>
+public enum PlaceLook
+{
+    /// <summary>A red dot: the move makes something worse.</summary>
+    Worse,
+
+    /// <summary>A green check mark: the move fixes a problem the user set out to fix.</summary>
+    Better,
+
+    /// <summary>A green dot: nothing worse.</summary>
+    Same,
+}
+
+/// <summary>One row of the box by the pointer: a mark, a name (a watch, or a kind of clash) and, for a red dot or a check, why.</summary>
+/// <param name="Look">The mark.</param>
+/// <param name="Name">The watch's name, or "Instructor clash" / "Room clash".</param>
+/// <param name="Reason">Why, e.g. "Strands CIVL204 101"; null for a plain green dot.</param>
+public sealed record PlaceRow(PlaceLook Look, string Name, string? Reason);
+
+/// <summary>
 /// The words of the "I need to move this" route: the problem names, the heading, the line for the spot under the
 /// pointer and the line after a drop. Pure and static, so the wording can be tested and changed in one place.
 ///
@@ -35,6 +57,27 @@ public static class GuidanceText
 
     /// <summary>The bar's line once the route is ready and nothing is held.</summary>
     public const string DragHint = "Drag the meeting: green spots fix it and harm nothing.";
+
+    /// <summary>
+    /// The bar's line once the route is ready and nothing is held, when the map is switched off (drag first, Greg,
+    /// 2026-12-21): there are no green spots to point to.
+    /// </summary>
+    public const string DragHintNoMap = "Drag the meeting and rest on a place to see what it would do.";
+
+    /// <summary>
+    /// The line for a place that fixes the problem and harms nothing so far, while later checks are still running (a
+    /// verdict short of <see cref="JudgeStage.Full"/>): it must not claim that nothing got worse.
+    /// </summary>
+    public const string SolvedSoFarLine = "Fixes it; nothing worse so far.";
+
+    /// <summary>The line for a place that does not fix the problem and harms nothing so far, while later checks are still running.</summary>
+    public const string HarmsNothingSoFarLine = "Doesn't fix it; nothing worse so far.";
+
+    /// <summary>The progress mark after a verdict whose seats are still being checked (<see cref="JudgeStage.Quick"/>).</summary>
+    public const string CheckingSeats = "Checking seats" + Ellipsis;
+
+    /// <summary>The progress mark after a verdict whose registration risk is still being checked (<see cref="JudgeStage.Seats"/>).</summary>
+    public const string CheckingRegistration = "Checking registration" + Ellipsis;
 
     /// <summary>
     /// The end of the bar's heading when the user ticked problems to fix too: ", also fixing: Stranded" (each kind's
@@ -173,6 +216,11 @@ public static class GuidanceText
 
     /// <summary>
     /// The line for the spot under the pointer, led by the spot's time: "Tue 10:30 · Solved. ...".
+    ///
+    /// <para><b>A verdict still being worked out</b> (<see cref="SpotVerdict.IsComplete"/> false: the drag-first bar
+    /// shows each stage as it comes, Greg, 2026-12-21) never says that nothing got worse, since a later stage may find
+    /// a seat shortage or a registration risk: "Solved" and "Harms nothing" become their "so far" lines, and the line
+    /// ends with what is still being checked (<see cref="CheckingSeats"/> or <see cref="CheckingRegistration"/>).</para>
     /// </summary>
     /// <param name="day">The spot's stored day.</param>
     /// <param name="startMinutes">The spot's start, in minutes from midnight.</param>
@@ -185,18 +233,128 @@ public static class GuidanceText
         string lead = $"{TimeOf(day, startMinutes)} {Dot} ";
         if (verdict is null) return lead + WorkingThisOut;
         string harms = HarmsText(verdict.Harms, names, movedSectionId);
-        return lead + verdict.Rank switch
+        bool complete = verdict.IsComplete;
+        string line = verdict.Rank switch
         {
-            SpotRank.Solved => SolvedLine,
+            SpotRank.Solved => complete ? SolvedLine : SolvedSoFarLine,
             SpotRank.Swap => $"Swap with {(verdict.Swap is null ? string.Empty : names.Section(verdict.Swap.SectionId))}. "
                              + "Nothing TermPoint checks got worse; both moves are one undo step.",
             SpotRank.FixesWithNewProblems => FixesWithNewProblemsLead + harms,
             SpotRank.Worse => WorseLead + harms,
-            SpotRank.HarmsNothing => HarmsNothingLine,
+            SpotRank.HarmsNothing => complete ? HarmsNothingLine : HarmsNothingSoFarLine,
             // Not checked with no watch named: the judge found no watch covering the section (SpotJudge.Judge lists every
             // covering watch it could not check), so there was nothing to judge but clashes.
             _ when verdict.UncheckedWatchIds.Count == 0 => NoWatchLine,
             _ => NotCheckedLead + string.Join(", ", verdict.UncheckedWatchIds.Select(names.Watch)),
+        };
+        if (complete) return lead + line;
+        string separator = line.EndsWith('.') ? " " : ". ";
+        return lead + line + separator + (verdict.Stage == JudgeStage.Quick ? CheckingSeats : CheckingRegistration);
+    }
+
+    /// <summary>
+    /// The rows of the box by the pointer while a meeting is held with the map off (Greg, 2026-12-21: watches listed
+    /// with a colour so the user need not keep reading, alerted to issues): one row per watch, in the order given, red
+    /// with its reasons when the move makes it worse, a green check when it fixes a problem the user set out to fix (a
+    /// problem ticked in "Also fix", or the route's current watch problem; so "I need to move this" with nothing ticked
+    /// shows only dots), a green dot otherwise (nothing worse); a watch both worse and fixed gets both rows. Then one red row per clash.
+    /// Nothing about checks still running or not possible: that is <see cref="PlaceFooter"/>. Draft reasons, except
+    /// "Strands ..." (Greg's example).
+    /// </summary>
+    /// <param name="verdict">The place's verdict, or null while it is being worked out (no rows then).</param>
+    /// <param name="watchIds">The watches to list, in a fixed order (the route's watches that cover the held section).</param>
+    /// <param name="current">The problem the route is solving (its goals: see above).</param>
+    /// <param name="names">The name lookups.</param>
+    /// <param name="movedSectionId">The held section, so a clash names the other one.</param>
+    /// <returns>The rows.</returns>
+    public static IReadOnlyList<PlaceRow> PlaceRows(SpotVerdict? verdict, IReadOnlyList<string> watchIds, RouteProblem current,
+        GuidanceNames names, string? movedSectionId)
+    {
+        if (verdict is null) return [];
+        var worse = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var clashes = new List<PlaceRow>();
+        foreach (var harm in verdict.Harms)
+        {
+            if (harm.Kind is HarmKind.InstructorClash or HarmKind.RoomClash)
+            {
+                string resource = harm.Kind == HarmKind.InstructorClash
+                    ? names.Instructor(harm.ResourceId ?? string.Empty) : names.Room(harm.ResourceId ?? string.Empty);
+                clashes.Add(new PlaceRow(PlaceLook.Worse, Name(harm.Kind), Clash(resource, harm, names, movedSectionId)));
+                continue;
+            }
+            foreach (var id in SeatHarm.NamedWatchIds(harm))
+            {
+                if (!worse.TryGetValue(id, out var reasons)) worse[id] = reasons = [];
+                reasons.Add(Reason(harm, names));
+            }
+        }
+        var fixedReasons = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        if (verdict.Fixes)
+            foreach (var goal in current.Kind == RouteProblemKind.Declared ? current.AlsoFix ?? [] : [current])
+                if (goal.WatchId is { } id)
+                {
+                    if (!fixedReasons.TryGetValue(id, out var reasons)) fixedReasons[id] = reasons = [];
+                    reasons.Add(FixedReason(goal, names));
+                }
+
+        var rows = new List<PlaceRow>();
+        var listed = watchIds.Concat(worse.Keys.Concat(fixedReasons.Keys).Where(id => !watchIds.Contains(id)));
+        foreach (var id in listed.Distinct(StringComparer.Ordinal))
+        {
+            bool any = false;
+            if (worse.TryGetValue(id, out var bad)) { rows.Add(new PlaceRow(PlaceLook.Worse, names.Watch(id), string.Join("; ", bad))); any = true; }
+            if (fixedReasons.TryGetValue(id, out var good)) { rows.Add(new PlaceRow(PlaceLook.Better, names.Watch(id), string.Join("; ", good))); any = true; }
+            if (!any) rows.Add(new PlaceRow(PlaceLook.Same, names.Watch(id), null));
+        }
+        rows.AddRange(clashes);
+        return rows;
+    }
+
+    /// <summary>
+    /// The small line under the rows of the box by the pointer: what is still being worked out or could not be judged
+    /// (Greg, 2026-12-21: said some other way than the coloured rows). "Working this out…" while nothing is known; the
+    /// watches not checked; the section in no watch; then the stage mark. Null when there is nothing to say.
+    /// </summary>
+    /// <param name="verdict">The place's verdict, or null while it is being worked out.</param>
+    /// <param name="names">The name lookups.</param>
+    /// <returns>The line, or null.</returns>
+    public static string? PlaceFooter(SpotVerdict? verdict, GuidanceNames names)
+    {
+        if (verdict is null) return WorkingThisOut;
+        var parts = new List<string>();
+        if (verdict.UncheckedWatchIds.Count > 0) parts.Add("Not checked: " + string.Join(", ", verdict.UncheckedWatchIds.Select(names.Watch)) + ".");
+        else if (verdict.Rank == SpotRank.NotChecked) parts.Add(NoWatchLine);
+        if (!verdict.IsComplete) parts.Add(verdict.Stage == JudgeStage.Quick ? CheckingSeats : CheckingRegistration);
+        return parts.Count == 0 ? null : string.Join(" ", parts);
+    }
+
+    /// <summary>Why a harm makes its watch worse, without the watch's name ("Strands CIVL204 101"). Draft wording.</summary>
+    private static string Reason(Harm harm, GuidanceNames names)
+    {
+        string sections = string.Join(", ", harm.SectionIds.Select(names.Section));
+        return harm.Kind switch
+        {
+            HarmKind.Stranded or HarmKind.EveryFixStranded => $"Strands {sections}",
+            HarmKind.NoFullSlate => "No full slate",
+            HarmKind.MoreMoves => $"Needs {harm.MovesNow} moves (was {harm.MovesWas})",
+            HarmKind.Narrowing => $"Bottleneck: {sections}",
+            HarmKind.SeatShortage => $"{harm.SeatsNow} seats short",
+            HarmKind.RegistrationRisk => $"Registration risk: about {Math.Max(1, (int)Math.Round((harm.RiskNow ?? 0) - (harm.RiskWas ?? 0)))} more",
+            _ => Name(harm.Kind),
+        };
+    }
+
+    /// <summary>What fixing a problem does for its watch ("No longer strands CIVL204 101"). Draft wording.</summary>
+    private static string FixedReason(RouteProblem problem, GuidanceNames names)
+    {
+        string sections = string.Join(", ", problem.SectionIds.Select(names.Section));
+        return problem.Kind switch
+        {
+            RouteProblemKind.Stranded or RouteProblemKind.EveryFixStranded => $"No longer strands {sections}",
+            RouteProblemKind.NoFullSlate => "Has a full slate",
+            RouteProblemKind.Narrowed => $"Bottleneck eased: {sections}",
+            RouteProblemKind.SeatShortage => "Seat shortage fixed",
+            _ => "Fixed",
         };
     }
 

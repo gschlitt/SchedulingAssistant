@@ -78,6 +78,10 @@ public static class SeatHarm
     /// harm of that kind for that watch (or group), or the spot's figure is worse than now's; the harm is then reported
     /// from now's figure (<see cref="Harm.SeatsWas"/> or <see cref="Harm.RiskWas"/> is now's, so the spot is blamed
     /// only for the step it adds). A risk is worse than now's by <see cref="TypicalSignup.IsWorse"/>.
+    /// A seats-only <paramref name="spot"/> (<see cref="SeatState.SignupsRun"/> false) has no signup records, so it adds
+    /// no registration risk and only seat shortages can be found; <see cref="Since"/> and
+    /// <see cref="Improvement.InSeats"/> behave the same with an empty signup list (they read the signup records of the
+    /// state compared and skip a watch without one).
     /// </summary>
     /// <param name="start">The seat state at the route's start.</param>
     /// <param name="now">The seat state of the current timetable.</param>
@@ -114,7 +118,9 @@ public static class SeatHarm
     /// "solver failed", "no solver" (the browser demo) or "not checked"; and the ticked watches that
     /// had a typical signup at the start and have none in the spot for a reason other than having no full slate
     /// (no full slate is already harm, see <see cref="WatchHarm"/>). They belong in the verdict's not-checked list: never
-    /// counted as harmless (charter principle 9).
+    /// counted as harmless (charter principle 9). The signup half is skipped for a seats-only spot
+    /// (<see cref="SeatState.SignupsRun"/> false): its empty signup list says nothing, and every ticked watch would be
+    /// listed as unchecked.
     /// </summary>
     /// <param name="start">The seat state at the route's start.</param>
     /// <param name="spot">The seat state with the spot dropped.</param>
@@ -131,11 +137,15 @@ public static class SeatHarm
             if (spot.SeatsOf(w.WatchId)?.Status is SeatStatus.SolverFailed or SeatStatus.NoSolver or SeatStatus.NotChecked)
                 ids.Add(w.WatchId);
         }
-        foreach (var r in start.Signups)
+        // A seats-only spot never ran the signups: its empty list says nothing, so no ticked watch is unchecked for it.
+        if (spot.SignupsRun)
         {
-            if (r.Status != SignupStatus.Run) continue;
-            var there = spot.SignupOf(r.WatchId);
-            if (there is null || there.Status is SignupStatus.NotChecked or SignupStatus.TooManyWeeks) ids.Add(r.WatchId);
+            foreach (var r in start.Signups)
+            {
+                if (r.Status != SignupStatus.Run) continue;
+                var there = spot.SignupOf(r.WatchId);
+                if (there is null || there.Status is SignupStatus.NotChecked) ids.Add(r.WatchId);
+            }
         }
         return ids.Order(StringComparer.Ordinal).ToList();
     }

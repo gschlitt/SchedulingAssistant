@@ -390,25 +390,123 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         set
         {
             if (_multiCampus == value) return;
-            var tagId = _picture.TagId;
-            if (tagId is null) return;
-            try
-            {
-                LastErrorMessage = null;
-                _toggler.SetMultiCampus(tagId, value);
-            }
-            catch (InvalidOperationException)
-            {
-                LastErrorMessage = AccessText.ReadOnlyTip;
-            }
-            catch (Exception ex)
-            {
-                App.Logger.LogError(ex, "AccessWatchDetailViewModel.MultiCampus");
-                LastErrorMessage = AccessText.MultiCampusNotSavedText;
-            }
-            // the save redraws everything; this puts the box back when the save was refused or failed
-            Refresh();
+            SaveSetting(tagId => _toggler.SetMultiCampus(tagId, value), AccessText.MultiCampusNotSavedText, nameof(MultiCampus));
         }
+    }
+
+    /// <summary>
+    /// True when the watch's own settings show ("Students choose their own sections" and Students): a watch is open,
+    /// not a course checked alone.
+    /// </summary>
+    [ObservableProperty] private bool _showWatchSettings;
+
+    /// <summary>The "Students choose their own sections" box's label.</summary>
+    public string StudentsChooseLabel => AccessText.StudentsChooseLabel;
+
+    /// <summary>The "Students choose their own sections" box's tooltip, or the read-only tip.</summary>
+    public string StudentsChooseTip => CanChange ? AccessText.StudentsChooseTip : AccessText.ReadOnlyTip;
+
+    /// <summary>The label of the watch's number of students.</summary>
+    public string StudentsLabel => AccessText.StudentsLabel;
+
+    /// <summary>The tooltip of the watch's number of students, or the read-only tip.</summary>
+    public string StudentsTip => CanChange ? AccessText.StudentsTip : AccessText.ReadOnlyTip;
+
+    /// <summary>
+    /// The watch's "Students choose their own sections" box (charter, How students get their sections). Setting it
+    /// saves the tag through <see cref="AccessWatchToggler.SetStudentsChoose"/> (refused without the write lock, which
+    /// leaves the box as it was).
+    /// </summary>
+    public bool StudentsChoose
+    {
+        get => _studentsChoose;
+        set
+        {
+            if (_studentsChoose == value) return;
+            SaveSetting(tagId => _toggler.SetStudentsChoose(tagId, value), AccessText.StudentsChooseNotSavedText, nameof(StudentsChoose));
+        }
+    }
+
+    /// <summary>The box's last saved value, as read from the watch.</summary>
+    private bool _studentsChoose;
+
+    /// <summary>
+    /// The text of the watch's number of students, as typed; saved by <see cref="CommitStudentsCommand"/> when focus
+    /// leaves the box or Enter is pressed. Blank means no size.
+    /// </summary>
+    [ObservableProperty] private string _studentsText = string.Empty;
+
+    /// <summary>True when <see cref="StudentsText"/> is neither blank nor a whole number of at least 1 (the box shows red and nothing is saved).</summary>
+    [ObservableProperty] private bool _studentsIsInvalid;
+
+    /// <summary>Saves <see cref="StudentsText"/> when it is valid and changed (<see cref="AccessWatchToggler.SetStudents"/>).</summary>
+    public IRelayCommand CommitStudentsCommand { get; }
+
+    /// <summary>The typed number of students: null for blank, the number when it is a whole number of at least 1.</summary>
+    /// <param name="text">The text typed.</param>
+    /// <returns>(true, the size) when valid; (false, null) otherwise.</returns>
+    internal static (bool Valid, int? Students) ParseStudents(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return (true, null);
+        return int.TryParse(text.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n >= 1
+            ? (true, n) : (false, null);
+    }
+
+    /// <summary>Marks the box red while what is typed can't be saved.</summary>
+    /// <param name="value">The text now typed.</param>
+    partial void OnStudentsTextChanged(string value) => StudentsIsInvalid = !ParseStudents(value).Valid;
+
+    /// <summary>The watch and saved size <see cref="StudentsText"/> last showed.</summary>
+    private (string? TagId, int? Students)? _studentsSeen;
+
+    /// <summary>Shows the watch's saved number of students in the box.</summary>
+    private void ShowSavedStudents()
+    {
+        int? saved = _picture.Watch?.Watch.Students;
+        _studentsSeen = (_picture.TagId, saved);
+        StudentsText = saved?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Saves the typed number of students when it is valid and differs from the watch's; afterwards the box shows what
+    /// is saved when the save was refused or failed.
+    /// </summary>
+    private void CommitStudents()
+    {
+        var (valid, students) = ParseStudents(StudentsText);
+        if (!valid || students == _picture.Watch?.Watch.Students) return;
+        SaveSetting(tagId => _toggler.SetStudents(tagId, students), AccessText.StudentsNotSavedText, nameof(StudentsText));
+        // refused or failed: back to the saved value (a save that worked shows itself once the watch is read again)
+        if (LastErrorMessage is not null) ShowSavedStudents();
+    }
+
+    /// <summary>
+    /// Saves one of the watch's settings and redraws: the read-only tip when the write lock is not ours, the given
+    /// message when the save failed. The redraw puts the control back to the saved value when the save was refused or
+    /// failed.
+    /// </summary>
+    /// <param name="save">Saves the setting for the watch's tag id.</param>
+    /// <param name="notSaved">The message when the save failed.</param>
+    /// <param name="what">The setting's name, for the log.</param>
+    private void SaveSetting(Action<string> save, string notSaved, string what)
+    {
+        var tagId = _picture.TagId;
+        if (tagId is null) return;
+        try
+        {
+            LastErrorMessage = null;
+            save(tagId);
+        }
+        catch (InvalidOperationException)
+        {
+            LastErrorMessage = AccessText.ReadOnlyTip;
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, $"AccessWatchDetailViewModel.{what}");
+            LastErrorMessage = notSaved;
+        }
+        Refresh();
     }
 
     /// <summary>
@@ -583,6 +681,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         PreviousCommand = new RelayCommand(() => _picture.Step(-1));
         NextCommand = new RelayCommand(() => _picture.Step(1));
         TickAllCommand = new RelayCommand(_picture.TickAll);
+        CommitStudentsCommand = new RelayCommand(CommitStudents);
         ToggleFoldCommand = new RelayCommand(() => { IsFoldOpen = !IsFoldOpen; RefreshFold(); });
         // The registered detail lives as long as the services of one database; a row's own is disposed with the row.
         _picture.Changed += Refresh;
@@ -590,6 +689,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         _sectionStore.SelectionChanged += _onSelectionChanged;
         _picture.HiddenSectionsChanged += RefreshHiddenSections;
         _state.Changed += Refresh;
+        _state.SeatsChanged += Refresh;
         _toggler.CanToggleChanged += Refresh;
         Refresh();
     }
@@ -601,6 +701,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         _sectionStore.SelectionChanged -= _onSelectionChanged;
         _picture.HiddenSectionsChanged -= RefreshHiddenSections;
         _state.Changed -= Refresh;
+        _state.SeatsChanged -= Refresh;
         _toggler.CanToggleChanged -= Refresh;
     }
 
@@ -636,6 +737,8 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         IsOpen = _picture.IsOpen && inputs is not null && a is not null;
         CanChange = _toggler.CanToggle;
         OnPropertyChanged(nameof(MultiCampusTip));
+        OnPropertyChanged(nameof(StudentsChooseTip));
+        OnPropertyChanged(nameof(StudentsTip));
         if (!IsOpen || inputs is null || a is null)
         {
             ClearAll();
@@ -673,7 +776,11 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         if (a.IsSubset) phrases.Add(AccessText.SubsetText(a));
         if (a.PinnedSectionIds.Count > 0)
             phrases.Add($"{AccessText.Plural(a.PinnedSectionIds.Count, "section", "sections")} pinned");
-        phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions, watchName: check ? null : name, courseAlone: check));
+        // A watch leads with its seats in place of the full slates (Greg, 2026-12-21); a course checked alone keeps them.
+        HealthPhrase? seats = !check && _picture.Semester is { } shown && _picture.TagId is { } watchId
+            ? AccessText.HostedPhrase(_state.HostedOf(shown.SemesterId, watchId), _state.SeatsPending)
+            : null;
+        phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions, watchName: check ? null : name, courseAlone: check, seats: seats));
         if (PermittedOverlapsPhrase(inputs) is { } permits) phrases.Add(permits);
         HealthPhrases = phrases.Select((p, i) => new HealthPhraseItem(p.Text, AccessText.Plain(p.Tip), p.Warn,
             i < phrases.Count - 1 ? " · " : string.Empty)).ToList();
@@ -697,6 +804,12 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         ShowMultiCampus = !check && _picture.Watch is { } w && (a.SpansCampuses || w.Watch.MultiCampus);
         _multiCampus = _picture.Watch?.Watch.MultiCampus ?? false;
         OnPropertyChanged(nameof(MultiCampus));
+        ShowWatchSettings = !check && _picture.Watch is not null;
+        _studentsChoose = _picture.Watch?.Watch.StudentsChoose ?? false;
+        OnPropertyChanged(nameof(StudentsChoose));
+        // only when the watch or its saved size changed: other redraws (a grid edit, a refresh) must not wipe typing
+        var seen = (_picture.TagId, _picture.Watch?.Watch.Students);
+        if (seen != _studentsSeen) ShowSavedStudents();
         RebuildStepper(inputs, a);
         ShowStepHint = IsStepping;
         RefreshHiddenSections();
@@ -730,6 +843,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         Courses.Clear();
         ShowTickAll = false;
         ShowMultiCampus = false;
+        ShowWatchSettings = false;
         ShowStepHint = false;
         IsStepping = HasSlatesToStep = MixesCampuses = CanGoPrevious = CanGoNext = false;
         OnPropertyChanged(nameof(StepThroughSlates));

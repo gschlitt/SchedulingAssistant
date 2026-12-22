@@ -22,7 +22,9 @@ namespace TermPoint.Services.Access.Guidance;
 /// <para><b>Seats.</b> The seat state of a judged state (<see cref="SeatsIn"/>) depends only on the watches' clash graphs
 /// and the sections' seats, and a move changes only the former, so it is keyed by the facts keys of every watch of the
 /// route put together: two states with the same key share one seat state. The press's <see cref="SeatMemo"/> shares
-/// the finer pieces (a seat group no move touches is never solved or simulated again).</para>
+/// the finer pieces (a seat group no move touches is never solved or simulated again). The drag-first judge asks for
+/// the seats alone first (<see cref="SeatsOnlyIn"/>, no signups); the full state for a key is then finished from that
+/// entry (<see cref="SeatState.WithSignups"/>), so the seat check is solved once per key whichever is asked first.</para>
 ///
 /// <para><b>Thread safety and cancellation.</b> Every entry is a <see cref="Lazy{T}"/> in a
 /// <see cref="ConcurrentDictionary{TKey, TValue}"/>, so spots may be judged on several threads and each piece of
@@ -46,6 +48,7 @@ public sealed class SpotCache
     private readonly ConcurrentDictionary<string, Lazy<bool>> _fixes = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<int, Lazy<bool>> _sectionProblemFixedNow = new();
     private readonly ConcurrentDictionary<string, Lazy<SeatState>> _seatsIn;
+    private readonly ConcurrentDictionary<string, Lazy<(SeatModel Model, SeatState State)>> _seatsOnlyIn;
     private readonly Lazy<SeatState> _seatsNow;
 
     /// <summary>Creates the cache for the spots of one press.</summary>
@@ -96,6 +99,7 @@ public sealed class SpotCache
             _factsIn = previous._factsIn;
             _togetherNow = previous._togetherNow;
             _seatsIn = previous._seatsIn;
+            _seatsOnlyIn = previous._seatsOnlyIn;
             _reachBefore = previous._reachBefore;
             _reachIn = previous._reachIn;
             Memo = previous.Memo;
@@ -107,6 +111,7 @@ public sealed class SpotCache
             _factsIn = new(StringComparer.Ordinal);
             _togetherNow = new(StringComparer.Ordinal);
             _seatsIn = new(StringComparer.Ordinal);
+            _seatsOnlyIn = new(StringComparer.Ordinal);
             _reachBefore = new(StringComparer.Ordinal);
             _reachIn = new(StringComparer.Ordinal);
             Memo = previous is not null && changed is not null ? previous.Memo : new SeatMemo();
@@ -238,9 +243,33 @@ public sealed class SpotCache
     {
         var key = AllWatchesKey(state);
         if (key is null) return SeatsNow;
-        return _seatsIn.GetOrAdd(key,
-            _ => new Lazy<SeatState>(() => SeatState.Of(state.Inputs, _route.AllWatches, Memo, _route.Seeds))).Value;
+        return _seatsIn.GetOrAdd(key, _ => new Lazy<SeatState>(() =>
+        {
+            // Built from the seats-only entry of the same key, so the seat check is never solved twice for one key.
+            var (model, seatsOnly) = SeatsOnlyEntry(key, state);
+            return SeatState.WithSignups(seatsOnly, model, state.Inputs, _route.AllWatches, Memo);
+        })).Value;
     }
+
+    /// <summary>
+    /// The seat state of a state without the typical signups (<see cref="SeatState.SeatsOnly"/>): the seat check and the
+    /// exposure notes, keyed exactly like <see cref="SeatsIn"/> and shared with it (the full state for a key is
+    /// finished from this entry). The drag-first judge uses it at the <see cref="JudgeStage.Seats"/> stage, so a place
+    /// is judged on seats without waiting seconds for the signups.
+    /// </summary>
+    /// <param name="state">The state.</param>
+    /// <returns>The seats-only state (<see cref="SeatState.SignupsRun"/> false); <see cref="SeatsNow"/> (the full one) when nothing a watch covers moved.</returns>
+    internal SeatState SeatsOnlyIn(JudgedState state)
+    {
+        var key = AllWatchesKey(state);
+        if (key is null) return SeatsNow;
+        return SeatsOnlyEntry(key, state).State;
+    }
+
+    /// <summary>The seats-only entry of a key: the seat model and the seats-only state, worked out once.</summary>
+    private (SeatModel Model, SeatState State) SeatsOnlyEntry(string key, JudgedState state) =>
+        _seatsOnlyIn.GetOrAdd(key, _ => new Lazy<(SeatModel Model, SeatState State)>(
+            () => SeatState.SeatsOnly(state.Inputs, _route.AllWatches, Memo, _route.Seeds))).Value;
 
     /// <summary>
     /// The facts keys of every watch of the route put together: null when no moved section is covered by any of them.

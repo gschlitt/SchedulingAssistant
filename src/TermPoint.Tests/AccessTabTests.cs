@@ -128,7 +128,7 @@ public sealed class AccessTabTests : IDisposable
         LoadBoth();
         var zeta = tab.Rows.Single(r => r.Name == "Zeta");
         Assert.Equal("Winter: A 1 conflicts with B 1", zeta.HealthLine);
-        Assert.EndsWith(": 1 section", tab.Rows.Single(r => r.Name == "Alpha").HealthLine);
+        Assert.EndsWith(": No seat limit", tab.Rows.Single(r => r.Name == "Alpha").HealthLine);
         Assert.Equal(2, tab.Rows.Count);
     }
 
@@ -136,7 +136,7 @@ public sealed class AccessTabTests : IDisposable
     public void OneSemester_HasNoPrefix()
     {
         var tab = NewTab();
-        Assert.Equal("Both sections fit together", tab.Rows.Single(r => r.Name == "Zeta").HealthLine);
+        Assert.Equal("No seat limit", tab.Rows.Single(r => r.Name == "Zeta").HealthLine);
     }
 
     [Fact]

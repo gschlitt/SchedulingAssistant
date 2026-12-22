@@ -126,6 +126,10 @@
     <x:Double x:Key="AccessTipMaxWidth">320</x:Double>
     <!--  The box of a CheckBox.small: about the height of the text beside it  -->
     <x:Double x:Key="SmallCheckBoxSize">11</x:Double>
+    <!--  The watch detail's Students box (a whole number, up to four digits)  -->
+    <x:Double x:Key="AccessStudentsBoxWidth">48</x:Double>
+    <!--  The mark before each line of the drag box (Access guidance)  -->
+    <x:Double x:Key="GuidancePlaceDotSize">8</x:Double>
     <!--  The ▲ ◆ ● mark and the pin after a line's label  -->
     <x:Double x:Key="AccessTileMarkSize">8</x:Double>
     <Thickness x:Key="AccessTileMarkMargin">3,0,0,0</Thickness>

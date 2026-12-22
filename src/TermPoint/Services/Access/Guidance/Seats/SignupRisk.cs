@@ -11,9 +11,6 @@ public enum SignupStatus
 
     /// <summary>The watch could not be checked in full (see <see cref="WatchStatus"/>).</summary>
     NotChecked,
-
-    /// <summary>The watch has more full slates than the signup will list.</summary>
-    TooManyWeeks,
 }
 
 /// <summary>What the signup's numbers are counted in.</summary>

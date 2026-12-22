@@ -32,7 +32,9 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
     private readonly ExtensionDataDbFixture _fx = new();
     private readonly SectionStore _store = new();
     private readonly AccessState _state;
-    private readonly GuidanceRouteViewModel _vm;
+    private readonly InstructorRepository _instructors;
+    private readonly RoomRepository _rooms;
+    private GuidanceRouteViewModel _vm;
     private readonly SchedulingEnvironmentValue _w1 = new() { Name = "W1", IsAccessWatch = true };
     private readonly SchedulingEnvironmentValue _w2 = new() { Name = "W2", IsAccessWatch = true };
     private readonly List<LegalStartTime> _legal =
@@ -78,7 +80,26 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
 
         _state = AccessStateTestSupport.For(db, _store, new GridChangeNotifier());
         _store.Reload(sections, [_fall]);
-        _vm = new GuidanceRouteViewModel(_state, new InstructorRepository(db), new RoomRepository(db));
+        _instructors = new InstructorRepository(db);
+        _rooms = new RoomRepository(db);
+        // The map's tests: the developer switch on (users get drag first, the map off; see SwitchMapOff).
+        _vm = new GuidanceRouteViewModel(_state, _instructors, _rooms, showMap: true);
+    }
+
+    /// <summary>Replaces the view model with one whose map is off (drag first, as users get it), before any route starts.</summary>
+    private void SwitchMapOff()
+    {
+        _vm.Stop();
+        _vm = new GuidanceRouteViewModel(_state, _instructors, _rooms, showMap: false);
+    }
+
+    /// <summary>Ticks the line of one watch and presses Start, then waits for the no-map drag hint.</summary>
+    /// <param name="watch">The watch whose stranding is ticked.</param>
+    private async Task TickAndStartWithoutMap(SchedulingEnvironmentValue watch)
+    {
+        _vm.Choices.Single(c => c.Problem.WatchId == watch.Id).IsChecked = true;
+        _vm.ConfirmChoicesCommand.Execute(null);
+        await Until(() => _vm.BarText == GuidanceText.DragHintNoMap, "the no-map drag hint");
     }
 
     /// <summary>Stops the route and releases the database and the settings guard.</summary>
@@ -332,5 +353,101 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
         Assert.DoesNotContain("pattern", _vm.Heading);
         await Until(() => _vm.Spots.Any(s => s.Day != 1) && _vm.SpotLooks.ContainsKey((1, 600)), "the meeting's own map");
         Assert.Equal(SpotLook.Yellow, _vm.SpotLooks[(1, 600)]);
+    }
+
+    // Drag first: the map switched off (Greg, 2026-12-21).
+
+    /// <summary>
+    /// With the map off, the route's own meeting shows no map once the route is ready, a click (ShowMap) shows none
+    /// either, and the bar gives the no-map hint.
+    /// </summary>
+    [Fact]
+    public async Task MapOff_TheRouteShowsNoMap_AndAClickShowsNone()
+    {
+        SwitchMapOff();
+        await StartAndWaitForTheBox();
+        await TickAndStartWithoutMap(_w1);
+
+        _vm.ShowMap(_a1.Id, 0, moveAlone: true);
+
+        Assert.False(_vm.ShowsMap);
+        Assert.Null(_vm.MapSectionId);
+        Assert.Empty(_vm.Spots);
+        Assert.Equal(GuidanceText.DragHintNoMap, _vm.BarText);
+    }
+
+    /// <summary>
+    /// With the map off, a held meeting resting on Tuesday 9:00 gets that place's verdict in the box by the pointer (the
+    /// route has no seats, so the first stage is already complete: no progress mark), the bar keeps the route's hint, and
+    /// nothing is listed or coloured.
+    /// </summary>
+    [Fact]
+    public async Task MapOff_RestingOnAPlace_ShowsItsVerdict_WithNothingColoured()
+    {
+        SwitchMapOff();
+        await StartAndWaitForTheBox();
+        await TickAndStartWithoutMap(_w1);
+
+        _vm.Hold(_a1.Id, 0, moveAlone: true);
+        _vm.Hover(Tuesday9.Day, Tuesday9.Start, moveAlone: true);
+
+        // W1's ticked stranding is fixed (green, with why); W2 is unchanged (grey). No progress line: no seats here.
+        await Until(() => _vm.PointerRows.Count > 0, "Tuesday's rows");
+        Assert.Equal([new PlaceRow(PlaceLook.Better, "W1", "No longer strands A A1"), new PlaceRow(PlaceLook.Same, "W2", null)],
+            _vm.PointerRows);
+        Assert.Null(_vm.PointerLine);
+        Assert.False(_vm.PointerLineIsBad);
+        Assert.Equal(GuidanceText.DragHintNoMap, _vm.BarText);
+        Assert.Null(_vm.MapSectionId);
+        Assert.Empty(_vm.Spots);
+        Assert.Empty(_vm.SpotLooks);
+    }
+
+    /// <summary>
+    /// With the map off and W2's stranding ticked, Friday 10:00 leaves both watches as they were: two grey rows (nothing
+    /// worse, nothing the user asked for fixed). Leaving every place empties the pointer's box.
+    /// </summary>
+    [Fact]
+    public async Task MapOff_MovingOn_ShowsTheNewPlace_AndLeavingShowsTheStatus()
+    {
+        SwitchMapOff();
+        await StartAndWaitForTheBox();
+        await TickAndStartWithoutMap(_w2);
+        _vm.Hold(_a1.Id, 0, moveAlone: true);
+
+        _vm.Hover(Tuesday9.Day, Tuesday9.Start, moveAlone: true);
+        _vm.Hover(5, 600, moveAlone: true);   // Friday 10:00
+
+        await Until(() => _vm.PointerRows.Count > 0, "Friday's rows");
+        Assert.Equal([new PlaceRow(PlaceLook.Same, "W1", null), new PlaceRow(PlaceLook.Same, "W2", null)], _vm.PointerRows);
+        Assert.False(_vm.PointerLineIsBad);
+        _vm.Unhover();
+        Assert.Empty(_vm.PointerRows);
+        Assert.Null(_vm.PointerLine);
+        Assert.Equal(GuidanceText.DragHintNoMap, _vm.BarText);
+    }
+
+    /// <summary>
+    /// With the map off, a drop where the pointer rested uses that verdict as its promise: the route works the drop out
+    /// and says "Done" with no disagreement line.
+    /// </summary>
+    [Fact]
+    public async Task MapOff_ADropWhereThePointerRested_SaysDone()
+    {
+        SwitchMapOff();
+        await StartAndWaitForTheBox();
+        await TickAndStartWithoutMap(_w1);
+        _vm.Hold(_a1.Id, 0, moveAlone: true);
+        _vm.Hover(Tuesday9.Day, Tuesday9.Start, moveAlone: true);
+        await Until(() => _vm.PointerRows.Count > 0, "Tuesday's rows");
+        var drag = new MeetingDragSession(_a1.Id, 0, _a1.Schedule, _legal);
+        var preview = drag.Preview(Tuesday9.Day, Tuesday9.Start, free: false, moveAlone: true, 480, 1080);
+
+        Assert.Null(_vm.SwapFor(drag, preview));
+        _vm.HideMap();
+        Assert.Empty(_vm.PointerRows);
+        _vm.Dropped(drag, preview);
+
+        await Until(() => _vm.BarText == "Done: it's moved and no longer stranded in W1. Nothing TermPoint checks got worse.", "Done");
     }
 }

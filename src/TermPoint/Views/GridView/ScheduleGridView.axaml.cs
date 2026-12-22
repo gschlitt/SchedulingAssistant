@@ -389,6 +389,7 @@ public partial class ScheduleGridView : UserControl
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.Marks.Changed   -= Render;
             _vm.Route.SpotsChanged -= RedrawSpotLayer;
+            _vm.Route.PropertyChanged -= OnRoutePropertyChanged;
         }
 
         _vm = DataContext as ScheduleGridViewModel;
@@ -398,6 +399,7 @@ public partial class ScheduleGridView : UserControl
             _vm.PropertyChanged += OnVmPropertyChanged;
             _vm.Marks.Changed   += Render;   // marks change rarely: a full render keeps tile heights right
             _vm.Route.SpotsChanged += RedrawSpotLayer;
+            _vm.Route.PropertyChanged += OnRoutePropertyChanged;
         }
 
         Render();
@@ -417,6 +419,7 @@ public partial class ScheduleGridView : UserControl
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.Marks.Changed   -= Render;
             _vm.Route.SpotsChanged -= RedrawSpotLayer;
+            _vm.Route.PropertyChanged -= OnRoutePropertyChanged;
             _vm = null;
         }
         _resizeDebounce?.Stop();
@@ -426,6 +429,19 @@ public partial class ScheduleGridView : UserControl
         _flashCts.Cancel();
         _markControls.Clear();
         _stripVisuals.Clear();
+    }
+
+    /// <summary>
+    /// The route's line for the place under the pointer changed (map off, a meeting held): the box beside the pointer
+    /// shows it (<see cref="UpdateDragAccessBox"/>).
+    /// </summary>
+    /// <param name="sender">The route's view model.</param>
+    /// <param name="e">The property that changed.</param>
+    private void OnRoutePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(GuidanceRouteViewModel.PointerRows) or nameof(GuidanceRouteViewModel.PointerLine)
+            or nameof(GuidanceRouteViewModel.PointerLineIsBad))
+            UpdateDragAccessBox();
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -2335,8 +2351,10 @@ public partial class ScheduleGridView : UserControl
     }
 
     /// <summary>
-    /// Keeps the access-guidance route (when one is on) in step with the drag: asks for the map of spots when the meeting
-    /// is lifted and again whenever Alt changes what moves, and tells the route which spot the pointer is over.
+    /// Keeps the access-guidance route (when one is on) in step with the drag: holds the meeting (and, with the route's
+    /// map on, asks for its map of spots) when it is lifted and again whenever Alt changes what moves, and tells the route
+    /// which place the pointer is over. Over a place the drop would refuse, the route is told the pointer is on no place,
+    /// so the bar never shows the verdict of a place left behind.
     /// </summary>
     /// <param name="drag">The lifted drag, with its latest preview.</param>
     /// <param name="session">The drag's rules.</param>
@@ -2347,10 +2365,12 @@ public partial class ScheduleGridView : UserControl
         if (drag.RouteAlone != alone)
         {
             drag.RouteAlone = alone;
-            _vm.Route.ShowMap(session.SectionId, session.MeetingIndex, alone);
+            _vm.Route.Hold(session.SectionId, session.MeetingIndex, alone);
         }
         if (drag.Preview is { CanDrop: true, Result.Schedule: { } schedule } && session.MeetingIndex < schedule.Count)
             _vm.Route.Hover(schedule[session.MeetingIndex].Day, schedule[session.MeetingIndex].StartMinutes, alone);
+        else
+            _vm.Route.Unhover();
     }
 
     /// <summary>
@@ -2479,33 +2499,113 @@ public partial class ScheduleGridView : UserControl
     private Border? _dragAccessBox;
 
     /// <summary>
+    /// One line of the drag box with its mark in front (Greg, 2026-12-21: read at a glance, not by reading): a red dot
+    /// for worse, a green dot for nothing worse, a green check for a problem the user set out to fix, solved.
+    /// </summary>
+    /// <param name="look">The mark.</param>
+    /// <param name="fontSize">The line's font size, to centre the mark on its first line.</param>
+    /// <param name="text">The line's text.</param>
+    /// <returns>The mark and the text side by side.</returns>
+    private Control MarkedLine(PlaceLook look, double fontSize, TextBlock text)
+    {
+        double size = Resource<double>("GuidancePlaceDotSize", 8);
+        Control mark = look == PlaceLook.Better
+            ? new Avalonia.Controls.Shapes.Path
+            {
+                Data            = Resource<Geometry>("SmallCheckIcon", null!),
+                Stroke          = Res("GuidanceSpotGreenBorder"),
+                StrokeThickness = 2,
+                Stretch         = Stretch.Uniform,
+                Width           = size + 2,
+                Height          = size + 2,
+            }
+            : new Border
+            {
+                Width        = size,
+                Height       = size,
+                CornerRadius = new CornerRadius(size / 2),
+                Background   = Res(look == PlaceLook.Worse ? "AccessDragBoxBadBorder" : "GuidanceSpotGreenBorder"),
+            };
+        mark.VerticalAlignment = VerticalAlignment.Top;
+        mark.Margin = new Thickness(0, Math.Max(0, (fontSize * 1.3 - mark.Height) / 2), 4, 0);
+        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        line.Children.Add(mark);
+        line.Children.Add(text);
+        return line;
+    }
+
+    /// <summary>
     /// Rebuilds the drag line's box from the view model's lines (called when they change), or removes it when there
     /// are none or nothing is lifted. A loss for any watch gets the attention border, otherwise the plain one.
+    /// <para>While a route is on with its map off, the box shows the route's answer for the place under the pointer
+    /// instead (Greg, 2026-12-21: the answer goes where the user is looking, one answer rather than two that measure
+    /// different things, and watches marked red, green or grey so the user need not keep reading): a row per watch
+    /// (<see cref="GuidanceRouteViewModel.PointerRows"/>), then a small muted line for what is still being checked
+    /// (<see cref="GuidanceRouteViewModel.PointerLine"/>). The 1.2.5 lines are empty then
+    /// (<see cref="ScheduleGridViewModel.UpdateDragAccess"/>).</para>
     /// </summary>
     private void UpdateDragAccessBox()
     {
         if (_canvas is null) return;
         if (_dragAccessBox is not null) _canvas.Children.Remove(_dragAccessBox);
         _dragAccessBox = null;
-        if (_vm is null || _drag is not { Lifted: true } drag || _vm.DragAccessLines.Count == 0) return;
+        if (_vm is null || _drag is not { Lifted: true } drag) return;
 
-        // One line per changed watch: its name bold, then the change ("MECH-Y2: would add access to 9 sections").
         var lines = new StackPanel();
-        foreach (var line in _vm.DragAccessLines)
+        bool bad;
+        if (_vm.Route is { IsActive: true, ShowsMap: false } route)
         {
-            var text = new TextBlock
+            if (route.PointerRows.Count == 0 && route.PointerLine is null) return;
+            double fontSize = Resource<double>("FontSizeAccessText", 11);
+            double maxWidth = Resource<double>("AccessTipMaxWidth", 320);
+            foreach (var row in route.PointerRows)
             {
-                FontSize   = Resource<double>("FontSizeAccessText", 11),
-                Foreground = Res("TextPrimary"),
-            };
-            text.Inlines!.Add(new Avalonia.Controls.Documents.Run($"{line.Watch}:") { FontWeight = FontWeight.Bold });
-            text.Inlines.Add(new Avalonia.Controls.Documents.Run($" {line.Text}"));
-            lines.Children.Add(text);
+                var text = new TextBlock
+                {
+                    FontSize     = fontSize,
+                    Foreground   = Res("TextPrimary"),
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxWidth     = maxWidth,
+                };
+                text.Inlines!.Add(new Avalonia.Controls.Documents.Run(row.Name) { FontWeight = FontWeight.Bold });
+                if (row.Reason is { } reason) text.Inlines.Add(new Avalonia.Controls.Documents.Run($"  {reason}"));
+                lines.Children.Add(MarkedLine(row.Look, fontSize, text));
+            }
+            if (route.PointerLine is { } footer)
+                lines.Children.Add(new TextBlock
+                {
+                    Text         = footer,
+                    FontSize     = fontSize,
+                    FontStyle    = FontStyle.Italic,
+                    Foreground   = Res("TextMuted"),
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxWidth     = maxWidth,
+                    Padding      = new Thickness(0, 0, 2, 0),   // an italic line clips its last letter otherwise
+                });
+            bad = route.PointerLineIsBad;
+        }
+        else
+        {
+            if (_vm.DragAccessLines.Count == 0) return;
+            bad = _vm.DragAccessIsBad;
+            // One line per changed watch: its name bold, then the change ("MECH-Y2: would add access to 9 sections").
+            foreach (var line in _vm.DragAccessLines)
+            {
+                double size = Resource<double>("FontSizeAccessText", 11);
+                var text = new TextBlock
+                {
+                    FontSize   = size,
+                    Foreground = Res("TextPrimary"),
+                };
+                text.Inlines!.Add(new Avalonia.Controls.Documents.Run($"{line.Watch}:") { FontWeight = FontWeight.Bold });
+                text.Inlines.Add(new Avalonia.Controls.Documents.Run($" {line.Text}"));
+                lines.Children.Add(MarkedLine(line.IsLoss ? PlaceLook.Worse : PlaceLook.Same, size, text));
+            }
         }
         _dragAccessBox = new Border
         {
             Background       = Res("AccessDragBoxBackground"),
-            BorderBrush      = Res(_vm.DragAccessIsBad ? "AccessDragBoxBadBorder" : "AccessDragBoxGoodBorder"),
+            BorderBrush      = Res(bad ? "AccessDragBoxBadBorder" : "AccessDragBoxGoodBorder"),
             BorderThickness  = new Thickness(1),
             CornerRadius     = new CornerRadius(3),
             Padding          = Resource<Thickness>("MeetingDragLabelPadding", new Thickness(4, 1)),

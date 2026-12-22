@@ -784,7 +784,8 @@ public partial class App : Application
             sp.GetRequiredService<ISchedulingEnvironmentRepository>(),
             sp.GetRequiredService<IAccessChecksSetupRepository>(),
             sp.GetService<ISaveSignals>(),                              // null in the WASM demo, which never saves
-            sp.GetRequiredService<IDatabaseContext>().ChangeLog));      // its reset tells of a refresh or a demotion
+            sp.GetRequiredService<IDatabaseContext>().ChangeLog,       // its reset tells of a refresh or a demotion
+            sp.GetRequiredService<IAccessSeatSettingsRepository>()));  // the overage, for the seat figures
         // The eye on a tag, shared by the filter's Tags popup, Scheduling Environment and the Access tab.
         services.AddSingleton<AccessWatchToggler>();
         // Every write of the access setup (wizard, Component boxes, courses' components) and the requests to open the wizard.

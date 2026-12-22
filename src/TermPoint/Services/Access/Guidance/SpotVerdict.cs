@@ -45,6 +45,12 @@ public enum SpotRank
 /// <see cref="SectionReach"/>). Filled by <see cref="SpotJudge.Judge"/> only, never by the quick drag test; ordered by
 /// section id, then watch id. Quiet: never changes the rank. Null means none (see <see cref="ReachList"/>).
 /// </param>
+/// <param name="Stage">
+/// How far the verdict went (<see cref="JudgeStage"/>). A verdict short of <see cref="JudgeStage.Full"/> is true as far
+/// as it goes but may gain harms at a later stage: seat shortages, registration risk, and the narrowing of a watch it
+/// held back as counted in seats if the spot leaves that watch uncounted. Its Improved and rank are on the facts known
+/// at that stage. Every verdict made without naming a stage is Full.
+/// </param>
 public sealed record SpotVerdict(
     SpotRank Rank,
     bool Fixes,
@@ -53,8 +59,12 @@ public sealed record SpotVerdict(
     IReadOnlyList<string> UncheckedWatchIds,
     IReadOnlyList<ExposureFinding>? Notes = null,
     bool Improved = false,
-    IReadOnlyList<SectionReach>? Reach = null)
+    IReadOnlyList<SectionReach>? Reach = null,
+    JudgeStage Stage = JudgeStage.Full)
 {
+    /// <summary>Whether the verdict went all the way (<see cref="JudgeStage.Full"/>): nothing more can be added to it.</summary>
+    public bool IsComplete => Stage == JudgeStage.Full;
+
     /// <summary>The notes, never null.</summary>
     public IReadOnlyList<ExposureFinding> NoteList => Notes ?? [];
 

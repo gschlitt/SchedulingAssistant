@@ -313,7 +313,7 @@ public sealed class GuidanceSeatHarmTests
         var start = SeatState.Of(inputs, watches);
         var spot = new SeatState(
             new SeatFacts([new WatchSeats("A", SeatStatus.SolverFailed, 6, 0, null, [], [], null)], [], []),
-            [new SignupRisk("A", SignupStatus.TooManyWeeks, SignupBasis.None, 0, 0, 0)], []);
+            [new SignupRisk("A", SignupStatus.NotChecked, SignupBasis.None, 0, 0, 0)], []);
 
         Assert.True(start.IsCounted("A"));
         Assert.False(spot.IsCounted("A"));

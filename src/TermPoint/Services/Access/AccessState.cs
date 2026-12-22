@@ -1,3 +1,4 @@
+using TermPoint.Services.Access.Guidance;
 using TermPoint.Data.Repositories;
 using TermPoint.Models;
 using TermPoint.ViewModels.Management;
@@ -66,6 +67,94 @@ public sealed class AccessState : IDisposable
     /// <summary>Raised, after the state is marked stale, whenever what <see cref="Current"/> would answer may have changed.</summary>
     public event Action? Changed;
 
+    /// <summary>The stored overage; null reads as 0.</summary>
+    private readonly IAccessSeatSettingsRepository? _seatSettings;
+
+    /// <summary>
+    /// Raised on the UI thread when the
+    /// figures of <see cref="HostedOf"/> for the current snapshot are ready.
+    /// </summary>
+    public event Action? SeatsChanged;
+
+    // The snapshot the seat figures are being or were worked out for, and the figures, by (semester, tag).
+    private AccessSnapshot? _seatedFor;
+    private IReadOnlyDictionary<(string SemesterId, string TagId), WatchHosted> _seated =
+        new Dictionary<(string SemesterId, string TagId), WatchHosted>();
+
+    /// <summary>
+    /// The most students a watch's sections can hold in a semester, goal or not (<see cref="SeatCheck.MostHosted"/>;
+    /// Greg, 2026-12-21: the first figure of the watch's line). Worked out in the background once per snapshot,
+    /// starting at the first call after a change, so this answers null until <see cref="SeatsChanged"/> is raised.
+    /// </summary>
+    /// <param name="semesterId">The semester.</param>
+    /// <param name="tagId">The watched tag.</param>
+    /// <returns>The figure, or null when not known (yet).</returns>
+    public WatchHosted? HostedOf(string semesterId, string tagId)
+    {
+        var snapshot = Current;
+        if (!ReferenceEquals(snapshot, _seatedFor)) StartSeated(snapshot);
+        return _seated.TryGetValue((semesterId, tagId), out var seated) ? seated : null;
+    }
+
+    /// <summary>True when the seat figures of the current snapshot are still being worked out.</summary>
+    public bool SeatsPending { get; private set; }
+
+    /// <summary>
+    /// Starts working out the seat figures of a snapshot on a worker thread; the earlier figures are dropped at once
+    /// (an old figure must not show beside a changed timetable). The result is kept only if the snapshot is still
+    /// current when it arrives, and is handed over on the UI thread. Off the UI thread (unit tests, whose runner's context
+    /// runs posts on its own threads) it is worked out at once on the asking thread, with no event: a
+    /// listener on a worker thread would race the one reading. Never throws: a failure is logged and leaves no figures.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    private void StartSeated(AccessSnapshot snapshot)
+    {
+        _seatedFor = snapshot;
+        _seated = new Dictionary<(string SemesterId, string TagId), WatchHosted>();
+        var sized = snapshot.Semesters.Values
+            .Where(s => s.Watches.Count > 0)
+            .Select(s => (s.SemesterId, s.Inputs, Watches: (IReadOnlyList<AccessWatch>)s.Watches.Select(w => w.Watch).ToList()))
+            .ToList();
+        SeatsPending = sized.Count > 0;
+        if (sized.Count == 0) return;
+        Dictionary<(string SemesterId, string TagId), WatchHosted> Work()
+        {
+            var found = new Dictionary<(string SemesterId, string TagId), WatchHosted>();
+            foreach (var (semesterId, inputs, watches) in sized)
+                foreach (var hosted in SeatCheck.MostHosted(inputs, watches))
+                    found[(semesterId, hosted.WatchId)] = hosted;
+            return found;
+        }
+        // Only the app's UI thread hands work back in order; a test runner's context runs posts on its own threads.
+        var context = SynchronizationContext.Current as Avalonia.Threading.AvaloniaSynchronizationContext;
+        if (context is null)
+        {
+            try { _seated = Work(); }
+            catch (Exception ex) { App.Logger.LogError(ex, "AccessState.StartSeated"); }
+            SeatsPending = false;
+            return;
+        }
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var found = Work();
+                context.Post(_ =>
+                {
+                    if (IsDisposed || !ReferenceEquals(_seatedFor, snapshot)) return;
+                    _seated = found;
+                    SeatsPending = false;
+                    SeatsChanged?.Invoke();
+                }, null);
+            }
+            catch (Exception ex)
+            {
+                App.Logger.LogError(ex, "AccessState.StartSeated");
+                context.Post(_ => { if (ReferenceEquals(_seatedFor, snapshot)) { SeatsPending = false; SeatsChanged?.Invoke(); } }, null);
+            }
+        });
+    }
+
     /// <summary>
     /// Creates the service and subscribes to the store and the notifier. Nothing is read from the database until
     /// <see cref="Current"/> is first asked for.
@@ -78,6 +167,7 @@ public sealed class AccessState : IDisposable
     /// <param name="setupRepo">For the access-checks set-up flag.</param>
     /// <param name="saveSignals">The checkout service's save signals: a save is a new starting point. Null in the WASM demo (it never saves).</param>
     /// <param name="changeLog">The undo log, whose reset tells that the connection was reopened (refresh, demotion). Null when there is none.</param>
+    /// <param name="seatSettings">The stored overage, for the seat check's caps; null reads as 0.</param>
     internal AccessState(
         SectionStore sectionStore,
         GridChangeNotifier changeNotifier,
@@ -86,8 +176,10 @@ public sealed class AccessState : IDisposable
         ISchedulingEnvironmentRepository envRepo,
         IAccessChecksSetupRepository setupRepo,
         ISaveSignals? saveSignals = null,
-        TermPoint.Data.ISectionChangeLog? changeLog = null)
+        TermPoint.Data.ISectionChangeLog? changeLog = null,
+        IAccessSeatSettingsRepository? seatSettings = null)
     {
+        _seatSettings = seatSettings;
         _sectionStore = sectionStore;
         _changeNotifier = changeNotifier;
         _sectionRepo = sectionRepo;
@@ -377,9 +469,11 @@ public sealed class AccessState : IDisposable
         var kept = _keptInPlace.ToHashSet();
 
         var result = new Dictionary<string, SemesterAccess>();
+        // The seat rules: the stored overage and the app's default section capacity (charter, Seats).
+        var seatRules = new SeatRules(_seatSettings?.GetOveragePercent() ?? 0, AppSettings.Current.DefaultSectionCapacity);
         foreach (var (semesterId, sections) in bySemester)
         {
-            var inputs = new AccessInputs(sections, courses, types, setUp, suggestion);
+            var inputs = new AccessInputs(sections, courses, types, setUp, suggestion, seatRules: seatRules);
             var watches = new List<WatchAccess>();
             // Every watch is analysed first: a watch's suggested moves break ties by what they do for the other watches
             // that are on (Analysis.SetOtherWatches), and the marks below draw those moves.

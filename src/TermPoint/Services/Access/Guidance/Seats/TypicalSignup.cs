@@ -11,14 +11,19 @@ namespace TermPoint.Services.Access.Guidance;
 /// <para><b>With seats</b> (the watch is counted by the <see cref="SeatModel"/>): the signup is in students. Every
 /// counted watch of a seat group (ticked or not: where the department would place the unticked ones' students is not
 /// known, so they sign up the same way) and the outside students of every course part the group touches arrive in
-/// random order. A watch's student takes a random full slate that still has a seat in every section. Outside students
+/// random order. A watch's student builds their own slate: they go through their courses in random order and, for each
+/// part of a course, take a random section that still has a seat and can still complete a full slate with what they
+/// already hold (see <see cref="SignupSimulation"/>); a student for whom no full slate with seats left exists is left
+/// out. With undirected registration that is all we can assume, and it needs no list of slates, so a watch of any size
+/// can be signed up. The odds differ from the old model (one uniformly random whole slate per student): a section that
+/// fits with many others is no longer favoured. Outside students
 /// must be in here, unlike in the seat programs: they arrive in random order and can take seats a watch's students
 /// needed. A group with no ticked watch is not simulated; a watch's figure depends on its own group alone, so a move
 /// in another group never changes it.</para>
 ///
 /// <para><b>Even shares</b> (no size, or a size but no section has a cap): the watch alone, a made-up cohort with
-/// every usable section holding an even share of it (see <see cref="EvenCohort"/>), reported as counts out of that
-/// cohort so they can be read as a share.</para>
+/// every usable section (one that is in some full slate) holding an even share of it (see <see cref="EvenCohort"/>),
+/// reported as counts out of that cohort so they can be read as a share. Its students sign up the same way.</para>
 ///
 /// <para>No solver is used, so the browser build runs this too.</para>
 /// </summary>
@@ -27,18 +32,16 @@ public static class TypicalSignup
     /// <summary>How many random signup orders are run.</summary>
     internal const int Runs = 500;
 
-    /// <summary>
-    /// The most full slates a watch may have to be signed up. The signup picks one of a watch's slates at random, so it
-    /// still lists them all (the seat check no longer does); a watch with more has no signup figure
-    /// (<see cref="SignupStatus.TooManyWeeks"/>).
-    /// </summary>
-    internal const int MaxSlates = 20000;
-
     /// <summary>The smallest even-share cohort.</summary>
     private const int MinCohort = 100;
 
-    /// <summary>The cohort used when the parts' least common multiple is over this.</summary>
-    private const int MaxCohort = 2000;
+    /// <summary>
+    /// The cohort used when the parts' least common multiple is over this. The cohort is made up, so its size carries no
+    /// information; it only sets how finely the share left out is measured (1 in 200 here). It was 2,000 until
+    /// 2026-12-15 (Greg): the big watches then simulated 2,000 students 500 times, most of the signup's time, for
+    /// shares finer than the figure needs.
+    /// </summary>
+    private const int MaxCohort = 200;
 
     /// <summary>
     /// Runs the typical signup for every ticked watch.
@@ -58,12 +61,11 @@ public static class TypicalSignup
     /// <param name="model">The seat model of the same inputs and watches; built here when null.</param>
     /// <param name="runs">How many random signup orders to run.</param>
     /// <param name="memo">Work shared between states of one press (see <see cref="SeatMemo"/>); null computes everything.</param>
-    /// <param name="maxSlates">The most full slates a watch may have to be signed up (a parameter so a test can lower it).</param>
     /// <returns>One record per ticked watch, ordered by watch id (ordinal).</returns>
     /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="runs"/> is below 1.</exception>
     internal static IReadOnlyList<SignupRisk> Run(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatModel? model, int runs,
-        SeatMemo? memo = null, int maxSlates = MaxSlates)
+        SeatMemo? memo = null)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(watches);
@@ -79,10 +81,10 @@ public static class TypicalSignup
             if (model.GroupOf(watch.TagId) is { } groupId) { groupsToRun.Add(groupId); continue; }
             records[watch.TagId] = sized.TryGetValue(watch.TagId, out var seat) && seat.Status != SeatStatus.NoCaps
                 ? Skipped(watch.TagId, seat.Status)
-                : EvenShares(inputs, watch, runs, memo, maxSlates);
+                : EvenShares(inputs, watch, runs, memo);
         }
         foreach (var group in model.Groups.Where(g => groupsToRun.Contains(g.Id)))
-            RunGroup(model, group, ticked, runs, records, memo, maxSlates);
+            RunGroup(model, group, ticked, runs, records, memo);
         return records.Values.OrderBy(r => r.WatchId, StringComparer.Ordinal).ToList();
     }
 
@@ -109,8 +111,8 @@ public static class TypicalSignup
 
     /// <summary>
     /// The even-share cohort for parts with the given numbers of usable sections: the smallest multiple of their least
-    /// common multiple that is at least 100, or 2000 when that multiple would be over 2000 (the lcm itself is then
-    /// over 2000, or a multiple of it is).
+    /// common multiple that is at least 100, or 200 when that multiple would be over 200 (the lcm itself is then
+    /// over 200, or a multiple of it is); the remainder of an uneven split goes to the first sections (<see cref="Spread"/>).
     /// </summary>
     /// <param name="usablePerPart">How many usable sections each part has (each at least 1).</param>
     /// <returns>The cohort size.</returns>
@@ -165,36 +167,35 @@ public static class TypicalSignup
 
     /// <summary>
     /// Simulates one seat group (every counted watch and the outside students of its parts) and records its ticked
-    /// watches. Each member's slates are listed here, and only when the memo has no answer yet (the memo key says which
-    /// slates there are). When any member has more than <paramref name="maxSlates"/>, nobody in the group can be
-    /// signed up, so every ticked member gets <see cref="SignupStatus.TooManyWeeks"/>.
+    /// watches. The slates are never listed, so a watch of any size is signed up; the memo key says which slates there
+    /// are (candidates, seats and clashes), so a group a move does not touch is not simulated again.
     /// </summary>
     private static void RunGroup(SeatModel model, SeatModelGroup group, IReadOnlyList<AccessWatch> ticked, int runs,
-        Dictionary<string, SignupRisk> records, SeatMemo? memo, int maxSlates)
+        Dictionary<string, SignupRisk> records, SeatMemo? memo)
     {
         var members = group.WatchIds.Select(id => model.Counted.First(w => w.WatchId == id)).ToList();
         var parts = members.SelectMany(m => m.Parts.Select(p => p.Part)).Distinct()
             .Select(p => model.PartOf(p)!).OrderBy(p => p.Part.CourseId, StringComparer.Ordinal)
             .ThenBy(p => p.Part.ComponentTypeId, StringComparer.Ordinal).ToList();
 
-        // Null when a member has too many slates.
-        int[][]? Simulate()
+        int[][] Simulate()
         {
             var index = new Dictionary<string, int>(StringComparer.Ordinal);
             int Index(string id) { if (!index.TryGetValue(id, out int i)) index[id] = i = index.Count; return i; }
             var simWatches = new List<SimWatch>();
             foreach (var m in members)
             {
-                var slates = m.Search.Search.List(maxSlates + 1);
-                if (slates.Count > maxSlates) return null;
-                simWatches.Add(new SimWatch(m.WatchId, m.Students, slates.Select(s => s.Select(x => Index(x.Id)).ToArray()).ToArray()));
+                var search = m.Search.Search;
+                var simOfCandidate = new int[search.CandidateCount];
+                for (int c = 0; c < simOfCandidate.Length; c++) simOfCandidate[c] = Index(search.SectionAt(c).Id);
+                simWatches.Add(new SimWatch(m.WatchId, m.Students, search, simOfCandidate));
             }
             var outside = parts.Where(p => p.Outside > 0).Select(p => new SimOutside(
                 p.Part.CourseId + "/" + p.Part.ComponentTypeId, p.Outside, p.SectionIds.Select(Index).ToArray())).ToList();
 
             var seats = new int[index.Count];
             foreach (var (id, i) in index) seats[i] = model.SeatsOf(id) ?? int.MaxValue;
-            return new SignupSimulation(index.Count, seats, simWatches, outside).Run(runs);
+            return SignupSimulation.RunOnCores(() => new SignupSimulation(index.Count, seats, simWatches, outside), runs);
         }
 
         var left = memo is null
@@ -203,38 +204,29 @@ public static class TypicalSignup
         for (int i = 0; i < members.Count; i++)
         {
             if (!ticked.Any(t => t.TagId == members[i].WatchId)) continue;
-            if (left is null)
-            {
-                records[members[i].WatchId] = new SignupRisk(members[i].WatchId, SignupStatus.TooManyWeeks, SignupBasis.None, 0, 0, 0);
-                continue;
-            }
             var (mean, bad) = Summarise(left[i]);
             records[members[i].WatchId] = new SignupRisk(members[i].WatchId, SignupStatus.Run, SignupBasis.Seats, members[i].Students, mean, bad);
         }
     }
 
     /// <summary>The even-share signup of one watch alone.</summary>
-    private static SignupRisk EvenShares(AccessInputs inputs, AccessWatch watch, int runs, SeatMemo? memo, int maxSlates)
+    private static SignupRisk EvenShares(AccessInputs inputs, AccessWatch watch, int runs, SeatMemo? memo)
     {
         var search = WatchSearch.Of(inputs, watch);
         if (search.Status != WatchStatus.Checked) return Skipped(watch.TagId, SeatStatus.NotChecked);
         if (!search.Search.Exists()) return Skipped(watch.TagId, SeatStatus.NoFullSlate);
-        var slates = search.Search.List(maxSlates + 1);
-        if (slates.Count > maxSlates) return new SignupRisk(watch.TagId, SignupStatus.TooManyWeeks, SignupBasis.None, 0, 0, 0);
 
-        if (memo is not null)
-            return memo.EvenShares(
-                SeatKeys.EvenShares(watch.TagId, slates.Select(s => s.Select(x => x.Id)), runs),
-                () => EvenSharesRun(search, watch, slates, runs));
-        return EvenSharesRun(search, watch, slates, runs);
+        return memo is not null
+            ? memo.EvenShares(SeatKeys.EvenShares(watch.TagId, search, runs), () => EvenSharesRun(search, watch, runs))
+            : EvenSharesRun(search, watch, runs);
     }
 
-    /// <summary>Simulates the even-share signup of one watch from its search and listed slates.</summary>
-    private static SignupRisk EvenSharesRun(WatchSearch search, AccessWatch watch, IReadOnlyList<IReadOnlyList<Section>> slates, int runs)
+    /// <summary>Simulates the even-share signup of one watch from its search.</summary>
+    private static SignupRisk EvenSharesRun(WatchSearch search, AccessWatch watch, int runs)
     {
-        var used = slates.SelectMany(s => s).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var slateSearch = search.Search;
         var usablePerGroup = search.Groups
-            .Select(g => g.Candidates.Select(s => s.Id).Where(used.Contains).Distinct().Order(StringComparer.Ordinal).ToList())
+            .Select(g => g.Candidates.Where(slateSearch.ExistsWith).Select(s => s.Id).Distinct().Order(StringComparer.Ordinal).ToList())
             .Where(l => l.Count > 0).ToList();
         int cohort = EvenCohort(usablePerGroup.Select(l => l.Count).ToList());
 
@@ -246,8 +238,17 @@ public static class TypicalSignup
             for (int i = 0; i < ids.Count; i++)
                 if (index.TryAdd(ids[i], index.Count)) seatList.Add(spread[i]);
         }
-        var sim = new SimWatch(watch.TagId, cohort, slates.Select(s => s.Select(x => index[x.Id]).ToArray()).ToArray());
-        var left = new SignupSimulation(index.Count, seatList.ToArray(), [sim], []).Run(runs);
+        // A candidate that is in no full slate has no seats: nobody can be placed in it (it would not be in a slate anyway).
+        var simOfCandidate = new int[slateSearch.CandidateCount];
+        for (int c = 0; c < simOfCandidate.Length; c++)
+        {
+            string id = slateSearch.SectionAt(c).Id;
+            if (!index.TryGetValue(id, out int at)) { at = index.Count; index[id] = at; seatList.Add(0); }
+            simOfCandidate[c] = at;
+        }
+        var sim = new SimWatch(watch.TagId, cohort, slateSearch, simOfCandidate);
+        var seatArray = seatList.ToArray();
+        var left = SignupSimulation.RunOnCores(() => new SignupSimulation(index.Count, seatArray, [sim], []), runs);
         var (mean, bad) = Summarise(left[0]);
         return new SignupRisk(watch.TagId, SignupStatus.Run, SignupBasis.EvenShares, cohort, mean, bad);
     }

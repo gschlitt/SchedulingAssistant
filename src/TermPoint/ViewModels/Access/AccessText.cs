@@ -392,10 +392,15 @@ public static partial class AccessText
     /// </param>
     /// <param name="courseAlone">True for a course checked alone, which is not a watch, so a missing component keeps
     /// round 6d's "No full slate" wording rather than "Incomplete".</param>
+    /// <param name="seats">
+    /// The Access tab's seat phrase (<see cref="HostedPhrase"/>; Greg, 2026-12-21): when given, it leads a watch with a
+    /// full slate in place of the count of full slates, and the conflicts are not said (both still counted, so they can
+    /// come back). Null keeps the full slates and the conflicts.
+    /// </param>
     /// <returns>The phrases, some with a hover or a warning (the mock's tips and <c>warn</c>); never empty.</returns>
     public static IReadOnlyList<HealthPhrase> HealthPhrases(
         AccessInputs inputs, Analysis a, Func<string?, string> campusName, IReadOnlyList<Caution>? cautions = null,
-        string? watchName = null, bool courseAlone = false)
+        string? watchName = null, bool courseAlone = false, HealthPhrase? seats = null)
     {
         var segs = new List<HealthPhrase>();
         // approved wording (Q53, Greg 2026-11-24)
@@ -483,7 +488,7 @@ public static partial class AccessText
             }
             else
             {
-                segs.Add(n == 1 ? "1 section" : n == 2 ? "Both sections fit together" : $"All {n} sections fit together");
+                segs.Add(seats ?? (n == 1 ? "1 section" : n == 2 ? "Both sections fit together" : $"All {n} sections fit together"));
                 if (a.MixedCampusReason is { } mr)
                     segs.Add(new(CampusWhy(inputs, mr, true, campusName), CampusTip(mr, true), Warn: true));
             }
@@ -494,7 +499,7 @@ public static partial class AccessText
         if (a.HasSlate)
         {
             // approved wording (Greg, 2026-12-02): "34 full slates", not "accessible" (suggests seats) or "fit together"
-            segs.Add(FullSlatesText(a, true));
+            segs.Add(seats ?? FullSlatesText(a, true));
             // approved wording (round 6e)
             if (a.MixedCampusReason is { } mr)
             {
@@ -541,7 +546,7 @@ public static partial class AccessText
         }
         Tail();
         // approved wording (round 6b): every conflict between two components of the watch, harmless or not
-        if (a.ConflictCount > 0) segs.Add(Plural(a.ConflictCount, "conflict", "conflicts"));
+        if (a.ConflictCount > 0 && seats is null) segs.Add(Plural(a.ConflictCount, "conflict", "conflicts"));
         return segs;
     }
 
@@ -666,8 +671,9 @@ public static partial class AccessText
     /// <param name="analysis">The watch's analysis over the whole semester.</param>
     /// <param name="campusName">Gives a campus's name from its id (for the campus reasons).</param>
     /// <returns>The line.</returns>
-    public static string HealthLine(AccessInputs inputs, Analysis analysis, Func<string?, string> campusName) =>
-        string.Join(PhraseSeparator, HealthPhrases(inputs, analysis, campusName).Select(p => p.Text));
+    /// <param name="seats">The seat phrase that replaces the full slates and the conflicts (see <see cref="HealthPhrases"/>); null for none.</param>
+    public static string HealthLine(AccessInputs inputs, Analysis analysis, Func<string?, string> campusName, HealthPhrase? seats = null) =>
+        string.Join(PhraseSeparator, HealthPhrases(inputs, analysis, campusName, seats: seats).Select(p => p.Text));
 
     /// <summary>
     /// The stranded phrase of a health line: "13 sections stranded", or with one section behind at least half of them

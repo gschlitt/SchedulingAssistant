@@ -155,15 +155,17 @@ public sealed class RouteSession
         return SpotJudge.IsGreen(Route, s.Now, s.Current, spot, s.Cache, cancel);
     }
 
-    /// <summary>The full verdict for a spot in the state now.</summary>
+    /// <summary>The verdict for a spot in the state now, to the stage asked (the full verdict by default).</summary>
     /// <param name="spot">The spot.</param>
     /// <param name="cancel">Cancels the judging.</param>
+    /// <param name="stage">How far to judge (<see cref="JudgeStage"/>); the verdict says how far it went.</param>
+    /// <param name="swaps">Whether to look for a trade; drag first looks for none (see <see cref="SpotJudge.Judge"/>).</param>
     /// <returns>The verdict.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
-    public SpotVerdict Judge(Spot spot, CancellationToken cancel = default)
+    public SpotVerdict Judge(Spot spot, CancellationToken cancel = default, JudgeStage stage = JudgeStage.Full, bool swaps = true)
     {
         var s = State;
-        return SpotJudge.Judge(Route, s.Now, s.Current, spot, s.Cache, cancel);
+        return SpotJudge.Judge(Route, s.Now, s.Current, spot, s.Cache, cancel, stage, swaps);
     }
 
     /// <summary>

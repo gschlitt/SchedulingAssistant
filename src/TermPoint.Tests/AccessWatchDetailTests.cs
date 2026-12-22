@@ -114,7 +114,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.Empty(_detail.SourceText);   // a watch's name is in the header only
         Assert.True(_detail.ShowWatching);
         Assert.True(_detail.CanChange);
-        Assert.Equal("3 full slates · 1 conflict", _detail.HealthLine);
+        Assert.Equal("No seat limit", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
         Assert.Empty(_detail.Flags);
         Assert.False(_detail.ShowUntagged);
         Assert.True(_detail.HasSlatesToStep);   // three slates: the box shows, but stepping waits for the user
@@ -137,7 +137,7 @@ public sealed class AccessWatchDetailTests : IDisposable
 
         Assert.False(b.IsTicked);
         Assert.True(_detail.ShowTickAll);
-        Assert.StartsWith("1 of 2 courses · 2 full slates", _detail.HealthLine);
+        Assert.StartsWith("1 of 2 courses · No seat limit", _detail.HealthLine);
         var a = _detail.Courses.Single(r => r.Code == "A");
         Assert.False(a.IsTickEnabled);
         Assert.Equal("At least one course stays ticked.", a.TickTip);
@@ -149,7 +149,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         _detail.TickAllCommand.Execute(null);
         Assert.False(_detail.ShowTickAll);
         Assert.True(b.IsTicked);
-        Assert.Equal("3 full slates · 1 conflict", _detail.HealthLine);
+        Assert.Equal("No seat limit", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
     }
 
     [Fact]
@@ -160,10 +160,10 @@ public sealed class AccessWatchDetailTests : IDisposable
 
         Assert.True(_detail.HasPins);
         Assert.Equal("A 1", _detail.PinChips.Single().Label);
-        Assert.StartsWith("1 section pinned · 1 full slate", _detail.HealthLine);
+        Assert.StartsWith("1 section pinned · No seat limit", _detail.HealthLine);
         _detail.PinChips[0].UnpinCommand.Execute(null);
         Assert.False(_detail.HasPins);
-        Assert.Equal("3 full slates · 1 conflict", _detail.HealthLine);
+        Assert.Equal("No seat limit", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
     }
 
     [Fact]
@@ -324,12 +324,12 @@ public sealed class AccessWatchDetailTests : IDisposable
         _picture.OpenWatch(_tag.Id);
         Assert.True(_detail.ShowMultiCampus);
         Assert.False(_detail.MultiCampus);
-        Assert.StartsWith("1 full slate", _detail.HealthLine); // one campus rule: only A 2 with B 2
+        Assert.Equal(1, _picture.Analysis!.SlateCount); // one campus rule: only A 2 with B 2
 
         _detail.MultiCampus = true;
         Assert.True(_envRepo.GetById(_tag.Id)!.WatchMultiCampus);
         Assert.True(_detail.MultiCampus);
-        Assert.StartsWith("3 full slates", _detail.HealthLine);
+        Assert.Equal(3, _picture.Analysis!.SlateCount);
         Assert.True(_detail.ShowMultiCampus);
 
         _detail.MultiCampus = false;
@@ -360,6 +360,68 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.False(_detail.Courses[1].IsTicked);
     }
 
+    /// <summary>A watch shows its own settings; "Students choose" and Students are saved with the watch, and blank clears the size.</summary>
+    [Fact]
+    public void WatchSettings_ShowForAWatch_AndAreSavedWithIt()
+    {
+        _picture.OpenWatch(_tag.Id);
+        Assert.True(_detail.ShowWatchSettings);
+        Assert.False(_detail.StudentsChoose);
+        Assert.Equal(string.Empty, _detail.StudentsText);
+
+        _detail.StudentsChoose = true;
+        Assert.True(_envRepo.GetById(_tag.Id)!.WatchStudentsChoose);
+        Assert.True(_detail.StudentsChoose);
+
+        _detail.StudentsText = " 84 ";
+        Assert.False(_detail.StudentsIsInvalid);
+        _detail.CommitStudentsCommand.Execute(null);
+        Assert.Equal(84, _envRepo.GetById(_tag.Id)!.WatchStudents);
+        Assert.Null(_detail.LastErrorMessage);
+
+        _detail.StudentsText = "";
+        _detail.CommitStudentsCommand.Execute(null);
+        Assert.Null(_envRepo.GetById(_tag.Id)!.WatchStudents);
+    }
+
+    /// <summary>What can't be a number of students turns the box red and saves nothing; a redraw keeps what is typed.</summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    [InlineData("12a")]
+    [InlineData("1.5")]
+    public void Students_ThatCantBeANumberOfStudents_IsMarkedAndNotSaved(string typed)
+    {
+        _picture.OpenWatch(_tag.Id);
+        _detail.StudentsText = typed;
+        Assert.True(_detail.StudentsIsInvalid);
+
+        _detail.CommitStudentsCommand.Execute(null);
+        _detail.Refresh();
+        Assert.Null(_envRepo.GetById(_tag.Id)!.WatchStudents);
+        Assert.Equal(typed, _detail.StudentsText);
+    }
+
+    /// <summary>Read-only: neither setting is saved, the read-only message shows and the Students box goes back to the saved value.</summary>
+    [Fact]
+    public void ReadOnly_RefusesTheWatchSettings()
+    {
+        _picture.OpenWatch(_tag.Id);
+        _canWrite = false;
+        _detail.Refresh();
+
+        _detail.StudentsChoose = true;
+        Assert.False(_envRepo.GetById(_tag.Id)!.WatchStudentsChoose);
+        Assert.False(_detail.StudentsChoose);
+        Assert.Equal(AccessText.ReadOnlyTip, _detail.LastErrorMessage);
+        Assert.Equal(AccessText.ReadOnlyTip, _detail.StudentsTip);
+
+        _detail.StudentsText = "40";
+        _detail.CommitStudentsCommand.Execute(null);
+        Assert.Null(_envRepo.GetById(_tag.Id)!.WatchStudents);
+        Assert.Equal(string.Empty, _detail.StudentsText);
+    }
+
     [Fact]
     public void ASecondSemester_GetsASwitch()
     {
@@ -372,7 +434,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.Equal(["Fall", "Winter"], _detail.SemesterChoices.Select(c => c.Name).OrderBy(n => n).ToArray());
         Assert.Equal("Winter", _detail.SemesterChoices.Single(c => c.IsSelected).Name); // no full slate there
         _detail.SemesterChoices.Single(c => c.Name == "Fall").ChooseCommand.Execute(null);
-        Assert.Equal("3 full slates · 1 conflict", _detail.HealthLine);
+        Assert.Equal("No seat limit", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
     }
 
     /// <summary>

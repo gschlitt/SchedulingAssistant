@@ -39,6 +39,8 @@ public sealed class SlateSearch
     private readonly Dictionary<string, int> _indexById = new();
     // Sections moved to a free time (WithFree, WithFreed): their time conflicts are set aside. Null for none.
     private readonly bool[]? _freed;
+    // Built on first use (Bits).
+    private SlateBits? _bits;
 
     /// <summary>
     /// Builds the compatibility matrix over every candidate of every group.
@@ -582,6 +584,56 @@ public sealed class SlateSearch
 
     /// <summary>The index of a candidate section, or -1 when it is not one.</summary>
     private int IndexOf(Section section) => _indexById.TryGetValue(section.Id, out int i) ? i : -1;
+
+    /// <summary>How many candidate sections there are, over every group (the range of the candidate indexes the index-based members below take).</summary>
+    internal int CandidateCount => _sections.Length;
+
+    /// <summary>The section at a candidate index.</summary>
+    /// <param name="index">A candidate index, 0 to <see cref="CandidateCount"/> - 1.</param>
+    /// <returns>The section.</returns>
+    /// <exception cref="IndexOutOfRangeException"><paramref name="index"/> is out of range.</exception>
+    internal Section SectionAt(int index) => _sections[index];
+
+    /// <summary>The group a candidate index belongs to.</summary>
+    /// <param name="index">A candidate index.</param>
+    /// <returns>The group's index, 0 to <see cref="GroupCount"/> - 1.</returns>
+    /// <exception cref="IndexOutOfRangeException"><paramref name="index"/> is out of range.</exception>
+    internal int GroupOfIndex(int index) => _groupOf[index];
+
+    /// <summary>The candidate indexes of a group, in the group's candidate order. The array is shared: do not change it.</summary>
+    /// <param name="group">A group index.</param>
+    /// <returns>The members' candidate indexes.</returns>
+    /// <exception cref="IndexOutOfRangeException"><paramref name="group"/> is out of range.</exception>
+    internal int[] MembersOf(int group) => _members[group];
+
+    /// <summary>The candidate index of a section id.</summary>
+    /// <param name="id">The section id.</param>
+    /// <returns>The index; -1 when the id is not a candidate.</returns>
+    internal int IndexOfId(string id) => _indexById.TryGetValue(id, out int i) ? i : -1;
+
+    /// <summary>
+    /// This search's bit sets (<see cref="SlateBits"/>), for the typical signup's many existence questions. Built on
+    /// first use with this search's own rules (time, campus rule, freed sections), then kept.
+    /// </summary>
+    internal SlateBits Bits => LazyInitializer.EnsureInitialized(ref _bits,
+        () => new SlateBits(_sections.Length, _groupOf, _groups.Count, (i, j) => Compatible(i, j, -1, -1)));
+
+    /// <summary>
+    /// Whether a candidate can take a group's place in a full slate: it may share a slate (time, the campus rule and
+    /// freed sections, as the walk judges them) with the slate's pick of every other group. When it can, the slate with
+    /// it swapped in is itself a full slate, so the typical signup knows the candidate can still finish without a search.
+    /// </summary>
+    /// <param name="candidate">The candidate index to put in; it must be a member of <paramref name="group"/>.</param>
+    /// <param name="group">The group whose pick is replaced.</param>
+    /// <param name="slate">A full slate: the picked candidate index of each group.</param>
+    /// <returns><c>true</c> when the candidate fits beside every other pick of the slate.</returns>
+    internal bool FitsInSlate(int candidate, int group, int[] slate)
+    {
+        for (int g = 0; g < slate.Length; g++)
+            if (g != group && !Compatible(candidate, slate[g], -1, -1)) return false;
+        return true;
+    }
+
 
     /// <summary>All group indexes in order.</summary>
     private int[] AllGroups() => Enumerable.Range(0, _groups.Count).ToArray();

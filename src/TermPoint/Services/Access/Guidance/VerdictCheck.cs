@@ -57,6 +57,13 @@ public static class VerdictCheck
     /// against before for those same watches, or <see cref="Improvement.InSeats"/> of the seat states: worked out here,
     /// never read from a cache.</para>
     ///
+    /// <para><b>Stages.</b> A promise is checked only as far as it went (<see cref="SpotVerdict.Stage"/>). A Seats promise
+    /// has no registration risk and no Improved to compare; seat shortages and notes are compared. A Quick promise also
+    /// has no seat shortage, seat note or Improved to compare: those kinds are never worked out here. Narrowing is still
+    /// set aside for watches counted in seats AFTER the drop, as at Full, so a Quick promise that held narrowing back for
+    /// a watch the drop leaves uncounted shows up as a missing harm (the promise was wrong, and the check says so). The
+    /// signups are never run for a Quick or Seats promise.</para>
+    ///
     /// <para><b>Reach.</b> Each moved section's reach (<see cref="SectionReach"/>) is worked out again with no cache, by
     /// asking <see cref="SlateSearch.ExistsWithAll"/> directly of fresh searches of each covering watch before and after, and
     /// compared field by field with the promised one; any difference, missing or unpromised entry is
@@ -91,10 +98,14 @@ public static class VerdictCheck
         bool improved = false;
         SeatState? seatsBefore = null;
         SeatState? seatsAfter = null;
+        var stage = promised.Stage;
         if (route.UsesSeats)
         {
-            seatsBefore = SeatState.Of(before, route.AllWatches, null, route.Seeds);
-            seatsAfter = SeatState.Of(after, route.AllWatches, null, route.Seeds);
+            // Only what the promise needs: a Quick or Seats promise never runs the signups (seconds a timetable), and a
+            // Quick promise needs the seat state after only to know which watches are counted (narrowing is set aside
+            // for them), never the one before.
+            seatsAfter = SeatsFor(route, after, stage);
+            seatsBefore = stage == JudgeStage.Quick ? null : SeatsFor(route, before, stage);
         }
         foreach (var watch in route.StartedWith.Concat(route.WatchesOn).DistinctBy(w => w.TagId, StringComparer.Ordinal))
         {
@@ -102,7 +113,8 @@ public static class VerdictCheck
             var atStart = route.FactsAtStart(watch);
             var watchHarms = WatchHarm.New(atStart, WatchFacts.Of(before, watch, atStart), WatchFacts.Of(after, watch, atStart));
             found.AddRange(seatsAfter is null ? watchHarms : SeatHarm.DropSeatNarrowing(watchHarms, seatsAfter));
-            if (Improvement.InWatch(WatchFacts.Of(after, watch, atStart), WatchFacts.Of(before, watch, atStart), seatsAfter, seatsBefore))
+            if (stage == JudgeStage.Full
+                && Improvement.InWatch(WatchFacts.Of(after, watch, atStart), WatchFacts.Of(before, watch, atStart), seatsAfter, seatsBefore))
                 improved = true;
             if (watch.StudentsChoose)
                 foundInside.AddRange(SeatHarm.NewInsideNotes(watch, WatchFacts.Of(before, watch, atStart), WatchFacts.Of(after, watch, atStart)));
@@ -110,10 +122,10 @@ public static class VerdictCheck
         if (seatsBefore is not null && seatsAfter is not null)
         {
             found.AddRange(SeatHarm.New(route.SeatsAtStart, seatsBefore, seatsAfter));
-            if (Improvement.InSeats(seatsAfter, seatsBefore)) improved = true;
+            if (stage == JudgeStage.Full && Improvement.InSeats(seatsAfter, seatsBefore)) improved = true;
         }
         found.AddRange(NewClashes.Of(before, after, movedIds));
-        if (improved != promised.Improved) differences.Add(new Disagreement(DisagreementKind.ImprovedWrong));
+        if (stage == JudgeStage.Full && improved != promised.Improved) differences.Add(new Disagreement(DisagreementKind.ImprovedWrong));
 
         var unmatched = promised.Harms.ToList();
         foreach (var harm in found)
@@ -147,6 +159,15 @@ public static class VerdictCheck
         foreach (var reach in unmatchedReach) differences.Add(new Disagreement(DisagreementKind.ReachDiffers, Reach: reach));
         return differences;
     }
+
+    /// <summary>
+    /// The seat state of a timetable that a promise of a stage needs, worked out from scratch (no memo): the full state
+    /// for a Full promise, the seats-only one (no signups) for Seats and Quick.
+    /// </summary>
+    private static SeatState SeatsFor(RouteStart route, AccessInputs inputs, JudgeStage stage) =>
+        stage == JudgeStage.Full
+            ? SeatState.Of(inputs, route.AllWatches, null, route.Seeds)
+            : SeatState.SeatsOnly(inputs, route.AllWatches, null, route.Seeds).State;
 
     /// <summary>
     /// The reach of every moved section in every watch that covers it, worked out from scratch (see

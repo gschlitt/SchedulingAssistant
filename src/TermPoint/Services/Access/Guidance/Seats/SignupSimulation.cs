@@ -3,8 +3,9 @@ namespace TermPoint.Services.Access.Guidance;
 /// <summary>One watch's students for <see cref="SignupSimulation"/>.</summary>
 /// <param name="WatchId">The watch's tag id.</param>
 /// <param name="Students">How many students.</param>
-/// <param name="Slates">Every full slate, each as indexes into the simulation's sections, in the engine's order.</param>
-internal sealed record SimWatch(string WatchId, int Students, int[][] Slates);
+/// <param name="Search">The watch's slate search: its groups and candidates. Its slates are never listed.</param>
+/// <param name="SimIndexOfCandidate">For each candidate index of <paramref name="Search"/>, the index of that section in the simulation's sections.</param>
+internal sealed record SimWatch(string WatchId, int Students, SlateSearch Search, int[] SimIndexOfCandidate);
 
 /// <summary>One course part's outside students for <see cref="SignupSimulation"/>.</summary>
 /// <param name="Key">The part's name in student keys: <c>courseId/componentTypeId</c>.</param>
@@ -15,27 +16,51 @@ internal sealed record SimOutside(string Key, int Students, int[] Sections);
 /// <summary>
 /// Random signups over whole seats. Every student of every watch and every outside student arrives in an order drawn
 /// from the student's own key and the run number (<see cref="StableRandom"/>), so the same student gets the same draws
-/// before and after a move and an unchanged timetable gives exactly the same answer. A watch's student takes a random
-/// slate all of whose sections still have a seat (the k-th open slate in the slate list's own order, which never
-/// depends on what was closed before: slates are kept in a Fenwick tree over the list). An outside student takes a
-/// random section with a seat left in its part. A student with nothing open is left out. A section with no seat limit
-/// never fills. Built once, run many times, with arrays reused so a run allocates nothing.
+/// before and after a move and an unchanged timetable gives exactly the same answer.
+///
+/// <para><b>A watch's student builds their own slate</b> (Greg, 2026-12-14: with undirected registration that is all we
+/// can assume). They go through their courses in a random order and, for each part of a course (its component groups,
+/// in group order), take a random section that still has a seat and that can still complete a full slate with what
+/// they already hold, with full sections left out. Visiting a part's open sections in random order and taking the
+/// first that can complete a slate is a uniform pick among those that can. A student for whom no full slate exists
+/// when they arrive is left out. Slates are never listed (a big watch has millions), so a watch of any size can be
+/// signed up. The odds therefore differ from the old model, where each student took a uniformly random whole slate:
+/// a section that fits with many others is no longer favoured.</para>
+///
+/// <para>A watch that has no full slate avoiding full sections never gets one again in the same run (sections only
+/// fill), so it is marked dead for the rest of the run and its later students are left out without a search. A
+/// witness slate (a full slate avoiding full sections) is kept per watch and per student: while it is still valid it
+/// proves every pick it contains can finish, so no search is needed to accept it; nor for a section that fits beside
+/// every other pick of the witness, since the witness with it swapped in is a full slate too. The searches themselves
+/// use the search's bit sets (<see cref="SlateBits"/>), which see a dead end several steps sooner than the walk. A
+/// section that a student holding nothing yet finds in no open full slate is set aside for the rest of the run: sections
+/// only fill, so every later search for it would say no as well. None of this changes a figure; a profile on UVic
+/// (2026-12-15) found the searches were nearly all of the time, most of them finding no slate. All draws are keyed by section id and
+/// course id, never by index, so a student keeps their draws when a timetable move changes the candidate lists.</para>
+///
+/// <para>An outside student takes a random section with a seat left in its part. A section with no seat limit never
+/// fills. Built once, run many times, with arrays reused so a run allocates almost nothing.</para>
 /// </summary>
 internal sealed class SignupSimulation
 {
     private const ulong OrderPurpose = 0x4F52444552535550UL;
     private const ulong PickPurpose = 0x5049434B53454154UL;
+    private const ulong CoursePurpose = 0x434F555253455053UL;
 
     private readonly SimWatch[] _watches;
     private readonly SimOutside[] _outside;
     private readonly int[] _seats0;
 
-    // Fixed after construction.
-    private readonly int[][][] _slatesOf;      // [watch][section] -> slates holding the section (null when none)
-    private readonly int[][] _tree0;           // [watch] initial Fenwick tree (after sections with no seats are closed)
-    private readonly bool[][] _open0;          // [watch] initial open flags
-    private readonly int[] _openCount0;
-    private readonly int[] _topBit;            // [watch] highest power of two <= slate count
+    // Fixed after construction, per watch.
+    private readonly int[][][] _courseGroups;  // [watch][course] -> group indexes of the course, in group order
+    private readonly ulong[][] _courseKey;     // [watch][course] -> key of the course id
+    private readonly string[][] _courseId;     // [watch][course] -> course id
+    private readonly ulong[][] _candKey;       // [watch][candidate] -> key of the section id
+    private readonly bool[][] _avoided0;       // [watch][candidate] -> section has no seat at the start
+    private readonly int[][] _holders;         // [sim section] -> pairs (watch, candidate) holding it, flattened
+    private readonly SlateBits[] _bits;        // [watch] the search's bit sets
+    private readonly SlateBits.Scratch[] _scratch; // [watch] working space for its searches
+    private readonly ulong[][] _open0;         // [watch] candidates with a seat at the start, as bits
 
     // Students, in canonical order: watches in order, then outside parts in order.
     private readonly int _n;
@@ -45,11 +70,29 @@ internal sealed class SignupSimulation
 
     // Per-run working state.
     private readonly int[] _left;
-    private readonly int[][] _tree;
-    private readonly bool[][] _open;
-    private readonly int[] _openCount;
+    private readonly bool[][] _avoided;        // [watch][candidate] -> full, or in no open full slate (set aside)
+    private readonly ulong[][] _open;          // [watch] the candidates not avoided, as bits
+    private readonly int[] _anyHeld;           // [watch] how many groups the current student holds
+    private readonly bool[] _dead;
+    private readonly bool[] _hasCached;
+    private readonly int[][] _cached;          // [watch] a witness for nothing held
+    private readonly int[][] _witness;         // [watch] the current student's witness
+    private readonly int[][] _held;            // [watch] the current student's held candidate per group, or -1
+    private readonly int[][] _courseOrder;     // [watch] scratch
+    private readonly ulong[][] _courseDraw;    // [watch] scratch
     private readonly ulong[] _arrival;
+    private readonly ulong[] _arrivalSorted;
     private readonly int[] _order;
+    private readonly int[] _openBuf;
+    private readonly ulong[] _drawOfCandidate;
+    private SlateSearch? _sorting;
+    private readonly Comparison<int> _byDraw;
+
+    /// <summary>Called for each watch student who is placed, with the watch index, the run, and the candidate index held in each group. For tests; null for none.</summary>
+    public Action<int, int, int[]>? OnPlaced { get; init; }
+
+    /// <summary>Called at the end of each run with the seats left in each section (<see cref="int.MaxValue"/> for no limit). For tests; null for none.</summary>
+    public Action<int, int[]>? OnRunEnd { get; init; }
 
     /// <summary>
     /// Builds the simulation.
@@ -68,16 +111,43 @@ internal sealed class SignupSimulation
         _outside = outside.ToArray();
         _seats0 = seats;
         int w = _watches.Length;
+        _byDraw = CompareByDraw;
 
-        _slatesOf = new int[w][][];
-        _tree0 = new int[w][];
-        _open0 = new bool[w][];
-        _openCount0 = new int[w];
-        _topBit = new int[w];
-        _tree = new int[w][];
-        _open = new bool[w][];
-        _openCount = new int[w];
-        for (int i = 0; i < w; i++) BuildWatch(i, sectionCount);
+        _courseGroups = new int[w][][];
+        _courseKey = new ulong[w][];
+        _courseId = new string[w][];
+        _candKey = new ulong[w][];
+        _avoided0 = new bool[w][];
+        _avoided = new bool[w][];
+        _bits = new SlateBits[w];
+        _scratch = new SlateBits.Scratch[w];
+        _open0 = new ulong[w][];
+        _open = new ulong[w][];
+        _anyHeld = new int[w];
+        _dead = new bool[w];
+        _hasCached = new bool[w];
+        _cached = new int[w][];
+        _witness = new int[w][];
+        _held = new int[w][];
+        _courseOrder = new int[w][];
+        _courseDraw = new ulong[w][];
+        var holders = new List<int>?[sectionCount];
+        int maxCandidates = 0;
+        for (int i = 0; i < w; i++)
+        {
+            BuildWatch(i);
+            var search = _watches[i].Search;
+            maxCandidates = Math.Max(maxCandidates, search.CandidateCount);
+            for (int c = 0; c < search.CandidateCount; c++)
+            {
+                int sim = _watches[i].SimIndexOfCandidate[c];
+                (holders[sim] ??= []).Add(i);
+                holders[sim]!.Add(c);
+            }
+        }
+        _holders = holders.Select(l => l?.ToArray() ?? []).ToArray();
+        _openBuf = new int[maxCandidates];
+        _drawOfCandidate = new ulong[maxCandidates];
 
         int total = _watches.Sum(x => x.Students) + _outside.Sum(x => x.Students);
         _n = total;
@@ -96,41 +166,47 @@ internal sealed class SignupSimulation
 
         _left = new int[sectionCount];
         _arrival = new ulong[total];
+        _arrivalSorted = new ulong[total];
         _order = new int[total];
     }
 
-    /// <summary>Indexes a watch's slates by section, and makes its starting tree with the slates of seatless sections closed.</summary>
-    private void BuildWatch(int i, int sectionCount)
+    /// <summary>Works out a watch's courses (with their groups in group order), keys and its starting avoided flags.</summary>
+    private void BuildWatch(int i)
     {
-        var slates = _watches[i].Slates;
-        var lists = new List<int>?[sectionCount];
-        for (int j = 0; j < slates.Length; j++)
-            foreach (int s in slates[j]) (lists[s] ??= []).Add(j);
-        var of = new int[sectionCount][];
-        for (int s = 0; s < sectionCount; s++) of[s] = lists[s]?.Distinct().ToArray()!;
-        _slatesOf[i] = of;
-
-        int n = slates.Length;
-        var open = new bool[n];
-        Array.Fill(open, true);
-        for (int s = 0; s < sectionCount; s++)
-            if (_seats0[s] <= 0 && of[s] is not null)
-                foreach (int j in of[s]) open[j] = false;
-        var tree = new int[n + 1];
-        for (int k = 1; k <= n; k++)
+        var search = _watches[i].Search;
+        var courses = new List<string>();
+        var groupsOfCourse = new List<List<int>>();
+        for (int g = 0; g < search.GroupCount; g++)
         {
-            if (open[k - 1]) tree[k]++;
-            int parent = k + (k & -k);
-            if (parent <= n) tree[parent] += tree[k];
+            string course = search.Groups[g].CourseId;
+            int at = courses.IndexOf(course);
+            if (at < 0) { courses.Add(course); groupsOfCourse.Add([]); at = courses.Count - 1; }
+            groupsOfCourse[at].Add(g);
         }
-        _tree0[i] = tree;
-        _open0[i] = open;
-        _openCount0[i] = open.Count(o => o);
-        int top = 1;
-        while (top * 2 <= n) top *= 2;
-        _topBit[i] = n == 0 ? 0 : top;
-        _tree[i] = new int[n + 1];
-        _open[i] = new bool[n];
+        _courseId[i] = courses.ToArray();
+        _courseKey[i] = courses.Select(StableRandom.Key).ToArray();
+        _courseGroups[i] = groupsOfCourse.Select(l => l.ToArray()).ToArray();
+        _courseOrder[i] = new int[courses.Count];
+        _courseDraw[i] = new ulong[courses.Count];
+
+        int n = search.CandidateCount;
+        _candKey[i] = new ulong[n];
+        _avoided0[i] = new bool[n];
+        _avoided[i] = new bool[n];
+        for (int c = 0; c < n; c++)
+        {
+            _candKey[i][c] = StableRandom.Key(search.SectionAt(c).Id);
+            _avoided0[i][c] = _seats0[_watches[i].SimIndexOfCandidate[c]] <= 0;
+        }
+        _bits[i] = search.Bits;
+        _scratch[i] = _bits[i].NewScratch();
+        _open0[i] = new ulong[_bits[i].Words];
+        for (int c = 0; c < n; c++)
+            if (!_avoided0[i][c]) _open0[i][c >> 6] |= 1UL << (c & 63);
+        _open[i] = new ulong[_bits[i].Words];
+        _cached[i] = new int[search.GroupCount];
+        _witness[i] = new int[search.GroupCount];
+        _held[i] = new int[search.GroupCount];
     }
 
     /// <summary>
@@ -148,40 +224,198 @@ internal sealed class SignupSimulation
         return result;
     }
 
+    /// <summary>How many cores the runs are split over: every core (Greg, 2026-12-21, to get a feel for it); one in the browser.</summary>
+    internal static int Cores => OperatingSystem.IsBrowser() ? 1 : Math.Max(1, Environment.ProcessorCount);
+
+    /// <summary>
+    /// Runs the signup <paramref name="runs"/> times split over <see cref="Cores"/> cores, each with its own
+    /// simulation (a simulation reuses its working arrays, so it serves one thread). A run's draws come from its run
+    /// number alone, so the answer is exactly that of <see cref="Run(int)"/> on one simulation. The simulations are
+    /// built one after another before the runs start (building one may set up the searches' shared bit sets).
+    /// </summary>
+    /// <param name="make">Builds a simulation; every call must build the same one.</param>
+    /// <param name="runs">How many random signup orders.</param>
+    /// <returns>For each watch the number of its students left out in each run, as <see cref="Run(int)"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="runs"/> is below 1.</exception>
+    internal static int[][] RunOnCores(Func<SignupSimulation> make, int runs)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(runs, 1);
+        int cores = Math.Min(Cores, runs);
+        var first = make();
+        if (cores <= 1) return first.Run(runs);
+        var sims = new SignupSimulation[cores];
+        sims[0] = first;
+        for (int c = 1; c < cores; c++) sims[c] = make();
+        var result = new int[first._watches.Length][];
+        for (int i = 0; i < result.Length; i++) result[i] = new int[runs];
+        // Runs dealt out in turn, so each core gets a similar mix; every run writes only its own column.
+        Parallel.For(0, cores, new ParallelOptions { MaxDegreeOfParallelism = cores }, c =>
+        {
+            for (int r = c; r < runs; r += cores) sims[c].RunOnce(r, result);
+        });
+        return result;
+    }
+
     /// <summary>One signup order: arrival keys from the run number, then every student in arrival order.</summary>
     private void RunOnce(int run, int[][] result)
     {
         Array.Copy(_seats0, _left, _left.Length);
         for (int i = 0; i < _watches.Length; i++)
         {
-            Array.Copy(_tree0[i], _tree[i], _tree0[i].Length);
+            Array.Copy(_avoided0[i], _avoided[i], _avoided0[i].Length);
             Array.Copy(_open0[i], _open[i], _open0[i].Length);
-            _openCount[i] = _openCount0[i];
+            _dead[i] = false;
+            _hasCached[i] = false;
         }
         for (int s = 0; s < _n; s++)
         {
             _arrival[s] = StableRandom.Mix(StableRandom.Mix(_studentKey[s], (ulong)run), OrderPurpose);
+            _arrivalSorted[s] = _arrival[s];
             _order[s] = s;
         }
-        Array.Sort(_order, (a, b) =>
+        // Sorted on the plain keys (far faster than a comparison function); students with equal keys, which almost
+        // never happens, are then put in the order of their names' rank, as before.
+        Array.Sort(_arrivalSorted, _order);
+        for (int a = 0; a < _n; )
         {
-            int c = _arrival[a].CompareTo(_arrival[b]);
-            return c != 0 ? c : _studentRank[a].CompareTo(_studentRank[b]);
-        });
+            int b = a + 1;
+            while (b < _n && _arrivalSorted[b] == _arrivalSorted[a]) b++;
+            if (b - a > 1) Array.Sort(_order, a, b - a, Comparer<int>.Create((x, y) => _studentRank[x].CompareTo(_studentRank[y])));
+            a = b;
+        }
 
         int w = _watches.Length;
         foreach (int s in _order)
         {
-            double draw = StableRandom.Unit(StableRandom.Mix(StableRandom.Mix(_studentKey[s], (ulong)run), PickPurpose));
             int owner = _studentOwner[s];
             if (owner < w)
             {
-                if (_openCount[owner] == 0) { result[owner][run]++; continue; }
-                int slate = KthOpen(owner, (int)(draw * _openCount[owner]));
-                foreach (int section in _watches[owner].Slates[slate]) Take(section);
+                if (!PlaceWatchStudent(owner, run, _studentKey[s])) result[owner][run]++;
             }
-            else if (!TakeOutside(_outside[owner - w].Sections, draw)) { /* an outside student's loss is not reported */ }
+            else
+            {
+                double draw = StableRandom.Unit(StableRandom.Mix(StableRandom.Mix(_studentKey[s], (ulong)run), PickPurpose));
+                TakeOutside(_outside[owner - w].Sections, draw); // an outside student's loss is not reported
+            }
         }
+        OnRunEnd?.Invoke(run, _left);
+    }
+
+    /// <summary>
+    /// A watch's student builds their slate and takes a seat in each section of it.
+    /// </summary>
+    /// <param name="watch">The watch index.</param>
+    /// <param name="run">The run number.</param>
+    /// <param name="studentKey">The student's key.</param>
+    /// <returns><c>true</c> when the student was placed; <c>false</c> when no full slate with seats left exists.</returns>
+    private bool PlaceWatchStudent(int watch, int run, ulong studentKey)
+    {
+        if (_dead[watch]) return false;
+        var avoided = _avoided[watch];
+        var held = _held[watch];
+        var witness = _witness[watch];
+
+        // The witness: a full slate with nothing held that avoids full sections. The last one found still counts
+        // while none of its sections has filled.
+        if (!(_hasCached[watch] && StillOpen(_cached[watch], avoided)))
+        {
+            Array.Fill(held, -1);
+            if (!_bits[watch].TryFind(_open[watch], held, _cached[watch], _scratch[watch])) { _dead[watch] = true; return false; }
+            _hasCached[watch] = true;
+        }
+        Array.Copy(_cached[watch], witness, witness.Length);
+        Array.Fill(held, -1);
+        _anyHeld[watch] = 0;
+
+        ulong runKey = StableRandom.Mix(studentKey, (ulong)run);
+        ulong courseKey = StableRandom.Mix(runKey, CoursePurpose);
+        ulong pickKey = StableRandom.Mix(runKey, PickPurpose);
+
+        // Courses in the student's own random order (insertion sort: a watch has few courses).
+        var courses = _courseOrder[watch];
+        var courseDraw = _courseDraw[watch];
+        for (int k = 0; k < courses.Length; k++)
+        {
+            ulong d = StableRandom.Mix(courseKey, _courseKey[watch][k]);
+            int j = k;
+            while (j > 0 && Before(d, k, courseDraw[j - 1], courses[j - 1], watch))
+            {
+                courses[j] = courses[j - 1]; courseDraw[j] = courseDraw[j - 1]; j--;
+            }
+            courses[j] = k; courseDraw[j] = d;
+        }
+
+        foreach (int course in courses)
+            foreach (int g in _courseGroups[watch][course])
+            {
+                held[g] = PickForGroup(watch, g, pickKey, held, witness);
+                _anyHeld[watch]++;
+            }
+
+        OnPlaced?.Invoke(watch, run, held);
+        foreach (int c in held) Take(_watches[watch].SimIndexOfCandidate[c]);
+        return true;
+    }
+
+    /// <summary>Whether course <paramref name="a"/> with draw <paramref name="drawA"/> comes before course <paramref name="b"/> with draw <paramref name="drawB"/> (ties by ordinal course id).</summary>
+    private bool Before(ulong drawA, int a, ulong drawB, int b, int watch) =>
+        drawA != drawB ? drawA < drawB : string.CompareOrdinal(_courseId[watch][a], _courseId[watch][b]) < 0;
+
+    /// <summary>
+    /// Picks the student's section in one group: the open candidates in the student's random order, the first that can
+    /// still complete a full slate with what the student holds. The witness is updated when a search was needed.
+    /// </summary>
+    /// <param name="watch">The watch index.</param>
+    /// <param name="group">The group index.</param>
+    /// <param name="pickKey">The student's key for this run and the pick purpose.</param>
+    /// <param name="held">The candidates held so far, per group (-1 for none); the group's own entry is -1 on entry and is left as -1 here.</param>
+    /// <param name="witness">A full slate that holds every held candidate; replaced when a search finds another.</param>
+    /// <returns>The candidate index picked (always found: the witness holds one).</returns>
+    private int PickForGroup(int watch, int group, ulong pickKey, int[] held, int[] witness)
+    {
+        var search = _watches[watch].Search;
+        var avoided = _avoided[watch];
+        var members = search.MembersOf(group);
+        int n = 0;
+        foreach (int c in members)
+        {
+            if (avoided[c]) continue;
+            _drawOfCandidate[c] = StableRandom.Mix(pickKey, _candKey[watch][c]);
+            _openBuf[n++] = c;
+        }
+        _sorting = search;
+        new Span<int>(_openBuf, 0, n).Sort(_byDraw);
+
+        for (int k = 0; k < n; k++)
+        {
+            int c = _openBuf[k];
+            if (witness[group] == c) return c;
+            // The witness with c in this group's place is itself a full slate (it holds every pick so far): no search.
+            if (search.FitsInSlate(c, group, witness)) { witness[group] = c; return c; }
+            held[group] = c;
+            bool found = _bits[watch].TryFind(_open[watch], held, witness, _scratch[watch]);
+            held[group] = -1;
+            if (found) return c;
+            // Holding nothing else, c is in no open full slate, and never will be this run (sections only fill): set it
+            // aside so no later student of the run searches for it. Its result for them would be the same "no".
+            if (_anyHeld[watch] == 0) SetAside(watch, c);
+        }
+        // Unreachable: the witness holds an open candidate of this group.
+        return witness[group];
+    }
+
+    /// <summary>Orders candidates by their draw, then by ordinal section id.</summary>
+    private int CompareByDraw(int a, int b)
+    {
+        int c = _drawOfCandidate[a].CompareTo(_drawOfCandidate[b]);
+        return c != 0 ? c : string.CompareOrdinal(_sorting!.SectionAt(a).Id, _sorting.SectionAt(b).Id);
+    }
+
+    /// <summary>Whether none of a slate's candidates is avoided.</summary>
+    private static bool StillOpen(int[] slate, bool[] avoided)
+    {
+        foreach (int c in slate) if (avoided[c]) return false;
+        return true;
     }
 
     /// <summary>An outside student takes the k-th section with a seat left.</summary>
@@ -196,39 +430,21 @@ internal sealed class SignupSimulation
         return false;
     }
 
-    /// <summary>Takes one seat of a section; when it was the last, closes every open slate that holds it.</summary>
+    /// <summary>Takes one seat of a section; when it was the last, marks the section avoided for every watch that holds it.</summary>
     private void Take(int section)
     {
         if (_left[section] == int.MaxValue) return;
         if (--_left[section] > 0) return;
-        for (int i = 0; i < _watches.Length; i++)
-        {
-            var slates = _slatesOf[i][section];
-            if (slates is null) continue;
-            foreach (int j in slates) Close(i, j);
-        }
+        var pairs = _holders[section];
+        for (int p = 0; p < pairs.Length; p += 2) SetAside(pairs[p], pairs[p + 1]);
     }
 
-    /// <summary>Closes a slate of a watch if it is open.</summary>
-    private void Close(int watch, int slate)
+    /// <summary>Takes a candidate out of a watch's searches for the rest of the run (it is full, or in no open full slate).</summary>
+    /// <param name="watch">The watch.</param>
+    /// <param name="candidate">The candidate index of the watch's search.</param>
+    private void SetAside(int watch, int candidate)
     {
-        if (!_open[watch][slate]) return;
-        _open[watch][slate] = false;
-        _openCount[watch]--;
-        var tree = _tree[watch];
-        for (int k = slate + 1; k < tree.Length; k += k & -k) tree[k]--;
-    }
-
-    /// <summary>The index of the k-th (from 0) open slate of a watch, by descending the Fenwick tree.</summary>
-    private int KthOpen(int watch, int k)
-    {
-        var tree = _tree[watch];
-        int pos = 0, remaining = k + 1;
-        for (int step = _topBit[watch]; step > 0; step >>= 1)
-        {
-            int next = pos + step;
-            if (next < tree.Length && tree[next] < remaining) { pos = next; remaining -= tree[next]; }
-        }
-        return pos;
+        _avoided[watch][candidate] = true;
+        _open[watch][candidate >> 6] &= ~(1UL << (candidate & 63));
     }
 }

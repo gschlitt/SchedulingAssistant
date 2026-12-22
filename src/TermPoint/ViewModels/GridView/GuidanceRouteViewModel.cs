@@ -68,10 +68,32 @@ public sealed partial class FixChoice : ObservableObject
 /// session is rebased on it (<see cref="RouteSession.StillMatches"/>). After the drop's own save the app rebuilds its
 /// inputs, which match, so the carried cache is kept.</para>
 ///
+/// <para><b>Drag first, the map switched off</b> (Greg, 2026-12-21; the item notes' "Direction: drag first"). Real
+/// timetables stray from the legal start times the map's spots are made from, and the map only ever answered "one move
+/// from here", so proposing where to move is put off: the map's code and tests stay, behind a developer switch
+/// (<see cref="MapSwitchVariable"/>; <see cref="ShowsMap"/>). With the map off, nothing is listed or coloured: a lifted
+/// meeting is held (<see cref="Hold"/>), and when the pointer rests on a place (<see cref="RestDelay"/>) that one place is
+/// judged, in stages, each shown as it comes: the quick parts, then seats, then registration risk
+/// (<see cref="JudgeStage"/>). Moving on drops the question; what was worked out is kept for the drag, so coming back
+/// continues where it stopped. Trades are not looked for (the candidate lists stay map-only). With the map on,
+/// everything works as before.</para>
+///
 /// <para>Draft wording, see <see cref="GuidanceText"/>.</para>
 /// </summary>
 public sealed partial class GuidanceRouteViewModel : ObservableObject
 {
+    /// <summary>
+    /// The environment variable that switches the drag map back on ("1"): a developer switch, so the map's code keeps
+    /// compiling, passing its tests and can be tried, while users get drag first (Greg, 2026-12-21).
+    /// </summary>
+    public const string MapSwitchVariable = "TERMPOINT_GUIDANCE_MAP";
+
+    /// <summary>
+    /// How long the pointer must rest on one place, with the map off, before that place is judged. A drag snaps to a
+    /// new place every few pixels; judging each one passed over would keep the cores busy with answers nobody reads.
+    /// </summary>
+    private static readonly TimeSpan RestDelay = TimeSpan.FromMilliseconds(150);
+
     /// <summary>The least time between two announcements of changed spots.</summary>
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(60);
 
@@ -81,6 +103,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     private readonly AccessState _accessState;
     private readonly IInstructorRepository _instructorRepo;
     private readonly IRoomRepository _roomRepo;
+    private readonly bool _showsMap;
 
     private RouteSession? _session;
     private string? _semesterId;
@@ -101,6 +124,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     private int _dragMeetingIndex;
     private bool _dragAlone;
     private (int Day, int Start)? _hovered;
+    private volatile bool _ready;
     private volatile PointerSpot? _pointer;
     private readonly ConcurrentDictionary<(int Day, int Start), SpotVerdict> _verdicts = new();
     private long _lastFlush;
@@ -113,12 +137,24 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <param name="accessState">The app's access results: the semester's timetable and watches, rebuilt after every save.</param>
     /// <param name="instructorRepo">Names instructors in clash sentences.</param>
     /// <param name="roomRepo">Names rooms in clash sentences.</param>
-    public GuidanceRouteViewModel(AccessState accessState, IInstructorRepository instructorRepo, IRoomRepository roomRepo)
+    /// <param name="showMap">
+    /// Whether the drag map is shown; null reads the developer switch (<see cref="MapSwitchVariable"/> set to "1"). Tests
+    /// pass it so they do not depend on the machine.
+    /// </param>
+    public GuidanceRouteViewModel(AccessState accessState, IInstructorRepository instructorRepo, IRoomRepository roomRepo,
+        bool? showMap = null)
     {
         _accessState = accessState;
         _instructorRepo = instructorRepo;
         _roomRepo = roomRepo;
+        _showsMap = showMap ?? Environment.GetEnvironmentVariable(MapSwitchVariable) == "1";
     }
+
+    /// <summary>
+    /// Whether the drag map is shown (the developer switch, <see cref="MapSwitchVariable"/>). Off: a held meeting is
+    /// judged only where the pointer rests (see the class remarks).
+    /// </summary>
+    public bool ShowsMap => _showsMap;
 
     /// <summary>Whether a route is on: the bar shows and a drag draws the map.</summary>
     [ObservableProperty] private bool _isActive;
@@ -135,8 +171,29 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <summary>The lines of the "Also fix" box, unticked at first.</summary>
     public System.Collections.ObjectModel.ObservableCollection<FixChoice> Choices { get; } = [];
 
-    /// <summary>The bar's status line: the route's state, or the verdict of the spot under the pointer while dragging.</summary>
+    /// <summary>
+    /// The bar's status line: the route's state; with the map on, also the verdict of the spot under the pointer. With
+    /// the map off the place's verdict goes in the box by the pointer (<see cref="PointerLine"/>) and the bar keeps the
+    /// route's state.
+    /// </summary>
     [ObservableProperty] private string _barText = string.Empty;
+
+    /// <summary>
+    /// With the map off: the rows of the box beside the pointer for the place under it while a meeting is held (Greg,
+    /// 2026-12-21: the answer goes where the user is looking, replacing the 1.2.5 drag box while a route is on; each watch
+    /// marked red, green or grey so the user need not keep reading; see <see cref="GuidanceText.PlaceRows"/>). Empty when
+    /// the pointer is on no place, nothing is held, or the map is on.
+    /// </summary>
+    [ObservableProperty] private IReadOnlyList<PlaceRow> _pointerRows = [];
+
+    /// <summary>
+    /// With the map off: the small line under <see cref="PointerRows"/>, what is still being worked out or could not be
+    /// judged (<see cref="GuidanceText.PlaceFooter"/>); null when there is nothing to say, or when nothing is shown.
+    /// </summary>
+    [ObservableProperty] private string? _pointerLine;
+
+    /// <summary>Whether any of <see cref="PointerRows"/> is red (the box gets the attention border).</summary>
+    [ObservableProperty] private bool _pointerLineIsBad;
 
     /// <summary>The spots of the current drag (empty when none is held); read by the view when <see cref="SpotsChanged"/> is raised.</summary>
     public IReadOnlyList<Spot> Spots { get; private set; } = [];
@@ -260,8 +317,8 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             });
             if (generation != _generation) return;
             _session = session;
-            ShowStatus(GuidanceText.DragHint);
-            // The meeting the route began with counts as clicked: its map shows without a drag.
+            ShowStatus(_showsMap ? GuidanceText.DragHint : GuidanceText.DragHintNoMap);
+            // The meeting the route began with counts as clicked: its map shows without a drag (with the map on).
             if (_firstMap is { } first) ShowMap(first.SectionId, first.MeetingIndex, first.Alone);
         }
         catch (Exception ex)
@@ -319,7 +376,37 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     private void ShowStatus(string text)
     {
         _statusLine = text;
-        if (_hovered is null) BarText = text;
+        if (_hovered is null || !_showsMap) BarText = text;
+    }
+
+    /// <summary>
+    /// Shows what is known about the place under the pointer: the verdict line in the bar with the map on (as before);
+    /// with the map off, the coloured rows and the small line of the box beside the pointer (<see cref="PointerRows"/>,
+    /// <see cref="PointerLine"/>), the rows listing the route's watches that cover the held section.
+    /// </summary>
+    /// <param name="day">The place's stored day.</param>
+    /// <param name="startMinutes">The place's start.</param>
+    /// <param name="verdict">The verdict, or null while it is being worked out.</param>
+    /// <param name="sectionId">The held section.</param>
+    private void ShowPlace(int day, int startMinutes, SpotVerdict? verdict, string sectionId)
+    {
+        if (_showsMap) { BarText = GuidanceText.VerdictLine(day, startMinutes, verdict, _names, sectionId); return; }
+        if (_session is not { } session) return;
+        var section = session.Cache.NowSection(sectionId);
+        var watchIds = section is null ? [] : session.Cache.Watches.Where(w => w.Covers(section)).Select(w => w.TagId).ToList();
+        var rows = GuidanceText.PlaceRows(verdict, watchIds, session.Current, _names, sectionId);
+        PointerRows = rows;
+        PointerLine = GuidanceText.PlaceFooter(verdict, _names);
+        PointerLineIsBad = rows.Any(row => row.Look == PlaceLook.Worse);
+    }
+
+    /// <summary>The pointer is on no place: the bar shows the route's state again (map on), or the pointer's box goes (map off).</summary>
+    private void ClearPlaceLine()
+    {
+        if (_showsMap) { BarText = _statusLine; return; }
+        PointerRows = [];
+        PointerLine = null;
+        PointerLineIsBad = false;
     }
 
     /// <summary>Logs a failure of background work and tells the user, unless the route was stopped or replaced meanwhile.</summary>
@@ -333,8 +420,11 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
 
     // ── The map ─────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The section whose map is shown (or being worked out), or null when none is.</summary>
-    public string? MapSectionId => _dragCts is null ? null : _dragSectionId;
+    /// <summary>
+    /// The section whose map is shown (or being worked out), or null when none is. Always null with the map off (a held
+    /// meeting has no map: the view's map keys, clicks and spot layer stay inert).
+    /// </summary>
+    public string? MapSectionId => _dragCts is null || !_showsMap ? null : _dragSectionId;
 
     /// <summary>The index of the meeting whose map is shown; meaningless when <see cref="MapSectionId"/> is null.</summary>
     public int MapMeetingIndex => _dragMeetingIndex;
@@ -358,11 +448,36 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// changes what moves with it. The map already shown for the same meeting and Alt state is kept, so lifting a
     /// clicked meeting finds its colours done. Does nothing while the route is still starting (a drag works as it does
     /// without a route). If the app's timetable changed since the route's last drop, the route first takes it as its own.
+    /// Does nothing with the map off (<see cref="ShowsMap"/>): a click shows nothing then, and a drag calls
+    /// <see cref="Hold"/>.
     /// </summary>
     /// <param name="sectionId">The section.</param>
     /// <param name="meetingIndex">The meeting's index.</param>
     /// <param name="moveAlone">Whether the meeting moves alone (Alt not held).</param>
     public void ShowMap(string sectionId, int meetingIndex, bool moveAlone)
+    {
+        if (_showsMap) Open(sectionId, meetingIndex, moveAlone);
+    }
+
+    /// <summary>
+    /// A meeting was lifted, or Alt changed what moves with it: with the map on, shows its map (<see cref="ShowMap"/>);
+    /// with the map off, holds it, so the place under a resting pointer is judged (<see cref="Hover"/>), and nothing is
+    /// listed or coloured. Holding the meeting already held keeps what was worked out. Does nothing while the route is
+    /// still starting. Ended by <see cref="HideMap"/>, as a map is.
+    /// </summary>
+    /// <param name="sectionId">The section.</param>
+    /// <param name="meetingIndex">The meeting's index.</param>
+    /// <param name="moveAlone">Whether the meeting moves alone (Alt not held).</param>
+    public void Hold(string sectionId, int meetingIndex, bool moveAlone) => Open(sectionId, meetingIndex, moveAlone);
+
+    /// <summary>
+    /// Opens one meeting's map (map on) or holds it (map off): what <see cref="ShowMap"/> and <see cref="Hold"/> share.
+    /// The one already open for the same meeting and Alt state is kept.
+    /// </summary>
+    /// <param name="sectionId">The section.</param>
+    /// <param name="meetingIndex">The meeting's index.</param>
+    /// <param name="moveAlone">Whether the meeting moves alone.</param>
+    private void Open(string sectionId, int meetingIndex, bool moveAlone)
     {
         if (!IsActive || _session is not { } session) return;
         if (_dragCts is not null && _dragSectionId == sectionId && _dragMeetingIndex == meetingIndex && _dragAlone == moveAlone)
@@ -370,6 +485,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         CancelDrag();
         _verdicts.Clear();
         _hovered = null;
+        _ready = false;
         _dragSectionId = sectionId;
         _dragMeetingIndex = meetingIndex;
         _dragAlone = moveAlone;
@@ -424,8 +540,9 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The drag's background work: waits for an earlier drop, rebases when needed, lists the spots, then judges them
-    /// one by one (the spot under the pointer first, then the nearest) until all are done or the drag ends.
+    /// The drag's background work: waits for an earlier drop, rebases when needed, then, with the map on, lists the
+    /// spots and judges them one by one (the spot under the pointer first, then the nearest) until all are done or the
+    /// drag ends. With the map off it stops after the rebase: only the place under a resting pointer is judged.
     /// </summary>
     private async Task RunDragAsync(int generation, RouteSession session, AccessInputs saved, string sectionId, int meetingIndex,
         bool moveAlone, CancellationTokenSource cts)
@@ -438,14 +555,22 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             var spots = await Task.Run(() =>
             {
                 if (!session.StillMatches(saved)) session.Rebase(saved);
-                return session.SpotsFor(sectionId, meetingIndex, moveAlone);
+                return _showsMap ? session.SpotsFor(sectionId, meetingIndex, moveAlone) : [];
             }, token);
             if (token.IsCancellationRequested || generation != _generation) return;
+
+            if (!_showsMap)
+            {
+                _ready = true;
+                if (_hovered is { } held) BeginHover(session, held.Day, held.Start);
+                return;
+            }
 
             var looks = new ConcurrentDictionary<(int Day, int Start), SpotLook>();
             _looks = looks;
             Spots = spots;
             SpotDurationMinutes = spots.Count == 0 ? 0 : spots[0].Schedule[meetingIndex].DurationMinutes;
+            _ready = true;
             SpotsChanged?.Invoke();
             if (_hovered is { } h) BeginHover(session, h.Day, h.Start);
             await Task.Run(() => JudgeSpots(session, spots, looks, token), token);
@@ -543,8 +668,10 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The pointer is over a spot of the shown map (dragging or not): that spot is judged next, and the bar shows its full
-    /// verdict as soon as it is worked out ("Working this out" until then). Does nothing when no map is shown.
+    /// The pointer is over a spot of the shown map, dragging or not, or (map off) over a place a held meeting could be
+    /// dropped: that place is judged next, and the bar shows its verdict as soon as it is worked out ("Working this out"
+    /// until then; with the map off, in stages, after the pointer rests). Does nothing when no map is shown and nothing
+    /// is held.
     /// </summary>
     /// <param name="day">The pressed meeting's day where a drop would put it.</param>
     /// <param name="startMinutes">The pressed meeting's start where a drop would put it.</param>
@@ -555,29 +682,77 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         _pointer = new PointerSpot(day, startMinutes);
         if (_hovered == (day, startMinutes)) return;
         _hovered = (day, startMinutes);
-        if (Spots.Count == 0) return;   // the map is not listed yet; RunDragAsync starts the hover when it is
+        if (!_ready) return;   // the map is not listed (or the route not rebased) yet; RunDragAsync starts the hover when it is
         BeginHover(session, day, startMinutes);
     }
 
-    /// <summary>Shows the verdict of the spot under the pointer, working it out in the background when it is not known.</summary>
+    /// <summary>
+    /// Shows the verdict of the place under the pointer, working it out in the background when it is not known (map on:
+    /// at once and whole; map off: in stages once the pointer rests, from the last stage already known).
+    /// </summary>
     private void BeginHover(RouteSession session, int day, int startMinutes)
     {
         _hoverCts?.Cancel();
         if (_dragSectionId is null) return;
         var key = (day, startMinutes);
-        if (_verdicts.TryGetValue(key, out var known))
-        {
-            BarText = GuidanceText.VerdictLine(day, startMinutes, known, _names, _dragSectionId);
-            return;
-        }
+        bool knownAt = _verdicts.TryGetValue(key, out var known);
+        if (knownAt) ShowPlace(day, startMinutes, known, _dragSectionId);
+        if (knownAt && (_showsMap || known!.IsComplete)) return;
         var spot = session.SpotAt(_dragSectionId, _dragMeetingIndex, _dragAlone, day, startMinutes);
-        if (spot is null) { BarText = _statusLine; return; }
-        BarText = GuidanceText.VerdictLine(day, startMinutes, null, _names, _dragSectionId);
+        if (spot is null) { ClearPlaceLine(); return; }
+        if (!knownAt) ShowPlace(day, startMinutes, null, _dragSectionId);
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_dragCts!.Token);
         _hoverCts = cts;
         int generation = _generation;
         string sectionId = _dragSectionId;
-        _ = HoverAsync(generation, session, spot, key, sectionId, cts);
+        _ = _showsMap
+            ? HoverAsync(generation, session, spot, key, sectionId, cts)
+            : HoverInStagesAsync(generation, session, spot, key, sectionId, known, cts);
+    }
+
+    /// <summary>
+    /// With the map off: waits for the pointer to rest (<see cref="RestDelay"/>; none when part of the verdict is already
+    /// known), then judges the place stage by stage (<see cref="JudgeStage"/>), from the stage after the one known,
+    /// showing each verdict as it comes, until one is complete or the pointer moves on (which cancels). No trades are
+    /// looked for. Each stage's verdict is kept, so a drop uses the furthest one as its promise (the check after the drop
+    /// compares only what that stage covered).
+    /// </summary>
+    /// <param name="generation">The route's generation; nothing is shown if it was stopped or replaced meanwhile.</param>
+    /// <param name="session">The route.</param>
+    /// <param name="spot">The place.</param>
+    /// <param name="key">The place's (day, start).</param>
+    /// <param name="sectionId">The held section.</param>
+    /// <param name="known">The verdict already worked out for the place, short of complete; null when none.</param>
+    /// <param name="cts">Cancelled when the pointer moves on or the drag ends.</param>
+    /// <returns>A task that ends when the verdict is complete, or quietly when cancelled.</returns>
+    private async Task HoverInStagesAsync(int generation, RouteSession session, Spot spot, (int Day, int Start) key, string sectionId,
+        SpotVerdict? known, CancellationTokenSource cts)
+    {
+        try
+        {
+            if (known is null) await Task.Delay(RestDelay, cts.Token);
+            var stage = known is null ? JudgeStage.Quick : known.Stage + 1;
+            while (stage <= JudgeStage.Full)
+            {
+                var asked = stage;
+                // The cancel is caught inside the lambda, not at the await, so Visual Studio does not break on it (see JudgeSpots).
+                var verdict = await Task.Run(() =>
+                {
+                    try { return session.Judge(spot, cts.Token, asked, swaps: false); }
+                    catch (OperationCanceledException) when (cts.IsCancellationRequested) { return (SpotVerdict?)null; }
+                }, cts.Token);
+                if (verdict is null || cts.IsCancellationRequested || generation != _generation) return;
+                _verdicts[key] = verdict;
+                if (_hovered == key) ShowPlace(key.Day, key.Start, verdict, sectionId);
+                if (verdict.IsComplete) return;
+                stage = verdict.Stage + 1;
+            }
+        }
+        catch (OperationCanceledException) { /* the pointer moved on */ }
+        catch (Exception ex)
+        {
+            Fail(generation, ex, "GuidanceRouteViewModel.HoverInStagesAsync");
+        }
     }
 
     /// <summary>Works one verdict out on the thread pool and shows it if the pointer is still there.</summary>
@@ -610,13 +785,13 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         if (_hovered is null) return;
         _hoverCts?.Cancel();
         _hovered = null;
-        if (IsActive) BarText = _statusLine;
+        if (IsActive) ClearPlaceLine();
     }
 
     /// <summary>
-    /// Hides the map (a drag ended, dropped or cancelled; the user clicked empty grid or pressed Esc): stops the
-    /// background work and puts the status line back. The verdicts already worked out are kept until the next map, so a
-    /// drop can still use the one it was promised.
+    /// Hides the map, or lets go of the held meeting with the map off (a drag ended, dropped or cancelled; the user
+    /// clicked empty grid or pressed Esc): stops the background work and puts the status line back. The verdicts already
+    /// worked out are kept until the next map or hold, so a drop can still use the one it was promised.
     /// </summary>
     public void HideMap()
     {
@@ -639,6 +814,9 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         _hoverCts = null;
         _pointer = null;
         _hovered = null;
+        PointerRows = [];
+        PointerLine = null;
+        PointerLineIsBad = false;
     }
 
     /// <summary>Empties the map and tells the view.</summary>
@@ -701,7 +879,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             if (generation != _generation) return;
             string line = GuidanceText.AfterDrop(result, _names, movedId);
             _statusLine = line;
-            if (_hovered is null) BarText = line;
+            if (_hovered is null || !_showsMap) BarText = line;
         }
         catch (Exception ex)
         {

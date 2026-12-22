@@ -20,22 +20,21 @@ every drop spot stays in the code, switched off, for later (Greg, 2026-12-21). D
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** On branch access-guidance. The plain version (with the map) is on screen and tested; seats are worked out
-quickly without a slate limit (not on screen yet); signups still list slates. New direction (Greg, 2026-12-21): drag
-first, with answers while holding and easy back-out; the map stays, switched off. None of that is built yet.
+**State:** On branch access-guidance, not committed. Drag first is in and tested: the map is off (a developer switch
+brings it back), and a held meeting's place is judged when the pointer rests, in stages (quick, seats, registration
+risk), with draft wording. Not tried in the running app. Signups still take 2-5 s a timetable.
 
 <details>
 <summary>Steps (6 left)</summary>
 
-1. Engine: signups without a slate list (the limiting sections and a moved section's reach are in); more seat
-   speed if wanted. Speed options noted in the item notes.
-2. Engine for drag first: judge the place under a resting pointer (dropped when it moves), quick parts first, then
-   seats with a progress mark; one seat solver kept open across places and into the drop; the map behind a
-   developer switch, its tests kept.
-3. Greg's usability check goes on alongside.
+1. Engine: signups' speed, and whether they run while the pointer rests (now, last) or only after the drop (Greg);
+   more seat speed if wanted.
+2. Engine for drag first, what is left: one seat solver kept open across places and into the drop; time the stages
+   on real data.
+3. Greg's usability check of drag first (map off) goes on alongside.
 4. Charter: rewrite the ranks and what guidance is for (effect of a move, not suggestions, drag first, "Also fix"),
    for Greg's OK.
-5. The Access tab and route panel: the watch's checkbox and Students box, the overage setting, seat and risk lines
+5. The Access tab and route panel (now, Greg 2026-12-21; the watch's checkbox and Students box are built): the overage setting, seat and risk lines
    (wording approved by Greg); the ways in, the problem list with its "Why", options ranked by reach, the trail and
    the ways out; the answer while holding, the "since you started" summary and putting it all back; the draft
    wording approved.
@@ -44,14 +43,18 @@ first, with answers while holding and easy back-out; the map stays, switched off
 </details>
 
 **Open questions:**
-- Drag first: the wording while holding and of the summary, where "put it all back" sits, and whether the 1.2.5 drag box becomes this or sits beside it?
-- Registration risk while the pointer rests, or only after the drop?
-- Seats: count the fewest extra seats (the charter) or the students that can be seated (the goal)?
+- Drag first: the wording while holding (drafts in the item notes) and of the summary, and where "put it all back" sits? (The route's verdict now replaces the 1.2.5 box by the pointer: Greg, 2026-12-21.)
+- After a drop the bar got wrong, the line says "the map didn't show this": what should it say now there is no map?
+- Signups take 2-5 s a timetable. Decided (Greg, 2026-12-21): early-stopped signups (batches of 10 runs, at least 20, stop when clearly one side of the line; probed 2026-12-18) are the route to feasible registration checks. Not built yet.
+- Signups: most simulated losses come from outside students filling every part exactly (the watch's own choices lose 0-5): keep assuming every course fills?
+- Signups: does a student register in one sitting (now), or a course at a time with others in between, late students taking whatever fits? Decide by comparing both on UVic's moves.
+- Seats: harms still count the fewest extra seats; the watch's figure counts students seated (Greg, 2026-12-21). Should harms switch to students too?
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Should Boise Nursing (CSV only) be imported as a fifth school, and are real legal times wanted for GT, UofT, UVic?
 - The brute-force check leaves registration risk and exposure notes to the after-drop check: is that enough?
 - Should seat shortages be offered in "Also fix", and should "Done" or a save end a route?
 - Should the route panel (step 4) come before the signups and the charter? Greg is holding it.
+- A route with no legal start times for the meeting's length shows an empty map and no word why: what should the bar say (wording for Greg)?
 - Should a pattern move to other days (the stored day patterns, e.g. MWF to TR)? Held until pattern maps are tried.
 
 Notes, with the engine plan: [guidance-in-app/NOTES.md](guidance-in-app/NOTES.md) · Charter:

@@ -17,7 +17,8 @@ namespace TermPoint.Services.Access.Guidance;
 /// <item>A group's <b>typical signup</b>: its together key (which stands for its members' slate sets), plus each of its course parts' outside students and its
 /// sections with their seats, plus the number of runs. Which of the group's watches are ticked is not in the key: every
 /// member signs up the same way, and the ticked ones are picked out afterwards.</item>
-/// <item>An <b>even-share signup</b>: the watch id, its usable slates and the number of runs.</item>
+/// <item>An <b>even-share signup</b>: the watch id, its groups' candidates, the clash signature of its search and the
+/// number of runs (<see cref="SeatKeys.EvenShares"/>). Like the alone key, it stands for the slate set without listing it.</item>
 /// </list>
 ///
 /// <para><b>Seeds.</b> A program's start slates depend on the route's seeds (<see cref="SeatSeeds"/>), and which best
@@ -36,7 +37,7 @@ namespace TermPoint.Services.Access.Guidance;
 public sealed class SeatMemo
 {
     private readonly ConcurrentDictionary<string, Lazy<SeatCheck.Seating>> _seatings = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, Lazy<int[][]?>> _groupSignups = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<int[][]>> _groupSignups = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<SignupRisk>> _evenShares = new(StringComparer.Ordinal);
     private int _solves;
     private int _simulations;
@@ -60,10 +61,10 @@ public sealed class SeatMemo
 
     /// <summary>The students each member of a group leaves without a full slate in every run, worked out once per key.</summary>
     /// <param name="key">The group's signup key (see the class remarks).</param>
-    /// <param name="simulate">Runs the signups: for each member of the group in order, the number left out in each run, or null when a member has too many slates to sign up; must not observe a cancellation token.</param>
-    /// <returns>The left-out counts, one array per member of the group; null when a member has too many slates.</returns>
-    internal int[][]? GroupSignup(string key, Func<int[][]?> simulate) =>
-        _groupSignups.GetOrAdd(key, _ => new Lazy<int[][]?>(() =>
+    /// <param name="simulate">Runs the signups: for each member of the group in order, the number left out in each run; must not observe a cancellation token.</param>
+    /// <returns>The left-out counts, one array per member of the group.</returns>
+    internal int[][] GroupSignup(string key, Func<int[][]> simulate) =>
+        _groupSignups.GetOrAdd(key, _ => new Lazy<int[][]>(() =>
         {
             Interlocked.Increment(ref _simulations);
             return simulate();
@@ -139,15 +140,24 @@ internal static class SeatKeys
         return text.ToString();
     }
 
-    /// <summary>The key of a watch's even-share signup: its id, its usable slates and the number of runs.</summary>
+    /// <summary>
+    /// The key of a watch's even-share signup: its id, every group's candidate ids in order, the clash signature of its
+    /// search (<see cref="SlateSearch.ClashSignature"/>) and the number of runs. The slates are not listed (there may be
+    /// millions): the same candidates with the same clashes have the same full slates, and so the same signup.
+    /// </summary>
     /// <param name="watchId">The watch id.</param>
-    /// <param name="slates">The watch's usable slates (section ids), in the engine's order.</param>
+    /// <param name="search">The watch's search.</param>
     /// <param name="runs">How many signup orders are run.</param>
     /// <returns>The key.</returns>
-    public static string EvenShares(string watchId, IEnumerable<IEnumerable<string>> slates, int runs)
+    public static string EvenShares(string watchId, WatchSearch search, int runs)
     {
         var text = new StringBuilder("even").Append(Field).Append(watchId).Append(Field).Append(runs).Append(Field);
-        foreach (var slate in slates) text.AppendJoin(',', slate).Append('|');
+        foreach (var group in search.Groups)
+        {
+            foreach (var section in group.Candidates) text.Append(section.Id).Append(Record);
+            text.Append(Block);
+        }
+        text.Append(Field).Append(search.Search.ClashSignature());
         return text.ToString();
     }
 }

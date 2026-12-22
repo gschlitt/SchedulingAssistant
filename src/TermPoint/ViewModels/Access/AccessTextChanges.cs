@@ -20,7 +20,11 @@ public sealed record ChangeText(string Line, IReadOnlyList<string> Details)
 /// </summary>
 /// <param name="Watch">The watch's name.</param>
 /// <param name="Text">The change, e.g. "would add access to 9 sections".</param>
-public sealed record WhatIfLine(string Watch, string Text)
+/// <param name="IsLoss">
+/// Whether the change is a loss for the watch (<see cref="WatchChange.HasLoss"/>): the drag box marks the line red,
+/// otherwise green (Greg, 2026-12-21: a dot to read at a glance).
+/// </param>
+public sealed record WhatIfLine(string Watch, string Text, bool IsLoss = false)
 {
     /// <inheritdoc/>
     public override string ToString() => $"{Watch}: {Text}";
@@ -71,10 +75,14 @@ public static partial class AccessText
     /// <param name="inputs">The semester view the later point was analysed on (for course codes).</param>
     /// <param name="change">The change; may be empty only in the would form.</param>
     /// <param name="would">True for the what-if form.</param>
+    /// <param name="seats">
+    /// The would form only: the students figure that leads in place of the number of full slates (the drag box, Greg
+    /// 2026-12-21: "the max enrolment number, not the slates"; see <see cref="WouldHoldText"/>); null keeps the slates.
+    /// </param>
     /// <returns>The line and, when it was collapsed, its full list.</returns>
     // approved wording (reporting-by-change table, Greg 2026-11-30); the "would" forms follow the table with "would"
     // as the revision says (the drag box's "would add access to 9 sections" is approved; the rest are derived)
-    public static ChangeText ChangeLine(AccessInputs inputs, WatchChange change, bool would)
+    public static ChangeText ChangeLine(AccessInputs inputs, WatchChange change, bool would, string? seats = null)
     {
         var events = new List<string>();
         var c = change;
@@ -93,7 +101,7 @@ public static partial class AccessText
                     : (would ? "its sections would no longer fit together" : "Its sections no longer fit together"));
             else
                 events.Add(gained
-                    ? (would ? $"would have {SlateCountText(c.SlatesNow, c.CappedNow)}" : "Has a full slate now")
+                    ? (would ? seats ?? $"would have {SlateCountText(c.SlatesNow, c.CappedNow)}" : "Has a full slate now")
                     : (would ? "would have no full slate" : "No full slate now"));
             if (gained && c.StrandedNow > 0)
                 events.Add(Plural(c.StrandedNow, "section stranded", "sections stranded"));
@@ -104,6 +112,7 @@ public static partial class AccessText
             // approved wording (Greg, 2026-12-02): the level leads every what-if line, changed or not.
             if (c.SlatesNow > 0)
                 events.Add(c.SingleSection ? "its sections still fit together"
+                    : seats is not null ? seats
                     : c.SlateCountChanged ? SlateCountChangeText(c, lead: false)
                     : $"still {SlateCountText(c.SlatesNow, c.CappedNow)}");
             else
@@ -227,11 +236,40 @@ public static partial class AccessText
     /// <param name="inputs">The semester view with the what-if laid over it.</param>
     /// <param name="changes">The touched watches' changes (<see cref="AccessChanges.WhatIf"/>).</param>
     /// <param name="watchName">Gives a watch's name from its tag id.</param>
+    /// <param name="seats">
+    /// Gives a watch's students figure, now and after the edit (<see cref="WouldHoldText"/>), to lead in place of the
+    /// full slates, or null for a watch without one; null for none at all (the section card). A watch that would hold
+    /// fewer students is marked as a loss.
+    /// </param>
     /// <returns>The lines, e.g. "**MECH-Y2:** still 34 full slates · would add access to 9 sections"; empty when no watch covers the section.</returns>
     // approved wording (reporting-by-change revision, "While editing")
     public static IReadOnlyList<WhatIfLine> WhatIfLines(AccessInputs inputs, IReadOnlyList<WatchChange> changes,
-        Func<string, string> watchName) =>
-        changes.Select(c => new WhatIfLine(watchName(c.WatchId), ChangeLine(inputs, c, would: true).Line)).ToList();
+        Func<string, string> watchName, Func<string, (string Text, bool Fewer)?>? seats = null) =>
+        changes.Select(c =>
+        {
+            var figure = seats?.Invoke(c.WatchId);
+            return new WhatIfLine(watchName(c.WatchId), ChangeLine(inputs, c, would: true, figure?.Text).Line,
+                c.HasLoss || figure is { Fewer: true });
+        }).ToList();
+
+    /// <summary>
+    /// The students figure of a what-if line (Greg, 2026-12-21: the drag box shows the max enrolment changing, not the
+    /// slates): "still 470 students", "would hold 452 students (470 now)", or "would have no seat limit".
+    /// </summary>
+    /// <param name="now">The figure now (<see cref="AccessState.HostedOf"/>), or null when not known.</param>
+    /// <param name="then">The figure after the edit.</param>
+    /// <returns>The text and whether it is fewer than now; null when <paramref name="then"/> can't be worked out (the line keeps the slates).</returns>
+    // draft wording
+    public static (string Text, bool Fewer)? WouldHoldText(TermPoint.Services.Access.Guidance.WatchHosted? now,
+        TermPoint.Services.Access.Guidance.WatchHosted then)
+    {
+        if (then.Unlimited) return (now is { Unlimited: true } ? "still no seat limit" : "would have no seat limit", false);
+        if (then is not { Hosted: { } n, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted }) return null;
+        string students = Plural(n, "student", "students");
+        if (now is { Hosted: { } was, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted })
+            return was == n ? ($"still {students}", false) : ($"would hold {students} ({was.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} now)", n < was);
+        return ($"would hold {students}", now is { Unlimited: true });
+    }
 
     /// <summary>
     /// Sections new to a watch that no slate can use: "CHEM 101 L5 joined the watch, but no slate can use it"; in the

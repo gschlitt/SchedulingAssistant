@@ -106,6 +106,23 @@ public sealed record SeatGroup(
     public IReadOnlyList<SectionPrice> Limits => LimitList ?? [];
 }
 
+/// <summary>The most of a sized watch's students that can be seated (<see cref="SeatCheck.MostSeated"/>). Immutable.</summary>
+/// <param name="WatchId">The watch's tag id.</param>
+/// <param name="Students">The watch's number of students.</param>
+/// <param name="Seated">
+/// The most that can be seated, whole students, at most <paramref name="Students"/>; 0 for a watch with no full slate;
+/// null when not worked out (no caps, not checked, no solver, or the solver failed: see <paramref name="Status"/>).
+/// </param>
+/// <param name="Status">Whether the watch was counted, and if not why not.</param>
+public sealed record WatchSeated(string WatchId, int Students, int? Seated, SeatStatus Status);
+
+/// <summary>The most students a watch's sections can hold (<see cref="SeatCheck.MostHosted"/>). Immutable.</summary>
+/// <param name="WatchId">The watch's tag id.</param>
+/// <param name="Hosted">The most students, whole; 0 with no full slate; null when there is no limit or it was not worked out.</param>
+/// <param name="Status">Whether the watch could be counted, and if not why not.</param>
+/// <param name="Unlimited">True when some full slate has no capped section at all (or no candidate has a cap): no limit.</param>
+public sealed record WatchHosted(string WatchId, int? Hosted, SeatStatus Status, bool Unlimited);
+
 /// <summary>Students from outside every counted watch who take seats in one course part. Immutable.</summary>
 /// <param name="CourseId">The course id.</param>
 /// <param name="ComponentTypeId">The part's component type id; null for a course with at most one component.</param>

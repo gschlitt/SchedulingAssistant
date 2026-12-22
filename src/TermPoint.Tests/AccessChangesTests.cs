@@ -102,6 +102,62 @@ public sealed class AccessChangesTests : IDisposable
         _settingsGuard.Dispose();
     }
 
+    /// <summary>Asks for a watch's seat figure and waits for it to be worked out in the background.</summary>
+    private async Task<TermPoint.Services.Access.Guidance.WatchHosted?> HostedAsync(string semesterId)
+    {
+        var ready = new TaskCompletionSource();
+        void OnReady() => ready.TrySetResult();
+        _state.SeatsChanged += OnReady;
+        try
+        {
+            if (_state.HostedOf(semesterId, _tag.Id) is { } known) return known;
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.False(_state.SeatsPending);
+            return _state.HostedOf(semesterId, _tag.Id);
+        }
+        finally { _state.SeatsChanged -= OnReady; }
+    }
+
+    /// <summary>
+    /// The watch's seat figure (Greg, 2026-12-21), with or without a number of students: uncapped, no seat limit; with
+    /// course A holding 20, 20 students, the same with a goal of 30; worked out afresh after a move (B onto A's time:
+    /// no full slate, none).
+    /// </summary>
+    [Fact]
+    public async Task TheSeatFigure_IsWorkedOutInTheBackground_GoalOrNot_AndFollowsTheTimetable()
+    {
+        var hosted = await HostedAsync(_fall);
+        Assert.True(hosted?.Unlimited);
+        Assert.Equal("No seat limit", AccessText.HostedPhrase(hosted, pending: false)?.Text);
+
+        var a = Get(_fall, "A");
+        a.Capacity = 20;
+        _sectionRepo.Update(a);
+        _store.Reload(_sectionRepo, [_fall]);
+        hosted = await HostedAsync(_fall);
+        Assert.Equal(20, hosted?.Hosted);
+        Assert.Equal("20 students", AccessText.HostedPhrase(hosted, pending: false)?.Text);
+        Assert.StartsWith("20 students", AccessText.HealthLine(_state.Current.Semesters[_fall].Inputs,
+            _state.Current.Semesters[_fall].Watches.Single().Analysis, _ => "", AccessText.HostedPhrase(hosted, false)));
+
+        _tag.WatchStudents = 30;
+        _envRepo.Update(_tag);
+        _state.Invalidate();
+        Assert.Equal(20, (await HostedAsync(_fall))?.Hosted);
+
+        Move(_fall, "B", 1);
+        Assert.Equal(0, (await HostedAsync(_fall))?.Hosted);
+    }
+
+    /// <summary>The phrase while the figure is worked out, and none when it can't be.</summary>
+    [Fact]
+    public void TheSeatPhrase_WhileCounting_AndWhenItCantBeWorkedOut()
+    {
+        Assert.Equal("Counting seats…", AccessText.HostedPhrase(null, pending: true)?.Text);
+        Assert.Null(AccessText.HostedPhrase(null, pending: false));
+        Assert.Null(AccessText.HostedPhrase(new("t", null, TermPoint.Services.Access.Guidance.SeatStatus.NoSolver, false), false));
+    }
+
     [Fact]
     public void AtTheStart_NothingHasChanged()
     {

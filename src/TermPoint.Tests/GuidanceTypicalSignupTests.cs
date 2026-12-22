@@ -195,7 +195,7 @@ public sealed class GuidanceTypicalSignupTests(ITestOutputHelper output)
         Assert.True(Of(TypicalSignup.Run(tight, [W("A", 10)]), "A").Mean > 0);
     }
 
-    /// <summary>Not-run statuses: no full slate, too many weeks, no figure for a watch not ticked.</summary>
+    /// <summary>Not-run statuses: no full slate (sized or not).</summary>
     [Fact]
     public void NotRun_StatusesAreRecorded()
     {
@@ -210,25 +210,20 @@ public sealed class GuidanceTypicalSignupTests(ITestOutputHelper output)
         var unsizedClash = Of(TypicalSignup.Run(clash, [W("A")]), "A");
         Assert.Equal(SignupStatus.NoFullSlate, unsizedClash.Status);
 
-        var many = In(
-        [
-            S("X", "L1", Lecture, At(0, 9, 10), 10, "A"), S("X", "L2", Lecture, At(1, 9, 10), 10, "A"),
-            S("X", "P1", Lab, At(2, 9, 10), 10, "A"), S("X", "P2", Lab, At(3, 9, 10), 10, "A"),
-        ], Crs("X", Lecture, Lab));
-        var model = SeatModel.Build(many, [W("A", 5)]);
-        var tooMany = Of(TypicalSignup.Run(many, [W("A", 5)], model, TypicalSignup.Runs, maxSlates: 3), "A");
-        Assert.Equal(SignupStatus.TooManyWeeks, tooMany.Status);
     }
 
-    /// <summary>The even-share cohort: the smallest multiple of the lcm that is at least 100, and 2000 over 2000.</summary>
+    /// <summary>The even-share cohort: the smallest multiple of the lcm that is at least 100, and 200 over 200.</summary>
     [Theory]
     [InlineData(new[] { 1, 4, 4 }, 100)]
     [InlineData(new[] { 3 }, 102)]
     [InlineData(new[] { 7, 6 }, 126)]
     [InlineData(new[] { 100 }, 100)]
-    [InlineData(new[] { 150, 100 }, 300)]
-    [InlineData(new[] { 8, 9, 25 }, 1800)]
-    [InlineData(new[] { 16, 9, 25 }, 2000)]
+    [InlineData(new[] { 150, 100 }, 200)]
+    [InlineData(new[] { 8, 9, 25 }, 200)]
+    [InlineData(new[] { 16, 9, 25 }, 200)]
+    [InlineData(new[] { 7, 3 }, 105)]
+    [InlineData(new[] { 9, 11 }, 198)]
+    [InlineData(new[] { 13, 17 }, 200)]
     [InlineData(new[] { 1 }, 100)]
     public void EvenCohort_Sizes(int[] usable, int expected) => Assert.Equal(expected, TypicalSignup.EvenCohort(usable));
 
@@ -294,5 +289,149 @@ public sealed class GuidanceTypicalSignupTests(ITestOutputHelper output)
         output.WriteLine($"6 watches x 300 slates x 500 runs: {sw.ElapsedMilliseconds} ms");
         foreach (var r in risks) output.WriteLine($"{r.WatchId}: mean {r.Mean} bad year {r.BadYear} of {r.Cohort}");
         Assert.Equal(6, risks.Count);
+    }
+
+    /// <summary>
+    /// Eight courses of four sections that never clash: 65,536 full slates, far more than anything could list. Each
+    /// part holds 40 seats in all, so with 41 students exactly one is left out in every signup. The watch is signed up
+    /// (status Run) and quickly.
+    /// </summary>
+    [Fact]
+    public void AWatchWithManyThousandsOfSlates_IsSignedUp()
+    {
+        var sections = new List<Section>();
+        var courses = new List<Course>();
+        for (int c = 0; c < 8; c++)
+        {
+            courses.Add(Crs($"C{c}", Lecture));
+            for (int k = 0; k < 4; k++)
+            {
+                int slot = c * 4 + k;
+                sections.Add(S($"C{c}", $"S{k}", Lecture, At(slot % 5, 8 + slot / 5, 9 + slot / 5), 10, "A"));
+            }
+        }
+        var inputs = In(sections, courses.ToArray());
+
+        var sw = Stopwatch.StartNew();
+        var risk = Of(TypicalSignup.Run(inputs, [W("A", 41)]), "A");
+        sw.Stop();
+
+        output.WriteLine($"65,536 slates x 500 runs: {sw.ElapsedMilliseconds} ms");
+        Assert.Equal(SignupStatus.Run, risk.Status);
+        Assert.Equal(SignupBasis.Seats, risk.Basis);
+        Assert.Equal(1.0, risk.Mean, 9);
+        Assert.Equal(1, risk.BadYear);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(60), "took " + sw.Elapsed);
+    }
+
+    /// <summary>The slate search and simulation of a one-watch timetable, with each candidate's own cap as its seats.</summary>
+    private static (SlateSearch Search, SignupSimulation Sim, int Students) OneWatch(
+        AccessInputs inputs, string tag, int students, Action<int, int, int[]>? onPlaced = null, Action<int, int[]>? onRunEnd = null)
+    {
+        var search = WatchSearch.Of(inputs, W(tag, students)).Search;
+        var seats = new int[search.CandidateCount];
+        var simOf = new int[search.CandidateCount];
+        for (int i = 0; i < seats.Length; i++) { seats[i] = search.SectionAt(i).Capacity ?? int.MaxValue; simOf[i] = i; }
+        var sim = new SignupSimulation(seats.Length, seats, [new SimWatch(tag, students, search, simOf)], [])
+        {
+            OnPlaced = onPlaced,
+            OnRunEnd = onRunEnd,
+        };
+        return (search, sim, students);
+    }
+
+    /// <summary>
+    /// On small random timetables full of clashes and tight caps, every placed student holds a real full slate, no
+    /// section ever goes over its seats, and everyone is either placed or counted as left out.
+    /// </summary>
+    [Fact]
+    public void RandomTimetables_EveryPlacedStudentHoldsAFullSlate_AndNoSectionGoesOver()
+    {
+        int timetables = 0;
+        for (int seed = 0; seed < 12; seed++)
+        {
+            var rnd = new Random(seed);
+            var sections = new List<Section>();
+            foreach (var (course, type) in new[] { ("P", Lecture), ("P", Lab), ("Q", Lecture), ("R", Lecture) })
+            {
+                int count = rnd.Next(2, 5);
+                for (int k = 0; k < count; k++)
+                    sections.Add(S(course, type + k, type, At(rnd.Next(0, 3), 8 + rnd.Next(0, 3), 9 + rnd.Next(0, 3)), rnd.Next(1, 5), "A"));
+            }
+            var inputs = In(sections, Crs("P", Lecture, Lab), Crs("Q", Lecture), Crs("R", Lecture));
+            if (WatchSearch.Of(inputs, W("A", 8)) is not { Status: WatchStatus.Checked } probe || !probe.Search.Exists()) continue;
+            timetables++;
+
+            int placed = 0, runsSeen = 0;
+            SlateSearch? search = null;
+            var built = OneWatch(inputs, "A", 8,
+                (_, _, held) =>
+                {
+                    placed++;
+                    Assert.Equal(search!.GroupCount, held.Length);
+                    Assert.True(search.IsFullSlate(held.Select(c => search.SectionAt(c).Id).ToList()), "seed " + seed);
+                },
+                (_, left) => { runsSeen++; Assert.All(left, l => Assert.True(l >= 0)); });
+            search = built.Search;
+
+            int[] leftOut = built.Sim.Run(40)[0];
+
+            Assert.Equal(40, runsSeen);
+            Assert.Equal(40 * 8, placed + leftOut.Sum());
+        }
+        Assert.True(timetables >= 3, "only " + timetables + " usable timetables");
+    }
+
+    /// <summary>
+    /// One student; lecture X has three sections and the only section of Y clashes with X3. Over 500 runs X3 is never
+    /// taken and X1 and X2 are each taken about half the time: a uniform pick among the sections that can finish.
+    /// </summary>
+    [Fact]
+    public void OneStudent_PicksUniformlyAmongTheSectionsThatCanFinish()
+    {
+        var inputs = In(
+        [
+            S("X", "1", Lecture, At(0, 9, 10), 100, "A"), S("X", "2", Lecture, At(1, 9, 10), 100, "A"), S("X", "3", Lecture, At(2, 9, 10), 100, "A"),
+            S("Y", "1", Lecture, At(2, 9, 10), 100, "A"),
+        ], Crs("X", Lecture), Crs("Y", Lecture));
+        var picks = new Dictionary<string, int>();
+        SlateSearch? search = null;
+        var built = OneWatch(inputs, "A", 1, (_, _, held) =>
+        {
+            foreach (int c in held)
+                if (search!.SectionAt(c).CourseId == "X")
+                    picks[search.SectionAt(c).SectionCode] = picks.GetValueOrDefault(search.SectionAt(c).SectionCode) + 1;
+        });
+        search = built.Search;
+
+        var left = built.Sim.Run(500)[0];
+
+        Assert.Equal(0, left.Sum());
+        Assert.False(picks.ContainsKey("3"), "X3 can never finish");
+        Assert.InRange(picks["1"], 200, 300);
+        Assert.InRange(picks["2"], 200, 300);
+        Assert.Equal(500, picks["1"] + picks["2"]);
+    }
+
+    /// <summary>
+    /// X1 clashes with the only Y section; X2 does not. A student who took X1 first would be stranded, so the
+    /// existence check must steer everyone to X2: with ample seats nobody is ever left out, and with X2 holding only 2
+    /// seats for 3 students exactly one is (X1 can never finish, so nobody takes it).
+    /// </summary>
+    [Fact]
+    public void NobodyWithAFeasibleSlateIsStranded()
+    {
+        AccessInputs Build(int x2Cap) => In(
+        [
+            S("X", "1", Lecture, At(1, 9, 10), 100, "A"), S("X", "2", Lecture, At(0, 9, 10), x2Cap, "A"),
+            S("Y", "1", Lecture, At(1, 9, 10), 100, "A"),
+        ], Crs("X", Lecture), Crs("Y", Lecture));
+
+        // The sections' own caps are the seats and nobody else signs up, so only the watch's students count.
+        var ample = OneWatch(Build(100), "A", 5).Sim.Run(500)[0];
+        var tight = OneWatch(Build(2), "A", 3).Sim.Run(500)[0];
+
+        Assert.All(ample, n => Assert.Equal(0, n));
+        Assert.All(tight, n => Assert.Equal(1, n));
     }
 }

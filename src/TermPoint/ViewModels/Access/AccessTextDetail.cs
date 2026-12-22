@@ -54,6 +54,54 @@ public static partial class AccessText
     public const string MultiCampusTip =
         "Ticked: count slates whose in-person sections are on more than one campus. Unticked: a slate keeps to one campus. Saved with the watch.";
 
+    /// <summary>The watch's "Students choose their own sections" box's label (charter, How students get their sections).</summary>
+    // approved wording (Greg, 2026-12-11)
+    public const string StudentsChooseLabel = "Students choose their own sections";
+
+    /// <summary>The "Students choose their own sections" box's tooltip.</summary>
+    // approved wording (Greg, 2026-12-11)
+    public const string StudentsChooseTip =
+        "Ticked: students register themselves, so TermPoint also checks registration risk and exposure risk. Unticked: the department places students. Saved with the watch.";
+
+    /// <summary>What the detail says when saving the "Students choose" box failed.</summary>
+    // approved wording (Greg, 2026-12-21, as Multi-campus's)
+    public const string StudentsChooseNotSavedText = "The Students choose setting couldn't be saved. Your work is safe; try again.";
+
+    /// <summary>The label of the watch's number of students.</summary>
+    // approved wording (Greg, 2026-12-21)
+    public const string StudentsLabel = "Students";
+
+    /// <summary>The tooltip of the watch's number of students.</summary>
+    // approved wording (Greg, 2026-12-21)
+    public const string StudentsTip =
+        "How many students follow this watch. TermPoint uses it to check that every section has seats for them. Blank: seats aren't checked for this watch. Saved with the watch.";
+
+    /// <summary>What the detail says when saving the number of students failed.</summary>
+    // approved wording (Greg, 2026-12-21)
+    public const string StudentsNotSavedText = "The Students setting couldn't be saved. Your work is safe; try again.";
+
+    /// <summary>
+    /// The first phrase of a watch's line in the Access tab (Greg, 2026-12-21, in place of the full slates): the most
+    /// students the watch's sections can hold, each with a full slate, "470 students", whether or not the watch has a
+    /// number of students. "Counting seats…" while it is worked out; "No seat limit" when a full slate has no capped
+    /// section. Null when it can't be worked out (no solver, the solver failed, not checked): the line then says the
+    /// full slates as before.
+    /// </summary>
+    /// <param name="hosted">The figure (<see cref="AccessState.HostedOf"/>), or null when not known yet.</param>
+    /// <param name="pending">True while the figures are still being worked out.</param>
+    /// <returns>The phrase, or null.</returns>
+    // approved wording (Greg, 2026-12-21: "470 students"); "Counting seats…", "No seat limit" and the hovers are drafts
+    public static HealthPhrase? HostedPhrase(TermPoint.Services.Access.Guidance.WatchHosted? hosted, bool pending)
+    {
+        if (hosted is null) return pending ? new HealthPhrase("Counting seats…") : null;
+        if (hosted.Unlimited)
+            return new HealthPhrase("No seat limit", "Some full slate of this watch has no section with a cap.");
+        if (hosted is not { Hosted: { } n, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted }) return null;
+        return new HealthPhrase(Plural(n, "student", "students"),
+            "The most students this watch's sections can hold, each with a full slate, within the sections' caps, " +
+            "with no other watch taking seats.");
+    }
+
     /// <summary>The link that ticks every course again.</summary>
     // approved wording (round 3)
     public const string TickAllText = "Tick all";

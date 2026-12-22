@@ -102,7 +102,7 @@ public sealed class AccessDragWhatIfTests : IDisposable
         var change = Assert.Single(changes);
         Assert.False(change.FullSlate);
         Assert.True(change.HasLoss);
-        Assert.Equal([new WhatIfLine("Y2", "its sections would no longer fit together")], AccessText.WhatIfLines(view, changes, _ => "Y2"));
+        Assert.Equal([new WhatIfLine("Y2", "its sections would no longer fit together", IsLoss: true)], AccessText.WhatIfLines(view, changes, _ => "Y2"));
         // Nothing changed: the same snapshot, the same analysis, no change line.
         Assert.Same(savedFall, _state.Current.Semesters[_fall]);
         Assert.Same(before, _state.Current.Semesters[_fall].Watches.Single().Analysis);

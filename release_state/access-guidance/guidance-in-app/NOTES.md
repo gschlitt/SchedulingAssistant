@@ -8,14 +8,18 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Drag first (Greg, 2026-12-21; ledger step 2):** read "Direction: drag first, the map switched off" at the
-  end of this file, then `SpotJudge.cs` (`Judge`: one place), `SpotCache.cs` (what places share),
-  `Seats/SeatSolver.cs` (it opens a fresh solver for every solve), and the map in
-  `ViewModels/GridView/GuidanceRouteViewModel.cs` (`ShowMap`, the bar under the pointer) for the switch.
-- **Next, signups without a slate list (ledger step 1):** read the three 2026-12-15 sections at the end of this file
+- **Drag first (Greg, 2026-12-21; ledger step 2):** read "Direction: drag first, the map switched off" and "Drag
+  first: judging in stages, the map switched off (built 2026-12-21)" at the end of this file, then `JudgeStage.cs`,
+  `SpotJudge.cs` (`Judge` with a stage; `Effective`), `SpotCache.cs` (`SeatsOnlyIn`), `Seats/SeatState.cs`
+  (`SeatsOnly`, `WithSignups`), `VerdictCheck.cs` (a promise checked as far as it went), and in
+  `ViewModels/GridView/GuidanceRouteViewModel.cs` `Hold`, `HoverInStagesAsync` and the switch
+  (`MapSwitchVariable`). What is left of step 2, the warm seat solver: `Seats/SeatSolver.cs` (it opens a fresh solver
+  for every solve) and `Seats/SeatCheck.cs`.
+- **Next: signups' speed (Greg's choice of options), then more seat speed if wanted.** Read "Signups without a slate
+  list (built 2026-12-15)" at the end of this file first. Background for the seat engine: the three 2026-12-15 sections before it
   ("Seating by column generation", its seeding and speed, the limiting sections, a moved section's reach), then the
-  decision "Signups without a slate list" (2026-12-14, under Decisions), then `Seats/TypicalSignup.cs` (it still lists
-  up to 20,000 slates per watch, `MaxSlates`), `SignupSimulation.cs`, `SeatMemo.cs`, `SeatState.cs`, and
+  decision "Signups without a slate list" (2026-12-14, under Decisions), then `Seats/TypicalSignup.cs`,
+  `SignupSimulation.cs` (the student builds their own slate), `SeatMemo.cs`, `SeatState.cs`, and
   `SlateSearch.cs` (`ExistsWithAll`, `CheapestSlate`, `IsFullSlate`). The seat check itself: `SeatModel.cs`,
   `SeatCheck.cs`, `SeatSeeds.cs`, `LpModel.cs`, `SeatSolver.cs`; the seat decisions are in the charter's "Seats".
   Real-data databases: `C:\ProgramData\TermPoint\` (GT, UOFT, UVIC; the UBC demo through `TERMPOINT_ACCESS_MEASURE_DB`, see CLAUDE.md). Real-data tests:
@@ -934,6 +938,14 @@ None yet in the app.
   spot the map judged, with the same schedule; the swap save is in `MeetingDragCommitTests` (saved, partner moved,
   partner gone) and `SectionWritePathTests` (one step, one undo puts both back). `GuidanceRandom.Routes` adds a route
   with a random part of "Also fix" ticked. Still untested: the parallel workers' order (nearest first), the flush timing, and the spot layer in the view (Greg's hand test only).
+- **A route with no legal start times fails silently** (found 2026-12-18 on Camosun's `ELEC-TT.db`). The map's spots
+  are the academic year's legal start times for the meeting's length, Monday to Friday
+  (`ScheduleGridViewModel.StartRoute` → `PlacementGrid.Weekdays` → `Placements` via `MeetingMover.LegalStartsFor`).
+  Camosun's sections were in Spring 2026-2027, but only 2027-2028 had legal times (1.5 h and 3 h only). The route
+  started, but the map was empty and hovering said nothing, with no word why. The same happens for any meeting whose
+  length has no legal times in its year. Wanted: the bar says why (no legal start times for a meeting of this length
+  in this year) and where to add them; possibly also leave "I need to move this" off the menu then. The wording needs
+  Greg's approval first. Not built.
 
 </details>
 
@@ -1074,6 +1086,98 @@ takes ~0.85 s: that is the verdict's own facts for ENG-Y1 (Speed option 6, facts
 Parts are listed per component group, so a course with a lecture and a lab appears twice; the wording step names the
 component. Not yet: wording, the screen, and ranking a problem's options by reach.
 
+## Signups without a slate list (built 2026-12-15)
+
+**Built** (Opus brief, Sonnet code, Opus review), as decided on 2026-12-14: a watch's student goes through their
+courses in a random order and, for each part, takes a random open section that can still complete a full slate with
+what they hold (full sections left out); a student with no full slate on arrival is left out. Visiting a part's open
+sections in random order and taking the first that can finish is a uniform pick among those that can. Draws are keyed
+by student, run, course id and section id, so they survive a move. `TypicalSignup.MaxSlates` and
+`SignupStatus.TooManyWeeks` are gone: every watch gets a figure. Outside students are unchanged. Speed-ups, all exact
+(the figures are bit-for-bit the same with or without them): a witness slate per student (a pick in it, or one that fits
+beside its other picks, needs no search); a watch with no slate left is dead for the rest of the run. New in
+`SlateSearch` (additions only): index-based access, `TrySlateWith`, `FitsInSlate`. Tests in
+`GuidanceTypicalSignupTests`: a 65,536-slate watch, every placed student holds a full slate and no section goes over
+(random timetables), a uniform pick among the sections that can finish, nobody with a slate left is stranded. No
+existing test's figures changed.
+
+**Too slow (probe, one core, throwaway; sizes = each watch's median section cap, 500 runs):** one timetable's signups
+with seats take about 4.0 s on GT and 4.6-4.9 s on UVic; with even shares (cohort up to 2,000) 73 s on GT and 101 s on UVic,
+because the big watches, which had no figure before, now run 2,000 students 500 times. Real sizes are bigger than the
+median caps, so seats would be slower still. The witness shortcut gained only about 20%, so the searches are not the main
+cost; that guess was wrong (see the profile below). UofT was not timed (the probe ran out of time).
+**Options for Greg (not taken):** fewer runs (500 to 100: five times faster; the bad year is then the 95th percentile of
+100); a smaller even-share cohort (2,000 to 200: ten times faster for the big watches; coarser shares); signups left off
+the drag map and worked out only after a drop (or on hover, in the background), saying so on the map; profiling the
+per-student loop (unknown gain, perhaps 2-3 times). They combine.
+**Profile (UVic, 100 runs, timers in the loop, throwaway; 2026-12-15).** The searches are the cost. Even shares for
+ENG-Y1 (cohort 2,000) take 19.3 s: 400,000 searches that find a slate (8.7 s, about 22 microseconds each) and
+1,040,000 that find none (8.0 s, about 5 a student); sorting sections by draw 1.6 s, the fit shortcut 0.36 s, the
+rest under 0.3 s. MECH-Y3 3.0 s, the small watches about 0.1 s. With seats (all four watches, 100 runs) 1.06 s: searches
+0.44 s, and sorting the arrival order 0.28 s (many outside students, sorted with a comparison function every run).
+**Exact fixes this points to (none changes a figure):** (a) a search made for this question: each section keeps a
+bit set of the sections it can share a slate with, and the search narrows every unfilled part as it goes, so a dead
+end shows several steps sooner (forward checking; the shared walk stays as it is); (b) a section found in no open full
+slate is set aside for the rest of the run, since sections only fill (it could never be picked again); (c) the arrival
+order sorted on plain number keys, with the rare tie put right by rank.
+**Built the same day** (Opus): `SlateBits` (bit sets per candidate, forward checking, the part with fewest choices
+first; built once per `SlateSearch`, `SlateSearch.Bits`); a section in no open full slate for a student holding
+nothing is set aside for the run; the arrival sort on plain keys. `SlateSearch.TrySlateWith` (added earlier the same
+day) is gone again. Test: `SlateBitsTests` (agrees with the walk on 80 random timetables, both campus rules, a freed
+section, random fixed and closed sections). *Effect (500 runs, one core, figures identical to before):* UVic even
+shares 101 s to 26 s, seats 4.9 s to 2.0 s; GT even shares 74 s to 48 s, seats 4.0 s to 3.2 s. Still far too slow for
+a drag; GT's remaining cost is not profiled yet.
+**Even-share cohort capped at 200** (Greg, 2026-12-15; was 2,000): the cohort is made up, so its size only sets how
+finely the share is measured. *Effect (500 runs, one core):* even shares GT 48 s to 5 s, UVic 26 s to 3 s; seats
+unchanged (GT 3.2 s, UVic 2.0 s). Shares left out barely move, e.g. UVic ENG-Y1 15.1% to 14.9%, MECH-Y3 7.4% to 7.5%,
+GT NRE-Y1 8.0% to 7.5%, ME-Y2 6.2% to 5.5%. Still too slow for a drag: whether signups run during one is open.
+**Open: one sitting or a course at a time** (Greg, 2026-12-15, undecided). Now a student registers in one sitting,
+so nobody is blocked part-way: they only take a section that keeps an open slate, and only an arrival with no open slate
+is left out. Greg's alternative: a course at a time with other students in between, late students taking whatever
+fits rather than only full slates (more realistic). It needs more assumptions (courses per turn, rounds, re-picking),
+a new figure ("missing a course") with approved wording, and more runs for the same steadiness. Opus recommended
+keeping one sitting for now and later running both on UVic's real moves in a probe: if they always agree on which move
+is worse, the simpler one is enough.
+**Probe: clusters and repeated questions (2026-12-15, throwaway, kept in Claude's scratchpad only).** Two exact ideas,
+both rejected by the data. (1) Parts no section of which clashes with another's are independent, so a search could be
+limited to its cluster: the big watches are one cluster (UVic ENG-Y1 10 parts in 1; GT ME-Y1, ME-Y2, ME-Y3, NRE-Y1,
+NRE-Y2 all one); only small ones split (CIVE-Y3 15 parts in 13). (2) Keeping answers ("no" holds for the rest of the
+run, "yes" while its slate stays open): on the big watches 0-2% of questions repeat since the last fill and 0-1% repeat
+an earlier "no" of the run (ENG-Y1 147,000 searches per 100 runs); only small watches repeat much (NRE-Y3 up to 56%),
+and they are cheap already. What is left: the cost of each search (not profiled since the bit sets), fewer runs (a move
+is judged by before against after with the same students' draws, so the difference is far steadier than either figure
+and could stop early once it is clear), and where signups run (a drag map needs a few ms a spot: out of reach).
+**Probe: does the seat program see registration risk? (2026-12-15, throwaway, kept in Claude's scratchpad only).**
+Greg's idea: use the seat program's prices (a slate costing more than the watch's value pushes others out) to spot
+registration risk without simulating. Per watch alone on UVic and GT, at its median cap and at "tight" (the most
+students that just fit), 25 random students' slates (built as the signup builds them, every seat open) each had their
+seats taken away and the program re-solved: the exact waste of that choice. **Every waste was 0** on all 10 watches
+(sanity check: taking a slate's seats while keeping every student leaves the program 1-3 seats short, so the test
+works). A random student's choice, made with every seat open, never costs another student a seat on this data.
+**Most simulated losses come from outside students.** At tight, signups left out (with outside students / without):
+UVic ENG-Y1 50.8 / 4.1, MECH-Y3 26.2 / 0, ELEC-Y3 15.7 / 0, CIVE-Y3 2.7 / 0; GT NRE-Y1 48.6 / 0.3, ME-Y1 19.5 / 2.8,
+ME-Y3 8.8 / 4.9, ME-Y2 8.6 / 0. The model makes outside students the seats left over in each part (caps less the
+watch's students), so every part ends exactly full, and they take any section at random: they crowd the watch out of
+the sections it has fewest alternatives to. The watch's own random choices lose 0-5 students. So the signup figure
+mostly measures the assumption "every course fills, the rest of the class registers at random".
+**Ideas this suggests (not built):** (1) a cheap estimate from the seat program's best placement (where the watch must
+sit) against where outside students would land at random (an even spread over the part): expected overflow per
+section, which also names the sections; (2) Greg to decide whether every part should be assumed full.
+**Probe: waste on made-up bad shapes (2026-12-15, throwaway, kept in Claude's scratchpad only).** The watch alone at
+its maximum, no outside students: waste of a random first choice (200 samples) against 500 signups. Shapes built by
+hand, each clash its own half-hour. Controls (everything fits; two separate blocks): waste 0, nobody left out. Zigzag
+(A1 fits B1 and B2, A2 fits B2 only, 30 seats each): 29% of first choices waste a seat, signups lose 18%; same with
+uneven sizes (10/50): waste still 29%, loss 6.6%. Ladder of 5: waste 48%, loss 10.5%. Chain through 3 courses (each
+pair looks safe): 28%, 19%. Greg's drawing (caps 25): 12%, 11%. 15 random small timetables: every one with waste lost
+students (4-15%); of the eight with no waste, six lost nobody and two lost some (0.02 and 5.5%).
+**What it shows.** (1) Waste flags sharp bad shapes, where a choice is wrong even with every seat open, and can name
+the choice (which sections, together). (2) It misses shapes that only bite as seats fill: "one lab misses half the
+tutorials" (L1 fits T3 and T4 only, all 25 seats) has waste 0 but loses 6.3%; at the start T3 and T4 have room to
+spare, and the squeeze comes when others have filled them. The real timetables' small losses are probably this kind.
+(3) It does not give the amount: n x waste overstates (zigzag 17 against 11, ladder 48 against 10.5), and equal
+waste gives different losses as sizes change. Not built: waste measured part-way through (after placing half the
+students), which would catch the squeeze at the cost of simulating again.
+
 **Can the seat program spot registration traps without simulating? (2026-12-18, Greg with Opus; no code changed).**
 Greg's own write-up of the program, its dual and column generation: `docs/dev/LPstrategy.tex`. In his terms a watch is
 a multipartite graph, a slate an N-clique (one section per part), and his program maximises the number of slates
@@ -1211,5 +1315,113 @@ has left. Missing: a warm seat solver kept open across hovered places and into t
 2026-12-19 probe: a re-solve takes 0.1-0.8 ms warm against 7-360 ms fresh). Seats cost about 0.02-0.05 s a place fresh
 at GT and UVic sizes, so the progress mark matters mainly on UBC-size watches and for registration risk.
 *Open.* Wording (Greg approves before coding); the "put it all back" control and where the summary sits; whether the
-1.2.5 drag box becomes this or sits beside it; whether registration risk waits for the drop; the ledger entry's steps
-(not yet changed).
+1.2.5 drag box becomes this or sits beside it; whether registration risk waits for the drop. (The ledger's steps
+were rewritten for drag first the same day.)
+
+**Drag first: judging in stages, the map switched off (built 2026-12-21; Opus, with a Sonnet coder for the engine).**
+*What a user sees (map off, the default).* Bob holds ECON101 A's Monday meeting and stops on Tuesday 14:00. After
+150 ms at rest the bar shows the quick answer ("Tue 14:00 · Fixes it; nothing worse so far. Checking seats…"), then
+the seat answer, then registration risk, each as it comes. If he moves on, the question is dropped; what was worked
+out is kept for the drag, so coming back continues from there. Nothing is coloured, a click on a meeting shows nothing,
+and no trade is offered. A route with no watch sized or ticked is complete at the first stage: no mark.
+*Engine.* `JudgeStage`: Quick (watch facts, clashes, the fix, inside notes, reach; no seat state, and the narrowing of
+a watch counted in seats now is held back, since seats judge it), Seats (plus the seat check, no signups), Full
+(today's verdict, unchanged). The verdict carries its stage (`SpotVerdict.Stage`, `IsComplete`); `SpotJudge.Effective`
+makes it Full when nothing more could change it (no seats; or Seats with no ticked watch). A seats-only seat state
+(`SeatState.SeatsOnly`, `SignupsRun` false) is cached per key beside the full one, and the full one is finished from it
+(`WithSignups`), so the seat program is solved once per key whichever comes first. `swaps: false` looks for no trade.
+After a drop, `VerdictCheck` compares only what the promise's stage covered and never runs signups for a Quick or
+Seats promise; a Quick promise that held narrowing back for a watch the drop leaves uncounted shows as a missing harm
+(true: the bar never said it).
+*The switch.* `TERMPOINT_GUIDANCE_MAP=1` brings the map back exactly as before; the map's tests run with it on. With it
+off, `MapSectionId` is null, so the view's map keys, clicks and spot layer stay inert; a lift calls `Hold` instead of
+`ShowMap`. In both modes the grid now tells the route "no place" over a place the drop would refuse, so the bar never
+keeps the verdict of a place left behind.
+*Tests.* `GuidanceStageTests` (6): each stage is Full less what later stages add, on about 3,500 spots of random seat
+timetables; the stage is Full when nothing more could change; no trades changes nothing else; no disagreement for
+Quick and Seats promises; a seats-only state lists no watch as unchecked for signups; seats then full solves once.
+Four map-off tests in `GuidanceRouteViewModelTests`. Registration risk came up on only 6 of those spots, so the
+Seats-against-Full risk path is lightly tested. Guidance and grid areas: 590 passed, 8 skipped (local-data ones).
+*Draft wording (Greg to approve):* the hint "Drag the meeting and rest on a place to see what it would do."; "Fixes it;
+nothing worse so far." and "Doesn't fix it; nothing worse so far." for an unfinished verdict; the marks "Checking
+seats…" and "Checking registration…". The line after a wrong promise still says "the map didn't show this", though
+there is no map now.
+*Not done:* the warm seat solver (one model kept open across places and into the drop); timing the stages on real
+data; registration risk runs last while the pointer rests (whether it should wait for the drop is Greg's question);
+each seat key keeps its seat model for the press (memory, not measured). *Not checked in the running app.*
+*The answer by the pointer (Greg, 2026-12-21, same day).* Trying it on UVic, Greg missed the 1.2.5 box beside the
+pointer, which a route had hidden since the map days. With the map off, the route's verdict line now goes in that box
+(`GuidanceRouteViewModel.PointerLine`, attention border when the place is worse, fixes with new problems or can't be
+judged for a watch), wrapped at `AccessTipMaxWidth`; the bar keeps the heading and the route's state. One answer, not
+two that measure different things. The line still starts with the place's time, which the drag label above it
+already shows (wording later). With the map on, nothing changed.
+*Watches in colour, not sentences (Greg, 2026-12-21, tentative).* On FAS-TT's ENVE-Y2, which reaches into many
+watches, the sentence in the box was too much to keep reading while dragging. Now the box lists the route's watches
+that cover the held section, in a fixed order, one row each: red when the move makes it worse, with why ("Strands
+CIVL204 101", Greg's example), green only when it fixes a problem the user set out to fix (ticked in "Also fix", or
+the route's current watch problem), grey for no change. So "I need to move this" with nothing ticked shows only grey
+and red. A watch both harmed and fixed gets both rows; a shared seat shortage marks every watch of its group; a
+clash is its own red row. What is still being checked or can't be checked goes in one small muted line under the rows,
+never as a colour (Greg: "some other way", how not yet settled). Code: `GuidanceText.PlaceRows`, `PlaceFooter`,
+`GuidanceRouteViewModel.PointerRows`; tests `GuidancePlaceRowsTests`. Draft reasons besides Greg's. Not settled:
+whether the slate counts (the reach) belong anywhere now (Greg: of little interest once seats are in); a per-watch
+green when one of several ticked problems is fixed (now green only when all are); the dot size has no AppLayout key yet
+(a lookup with a fallback, `GuidancePlaceDotSize`).
+*Marks revised (Greg, same day).* Grey reads as "not working" or "not applicable", but nothing worse is good news; and
+a problem solved must stand apart from a steady green. So: red dot = worse, green dot = nothing worse, green check =
+a problem the user set out to fix, solved. The plain 1.2.5 drag box (no route) gets the dots too: red when the
+watch's change is a loss (`WatchChange.HasLoss`, now on each `WhatIfLine` as `IsLoss`), green otherwise. One helper
+draws the mark for both (`ScheduleGridView.MarkedLine`).
+
+## The route panel, slice 1: the watch's own settings (built 2026-12-21)
+
+Greg chose the route panel next: seats and registration risk can't be judged in the app until a watch can be
+given students. Built beside Multi-campus in the watch detail, saved through `AccessWatchToggler.SetStudentsChoose`
+/ `SetStudents` (both existed, tested): the "Students choose their own sections" box (approved label and tooltip of
+2026-12-11) and a Students box (approved 2026-12-21: label, tooltip, not-saved line). The Students box saves on
+leaving it or Enter; blank clears the size; anything but a whole number of at least 1 turns it red and saves
+nothing; a redraw for any other reason keeps what is typed (`_studentsSeen`). Read-only: both refused with the
+read-only tip, the box goes back. The save code for the watch's settings is one helper now (`SaveSetting`).
+`AccessStudentsBoxWidth` and `GuidancePlaceDotSize` are in AppLayout. MinimumVersionToWrite: both fields are in the
+tag's JSON, kept by older versions (PersistedRecord) and harmless to them; no bump expected (to confirm when the
+release question is asked). Next slices: the overage setting; the panel (problems with Why, options, trail, ways
+out); the since-you-started summary and putting it all back.
+
+## The seat figure on a watch (built 2026-12-21)
+
+Greg, on UVic ENG-TT with 300 students and caps: a sized watch should show a seating number in the Access tab,
+even when it is below the watch's students. This also settles the ledger's open question "fewest extra seats or
+students seated": students seated, for the figure. `SeatCheck.MostSeated`: the same column generation as the
+shortfall program, with an "unseated" column of cost 1 per watch and no extra seats; the pricing step is unchanged
+(a watch's value is then at most 1). Per watch alone, so a true ceiling ("at most"); watches sharing sections may
+seat fewer together, and per-watch figures for a group have no single answer. Why it differs from the shortfall: a
+student short in three parts costs three extra seats (`MostSeated_CountsStudents_NotExtraSeats`).
+`AccessState.SeatedOf` works it out on a worker thread once per snapshot (old figures drop at once; a result for a
+stale snapshot is thrown away) and raises `SeatedChanged`; the tab's row line and the detail's health line add
+"Seats all 300 students" or "Seats at most 248 of 300 students" (warning colour; approved wording; the hover is a
+draft). Nothing for no caps, no full slate, or no solver (the browser demo).
+**Found on the way:** the app never passed seat rules to the engine (`AccessInputs` got `SeatRules.None`), so the
+stored overage and the default section capacity were ignored, in routes too. `AccessState.Compute` now passes the
+stored overage (`IAccessSeatSettingsRepository`) and `AppSettings.DefaultSectionCapacity`. Not timed on UVic yet.
+*The watch's line leads with its students (Greg, same day).* "ENG-Y1 · 470 students · 4 sections stranded · 1
+section without times": the first figure is the most students the watch's sections can hold alone, goal or not
+(`SeatCheck.MostHosted`: `MostSeated` with every watch given a million students; a full slate with no capped
+section has no limit). It replaces the full-slate count, and conflicts are no longer said, in the Access tab's row
+and the watch detail only (`HealthPhrases(seats:)`; both still counted, a course checked alone and every other
+caller unchanged). The goal comparison ("Seats at most 248 of 300") is gone from the line for now; more figures
+(with the other watches) to come. Drafts: "Counting seats…" while it is worked out, "No seat limit", the hovers;
+with no solver (browser demo) the line keeps the full slates. `AccessState.HostedOf` / `SeatsPending` /
+`SeatsChanged`; with no synchronization context (unit tests) it is worked out at once, with no event.
+*The drag box shows the students figure (Greg, same day).* Without a route, each line of the 1.2.5 drag box leads
+with the watch's students figure at the spot under the pointer instead of its full slates: "still 470 students",
+"would hold 452 students (470 now)" (red dot: fewer), "would have no seat limit" (drafts, `AccessText.WouldHoldText`).
+`RunDragAccessAsync` runs `SeatCheck.MostHosted` on the what-if view for the touched watches only, after the what-if,
+off the UI thread; the figure now comes from `AccessState.HostedOf`. Not cancellable mid-solve (checked after), and
+not timed: the what-if alone was under 2 ms, the seat programs may take far longer on UVic. The section card's
+"If applied:" lines keep the slates (no `seats` given).
+
+**Signups on every core (Greg, 2026-12-21, to get a feel for it in the app).** The plan for feasible registration
+checks is early-stopped signups (ledger); meanwhile `SignupSimulation.RunOnCores` splits the 500 runs over every core
+(one simulation per core, built one after another first; runs dealt out in turn). A run's draws come from its run
+number alone, so the figures are exactly as before (the guidance tests pass unchanged). The seat programs, the drag
+box's figure and the route's quick and seat stages stay on one core.

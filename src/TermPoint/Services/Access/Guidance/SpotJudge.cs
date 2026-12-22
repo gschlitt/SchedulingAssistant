@@ -35,6 +35,14 @@ public static class SpotJudge
     /// before and after. Facts only; the rank ignores them. The quick drag test (<see cref="IsGreen"/>) never works
     /// them out.</para>
     ///
+    /// <para><b>Stages (drag first).</b> At <see cref="JudgeStage.Quick"/> no seat state is worked out: the harms are the
+    /// watches' (with the narrowing of a watch counted in seats now held back), the clashes and the fix, with the inside
+    /// notes and the reach. At <see cref="JudgeStage.Seats"/> the seat check joins in but no signups are run. The rank
+    /// logic is identical at every stage, on the facts known at that stage; a stage's harms are the Full harms less
+    /// those a later stage adds. The one exception is narrowing at Quick, which uses the seat state now in place of the
+    /// spot's: when a watch is counted now and the spot leaves it uncounted, Full has a narrowing Quick held back, and
+    /// when the spot makes an uncounted watch counted, Quick reports a narrowing Full drops.</para>
+    ///
     /// <para>The rank is never better than what is true: every judgement is made on the timetable with the drop
     /// applied, with the same facts the check after a drop (<see cref="VerdictCheck"/>) works out again.</para>
     /// </summary>
@@ -44,12 +52,22 @@ public static class SpotJudge
     /// <param name="spot">The spot to judge.</param>
     /// <param name="cache">Shared work for this press and state, or null (the call then makes its own).</param>
     /// <param name="cancel">Cancels the judging.</param>
+    /// <param name="stage">
+    /// How far to judge (<see cref="JudgeStage"/>; Greg, 2026-12-21, "drag first"): Quick leaves out seats, Seats leaves out
+    /// the signups. The verdict's <see cref="SpotVerdict.Stage"/> says how far it went; it is Full whenever nothing more
+    /// could be added (see <see cref="Effective"/>). The rank logic is the same at every stage, on the facts known at that stage.
+    /// </param>
+    /// <param name="swaps">
+    /// Whether to look for a trade (a <see cref="SpotRank.Swap"/>). Drag first looks for none (Greg, 2026-12-21: the
+    /// candidate lists, legal starts, patterns and trades stay map-only), so the rank is then FixesWithNewProblems, Worse
+    /// or HarmsNothing as the harms say wherever a swap would have been found.
+    /// </param>
     /// <returns>The verdict.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="route"/>, <paramref name="now"/>, <paramref name="current"/> or <paramref name="spot"/> is null.</exception>
     /// <exception cref="ArgumentException">The spot's section is not in <paramref name="now"/>, or <paramref name="cache"/> was made for another route, timetable or problem.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
     public static SpotVerdict Judge(RouteStart route, AccessInputs now, RouteProblem current, Spot spot,
-        SpotCache? cache = null, CancellationToken cancel = default)
+        SpotCache? cache = null, CancellationToken cancel = default, JudgeStage stage = JudgeStage.Full, bool swaps = true)
     {
         ArgumentNullException.ThrowIfNull(route);
         ArgumentNullException.ThrowIfNull(now);
@@ -60,7 +78,25 @@ public static class SpotJudge
         cache ??= new SpotCache(route, now, current);
         var pressed = cache.NowSection(spot.SectionId)
             ?? throw new ArgumentException("The spot's section is not in the timetable.", nameof(spot));
-        return new Judging(route, now, current, cache, cancel, pressed).Judge(spot);
+        return new Judging(route, now, current, cache, cancel, pressed, Effective(route, stage), swaps).Judge(spot);
+    }
+
+    /// <summary>
+    /// The stage a verdict really reaches when <paramref name="asked"/> is asked for: Full whenever nothing more could
+    /// change it. A route that uses no seats has no seat harm and no signups (Quick and Seats are complete); a route
+    /// with no watch whose students choose has no typical signup (<see cref="TypicalSignup.Run"/> runs only ticked
+    /// watches), so Seats is complete. Kept in one place so the judge and the check after a drop agree.
+    /// </summary>
+    /// <param name="route">The route's start.</param>
+    /// <param name="asked">The stage asked for.</param>
+    /// <returns>The stage the verdict is made at and carries.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="route"/> is null.</exception>
+    internal static JudgeStage Effective(RouteStart route, JudgeStage asked)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        if (asked == JudgeStage.Full || !route.UsesSeats) return JudgeStage.Full;
+        if (asked == JudgeStage.Seats && !route.AllWatches.Any(w => w.StudentsChoose)) return JudgeStage.Full;
+        return asked;
     }
 
     /// <summary>
@@ -108,11 +144,15 @@ public static class SpotJudge
         private readonly SpotCache _cache;
         private readonly CancellationToken _cancel;
         private readonly Section _pressed;
+        private readonly JudgeStage _stage;
+        private readonly bool _swaps;
 
-        /// <summary>Starts a judgement of spots of <paramref name="pressed"/>.</summary>
+        /// <summary>Starts a judgement of spots of <paramref name="pressed"/> at an effective stage (see <see cref="SpotJudge.Effective"/>).</summary>
         public Judging(RouteStart route, AccessInputs now, RouteProblem current, SpotCache cache,
-            CancellationToken cancel, Section pressed)
+            CancellationToken cancel, Section pressed, JudgeStage stage = JudgeStage.Full, bool swaps = true)
         {
+            _stage = stage;
+            _swaps = swaps;
             _route = route;
             _now = now;
             _current = current;
@@ -150,19 +190,19 @@ public static class SpotJudge
             var notes = NotesIn(seats).Concat(InsideNotesIn(state, judged)).ToList();
             bool improved = ImprovedIn(state, seats, judged);
 
-            SpotVerdict Verdict(SpotRank rank) => new(rank, fixes, harms, null, notChecked, notes, improved, ReachIn(state));
+            SpotVerdict Verdict(SpotRank rank) => new(rank, fixes, harms, null, notChecked, notes, improved, ReachIn(state), _stage);
 
             if (!anyChecked)
                 return Verdict(clashes.Count > 0 ? (fixes ? SpotRank.FixesWithNewProblems : SpotRank.Worse) : SpotRank.NotChecked);
             if (fixes && harms.Count == 0) return Verdict(SpotRank.Solved);
 
-            if (FindSwap(spot) is { } swap)
+            if (_swaps && FindSwap(spot) is { } swap)
             {
                 var swapState = _cache.State([(spot.SectionId, spot.Schedule), (swap.SectionId, swap.Schedule)]);
                 var swapSeats = SeatsOf(swapState);
                 var swapNotes = NotesIn(swapSeats).Concat(InsideNotesIn(swapState, JudgedWatches(swapState.MovedIds))).ToList();
                 return new SpotVerdict(SpotRank.Swap, true, [], swap, NotChecked(judgedNotChecked, swapSeats), Notes: swapNotes,
-                    Improved: ImprovedIn(swapState, swapSeats, JudgedWatches(swapState.MovedIds)), Reach: ReachIn(swapState));
+                    Improved: ImprovedIn(swapState, swapSeats, JudgedWatches(swapState.MovedIds)), Reach: ReachIn(swapState), Stage: _stage);
             }
             if (fixes) return Verdict(SpotRank.FixesWithNewProblems);
             return Verdict(harms.Count > 0 ? SpotRank.Worse : SpotRank.HarmsNothing);
@@ -254,24 +294,41 @@ public static class SpotJudge
         /// </summary>
         private bool ImprovedIn(JudgedState state, SeatState? seats, IEnumerable<AccessWatch> judged)
         {
-            var seatsNow = seats is null ? null : _cache.SeatsNow;
-            if (judged.Any(w => Improvement.InWatch(_cache.FactsIn(w, state), _cache.FactsNow(w), seats, seatsNow))) return true;
+            // At the Quick stage no seat state is worked out for the spot: the seat state now stands in for it on both
+            // sides, so narrowing is set aside for watches counted now and the seats themselves are not compared.
+            var seatsNow = _route.UsesSeats ? _cache.SeatsNow : null;
+            var seatsThere = seats ?? seatsNow;
+            if (judged.Any(w => Improvement.InWatch(_cache.FactsIn(w, state), _cache.FactsNow(w), seatsThere, seatsNow))) return true;
             return !IsNow(seats) && Improvement.InSeats(seats!, _cache.SeatsNow);
         }
 
-        /// <summary>The seat state of a state; null when no watch of the route has a size or a ticked box (no seat harm or note can arise).</summary>
-        private SeatState? SeatsOf(JudgedState state) => _route.UsesSeats ? _cache.SeatsIn(state) : null;
+        /// <summary>
+        /// The seat state of a state at this judging's stage: the full one (Full), the seats-only one (Seats) or none
+        /// (Quick: no seat harm, note or unchecked watch is worked out). Null also when no watch of the route has a size
+        /// or a ticked box (no seat harm or note can arise).
+        /// </summary>
+        private SeatState? SeatsOf(JudgedState state) =>
+            !_route.UsesSeats ? null
+            : _stage switch
+            {
+                JudgeStage.Quick => null,
+                JudgeStage.Seats => _cache.SeatsOnlyIn(state),
+                _ => _cache.SeatsIn(state),
+            };
 
         /// <summary>Whether a seat state is the one now (nothing a watch covers moved), so it adds nothing to compare.</summary>
         private bool IsNow(SeatState? seats) => seats is null || ReferenceEquals(seats, _cache.SeatsNow);
 
         /// <summary>
         /// The harms a spot adds to a judged watch (<see cref="WatchHarm.New"/>), with narrowing dropped when the watch is
-        /// counted in seats in the state (<see cref="SeatHarm.DropSeatNarrowing"/>).
+        /// counted in seats in the state (<see cref="SeatHarm.DropSeatNarrowing"/>). At the Quick stage there is no seat
+        /// state for the spot (<paramref name="seats"/> null on a route that uses seats): the seat state now stands in
+        /// for it, so the narrowing of a watch counted now is held back for the Seats stage to judge.
         /// </summary>
         private IReadOnlyList<Harm> WatchHarmsNew(AccessWatch w, WatchFacts facts, SeatState? seats)
         {
             var harms = WatchHarm.New(_route.FactsAtStart(w), _cache.FactsNow(w), facts);
+            seats ??= _route.UsesSeats ? _cache.SeatsNow : null;
             return seats is null ? harms : SeatHarm.DropSeatNarrowing(harms, seats);
         }
 
