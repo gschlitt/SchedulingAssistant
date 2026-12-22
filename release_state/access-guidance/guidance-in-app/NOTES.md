@@ -8,6 +8,14 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
+- **Start here (2026-12-21, the session that built the seat figures):** read the sections at the end of this file
+  from "The answer by the pointer" on: the rows by the pointer, the watch's own settings, the seat figure on a watch
+  and its line, the drag box's students figure, signups on every core. Code: `GuidanceText.PlaceRows`/`PlaceFooter`,
+  `ScheduleGridView.MarkedLine` and `UpdateDragAccessBox`, `AccessWatchDetailViewModel` (`SaveSetting`,
+  `CommitStudents`), `Seats/SeatCheck.cs` (`MostSeated`, `MostHosted`, the `mostSeated` program), `AccessState`
+  (`HostedOf`, seat rules in `Compute`), `ScheduleGridViewModel.RunDragAccessAsync`, `SignupSimulation.RunOnCores`.
+  Next, early-stopped signups: "Can the seat program spot registration traps without simulating? (2026-12-18)",
+  finding (1), then `TypicalSignup.cs` (`Run`, `RunGroup`, `IsWorse`).
 - **Drag first (Greg, 2026-12-21; ledger step 2):** read "Direction: drag first, the map switched off" and "Drag
   first: judging in stages, the map switched off (built 2026-12-21)" at the end of this file, then `JudgeStage.cs`,
   `SpotJudge.cs` (`Judge` with a stage; `Effective`), `SpotCache.cs` (`SeatsOnlyIn`), `Seats/SeatState.cs`
