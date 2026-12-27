@@ -171,6 +171,31 @@ public sealed class GridFilterFocusTests : IDisposable
     private static void Tick(IEnumerable<FilterItemViewModel> list, string id) =>
         list.Single(i => i.Id == id).IsSelected = true;
 
+    // ── Undo and the cards ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Undoing an edit replaces that section's card only: the list and its other cards are the same objects. A rebuild
+    /// redraws every card, which made an undo lag behind the move it undid (Greg, 2026-12-22).
+    /// </summary>
+    [Fact]
+    public void AnUndo_ReplacesOneCard_AndKeepsTheOthers()
+    {
+        using var history = new SectionHistory(_fx.Db, _sectionStore, _sectionRepo, _semesterContext,
+            new FakeSectionCardState(), null, new Moq.Mock<IAppLogger>().Object);
+        var edited = _sectionStore.Sections.Single(s => s.SectionCode == "C1");
+        history.Record("Edit CHEM101 C1", () => { edited.Notes = "x"; _sectionRepo.Update(edited); });
+        var items = _list.SectionItems;
+        var before = items.OfType<SectionListItemViewModel>().ToDictionary(i => i.Section.Id);
+
+        Assert.True(history.Undo().Done);
+
+        Assert.Same(items, _list.SectionItems);
+        var after = _list.SectionItems.OfType<SectionListItemViewModel>().ToDictionary(i => i.Section.Id);
+        Assert.Equal(before.Keys.Order(), after.Keys.Order());
+        Assert.All(after, kv => Assert.Equal(kv.Key != edited.Id, ReferenceEquals(before[kv.Key], kv.Value)));
+        Assert.Equal("", after[edited.Id].Section.Notes);
+    }
+
     // ── The lists ──────────────────────────────────────────────────────────────
 
     /// <summary>Under All every list is the full list, exactly as before the focus existed.</summary>

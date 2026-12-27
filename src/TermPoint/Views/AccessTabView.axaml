@@ -9,8 +9,8 @@
 	b:DismissBehaviors.EscapeCommand="{Binding EscapeCommand}">
 
 	<!--
-		The Access tab (Access Analyzer, D17). DataContext: AccessTabViewModel. Three pages, one shown at a time:
-		the list (one row per watched tag, by name, each expanding in place to its detail), the page of a course checked alone (DataContext Detail), and Check all courses (DataContext Check). The
+		The Access tab (Access Analyzer, D17). DataContext: AccessTabViewModel. Four pages, one shown at a time:
+		the list (one row per watched tag, by name, each expanding in place to its detail), the page of a course checked alone (DataContext Detail), Check all courses (DataContext Check), and the route that is on (DataContext Route). The
 		detail is AccessWatchDetailView, which takes its styles from this view.
 		The wording comes from the view models (AccessText). Marks are Paths shown by direct bools, never
 		class-conditioned styles; chevrons are Paths too (the WASM fonts lack the glyphs). Escape backs out one page
@@ -112,6 +112,17 @@
 					ToolTip.ShowOnDisabled="True"
 					ToolTip.Tip="{Binding AddWatchTip}" />
 			</DockPanel>
+
+			<!--  A route is on and the user left its page: its heading leads back  -->
+			<Button
+				Classes="alink"
+				Margin="0,0,0,6"
+				HorizontalAlignment="Left"
+				Command="{Binding ShowRoutePageCommand}"
+				DockPanel.Dock="Top"
+				IsVisible="{Binding Route.IsActive, FallbackValue=False}">
+				<TextBlock Text="{Binding Route.Heading}" TextDecorations="Underline" TextWrapping="Wrap" />
+			</Button>
 
 			<!--  Until access watches are set up (8f): the invite while editing, or the quiet read-only line  -->
 			<Border
@@ -427,6 +438,91 @@
 					<StackPanel IsVisible="{Binding HasRun}" Spacing="2">
 						<TextBlock Classes="quiet" IsVisible="{Binding FooterLead, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding FooterLead}" />
 						<TextBlock Classes="quiet" Text="{Binding SeparateLabsText}" />
+					</StackPanel>
+				</StackPanel>
+			</ScrollViewer>
+		</DockPanel>
+
+		<!--  ═════════════ Page 4: the route that is on (Greg, 2026-12-22; wireframe access-route-r2) ═════════════
+		      What is next, how the watches compare with the route's start, the steps so far, and the ways out. It does not
+		      take the focus: the user goes on dragging in the grid.  -->
+		<DockPanel DataContext="{Binding Route}" IsVisible="{Binding $parent[UserControl].DataContext.IsRoutePage}">
+
+			<Button
+				Classes="alink"
+				Margin="0,0,0,3"
+				HorizontalAlignment="Left"
+				Command="{Binding $parent[UserControl].DataContext.LeaveRoutePageCommand}"
+				DockPanel.Dock="Top">
+				<StackPanel Orientation="Horizontal" Spacing="3">
+					<Path Width="9" Height="9" VerticalAlignment="Center" Data="{StaticResource ChevronLeftIcon}" Fill="{StaticResource TextSecondary}" Stretch="Uniform" />
+					<TextBlock VerticalAlignment="Center" Text="{Binding $parent[UserControl].DataContext.LeaveRouteText}" />
+				</StackPanel>
+			</Button>
+
+			<!--  The ways out, always in view under the scrolling part  -->
+			<StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" Spacing="4">
+				<TextBlock Classes="body" IsVisible="{Binding UndoMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding UndoMessage}" />
+				<StackPanel Orientation="Horizontal" Spacing="6">
+					<Button Classes="abtn" Command="{Binding StopCommand}" Content="{Binding EndText}" ToolTip.Tip="{Binding EndTip}" />
+					<Button Classes="abtn" Command="{Binding BackToStartCommand}" Content="{Binding BackToStartText}" IsVisible="{Binding HasSteps}" ToolTip.Tip="{Binding BackToStartTip}" />
+				</StackPanel>
+			</StackPanel>
+
+			<ScrollViewer VerticalScrollBarVisibility="Auto">
+				<StackPanel Spacing="3">
+					<TextBlock
+						FontSize="{StaticResource FontSizeAccessHeading}"
+						FontWeight="Bold"
+						Foreground="{StaticResource TextPrimary}"
+						Text="{Binding Heading}"
+						TextWrapping="Wrap" />
+					<TextBlock Classes="body" Text="{Binding BarText}" />
+
+					<StackPanel Margin="0,5,0,0" IsVisible="{Binding HasChecking}" Spacing="1">
+						<TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding CheckingHeading}" />
+						<ItemsControl ItemsSource="{Binding CheckingRows}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate>
+									<Grid Margin="0,1" ColumnDefinitions="14,Auto,*">
+										<Panel Margin="0,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+											<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource AccessDragBoxBadBorder}" IsVisible="{Binding IsWorse}" />
+											<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource GuidanceSpotGreenBorder}" IsVisible="{Binding IsSame}" />
+											<Path Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Data="{StaticResource SmallCheckIcon}" IsVisible="{Binding IsBetter}" Stretch="Uniform" Stroke="{StaticResource GuidanceSpotGreenBorder}" StrokeThickness="2" />
+										</Panel>
+										<TextBlock Grid.Column="1" Classes="body" Margin="0,0,8,0" FontWeight="SemiBold" Text="{Binding Name}" />
+										<TextBlock Grid.Column="2" Classes="body" Text="{Binding Reason}" />
+									</Grid>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+						<TextBlock Classes="quiet" IsVisible="{Binding CheckingNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding CheckingNote}" />
+					</StackPanel>
+
+					<StackPanel Margin="0,5,0,0" IsVisible="{Binding HasSteps}" Spacing="1">
+						<TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding StepsHeading}" />
+						<ItemsControl ItemsSource="{Binding Steps}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate>
+									<Grid Margin="0,1" ColumnDefinitions="Auto,*,Auto">
+										<TextBlock Classes="body" Margin="0,0,5,0" Text="{Binding NumberText}" />
+										<TextBlock Grid.Column="1" Classes="body" Text="{Binding Label}" />
+										<Button
+											Grid.Column="2"
+											Classes="alink"
+											Margin="6,0,0,0"
+											VerticalAlignment="Top"
+											Command="{Binding $parent[ItemsControl].DataContext.BackToCommand}"
+											CommandParameter="{Binding}"
+											IsVisible="{Binding !IsLast}"
+											ToolTip.Tip="{Binding BackTip}">
+											<TextBlock Text="{Binding BackText}" TextDecorations="Underline" />
+										</Button>
+										<TextBlock Grid.Column="2" Classes="quiet" Margin="6,0,0,0" IsVisible="{Binding IsLast}" Text="{Binding HereText}" />
+									</Grid>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
 					</StackPanel>
 				</StackPanel>
 			</ScrollViewer>

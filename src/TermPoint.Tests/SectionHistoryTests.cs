@@ -225,6 +225,79 @@ public sealed class SectionHistoryTests : IDisposable
         Assert.False(_history.UndoAll().Done);
     }
 
+    /// <summary>The section each store reload named as the one edited (null: anything may have changed).</summary>
+    private List<string?> WatchReloads()
+    {
+        var seen = new List<string?>();
+        _store.SectionsChanged += () => seen.Add(_store.EditedSectionId);
+        return seen;
+    }
+
+    /// <summary>
+    /// Undoing or redoing an edit of one section names it to the store, so the section list replaces one card; an add, a
+    /// delete or a step of two sections names none, so the list is rebuilt (Greg, 2026-12-22: undo lagged behind the edit).
+    /// </summary>
+    [Fact]
+    public void UndoAndRedo_NameTheOneEditedSection_OnlyWhenItExistedBeforeAndAfter()
+    {
+        var a = Seed(Make("A")); var b = Seed(Make("B"));
+        var reloads = WatchReloads();
+
+        _history.Record("Edit A", () => { a.Notes = "x"; _sections.Update(a); });
+        _history.Undo(); _history.Redo();
+        Assert.Equal(new[] { a.Id, a.Id }, reloads);
+
+        reloads.Clear();
+        _history.Record("Add C", () => _sections.Insert(Make("C")));
+        _history.Undo(); _history.Redo();
+        _history.Record("Delete B", () => _sections.Delete(b.Id));
+        _history.Undo();
+        _history.Record("Swap", () => { a.Notes = "y"; _sections.Update(a); b.Notes = "y"; _sections.Update(b); });
+        _history.Undo();
+        Assert.Equal(new string?[] { null, null, null, null }, reloads);
+    }
+
+    /// <summary>Undoing several steps reloads the store once: naming the section when all were edits of it, else none.</summary>
+    [Fact]
+    public void SeveralSteps_ReloadOnce()
+    {
+        var a = Seed(Make("A")); var b = Seed(Make("B"));
+        var reloads = WatchReloads();
+        void Edit(Section s, string notes) => _history.Record(notes, () => { s.Notes = notes; _sections.Update(s); });
+
+        Edit(a, "1"); Edit(a, "2"); Edit(a, "3");
+        Assert.True(_history.UndoAll().Done);
+        Assert.Equal(new[] { a.Id }, reloads);
+
+        reloads.Clear();
+        Edit(a, "4"); Edit(b, "5");
+        Assert.True(_history.UndoAll().Done);
+        Assert.Equal(new string?[] { null }, reloads);
+        Assert.False(_history.HasUnsavedChanges);
+        Assert.All(_store.Sections, s => Assert.Equal("", s.Notes));
+    }
+
+    /// <summary>An undo of several steps that is refused part way still shows the steps it did undo.</summary>
+    [Fact]
+    public void ARefusalPartWay_StillShowsWhatWasUndone()
+    {
+        var a = Seed(Make("A")); var b = Seed(Make("B"));
+        _history.Record("Edit A", () => { a.Notes = "x"; _sections.Update(a); });
+        _history.Record("Edit B", () => { b.Notes = "x"; _sections.Update(b); });
+        using (_history.PauseRecording())
+            Raw($"UPDATE Sections SET data = json_set(data, '$.notes', 'changed another way') WHERE id = '{a.Id}'");
+        var reloads = WatchReloads();
+
+        var result = _history.UndoAll();
+
+        Assert.True(result.Done);
+        Assert.Equal(HistoryText.HistoryCut, result.Message);
+        Assert.Equal(new[] { b.Id }, reloads);
+        Assert.Equal("", _store.Sections.Single(s => s.Id == b.Id).Notes);
+        Assert.False(_history.CanUndo);
+        Assert.True(_history.HasUnsavedChanges);
+    }
+
     /// <summary>With a card open, undo is refused with the grid's message and nothing is touched; it works once the card closes.</summary>
     [Fact]
     public void ACardOpen_RefusesUndo_AndTouchesNothing()

@@ -12,6 +12,8 @@ public enum AccessTabPage
     Detail,
     /// <summary>Check all courses.</summary>
     Check,
+    /// <summary>The "I need to move this" route that is on.</summary>
+    Route,
 }
 
 /// <summary>

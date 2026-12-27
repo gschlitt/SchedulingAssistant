@@ -121,9 +121,25 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private bool _isAccessDetached;
 
     /// <summary>
-    /// True when the dot on the Access tab shows: some watch needs a look and the Access tab is not the one on show.
+    /// True when the dot on the Access tab shows: some watch needs a look, or a route is on, and the Access tab is not
+    /// the one on show.
     /// </summary>
-    public bool ShowAccessDot => AccessTabVm.NeedsALook && !IsAccessTabSelected;
+    public bool ShowAccessDot => (AccessTabVm.NeedsALook || AccessTabVm.Route is { IsActive: true }) && !IsAccessTabSelected;
+
+    /// <summary>Brings the detached Access window to the front; set by MainWindow while it is detached, else null.</summary>
+    public Action? BringAccessWindowForward { get; set; }
+
+    /// <summary>A route started: brings its page into view, in the tab or in the detached window. Started or ended, the dot follows.</summary>
+    /// <param name="route">The route.</param>
+    private void OnRouteOnOrOff(GridView.GuidanceRouteViewModel route)
+    {
+        if (route.IsActive)
+        {
+            if (IsAccessDetached) BringAccessWindowForward?.Invoke();
+            else IsAccessTabSelected = true;
+        }
+        OnPropertyChanged(nameof(ShowAccessDot));
+    }
 
     /// <summary>Shows the Workload tab.</summary>
     [RelayCommand]
@@ -860,6 +876,9 @@ public partial class MainWindowViewModel : ViewModelBase
         };
         accessTabVm.PropertyChanged += (_, e) =>
         { if (e.PropertyName == nameof(AccessTabViewModel.NeedsALook)) OnPropertyChanged(nameof(ShowAccessDot)); };
+        if (accessTabVm.Route is { } route)
+            route.PropertyChanged += (_, e) =>
+            { if (e.PropertyName == nameof(GridView.GuidanceRouteViewModel.IsActive)) OnRouteOnOrOff(route); };
         TourOverlayVm         = new TourOverlayViewModel(tourRunner);
 
         // Wire the Room Availability Browser ghost block callback

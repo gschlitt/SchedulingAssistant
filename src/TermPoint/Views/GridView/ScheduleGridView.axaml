@@ -155,15 +155,15 @@
 			</Border>
 		</ScrollViewer>
 
-		<!--  Row 3: the route bar of Access guidance ("I need to move this"), only while a route is on. Draft wording  -->
-		<!--  (Greg approved building it, 2026-12-15); the text comes from GuidanceRouteViewModel.  -->
+		<!--  Row 3: the route bar of Access guidance, only with the developer switch that shows the drag map: the route's  -->
+		<!--  page is in the Access tab (Greg, 2026-12-22). The text comes from GuidanceRouteViewModel.  -->
 		<Border
 			Grid.Row="3"
 			Padding="{StaticResource RouteBarPadding}"
 			Background="{StaticResource RouteBarBackground}"
 			BorderBrush="{StaticResource RouteBarBorder}"
 			BorderThickness="0,1,0,0"
-			IsVisible="{Binding Route.IsActive}">
+			IsVisible="{Binding Route.ShowsBar}">
 			<DockPanel>
 				<Button
 					Padding="6,1"

@@ -8,9 +8,12 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Start here (2026-12-21, latest session):** the last two sections of this file, "The after-drop wait on UVic" and "The
-  watch's line: alone, then with the others". Code: `SeatCheck.MostHostedWithOthers`, `SeatSolver.Open`,
-  `AccessText.HostedPhrase`, `DeferredList`. Next is Greg's eye pass on GT, then the route panel (ledger steps 1 and 2).
+- **Start here (2026-12-27, latest session):** the last two sections of this file, "Route panel, next slice: the route in
+  the Access tab" and "Undo lagged behind the move it undid". Code: `GuidanceRouteViewModel` (class remarks, `OnHistoryChanged`,
+  `TakeTimetableAsync`), `RouteSession.Standing`, `GuidanceText.CheckingRows`, page 4 of `Views/AccessTabView.axaml`,
+  `SectionHistory.ShowApplied`. Next is Greg's eye pass on GT, then the rest of the route panel (ledger steps 1 and 2).
+- **The watch's line and the after-drop wait (2026-12-21):** the two sections before those. Code:
+  `SeatCheck.MostHostedWithOthers`, `SeatSolver.Open`, `AccessText.HostedPhrase`, `DeferredList`.
 - **The seat figures and the rows by the pointer (2026-12-21):** read the sections at the end of this file
   from "The answer by the pointer" on: the rows by the pointer, the watch's own settings, the seat figure on a watch
   and its line, the drag box's students figure, signups on every core. Code: `GuidanceText.PlaceRows`/`PlaceFooter`,
@@ -1529,3 +1532,52 @@ good seatings is found may differ from before, so a harm may name other sections
 start alike, so they agree. The solver's 10 s limit is per solve, as before.
 *The red note* comes from inline markup (`{AccessMarkAttention}`, `InlineFormatter` now takes a brush's resource key), on the
 closed row and the open watch's line. Not checked on screen.
+
+## Route panel, next slice: the route in the Access tab (built 2026-12-22, not seen on screen)
+
+*Shape.* **In the Access tab, and the bar under the grid goes** (Greg, 2026-12-22: the wireframe `access-route-r2` has the
+route so far in the Access panel; "I'm not sure why we need the bar at all"). Opus had proposed growing the bar, against
+the wireframe and charter principle 7. The route is a page of the Access tab, like Check all courses: heading and what is
+next; "Checking", one marked row per watch covered (the rows of the pointer's box, `GuidanceText.PlaceRows`, but measured
+from the route's start to now); the steps, with "Back to here"; the ways out. Starting a route brings the Access tab to the
+front (or its window, when detached). "Also fix" stays a popup by the pointer. The bar stays only for the developer map
+switch, whose verdicts have no other place. While the Workload tab is in
+front during a route, the Access tab shows its usual dot.
+*Why it is small.* `SectionHistory` already has `UndoTo(stepId)` and `UndoableSteps`. The steps are those recorded
+since the route began; "Back to here" is `UndoTo` of the step after it, "Back to start" is `UndoTo` of the first. So no
+new write path, and the open-card refusal comes with it. Edits made elsewhere during the route are steps too, so
+"Back to start" takes them back as well; its hover says so.
+*Found by reading the code, fixed by this slice:* after an Undo the route's line keeps its old line ("Done: ...") until the next meeting is
+lifted, since only a lift rebases the route. The slice must follow the history's `Changed`, off the UI thread, without
+working a drop out twice (the drop's own save raises it too). A save doesn't end a route yet either; the charter says it does.
+*Draft wording* (the wireframe's names): "Back to here", "Back to start", "Stop here", which reads "Done" at the finish;
+hovers "Undoes the steps after this one.", "Undoes every change since you started, 3 steps.", "Ends this. Your moves
+stay."
+*Overage (separate, small):* the store and the engine are built, nothing in the app sets it. Draft: in the Access tab,
+"Sections may go over capacity by [0] %". With one set, the students hovers' "at or below capacity" would become "at
+most 10% over capacity".
+*Built* (Greg: "Build it"). `GuidanceRouteViewModel` is a singleton shared by the grid and `AccessTabViewModel`
+(`AccessTabPage.Route`); rationale in its class remarks.
+- *Where the route stands:* `RouteSession.Standing()` returns the same `DropResult` a drop does; the rows come from
+  `GuidanceText.CheckingRows`, sharing one row builder with `PlaceRows`. A watch that can't be judged gets no green dot
+  and is named under "Not checked".
+- *Following the timetable:* `AccessState.Changed` queues a check behind any drop being worked out. A drop's own save raises it
+  before `Dropped` is called, hence the `Task.Yield`; the check then finds nothing left to do.
+- *New clashes count against "Done"* (Opus, not asked of Greg yet): `RouteAnalysis` looks at watches only, so a move that
+  double-booked an instructor was called "Done ... Nothing TermPoint checks got worse".
+- *Back to start* ends the route, unless the undo was refused or left something out: then the route stays, with the undo's message.
+- *Leaving the page* (back link, Escape) keeps the route on; the watch list shows the route's heading as a link back.
+- Tests: `GuidanceRoutePageTests` drives it over a real `SectionHistory`. The views are compiled only: the tests can't draw them.
+- *Full suite (2026-12-25):* 5,801 passed, 134 skipped, 1 failed: `AnUndo_IsFollowed` crashed closing its database. After an
+  undo the route rereads the database (`BuildNames`, `AccessState.Current`), on the UI thread in the app but on a pool thread in
+  the test, so two threads used one connection. No app change: the tests now run under `OneThread`. Repeats failed 1 in
+  12 before and 0 in 43 after. The suite was not repeated, since only test code changed.
+
+## Undo lagged behind the move it undid (2026-12-22, fixed; not guidance, in 1.2.5 too)
+
+*Cause:* `SectionHistory` reloaded `SectionStore` without naming the edited section, so the section list rebuilt every card;
+`adf5de0` (2026-11-28) had given grid drops that name and left undo out. A grid filter doesn't help (it only
+highlights cards); the subject focus does. The app's log showed about 0.25 s per rebuild on GT before the cards are laid out.
+*Fix:* undo and redo of an edit to one existing section name it, and undoing several steps reloads once, at the end or where
+it was refused. Adds, deletes and swaps still rebuild the list. Nothing written to the database changed.
+*Not timed in the app.* If an undo still lags, time its parts there next.

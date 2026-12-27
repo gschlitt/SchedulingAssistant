@@ -307,7 +307,9 @@ public sealed class SectionHistory : IDisposable
     private static HistoryResult Nothing(string message) => new(false, message, null);
 
     /// <summary>
-    /// Undoes or redoes the given steps in order, one at a time, after the guards. Stops at the first refusal.
+    /// Undoes or redoes the given steps in order, one at a time, after the guards. Stops at the first refusal. The section
+    /// store is reloaded once, after the last step applied (also after a refusal or an exception part way), not per step:
+    /// every reload redraws the views.
     /// </summary>
     /// <param name="steps">The steps, in the order to apply them.</param>
     /// <param name="undo">True for undo; false for redo.</param>
@@ -319,15 +321,25 @@ public sealed class SectionHistory : IDisposable
 
         var sentences = new List<string>();
         string? last = null, select = null, notShown = null;
-        foreach (var step in steps)
+        var edited = new HashSet<string?>();
+        try
         {
-            var result = Apply(step, undo);
-            if (result.Refusal is not null)
-                return last is null ? Nothing(result.Refusal) : new HistoryResult(true, result.Refusal, select);
-            last = step.Label;
-            select = result.SectionIdToSelect ?? select;
-            notShown = result.NotShownSemester;
-            sentences.AddRange(result.Sentences);
+            foreach (var step in steps)
+            {
+                var result = Apply(step, undo);
+                if (result.Refusal is not null)
+                    return last is null ? Nothing(result.Refusal) : new HistoryResult(true, result.Refusal, select);
+                last = step.Label;
+                select = result.SectionIdToSelect ?? select;
+                notShown = result.NotShownSemester;
+                sentences.AddRange(result.Sentences);
+                edited.Add(result.EditedSectionId);
+            }
+        }
+        finally
+        {
+            // One and the same existing section all along: the section list replaces its card. Else it is rebuilt.
+            if (last is not null) ShowApplied(edited.Count == 1 ? edited.Single() : null);
         }
 
         var message = undo
@@ -336,19 +348,40 @@ public sealed class SectionHistory : IDisposable
         return new HistoryResult(true, message, select);
     }
 
+    /// <summary>
+    /// After steps were applied: reloads the section store, re-arms the dirty signal when nothing is left to save, and
+    /// raises <see cref="Changed"/>.
+    /// </summary>
+    /// <param name="editedSectionId">
+    /// The one existing section the steps changed, or null when anything else changed. Passed to
+    /// <see cref="SectionStore.Reload"/>, as a grid drop does: without it every undo rebuilt all the section list's cards
+    /// and lagged behind the move it undid (Greg, 2026-12-22).
+    /// </param>
+    private void ShowApplied(string? editedSectionId)
+    {
+        _store.Reload(_sectionRepo, _semesters.SelectedSemesters.Select(s => s.Semester.Id), editedSectionId);
+
+        // Nothing left to save: re-arm the dirty signal, so the very next write shows "unsaved" again.
+        Refresh();
+        if (!LogHasUnsaved()) _db.ResetDirty();
+        Reevaluate();
+    }
+
     /// <summary>What <see cref="Apply"/> found and did for one step.</summary>
     /// <param name="Refusal">Why the step was not applied; null when it was.</param>
     /// <param name="SectionIdToSelect">The step's first section that still exists.</param>
     /// <param name="NotShownSemester">The step's semester when it is not shown; else null.</param>
     /// <param name="Sentences">Sentences about what was not put back.</param>
+    /// <param name="EditedSectionId">The step's section when it has only one, which existed before and after; else null.</param>
     private sealed record StepOutcome(
-        string? Refusal, string? SectionIdToSelect, string? NotShownSemester, IReadOnlyList<string> Sentences);
+        string? Refusal, string? SectionIdToSelect, string? NotShownSemester, IReadOnlyList<string> Sentences,
+        string? EditedSectionId = null);
 
     /// <summary>
     /// Undoes or redoes one step. Checks every section it touched against the step's result first (so nothing is
     /// written unless all match); leaves out references to things deleted since; keeps a section deleted when its course
-    /// or semester is gone; writes the rows in one transaction after <see cref="IDatabaseContext.MarkDirty"/>; reloads the
-    /// section store.
+    /// or semester is gone; writes the rows in one transaction after <see cref="IDatabaseContext.MarkDirty"/>. The
+    /// caller then shows it (<see cref="ShowApplied"/>).
     /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="undo">True to undo (write the old rows back); false to redo (write the new rows).</param>
@@ -380,11 +413,13 @@ public sealed class SectionHistory : IDisposable
         var sentences = new List<string>();
         string? select = null;
         SectionRow? shownRow = null;
+        string? edited = null;
         foreach (var (id, target, current, expected) in items)
         {
             shownRow ??= target ?? expected ?? current;
             var row = DecideTarget(target, sentences);
             if (row is not null) select ??= id;
+            if (items.Count == 1 && row is not null && current is not null) edited = id;
             if (!SameRow(row, current)) writes.Add((id, row));
         }
 
@@ -415,14 +450,7 @@ public sealed class SectionHistory : IDisposable
             }
         }
 
-        _store.Reload(_sectionRepo, _semesters.SelectedSemesters.Select(s => s.Semester.Id));
-
-        // Nothing left to save: re-arm the dirty signal, so the very next write shows "unsaved" again.
-        Refresh();
-        if (!LogHasUnsaved()) _db.ResetDirty();
-        Reevaluate();
-
-        return new StepOutcome(null, select, NotShownSemesterOf(shownRow), sentences);
+        return new StepOutcome(null, select, NotShownSemesterOf(shownRow), sentences, edited);
     }
 
     /// <summary>

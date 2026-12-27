@@ -1716,9 +1716,14 @@ public partial class MainWindow : Window, ILifecyclePrompts, ISessionHost
         var vm = Vm;
         DetachSlot(slot, ref _accessWindow,
             () => new AccessTabView { DataContext = vm.AccessTabVm },
-            () => { slot.IsVisible = true; _accessWindow = null; vm.IsAccessDetached = false; vm.IsAccessTabSelected = true; },
+            () => { slot.IsVisible = true; _accessWindow = null; vm.BringAccessWindowForward = null; vm.IsAccessDetached = false; vm.IsAccessTabSelected = true; },
             title: "Access");
-        if (_accessWindow is not null) { vm.IsAccessDetached = true; vm.IsAccessTabSelected = false; }
+        if (_accessWindow is not null)
+        {
+            vm.IsAccessDetached = true;
+            vm.IsAccessTabSelected = false;
+            vm.BringAccessWindowForward = () => _accessWindow?.Activate();
+        }
     }
 
     private void OnScheduleGridDetach(object? sender, EventArgs e)

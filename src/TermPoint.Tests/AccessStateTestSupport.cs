@@ -3,6 +3,7 @@ using TermPoint.Data.Repositories;
 using TermPoint.Services;
 using TermPoint.Services.Access;
 using TermPoint.ViewModels.Access;
+using TermPoint.ViewModels.GridView;
 using TermPoint.ViewModels.Management;
 
 namespace TermPoint.Tests;
@@ -33,15 +34,17 @@ internal static class AccessStateTestSupport
     /// <param name="toggler">The eye and the Multi-campus box.</param>
     /// <param name="setup">The access setup service.</param>
     /// <param name="picture">Receives the open watch the tab shares with its pages, so a test can look at it.</param>
+    /// <param name="route">The route shown as the tab's fourth page; null for none.</param>
     /// <returns>The tab.</returns>
     public static AccessTabViewModel TabFor(
         IDatabaseContext db, AccessState state, SemesterContext semesters, SectionStore sectionStore,
-        AccessWatchToggler toggler, AccessSetupService setup, out AccessPicture picture)
+        AccessWatchToggler toggler, AccessSetupService setup, out AccessPicture picture,
+        GuidanceRouteViewModel? route = null)
     {
         picture = new AccessPicture(state);
         var campuses = new CampusRepository(db);
         var detail = new AccessWatchDetailViewModel(picture, state, toggler, semesters, campuses, sectionStore);
         var check = new AccessCheckViewModel(state, picture, setup, semesters, campuses, sectionStore);
-        return new AccessTabViewModel(state, semesters, campuses, toggler, setup, picture, detail, check, sectionStore);
+        return new AccessTabViewModel(state, semesters, campuses, toggler, setup, picture, detail, check, sectionStore, route);
     }
 }

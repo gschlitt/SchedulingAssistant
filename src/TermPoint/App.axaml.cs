@@ -796,12 +796,16 @@ public partial class App : Application
         // The Access tab beside Workload (desktop and WASM demo).
         services.AddSingleton<AccessWatchDetailViewModel>();
         services.AddSingleton<AccessCheckViewModel>();
+        // The "I need to move this" route: started from the grid, shown as a page of the Access tab.
+        services.AddSingleton<GuidanceRouteViewModel>(sp => new GuidanceRouteViewModel(
+            sp.GetRequiredService<AccessState>(), sp.GetRequiredService<IInstructorRepository>(),
+            sp.GetRequiredService<IRoomRepository>(), history: sp.GetRequiredService<SectionHistory>()));
         services.AddSingleton<AccessTabViewModel>(sp => new AccessTabViewModel(
             sp.GetRequiredService<AccessState>(), sp.GetRequiredService<SemesterContext>(),
             sp.GetRequiredService<ICampusRepository>(), sp.GetRequiredService<AccessWatchToggler>(),
             sp.GetRequiredService<AccessSetupService>(), sp.GetRequiredService<AccessPicture>(),
             sp.GetRequiredService<AccessWatchDetailViewModel>(), sp.GetRequiredService<AccessCheckViewModel>(),
-            sp.GetRequiredService<SectionStore>()));
+            sp.GetRequiredService<SectionStore>(), sp.GetRequiredService<GuidanceRouteViewModel>()));
         services.AddSingleton<SectionListViewModel>();
         services.AddSingleton<ISectionCardState>(sp => sp.GetRequiredService<SectionListViewModel>());
         services.AddSingleton<MeetingListViewModel>();
@@ -839,7 +843,8 @@ public partial class App : Application
             // The open access watch: the grid shows its sections and redraws when it changes.
             sp.GetRequiredService<AccessPicture>(),
             // Wraps the drag-move and the right-click menu's saves as undo steps.
-            sp.GetRequiredService<SectionHistory>()));
+            sp.GetRequiredService<SectionHistory>(),
+            sp.GetRequiredService<GuidanceRouteViewModel>()));
         services.AddSingleton<WorkloadPanelViewModel>(sp => new WorkloadPanelViewModel(
             sp.GetRequiredService<IInstructorRepository>(),
             sp.GetRequiredService<ISectionRepository>(),

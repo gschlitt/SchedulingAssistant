@@ -34,7 +34,17 @@ public enum PlaceLook
 /// <param name="Look">The mark.</param>
 /// <param name="Name">The watch's name, or "Instructor clash" / "Room clash".</param>
 /// <param name="Reason">Why, e.g. "Strands CIVL204 101"; null for a plain green dot.</param>
-public sealed record PlaceRow(PlaceLook Look, string Name, string? Reason);
+public sealed record PlaceRow(PlaceLook Look, string Name, string? Reason)
+{
+    /// <summary>Whether the mark is the red dot (the view shows one of three marks by these).</summary>
+    public bool IsWorse => Look == PlaceLook.Worse;
+
+    /// <summary>Whether the mark is the green check.</summary>
+    public bool IsBetter => Look == PlaceLook.Better;
+
+    /// <summary>Whether the mark is the green dot.</summary>
+    public bool IsSame => Look == PlaceLook.Same;
+}
 
 /// <summary>
 /// The words of the "I need to move this" route: the problem names, the heading, the line for the spot under the
@@ -46,6 +56,41 @@ public sealed record PlaceRow(PlaceLook Look, string Name, string? Reason);
 /// </summary>
 public static class GuidanceText
 {
+    // The route's page of the Access tab: approved wording (Greg, 2026-12-22), down to BackToStartTip.
+
+    /// <summary>The heading over the watches the route checks.</summary>
+    public const string CheckingHeading = "Checking";
+
+    /// <summary>The heading over the route's steps.</summary>
+    public const string StepsHeading = "Steps";
+
+    /// <summary>The link on a step that undoes the steps after it.</summary>
+    public const string BackToHere = "Back to here";
+
+    /// <summary>What the last step says instead of the link.</summary>
+    public const string YouAreHere = "(you are here)";
+
+    /// <summary>The button that ends the route, before the finish.</summary>
+    public const string StopHere = "Stop here";
+
+    /// <summary>The same button at the finish.</summary>
+    public const string EndDone = "Done";
+
+    /// <summary>The button that undoes the whole route.</summary>
+    public const string BackToStart = "Back to start";
+
+    /// <summary>The hover of <see cref="StopHere"/> and <see cref="EndDone"/>.</summary>
+    public const string EndTip = "Ends this. Your moves stay.";
+
+    /// <summary>The hover of <see cref="BackToHere"/>.</summary>
+    public const string BackToHereTip = "Undoes the steps after this one.";
+
+    /// <summary>The hover of <see cref="BackToStart"/>.</summary>
+    /// <param name="steps">How many steps it undoes.</param>
+    /// <returns>"Undoes every change since you started, 3 steps."</returns>
+    public static string BackToStartTip(int steps) =>
+        $"Undoes every change since you started, {steps} {(steps == 1 ? "step" : "steps")}.";
+
     /// <summary>The ellipsis, written as an escape so the file's encoding cannot matter.</summary>
     private const string Ellipsis = "…";
 
@@ -271,9 +316,54 @@ public static class GuidanceText
         GuidanceNames names, string? movedSectionId)
     {
         if (verdict is null) return [];
+        IReadOnlyList<RouteProblem> goals = !verdict.Fixes ? []
+            : current.Kind == RouteProblemKind.Declared ? current.AlsoFix ?? [] : [current];
+        return Rows(verdict.Harms, goals, watchIds, names, movedSectionId);
+    }
+
+    /// <summary>
+    /// The rows under "Checking" on the route's page: how each watch the route checks compares with the route's start,
+    /// marked as the box by the pointer marks a place (<see cref="PlaceRows"/>), then a row per new clash. A watch that
+    /// could not be judged gets no row unless something is known to be worse; <see cref="CheckingNote"/> names it.
+    /// </summary>
+    /// <param name="standing">Where the route stands.</param>
+    /// <param name="names">Names the watches, sections, instructors and rooms.</param>
+    /// <returns>The rows; empty when no watch covers what the route touched and nothing clashes.</returns>
+    public static IReadOnlyList<PlaceRow> CheckingRows(DropResult standing, GuidanceNames names)
+    {
+        var analysis = standing.Analysis;
+        // A shared seat harm is listed under each watch it names: count it once, Rows spreads it again.
+        var harms = analysis.WorseThanStart.Values.SelectMany(h => h).Distinct().Concat(standing.NewClashes).ToList();
+        var watchIds = analysis.Checked.Select(w => w.TagId).Except(standing.UncheckedWatchIds).ToList();
+        return Rows(harms, standing.GoalsFixed, watchIds, names, null);
+    }
+
+    /// <summary>The small line under <see cref="CheckingRows"/>: the watches that could not be judged, or that no watch covers the section.</summary>
+    /// <param name="standing">Where the route stands.</param>
+    /// <param name="names">Names the watches.</param>
+    /// <returns>The line, or null when there is nothing to say.</returns>
+    public static string? CheckingNote(DropResult standing, GuidanceNames names) =>
+        standing.UncheckedWatchIds.Count > 0 ? NotCheckedList(standing.UncheckedWatchIds, names)
+        : standing.Analysis.Checked.Count == 0 ? NoWatchLine
+        : null;
+
+    /// <summary>"Not checked: MECH-Y3, CIVL-Y2."</summary>
+    private static string NotCheckedList(IReadOnlyList<string> watchIds, GuidanceNames names) =>
+        "Not checked: " + string.Join(", ", watchIds.Select(names.Watch)) + ".";
+
+    /// <summary>What <see cref="PlaceRows"/> and <see cref="CheckingRows"/> share: one row per watch (two when it is both harmed and fixed), then the clashes.</summary>
+    /// <param name="harms">The harms.</param>
+    /// <param name="goalsFixed">The problems the user set out to fix that are fixed.</param>
+    /// <param name="watchIds">The watches to list, in order; others follow when a harm or a fixed problem names them.</param>
+    /// <param name="names">Names the watches, sections, instructors and rooms.</param>
+    /// <param name="movedSectionId">The held section, left out of a clash's text; null to name both sections.</param>
+    /// <returns>The rows.</returns>
+    private static IReadOnlyList<PlaceRow> Rows(IEnumerable<Harm> harms, IReadOnlyList<RouteProblem> goalsFixed,
+        IReadOnlyList<string> watchIds, GuidanceNames names, string? movedSectionId)
+    {
         var worse = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var clashes = new List<PlaceRow>();
-        foreach (var harm in verdict.Harms)
+        foreach (var harm in harms)
         {
             if (harm.Kind is HarmKind.InstructorClash or HarmKind.RoomClash)
             {
@@ -289,13 +379,12 @@ public static class GuidanceText
             }
         }
         var fixedReasons = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        if (verdict.Fixes)
-            foreach (var goal in current.Kind == RouteProblemKind.Declared ? current.AlsoFix ?? [] : [current])
-                if (goal.WatchId is { } id)
-                {
-                    if (!fixedReasons.TryGetValue(id, out var reasons)) fixedReasons[id] = reasons = [];
-                    reasons.Add(FixedReason(goal, names));
-                }
+        foreach (var goal in goalsFixed)
+            if (goal.WatchId is { } id)
+            {
+                if (!fixedReasons.TryGetValue(id, out var reasons)) fixedReasons[id] = reasons = [];
+                reasons.Add(FixedReason(goal, names));
+            }
 
         var rows = new List<PlaceRow>();
         var listed = watchIds.Concat(worse.Keys.Concat(fixedReasons.Keys).Where(id => !watchIds.Contains(id)));
@@ -322,7 +411,7 @@ public static class GuidanceText
     {
         if (verdict is null) return WorkingThisOut;
         var parts = new List<string>();
-        if (verdict.UncheckedWatchIds.Count > 0) parts.Add("Not checked: " + string.Join(", ", verdict.UncheckedWatchIds.Select(names.Watch)) + ".");
+        if (verdict.UncheckedWatchIds.Count > 0) parts.Add(NotCheckedList(verdict.UncheckedWatchIds, names));
         else if (verdict.Rank == SpotRank.NotChecked) parts.Add(NoWatchLine);
         if (!verdict.IsComplete) parts.Add(verdict.Stage == JudgeStage.Quick ? CheckingSeats : CheckingRegistration);
         return parts.Count == 0 ? null : string.Join(" ", parts);
@@ -438,6 +527,8 @@ public static class GuidanceText
     private static string NextLine(DropResult result, GuidanceNames names, string? movedSectionId)
     {
         var analysis = result.Analysis;
+        if (result.Next is null && analysis.WorseProblems.Count == 0 && result.NewClashes.Count > 0)
+            return "Next: " + HarmsText(result.NewClashes, names, movedSectionId);
         if (result.Next is null)
             return analysis.WorseProblems.Count > 1
                 ? $"Next: {analysis.WorseProblems.Count} watches got worse: "

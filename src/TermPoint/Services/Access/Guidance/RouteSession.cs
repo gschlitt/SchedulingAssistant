@@ -1,13 +1,16 @@
 namespace TermPoint.Services.Access.Guidance;
 
-/// <summary>What happened when a spot was dropped on a route. Immutable; pure data.</summary>
+/// <summary>
+/// Where a route stands: after a drop, or after the timetable changed some other way (<see cref="RouteSession.Standing"/>).
+/// Immutable; pure data.
+/// </summary>
 /// <param name="Analysis">Where the route stands in the timetable after the drop.</param>
 /// <param name="Next">
 /// The next problem to show: the analysis's current problem. Null when nothing is left (<see cref="IsDone"/>) or when
 /// several watches are worse and none was picked (see <see cref="RouteAnalysis.WorseProblems"/>).
 /// </param>
 /// <param name="Disagreements">What the promised verdict got wrong; empty when it held or none was promised.</param>
-/// <param name="IsDone">The route's problem is fixed and no watch is worse than at the start.</param>
+/// <param name="IsDone">The route's problem is fixed, no watch is worse than at the start and no instructor or room clash is new.</param>
 /// <param name="RootLeft">
 /// When <paramref name="Next"/> is the declared root: the problems it must also fix
 /// (<see cref="RouteProblem.AlsoFix"/>) that are still not fixed, in that order; otherwise empty.
@@ -18,9 +21,16 @@ namespace TermPoint.Services.Access.Guidance;
 /// (declared, or the watch problem the route began from), then, for a declared root, the problems ticked in "Also fix",
 /// in order. Empty when the route is not done.
 /// </param>
+/// <param name="GoalsFixed">
+/// The problems the user set out to fix (a declared root's "Also fix", or the watch problem the route began from) that
+/// are fixed now, whether or not the route is done.
+/// </param>
+/// <param name="NewClashes">The instructor and room clashes the timetable now has and the route's start had not, for the sections that moved since.</param>
+/// <param name="UncheckedWatchIds">The checked watches that could not be judged now (by time or in seats), so nothing may be claimed of them.</param>
 public sealed record DropResult(
     RouteAnalysis Analysis, RouteProblem? Next, IReadOnlyList<Disagreement> Disagreements, bool IsDone,
-    IReadOnlyList<RouteProblem> RootLeft, IReadOnlyList<RouteProblem> Fixed);
+    IReadOnlyList<RouteProblem> RootLeft, IReadOnlyList<RouteProblem> Fixed, IReadOnlyList<RouteProblem> GoalsFixed,
+    IReadOnlyList<Harm> NewClashes, IReadOnlyList<string> UncheckedWatchIds);
 
 /// <summary>
 /// One "I need to move this" route as the app runs it: the route's fixed start plus the timetable now, the problem
@@ -194,13 +204,46 @@ public sealed class RouteSession
             var next = analysis.Current ?? analysis.WorseProblems.FirstOrDefault();
             var current = next ?? before.Current;
             var cache = SpotCache.After(forAnalysis, after, current);
-            lock (_lock) _state = new Snapshot(after, current, cache, analysis);
-            IReadOnlyList<RouteProblem> rootLeft = analysis.Current is { Kind: RouteProblemKind.Declared }
-                ? (analysis.Current.AlsoFix ?? []).Where(p => !WatchProblems.IsFixed(p, Route, after, cache.FactsNow)).ToList()
-                : [];
-            IReadOnlyList<RouteProblem> fixedNow = analysis.AtFinish ? [Route.Root, .. Route.Root.AlsoFix ?? []] : [];
-            return new DropResult(analysis, analysis.Current, disagreements, analysis.AtFinish, rootLeft, fixedNow);
+            var state = new Snapshot(after, current, cache, analysis);
+            lock (_lock) _state = state;
+            return StandingIn(state, disagreements);
         }
+    }
+
+    /// <summary>
+    /// Where the route stands in the timetable now, compared with its start: what the Access tab's route page shows
+    /// (Greg, 2026-12-22). Right after the route begins, nothing is worse and nothing fixed. Call it off the UI thread.
+    /// </summary>
+    /// <returns>Where the route stands, with no disagreements.</returns>
+    public DropResult Standing() => StandingIn(State, []);
+
+    /// <summary>
+    /// Works out where the route stands in one state. New clashes count against "done" (2026-12-22): the analysis looks
+    /// at watches only, so a move that double-booked an instructor used to be called done with nothing worse.
+    /// </summary>
+    /// <param name="state">The state.</param>
+    /// <param name="disagreements">What a drop's promise got wrong; empty when there was no drop.</param>
+    /// <returns>Where the route stands.</returns>
+    private DropResult StandingIn(Snapshot state, IReadOnlyList<Disagreement> disagreements)
+    {
+        var (now, _, cache, known) = state;
+        var analysis = known ?? RouteAnalysis.Of(Route, now, null, cache);
+        IReadOnlyList<RouteProblem> goals = Route.Root.Kind == RouteProblemKind.Declared ? Route.Root.AlsoFix ?? [] : [Route.Root];
+        var goalsFixed = goals.Where(p => WatchProblems.IsFixed(p, Route, now, cache.FactsNow)).ToList();
+        IReadOnlyList<RouteProblem> rootLeft = analysis.Current is { Kind: RouteProblemKind.Declared }
+            ? goals.Where(p => !goalsFixed.Contains(p)).ToList()
+            : [];
+
+        var atStart = Route.Inputs.Sections.ToDictionary(s => s.Id, s => Spot.KeyOf(s.Schedule), StringComparer.Ordinal);
+        var movedIds = now.Sections.Where(s => atStart.GetValueOrDefault(s.Id) != Spot.KeyOf(s.Schedule)).Select(s => s.Id).ToList();
+        var clashes = NewClashes.Of(Route.Inputs, now, movedIds);
+
+        var notChecked = analysis.Checked.Where(w => cache.FactsNow(w).Status != WatchStatus.Checked).Select(w => w.TagId).ToList();
+        if (Route.UsesSeats) notChecked.AddRange(SeatHarm.Unchecked(Route.SeatsAtStart, cache.SeatsNow).Except(notChecked).ToList());
+
+        bool done = analysis.AtFinish && clashes.Count == 0;
+        return new DropResult(analysis, analysis.Current, disagreements, done, rootLeft,
+            done ? [Route.Root, .. Route.Root.AlsoFix ?? []] : [], goalsFixed, clashes, notChecked);
     }
 
     /// <summary>

@@ -47,6 +47,28 @@ public sealed partial class FixChoice : ObservableObject
     [ObservableProperty] private bool _isChecked;
 }
 
+/// <summary>One step of a route: an undo step recorded since the route began (Greg, 2026-12-22: the wireframe's trail).</summary>
+/// <param name="Number">Its place, from 1.</param>
+/// <param name="Label">What was done, as the undo list says it.</param>
+/// <param name="NextId">The id of the step after it, which "Back to here" undoes back to; null for the last step.</param>
+public sealed record RouteStep(int Number, string Label, long? NextId)
+{
+    /// <summary>Whether this is the last step: it says "(you are here)" and has no link.</summary>
+    public bool IsLast => NextId is null;
+
+    /// <summary>The number as shown.</summary>
+    public string NumberText => $"{Number}.";
+
+    /// <summary>The link's text.</summary>
+    public string BackText => GuidanceText.BackToHere;
+
+    /// <summary>The link's hover.</summary>
+    public string BackTip => GuidanceText.BackToHereTip;
+
+    /// <summary>What the last step says.</summary>
+    public string HereText => GuidanceText.YouAreHere;
+}
+
 /// <summary>
 /// The "I need to move this" route of the Schedule View (Access guidance, plain version for a usability check): a bar
 /// under the grid with a heading and a status line, and a map of every spot one meeting could start at, outlined while
@@ -78,7 +100,18 @@ public sealed partial class FixChoice : ObservableObject
 /// continues where it stopped. Trades are not looked for (the candidate lists stay map-only). With the map on,
 /// everything works as before.</para>
 ///
-/// <para>Draft wording, see <see cref="GuidanceText"/>.</para>
+/// <para><b>The route's page</b> (Greg, 2026-12-22, as in the wireframe access-route-r2). The route shows as a page of the
+/// Access tab: the heading and what is next, the watches it checks against the route's start (<see cref="CheckingRows"/>),
+/// the steps (<see cref="Steps"/>) and the ways out. The bar under the grid stays only for the map
+/// (<see cref="ShowsBar"/>). The steps are the undo steps recorded since the route began, so backing out is the app's own
+/// undo and there is no new write path; edits made elsewhere meanwhile are steps too (charter, principle 7). A save
+/// empties the undo history and ends the route.</para>
+///
+/// <para><b>Other changes.</b> When the timetable changes (<see cref="AccessState.Changed"/>: an undo, an edit), the route
+/// takes it as its own in the background and says where it stands now. A drop's own save raises the same event before
+/// <see cref="Dropped"/> is called, so the check waits for the drop's work, then finds nothing left to do.</para>
+///
+/// <para>Wording: see <see cref="GuidanceText"/>.</para>
 /// </summary>
 public sealed partial class GuidanceRouteViewModel : ObservableObject
 {
@@ -104,6 +137,10 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     private readonly IInstructorRepository _instructorRepo;
     private readonly IRoomRepository _roomRepo;
     private readonly bool _showsMap;
+    private readonly SectionHistory? _history;
+    private long _lastStepBefore;
+    private DateTime _savedAtStart;
+    private int _statusWork;
 
     private RouteSession? _session;
     private string? _semesterId;
@@ -141,13 +178,17 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// Whether the drag map is shown; null reads the developer switch (<see cref="MapSwitchVariable"/> set to "1"). Tests
     /// pass it so they do not depend on the machine.
     /// </param>
+    /// <param name="history">The undo history: the route's steps and its ways back; null for none (some tests).</param>
     public GuidanceRouteViewModel(AccessState accessState, IInstructorRepository instructorRepo, IRoomRepository roomRepo,
-        bool? showMap = null)
+        bool? showMap = null, SectionHistory? history = null)
     {
         _accessState = accessState;
         _instructorRepo = instructorRepo;
         _roomRepo = roomRepo;
         _showsMap = showMap ?? Environment.GetEnvironmentVariable(MapSwitchVariable) == "1";
+        _history = history;
+        _accessState.Changed += OnTimetableChanged;
+        if (_history is not null) _history.Changed += OnHistoryChanged;
     }
 
     /// <summary>
@@ -156,8 +197,60 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// </summary>
     public bool ShowsMap => _showsMap;
 
-    /// <summary>Whether a route is on: the bar shows and a drag draws the map.</summary>
-    [ObservableProperty] private bool _isActive;
+    /// <summary>Whether a route is on: the Access tab has its page, and a held meeting is judged.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBar))]
+    private bool _isActive;
+
+    /// <summary>
+    /// Whether the bar under the grid shows: only with the map on, whose places have nowhere else to say what they would
+    /// do. Users never see it (Greg, 2026-12-22: the route's page in the Access tab says the rest).
+    /// </summary>
+    public bool ShowsBar => IsActive && _showsMap;
+
+    /// <summary>The route's page: each watch it checks, marked by how it compares with the route's start, then the new clashes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChecking))]
+    private IReadOnlyList<PlaceRow> _checkingRows = [];
+
+    /// <summary>The small line under <see cref="CheckingRows"/> (what could not be checked); null for none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChecking))]
+    private string? _checkingNote;
+
+    /// <summary>Whether there is anything under "Checking".</summary>
+    public bool HasChecking => CheckingRows.Count > 0 || CheckingNote is not null;
+
+    /// <summary>The route's steps, oldest first.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSteps))]
+    [NotifyPropertyChangedFor(nameof(BackToStartTip))]
+    [NotifyCanExecuteChangedFor(nameof(BackToStartCommand))]
+    private IReadOnlyList<RouteStep> _steps = [];
+
+    /// <summary>Whether the route has a step.</summary>
+    public bool HasSteps => Steps.Count > 0;
+
+    /// <summary>What "Back to here" or "Back to start" did, or why it was refused, in the undo's own words; null for none.</summary>
+    [ObservableProperty] private string? _undoMessage;
+
+    /// <summary>The text of the button that ends the route: "Done" at the finish, else "Stop here".</summary>
+    [ObservableProperty] private string _endText = GuidanceText.StopHere;
+
+    /// <summary>The hover of that button.</summary>
+    public string EndTip => GuidanceText.EndTip;
+
+    /// <summary>The text of the button that undoes the route.</summary>
+    public string BackToStartText => GuidanceText.BackToStart;
+
+    /// <summary>The hover of that button.</summary>
+    public string BackToStartTip => GuidanceText.BackToStartTip(Steps.Count);
+
+    /// <summary>The heading over <see cref="CheckingRows"/>.</summary>
+    public string CheckingHeading => GuidanceText.CheckingHeading;
+
+    /// <summary>The heading over <see cref="Steps"/>.</summary>
+    public string StepsHeading => GuidanceText.StepsHeading;
 
     /// <summary>The bar's heading, "Moving ENGR120 A01 (Mon 9:00)".</summary>
     [ObservableProperty] private string _heading = string.Empty;
@@ -238,6 +331,8 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     {
         Stop();
         int generation = _generation;
+        _lastStepBefore = _history?.UndoableSteps.FirstOrDefault()?.Id ?? 0;
+        _savedAtStart = _history?.LastSaveTime ?? default;
         IsActive = true;
         _baseHeading = heading;
         _alsoFixingText = string.Empty;
@@ -309,14 +404,16 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     {
         try
         {
-            var session = await Task.Run(() =>
+            var (session, standing) = await Task.Run(() =>
             {
                 var s = RouteSession.From(route);
                 s.Warm();
-                return s;
+                return (s, s.Standing());
             });
             if (generation != _generation) return;
             _session = session;
+            ShowChecking(standing);
+            OnTimetableChanged();   // an edit made while the route was being set up
             ShowStatus(_showsMap ? GuidanceText.DragHint : GuidanceText.DragHintNoMap);
             // The meeting the route began with counts as clicked: its map shows without a drag (with the map on).
             if (_firstMap is { } first) ShowMap(first.SectionId, first.MeetingIndex, first.Alone);
@@ -370,6 +467,129 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         IsActive = false;
         Heading = string.Empty;
         BarText = string.Empty;
+        CheckingRows = [];
+        CheckingNote = null;
+        Steps = [];
+        UndoMessage = null;
+        EndText = GuidanceText.StopHere;
+    }
+
+    // ── The route's page: checking, steps and the ways back ─────────────────────────────────────
+
+    /// <summary>Shows how the watches compare with the route's start, and whether the route is at its finish.</summary>
+    /// <param name="standing">Where the route stands.</param>
+    private void ShowChecking(DropResult standing)
+    {
+        CheckingRows = GuidanceText.CheckingRows(standing, _names);
+        CheckingNote = GuidanceText.CheckingNote(standing, _names);
+        EndText = standing.IsDone ? GuidanceText.EndDone : GuidanceText.StopHere;
+    }
+
+    /// <summary>
+    /// The undo history changed: a save ends the route (its steps are gone, and it must not claim it can go back);
+    /// anything else may have added or taken back steps. When the history is disposed its database is closing: the route
+    /// ends and lets go.
+    /// </summary>
+    private void OnHistoryChanged()
+    {
+        if (_history is null) return;
+        if (_history.IsDisposed)
+        {
+            _history.Changed -= OnHistoryChanged;
+            _accessState.Changed -= OnTimetableChanged;
+            Stop();
+            return;
+        }
+        if (!IsActive) return;
+        if (_history.LastSaveTime != _savedAtStart) { Stop(); return; }
+
+        var steps = _history.UndoableSteps.Where(s => s.Id > _lastStepBefore).Reverse().ToList();
+        Steps = steps.Select((s, i) => new RouteStep(i + 1, s.Label, i + 1 < steps.Count ? steps[i + 1].Id : null)).ToList();
+        UndoMessage = null;
+    }
+
+    /// <summary>Undoes the steps after one (its "Back to here").</summary>
+    /// <param name="step">The step to go back to; the last one has nothing after it.</param>
+    [RelayCommand]
+    private void BackTo(RouteStep? step)
+    {
+        if (_history is null || step?.NextId is not { } next) return;
+        UndoMessage = _history.UndoTo(next).Message;
+    }
+
+    /// <summary>
+    /// Undoes every step of the route and ends it. When the undo was refused, or left something out, the route stays on
+    /// with the undo's message, so the user learns of it.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasSteps))]
+    private void BackToStart()
+    {
+        if (_history is null || Steps.Count == 0) return;
+        string plainlyDone = HistoryText.Undone(Steps[0].Label, null, []);
+        long firstId = _history.UndoableSteps.Last(s => s.Id > _lastStepBefore).Id;
+        var result = _history.UndoTo(firstId);
+        if (Steps.Count == 0 && result.Message == plainlyDone) Stop();
+        else UndoMessage = result.Message;
+    }
+
+    /// <summary>
+    /// The app's access results changed: checks, after whatever raised it has finished, whether the timetable is still
+    /// the route's (<see cref="FollowAsync"/>).
+    /// </summary>
+    private void OnTimetableChanged()
+    {
+        if (IsActive && _session is { } session) _ = FollowAsync(_generation, session);
+    }
+
+    /// <summary>
+    /// Waits for the caller to finish (a drop is handed to <see cref="Dropped"/> only after its save raised the event),
+    /// then queues the check behind any drop being worked out.
+    /// </summary>
+    /// <param name="generation">The route's generation; nothing is done if it was stopped or replaced meanwhile.</param>
+    /// <param name="session">The route.</param>
+    /// <returns>A task that ends when the check is queued.</returns>
+    private async Task FollowAsync(int generation, RouteSession session)
+    {
+        await Task.Yield();
+        if (generation == _generation) _pending = TakeTimetableAsync(generation, session, _pending);
+    }
+
+    /// <summary>If the app's timetable is no longer the route's, takes it and shows where the route stands in it.</summary>
+    /// <param name="generation">The route's generation.</param>
+    /// <param name="session">The route.</param>
+    /// <param name="earlier">The work to wait for first.</param>
+    /// <returns>A task that ends when the result is shown, or the failure.</returns>
+    private async Task TakeTimetableAsync(int generation, RouteSession session, Task earlier)
+    {
+        try
+        {
+            try { await earlier; } catch { /* a failed drop already told the user */ }
+            if (generation != _generation) return;
+            if (_semesterId is null || !_accessState.Current.Semesters.TryGetValue(_semesterId, out var semester)) { Stop(); return; }
+            if (await Task.Run(() => session.StillMatches(semester.Inputs)) || generation != _generation) return;
+            _names = BuildNames(semester);   // a section or watch may be new
+            int work = ++_statusWork;
+            ShowStatus(GuidanceText.WorkingThisOut);
+            var standing = await Task.Run(() =>
+            {
+                session.Rebase(semester.Inputs);
+                return session.Standing();
+            });
+            if (generation == _generation && work == _statusWork) ShowStanding(standing, null);
+        }
+        catch (Exception ex)
+        {
+            Fail(generation, ex, "GuidanceRouteViewModel.TakeTimetableAsync");
+        }
+    }
+
+    /// <summary>Shows where the route stands: the status line and what the page checks.</summary>
+    /// <param name="standing">Where the route stands.</param>
+    /// <param name="movedId">The section just moved, left out of a clash's text; null when nothing was dropped.</param>
+    private void ShowStanding(DropResult standing, string? movedId)
+    {
+        ShowStatus(GuidanceText.AfterDrop(standing, _names, movedId));
+        ShowChecking(standing);
     }
 
     /// <summary>Sets the status line and, when the pointer is over no spot of the map, the bar's text.</summary>
@@ -552,11 +772,17 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         {
             try { await _pending; } catch { /* a failed drop already told the user */ }
             if (token.IsCancellationRequested) return;
-            var spots = await Task.Run(() =>
+            var (spots, standing) = await Task.Run(() =>
             {
-                if (!session.StillMatches(saved)) session.Rebase(saved);
-                return _showsMap ? session.SpotsFor(sectionId, meetingIndex, moveAlone) : [];
+                DropResult? taken = null;
+                if (!session.StillMatches(saved))
+                {
+                    session.Rebase(saved);
+                    taken = session.Standing();
+                }
+                return (_showsMap ? session.SpotsFor(sectionId, meetingIndex, moveAlone) : [], taken);
             }, token);
+            if (standing is not null && generation == _generation) ShowStanding(standing, null);
             if (token.IsCancellationRequested || generation != _generation) return;
 
             if (!_showsMap)
@@ -867,19 +1093,16 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         int generation = _generation;
         string movedId = dragSession.SectionId;
         ShowStatus(GuidanceText.WorkingThisOut);
-        _pending = DropAsync(generation, session, spot, promised, movedId);
+        _pending = DropAsync(generation, session, spot, promised, movedId, ++_statusWork);
     }
 
-    /// <summary>Works the drop out on the thread pool and shows the result.</summary>
-    private async Task DropAsync(int generation, RouteSession session, Spot spot, SpotVerdict? promised, string movedId)
+    /// <summary>Works the drop out on the thread pool and shows the result, unless later work (<see cref="_statusWork"/>) will.</summary>
+    private async Task DropAsync(int generation, RouteSession session, Spot spot, SpotVerdict? promised, string movedId, int work)
     {
         try
         {
             var result = await Task.Run(() => session.Dropped(spot, promised));
-            if (generation != _generation) return;
-            string line = GuidanceText.AfterDrop(result, _names, movedId);
-            _statusLine = line;
-            if (_hovered is null || !_showsMap) BarText = line;
+            if (generation == _generation && work == _statusWork) ShowStanding(result, movedId);
         }
         catch (Exception ex)
         {

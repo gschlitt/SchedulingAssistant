@@ -138,7 +138,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
     /// <summary>State for the right-click context menu on section tiles.</summary>
     public SectionContextMenuViewModel ContextMenu { get; }
 
-    /// <summary>The "I need to move this" route (Access guidance): its bar, its drag map and its background work.</summary>
+    /// <summary>The "I need to move this" route (Access guidance), shared with the Access tab, which shows its page.</summary>
     public GuidanceRouteViewModel Route { get; }
 
     /// <summary>State for the right-click menu on a day header or a folded day's strip (collapse days).</summary>
@@ -220,7 +220,8 @@ public partial class ScheduleGridViewModel : ViewModelBase
         SectionMarks marks,
         AccessState accessState,
         AccessPicture? picture = null,
-        SectionHistory? history = null)
+        SectionHistory? history = null,
+        GuidanceRouteViewModel? route = null)
     {
         _history = history;
         Marks = marks;
@@ -251,7 +252,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
 
         // After a context-menu save, refresh the shared section cache so all views
         // (including this one via SectionsChanged below) reload in one shot.
-        Route = new GuidanceRouteViewModel(accessState, instructorRepo, roomRepo);
+        Route = route ?? new GuidanceRouteViewModel(accessState, instructorRepo, roomRepo, history: history);
         ContextMenu = new SectionContextMenuViewModel(sectionRepo, ReloadSectionStore, lockService, cardState, Marks, picture, history,
             Filter.ShowSectionsWithTags, StartRoute, RouteOffered);
 

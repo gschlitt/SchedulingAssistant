@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using TermPoint.Data.Repositories;
 using TermPoint.Services;
 using TermPoint.Services.Access;
+using TermPoint.ViewModels.GridView;
 
 namespace TermPoint.ViewModels.Access;
 
@@ -27,9 +28,11 @@ namespace TermPoint.ViewModels.Access;
 /// watch's change since the starting point (<see cref="AccessState.ChangesSinceStart"/>), one line per semester that
 /// changed, and the watches it shares usable sections with.</para>
 ///
-/// <para><b>Pages.</b> The tab shows one of three pages (<see cref="Page"/>): the list, the page of a course checked
+/// <para><b>Pages.</b> The tab shows one of four pages (<see cref="Page"/>): the list, the page of a course checked
 /// alone (<see cref="Detail"/>, opened from Check all courses, which it returns to) and Check all courses
-/// (<see cref="Check"/>).</para>
+/// (<see cref="Check"/>). The fourth is the route that is on (<see cref="Route"/>; Greg, 2026-12-22): it opens when a route
+/// starts and goes when it ends. Leaving the page keeps the route on; the list then shows the route's heading as a link
+/// back to it.</para>
 /// </summary>
 public sealed partial class AccessTabViewModel : ViewModelBase
 {
@@ -70,11 +73,15 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// <summary>Check all courses: the tab's third page.</summary>
     public AccessCheckViewModel Check { get; }
 
+    /// <summary>The "I need to move this" route: the tab's fourth page while one is on. Null in tests that need none.</summary>
+    public GuidanceRouteViewModel? Route { get; }
+
     /// <summary>Which page the tab shows.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsListPage))]
     [NotifyPropertyChangedFor(nameof(IsDetailPage))]
     [NotifyPropertyChangedFor(nameof(IsCheckPage))]
+    [NotifyPropertyChangedFor(nameof(IsRoutePage))]
     private AccessTabPage _page = AccessTabPage.List;
 
     /// <summary>True while the list of watches shows.</summary>
@@ -85,6 +92,18 @@ public sealed partial class AccessTabViewModel : ViewModelBase
 
     /// <summary>True while Check all courses shows.</summary>
     public bool IsCheckPage => Page == AccessTabPage.Check;
+
+    /// <summary>True while the route's page shows.</summary>
+    public bool IsRoutePage => Page == AccessTabPage.Route;
+
+    /// <summary>The route page's back link: to the list, with the route still on.</summary>
+    public string LeaveRouteText => AccessText.BackToWatchesText;
+
+    /// <summary>Leaves the route's page; the route stays on.</summary>
+    public IRelayCommand LeaveRoutePageCommand { get; }
+
+    /// <summary>Shows the route's page again (the list's link).</summary>
+    public IRelayCommand ShowRoutePageCommand { get; }
 
     /// <summary>The Check all courses button's text.</summary>
     public string CheckAllCoursesText => AccessText.CheckAllCoursesText;
@@ -211,11 +230,17 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// <param name="detail">The detail page.</param>
     /// <param name="check">The Check all courses page.</param>
     /// <param name="sectionStore">For a row's own detail (its section links select sections).</param>
+    /// <param name="route">The route shown as the tab's fourth page; null for none.</param>
     public AccessTabViewModel(
         AccessState state, SemesterContext semesters, ICampusRepository campusRepo, AccessWatchToggler toggler,
         AccessSetupService setup, AccessPicture picture, AccessWatchDetailViewModel detail, AccessCheckViewModel check,
-        SectionStore sectionStore)
+        SectionStore sectionStore, GuidanceRouteViewModel? route = null)
     {
+        Route = route;
+        LeaveRoutePageCommand = new RelayCommand(() => GoBack());
+        ShowRoutePageCommand = new RelayCommand(() => { if (Route is { IsActive: true }) Page = AccessTabPage.Route; });
+        if (route is not null)
+            route.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(GuidanceRouteViewModel.IsActive)) OnRouteOnOrOff(); };
         _sectionStore = sectionStore;
         _setup = setup;
         _picture = picture;
@@ -469,6 +494,19 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         return lines;
     }
 
+    /// <summary>A route started: its page shows. It ended: the page beside it does.</summary>
+    private void OnRouteOnOrOff()
+    {
+        if (Route is { IsActive: true }) Page = AccessTabPage.Route;
+        else if (Page == AccessTabPage.Route) Page = PageBesideRoute;
+    }
+
+    /// <summary>Where leaving the route's page goes: the course checked alone when one is still open, else the list.</summary>
+    private AccessTabPage PageBesideRoute => _picture.IsCourseOnly ? AccessTabPage.Detail : AccessTabPage.List;
+
+    /// <summary>Whether a course checked alone was open at the last <see cref="OnPictureChanged"/>, so only opening one turns the page.</summary>
+    private bool _courseWasOpen;
+
     /// <summary>
     /// The registered picture changed. A course checked alone makes the detail the page (remembering where to go back
     /// to) and closing it returns there. A watch opening or closing keeps the list, and the rows' expansion follows
@@ -478,9 +516,12 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     {
         // A watch's moves are drawn only while it is open: closing it, or opening another, turns its box off.
         if (_state.ShowMovesWatchId is { } shown && shown != GridTagId) _state.SetShowMoves(null);
+        bool courseWasOpen = _courseWasOpen;
+        _courseWasOpen = _picture.IsCourseOnly;
         if (_picture.IsCourseOnly)
         {
-            if (Page != AccessTabPage.Detail)
+            // A redraw of the same course while a route is on must not take the route's page away.
+            if (Page != AccessTabPage.Detail && !(courseWasOpen && Page == AccessTabPage.Route))
             {
                 _returnPage = AccessTabPage.Check;
                 Page = AccessTabPage.Detail;
@@ -496,7 +537,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// <summary>
     /// Backs out one level, as Escape does in the r9 mock: the detail closes the open watch or course (the page goes
     /// back to the list, or to Check all courses when the course was opened from there), and Check all courses goes
-    /// back to the list.
+    /// back to the list. The route's page is left with the route still on.
     /// </summary>
     /// <returns>True when a page closed; false on the list, where there is nothing to back out of.</returns>
     public bool GoBack()
@@ -508,6 +549,9 @@ public sealed partial class AccessTabViewModel : ViewModelBase
                 return true;
             case AccessTabPage.Check:
                 Page = AccessTabPage.List;
+                return true;
+            case AccessTabPage.Route:
+                Page = PageBesideRoute;
                 return true;
             default:
                 return false;
