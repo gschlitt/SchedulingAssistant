@@ -51,6 +51,10 @@ public enum SpotRank
 /// held back as counted in seats if the spot leaves that watch uncounted. Its Improved and rank are on the facts known
 /// at that stage. Every verdict made without naming a stage is Full.
 /// </param>
+/// <param name="Gains">
+/// What makes <paramref name="Improved"/> true, as the harms that going back would do (<see cref="Improvement.WatchGains"/>,
+/// <see cref="Improvement.SeatGains"/>), so a watch the move helps can be marked and told why (Greg, 2026-12-27). Null means none.
+/// </param>
 public sealed record SpotVerdict(
     SpotRank Rank,
     bool Fixes,
@@ -60,10 +64,14 @@ public sealed record SpotVerdict(
     IReadOnlyList<ExposureFinding>? Notes = null,
     bool Improved = false,
     IReadOnlyList<SectionReach>? Reach = null,
-    JudgeStage Stage = JudgeStage.Full)
+    JudgeStage Stage = JudgeStage.Full,
+    IReadOnlyList<Harm>? Gains = null)
 {
     /// <summary>Whether the verdict went all the way (<see cref="JudgeStage.Full"/>): nothing more can be added to it.</summary>
     public bool IsComplete => Stage == JudgeStage.Full;
+
+    /// <summary>The gains, never null.</summary>
+    public IReadOnlyList<Harm> GainList => Gains ?? [];
 
     /// <summary>The notes, never null.</summary>
     public IReadOnlyList<ExposureFinding> NoteList => Notes ?? [];

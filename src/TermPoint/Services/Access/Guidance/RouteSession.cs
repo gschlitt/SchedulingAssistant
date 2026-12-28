@@ -27,10 +27,11 @@ namespace TermPoint.Services.Access.Guidance;
 /// </param>
 /// <param name="NewClashes">The instructor and room clashes the timetable now has and the route's start had not, for the sections that moved since.</param>
 /// <param name="UncheckedWatchIds">The checked watches that could not be judged now (by time or in seats), so nothing may be claimed of them.</param>
+/// <param name="Gains">What is better than at the route's start, as the harms that going back would do (<see cref="Improvement.WatchGains"/>); empty when nothing is.</param>
 public sealed record DropResult(
     RouteAnalysis Analysis, RouteProblem? Next, IReadOnlyList<Disagreement> Disagreements, bool IsDone,
     IReadOnlyList<RouteProblem> RootLeft, IReadOnlyList<RouteProblem> Fixed, IReadOnlyList<RouteProblem> GoalsFixed,
-    IReadOnlyList<Harm> NewClashes, IReadOnlyList<string> UncheckedWatchIds);
+    IReadOnlyList<Harm> NewClashes, IReadOnlyList<string> UncheckedWatchIds, IReadOnlyList<Harm> Gains);
 
 /// <summary>
 /// One "I need to move this" route as the app runs it: the route's fixed start plus the timetable now, the problem
@@ -241,9 +242,14 @@ public sealed class RouteSession
         var notChecked = analysis.Checked.Where(w => cache.FactsNow(w).Status != WatchStatus.Checked).Select(w => w.TagId).ToList();
         if (Route.UsesSeats) notChecked.AddRange(SeatHarm.Unchecked(Route.SeatsAtStart, cache.SeatsNow).Except(notChecked).ToList());
 
+        var (seatsNow, seatsAtStart) = Route.UsesSeats ? (cache.SeatsNow, Route.SeatsAtStart) : ((SeatState?)null, (SeatState?)null);
+        var gains = analysis.Checked
+            .SelectMany(w => Improvement.WatchGains(cache.FactsNow(w), Route.FactsAtStart(w), seatsNow, seatsAtStart)).ToList();
+        if (seatsNow is not null && seatsAtStart is not null) gains.AddRange(Improvement.SeatGains(seatsNow, seatsAtStart));
+
         bool done = analysis.AtFinish && clashes.Count == 0;
         return new DropResult(analysis, analysis.Current, disagreements, done, rootLeft,
-            done ? [Route.Root, .. Route.Root.AlsoFix ?? []] : [], goalsFixed, clashes, notChecked);
+            done ? [Route.Root, .. Route.Root.AlsoFix ?? []] : [], goalsFixed, clashes, notChecked, gains);
     }
 
     /// <summary>

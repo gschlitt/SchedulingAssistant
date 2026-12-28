@@ -92,6 +92,14 @@ public sealed record WatchChange(
     public bool HasLoss =>
         FullSlate == false || Partial < 0 || CoursesLeft.Count > 0 || NowEssential.Count > 0 || Mixes == true
         || LostAccess.Count > 0;
+
+    /// <summary>
+    /// Whether any event is a gain: <see cref="HasLoss"/> the other way round. More full slates alone is not one, as
+    /// fewer is not a loss. A change can have both; the loss then decides the colour.
+    /// </summary>
+    public bool HasGain =>
+        FullSlate == true || Partial > 0 || CoursesJoined.Count > 0 || NoLongerEssential.Count > 0 || Mixes == false
+        || AddedAccess.Count > 0;
 }
 
 /// <summary>

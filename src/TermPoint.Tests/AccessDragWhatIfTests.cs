@@ -102,7 +102,7 @@ public sealed class AccessDragWhatIfTests : IDisposable
         var change = Assert.Single(changes);
         Assert.False(change.FullSlate);
         Assert.True(change.HasLoss);
-        Assert.Equal([new WhatIfLine("Y2", "its sections would no longer fit together", IsLoss: true)], AccessText.WhatIfLines(view, changes, _ => "Y2"));
+        Assert.Equal([new WhatIfLine("Y2", "its sections would no longer fit together", PlaceLook.Worse)], AccessText.WhatIfLines(view, changes, _ => "Y2"));
         // Nothing changed: the same snapshot, the same analysis, no change line.
         Assert.Same(savedFall, _state.Current.Semesters[_fall]);
         Assert.Same(before, _state.Current.Semesters[_fall].Watches.Single().Analysis);
@@ -117,13 +117,37 @@ public sealed class AccessDragWhatIfTests : IDisposable
 
         var change = Assert.Single(changes);
         Assert.False(change.HasLoss);
-        Assert.Equal([new WhatIfLine("Y2", "its sections would fit together")], AccessText.WhatIfLines(view, changes, _ => "Y2"));
+        Assert.Equal([new WhatIfLine("Y2", "its sections would fit together", PlaceLook.Improved)], AccessText.WhatIfLines(view, changes, _ => "Y2"));
     }
 
     [Fact]
     public void ADropThatChangesNothingForAccess_StillAnswers() =>
         // The box is never silent for a watched section (Greg, 2026-12-02).
         Assert.Equal([new WhatIfLine("Y2", "its sections still fit together")], Lines(_fall, MoveTo(_fall, "C", 5)));
+
+    /// <summary>
+    /// The drag box's dot: red for any loss, even beside a gain; green for a gain or more students; yellow for neither; grey
+    /// when the watch could not be checked, whatever its figures say (Greg, 2026-12-27).
+    /// </summary>
+    [Fact]
+    public void TheDot_IsRedForALoss_GreenForAGain_YellowForNoChange_GreyWhenNotChecked()
+    {
+        var inputs = _state.Current.Semesters[_fall].Inputs;
+        var section = inputs.Sections[0];
+        var none = WatchChange.None("w") with { SlatesWas = 4, SlatesNow = 4 };
+        PlaceLook Look(WatchChange change, PlaceLook? students = null) =>
+            Assert.Single(AccessText.WhatIfLines(inputs, [change], _ => "W", _ => students is { } s ? ("students", s) : null)).Look;
+
+        Assert.Equal(PlaceLook.Same, Look(none));
+        Assert.Equal(PlaceLook.Same, Look(none with { SlatesNow = 2 }));
+        Assert.Equal(PlaceLook.Improved, Look(none with { AddedAccess = [section] }));
+        Assert.Equal(PlaceLook.Worse, Look(none with { AddedAccess = [section], LostAccess = [section] }));
+        Assert.Equal(PlaceLook.Improved, Look(none, PlaceLook.Improved));
+        Assert.Equal(PlaceLook.Worse, Look(none with { AddedAccess = [section] }, PlaceLook.Worse));
+        Assert.Equal(PlaceLook.Same, Look(WatchChange.None("w")));   // still no full slate
+        Assert.Equal(PlaceLook.Unknown, Look(WatchChange.None("w") with { TooLarge = true }, PlaceLook.Worse));
+        Assert.Equal(PlaceLook.Unknown, Look(WatchChange.None("w") with { Incomplete = true }, PlaceLook.Improved));
+    }
 
     [Fact]
     public void AnUntaggedSection_AnalysesNoWatch() =>

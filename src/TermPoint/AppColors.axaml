@@ -327,6 +327,9 @@
 	<!--  A spot that fixes the problem and harms nothing (or a clean swap)  -->
 	<SolidColorBrush x:Key="GuidanceSpotGreenFill" Color="#6648BB78" />
 	<SolidColorBrush x:Key="GuidanceSpotGreenBorder" Color="#2F855A" />
+	<!--  The dot of a watch a move does not change (yellow), or of which nothing is known yet (grey). Red: AccessDragBoxBadBorder; green: GuidanceSpotGreenBorder  -->
+	<SolidColorBrush x:Key="GuidanceDotYellow" Color="#EAB308" />
+	<SolidColorBrush x:Key="GuidanceDotGrey" Color="#94A3B8" />
 	<!--  A spot that was checked and is anything else  -->
 	<SolidColorBrush x:Key="GuidanceSpotYellowFill" Color="#55F6C343" />
 	<SolidColorBrush x:Key="GuidanceSpotYellowBorder" Color="#B7791F" />

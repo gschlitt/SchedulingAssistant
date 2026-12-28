@@ -112,7 +112,7 @@ public sealed class AccessGridPictureTests : IDisposable
         Assert.Equal(
             "Every slate for **W** uses A A2: A's other sections can't fit. If it moves to a conflicting time, students lose every full slate.",
             looks["A A2"].Hover);
-        Assert.Equal("B B1 can be part of a slate for **W**.", looks["B B1"].Hover);
+        Assert.Equal(string.Empty, looks["B B1"].Hover);   // nothing to say (Greg, 2026-12-27)
         Assert.False(looks["B B1"].Faded);
         Assert.Equal(string.Empty, looks["B B1"].Mark);
     }
@@ -316,7 +316,7 @@ public sealed class AccessGridPictureTests : IDisposable
         Assert.DoesNotContain(Entries, e => e.SectionId == Get("X1").Id);
         Assert.All(Entries, e => Assert.NotNull(e.Access));
         // three slates, but stepping waits for the user: A1 is drawn as usual
-        Assert.Equal("A A1 can be part of a slate for **W**.", EntryOf("A1").Access!.Hover);
+        Assert.Equal(string.Empty, EntryOf("A1").Access!.Hover);
         Assert.False(EntryOf("A1").Access!.Faded);
     }
 
@@ -519,11 +519,11 @@ public sealed class AccessGridPictureTests : IDisposable
     }
 
     /// <summary>
-    /// With the open watch's conflicts marked, a line the watch's own hover would repeat shows the mark's line alone
-    /// (Greg, 2026-11-25); a day with no mark keeps the watch's line.
+    /// With the open watch's conflicts marked, a section that can be in a slate shows the mark's line alone; on a day
+    /// with no mark its tile has no hover (Greg, 2026-12-27).
     /// </summary>
     [Fact]
-    public void TheTooltip_DoesNotRepeatAMarkedConflict()
+    public void TheTooltip_OfASectionThatCanBeInASlate_IsOnlyItsConflicts()
     {
         _picture.OpenWatch(_tag.Id);
         _state.SetMarkAll(_tag.Id, true); // A1 and B1 conflict harmlessly on Monday
@@ -531,31 +531,12 @@ public sealed class AccessGridPictureTests : IDisposable
         var monday = tiles.First(t => t.Entries.Any(e => e.SectionId == Get("A1").Id));
         var tuesday = tiles.First(t => t.Entries.Any(e => e.SectionId == Get("A2").Id));
 
-        var tip = ScheduleGridViewModel.BuildTileTooltip(monday, _grid.GridData.ConflictHoverLines, 1,
-            _grid.GridData.RepeatedAccessHovers);
-        Assert.Contains(tip.Lines, l => l.StartsWith("A A1 conflicts with B B1."));
+        var tip = ScheduleGridViewModel.BuildTileTooltip(monday, _grid.GridData.ConflictHoverLines, 1);
+        Assert.StartsWith("A A1 conflicts with B B1.", tip.Lines[0]);
+        Assert.DoesNotContain(tip.Lines, l => l.Contains("can be part of"));
 
-        var other = ScheduleGridViewModel.BuildTileTooltip(tuesday, _grid.GridData.ConflictHoverLines, 2,
-            _grid.GridData.RepeatedAccessHovers);
-        Assert.DoesNotContain(other.Lines, l => l.StartsWith("A A2 conflicts"));
-    }
-
-    /// <summary>Which conflict marks a look's hover repeats: the same news about the same section, and nothing else.</summary>
-    [Fact]
-    public void ALook_IsRepeatedOnlyByAMarkSayingTheSame()
-    {
-        var a = Sec("A", "A1"); var b = Sec("B", "B1");
-        ConflictMark Mark(ConflictMarkKind kind) => new(kind, a, b, []);
-        var stranded = new AccessTileLook(Stranded: true, Hover: "h");
-
-        // a suggestion's line says what a move would do, which no look says: both stay
-        Assert.False(stranded.IsRepeatedBy(Mark(ConflictMarkKind.Suggestion), a.Id));
-        Assert.False(new AccessTileLook(CantFit: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Suggestion), a.Id));
-        Assert.False(new AccessTileLook(Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Suggestion), a.Id));
-        Assert.True(new AccessTileLook(Usable: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Harmless), a.Id));
-        Assert.False(new AccessTileLook(Usable: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Plain), a.Id));
-        Assert.False(new AccessTileLook(Essential: true, Hover: "h").IsRepeatedBy(Mark(ConflictMarkKind.Plain), a.Id));
-        Assert.False(new AccessTileLook(Usable: true).IsRepeatedBy(Mark(ConflictMarkKind.Harmless), a.Id));
+        var other = ScheduleGridViewModel.BuildTileTooltip(tuesday, _grid.GridData.ConflictHoverLines, 2);
+        Assert.False(other.IsShownOnTile);
     }
 
     [Fact]

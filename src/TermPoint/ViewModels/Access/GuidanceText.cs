@@ -15,8 +15,9 @@ public sealed record GuidanceNames(
     Func<string, string> Section, Func<string, string> Watch, Func<string, string> Instructor, Func<string, string> Room);
 
 /// <summary>
-/// How a watch's row by the pointer is marked (Greg, 2026-12-21). Grey was tried and dropped: it reads as "not working"
-/// or "not applicable", while nothing worse is good news; and a problem solved must stand apart from a steady green.
+/// How a watch's line is marked, in every drag box and on the route's page (Greg, 2026-12-27): red worse, green better,
+/// yellow no change, grey not known (checks still running, or not possible), a check for the user's own problem fixed. A
+/// reason always stands beside the mark. Grey for "no change" was tried twice and dropped: it reads as "not working".
 /// </summary>
 public enum PlaceLook
 {
@@ -26,24 +27,36 @@ public enum PlaceLook
     /// <summary>A green check mark: the move fixes a problem the user set out to fix.</summary>
     Better,
 
-    /// <summary>A green dot: nothing worse.</summary>
+    /// <summary>A green dot: the move makes something better, nothing worse.</summary>
+    Improved,
+
+    /// <summary>A yellow dot: checked, and nothing better or worse.</summary>
     Same,
+
+    /// <summary>A grey dot: not known, as checks are still running or the watch could not be checked.</summary>
+    Unknown,
 }
 
-/// <summary>One row of the box by the pointer: a mark, a name (a watch, or a kind of clash) and, for a red dot or a check, why.</summary>
+/// <summary>One row of the box by the pointer: a mark, a name (a watch, or a kind of clash) and why the mark is what it is.</summary>
 /// <param name="Look">The mark.</param>
 /// <param name="Name">The watch's name, or "Instructor clash" / "Room clash".</param>
-/// <param name="Reason">Why, e.g. "Strands CIVL204 101"; null for a plain green dot.</param>
-public sealed record PlaceRow(PlaceLook Look, string Name, string? Reason)
+/// <param name="Reason">Why, e.g. "Strands CIVL204 101".</param>
+public sealed record PlaceRow(PlaceLook Look, string Name, string Reason)
 {
-    /// <summary>Whether the mark is the red dot (the view shows one of three marks by these).</summary>
+    /// <summary>Whether the mark is the red dot (the view shows one of five marks by these).</summary>
     public bool IsWorse => Look == PlaceLook.Worse;
 
     /// <summary>Whether the mark is the green check.</summary>
     public bool IsBetter => Look == PlaceLook.Better;
 
     /// <summary>Whether the mark is the green dot.</summary>
+    public bool IsImproved => Look == PlaceLook.Improved;
+
+    /// <summary>Whether the mark is the yellow dot.</summary>
     public bool IsSame => Look == PlaceLook.Same;
+
+    /// <summary>Whether the mark is the grey dot.</summary>
+    public bool IsUnknown => Look == PlaceLook.Unknown;
 }
 
 /// <summary>
@@ -93,6 +106,14 @@ public static class GuidanceText
 
     /// <summary>The ellipsis, written as an escape so the file's encoding cannot matter.</summary>
     private const string Ellipsis = "…";
+
+    /// <summary>Beside a yellow dot: the watch was checked and is as it was.</summary>
+    // approved wording (Greg, 2026-12-27)
+    public const string NothingChangedText = "No change";
+
+    /// <summary>Beside a grey dot: nothing found, but a check is still running (<see cref="CheckingSeats"/> then stands under the rows).</summary>
+    // approved wording (Greg, 2026-12-27)
+    public const string NothingChangedSoFarText = "No change so far";
 
     /// <summary>The dot between a spot's time and its verdict.</summary>
     private const string Dot = "·";
@@ -324,65 +345,84 @@ public static class GuidanceText
     /// with a colour so the user need not keep reading, alerted to issues): one row per watch, in the order given, red
     /// with its reasons when the move makes it worse, a green check when it fixes a problem the user set out to fix (a
     /// problem ticked in "Also fix", or the route's current watch problem; so "I need to move this" with nothing ticked
-    /// shows only dots), a green dot otherwise (nothing worse); a watch both worse and fixed gets both rows. Then one red row per clash.
-    /// Nothing about checks still running or not possible: that is <see cref="PlaceFooter"/>. Draft reasons, except
-    /// "Strands ..." (Greg's example).
+    /// shows only dots), a green dot when something else of it gets better, a yellow dot for no change, a grey dot while
+    /// checks run or when it was not checked; a watch both worse and better gets both rows. Then one red row per clash. Every row says why (Greg,
+    /// 2026-12-27). What is still running is said below (<see cref="PlaceFooter"/>). Draft reasons, except "Strands ..."
+    /// (Greg's example).
     /// </summary>
     /// <param name="verdict">The place's verdict, or null while it is being worked out (no rows then).</param>
     /// <param name="watchIds">The watches to list, in a fixed order (the route's watches that cover the held section).</param>
     /// <param name="current">The problem the route is solving (its goals: see above).</param>
     /// <param name="names">The name lookups.</param>
     /// <param name="movedSectionId">The held section, so a clash names the other one.</param>
+    /// <param name="statusOf">How far a watch could be checked, by id, to say why it was not; null when not known.</param>
     /// <returns>The rows.</returns>
     public static IReadOnlyList<PlaceRow> PlaceRows(SpotVerdict? verdict, IReadOnlyList<string> watchIds, RouteProblem current,
-        GuidanceNames names, string? movedSectionId)
+        GuidanceNames names, string? movedSectionId, Func<string, WatchStatus>? statusOf = null)
     {
         if (verdict is null) return [];
         IReadOnlyList<RouteProblem> goals = !verdict.Fixes ? []
             : current.Kind == RouteProblemKind.Declared ? current.AlsoFix ?? [] : [current];
-        return Rows(verdict.Harms, goals, watchIds, names, movedSectionId);
+        return Rows(verdict.Harms, goals, verdict.GainList, watchIds, verdict.UncheckedWatchIds, verdict.IsComplete, names, movedSectionId, statusOf);
     }
 
     /// <summary>
     /// The rows under "Checking" on the route's page: how each watch the route checks compares with the route's start,
-    /// marked as the box by the pointer marks a place (<see cref="PlaceRows"/>), then a row per new clash. A watch that
-    /// could not be judged gets no row unless something is known to be worse; <see cref="CheckingNote"/> names it.
+    /// marked as the box by the pointer marks a place (<see cref="PlaceRows"/>), then a row per new clash.
     /// </summary>
     /// <param name="standing">Where the route stands.</param>
     /// <param name="names">Names the watches, sections, instructors and rooms.</param>
+    /// <param name="statusOf">How far a watch could be checked, by id, to say why it was not; null when not known.</param>
     /// <returns>The rows; empty when no watch covers what the route touched and nothing clashes.</returns>
-    public static IReadOnlyList<PlaceRow> CheckingRows(DropResult standing, GuidanceNames names)
+    public static IReadOnlyList<PlaceRow> CheckingRows(DropResult standing, GuidanceNames names, Func<string, WatchStatus>? statusOf = null)
     {
         var analysis = standing.Analysis;
         // A shared seat harm is listed under each watch it names: count it once, Rows spreads it again.
         var harms = analysis.WorseThanStart.Values.SelectMany(h => h).Distinct().Concat(standing.NewClashes).ToList();
-        var watchIds = analysis.Checked.Select(w => w.TagId).Except(standing.UncheckedWatchIds).ToList();
-        return Rows(harms, standing.GoalsFixed, watchIds, names, null);
+        var watchIds = analysis.Checked.Select(w => w.TagId).ToList();
+        return Rows(harms, standing.GoalsFixed, standing.Gains, watchIds, standing.UncheckedWatchIds, true, names, null, statusOf);
     }
 
-    /// <summary>The small line under <see cref="CheckingRows"/>: the watches that could not be judged, or that no watch covers the section.</summary>
+    /// <summary>The small line under <see cref="CheckingRows"/>: that no watch covers the section.</summary>
     /// <param name="standing">Where the route stands.</param>
-    /// <param name="names">Names the watches.</param>
     /// <returns>The line, or null when there is nothing to say.</returns>
-    public static string? CheckingNote(DropResult standing, GuidanceNames names) =>
-        standing.UncheckedWatchIds.Count > 0 ? NotCheckedList(standing.UncheckedWatchIds, names)
-        : standing.Analysis.Checked.Count == 0 ? NoWatchLine
-        : null;
+    public static string? CheckingNote(DropResult standing) =>
+        standing.UncheckedWatchIds.Count == 0 && standing.Analysis.Checked.Count == 0 ? NoWatchLine : null;
 
-    /// <summary>"Not checked: MECH-Y3, CIVL-Y2."</summary>
-    private static string NotCheckedList(IReadOnlyList<string> watchIds, GuidanceNames names) =>
-        "Not checked: " + string.Join(", ", watchIds.Select(names.Watch)) + ".";
+    /// <summary>Why a watch was not checked, beside its grey dot.</summary>
+    /// <param name="status">How far it could be checked; <see cref="WatchStatus.Checked"/> means only its seats could not be.</param>
+    /// <returns>The reason.</returns>
+    // approved wording (Greg, 2026-12-27)
+    private static string NotCheckedReason(WatchStatus? status) => status switch
+    {
+        WatchStatus.TooLarge => "Not checked: too many courses",
+        WatchStatus.Incomplete => "Not checked: a course is missing a component",
+        WatchStatus.NoGroups => "Not checked: no courses to take",
+        WatchStatus.Checked => "Seats not checked",
+        _ => "Not checked",
+    };
 
-    /// <summary>What <see cref="PlaceRows"/> and <see cref="CheckingRows"/> share: one row per watch (two when it is both harmed and fixed), then the clashes.</summary>
+    /// <summary>What <see cref="PlaceRows"/> and <see cref="CheckingRows"/> share: one row per watch (more when it is harmed and also better, or not fully checked), then the clashes.</summary>
     /// <param name="harms">The harms.</param>
     /// <param name="goalsFixed">The problems the user set out to fix that are fixed.</param>
-    /// <param name="watchIds">The watches to list, in order; others follow when a harm or a fixed problem names them.</param>
+    /// <param name="gains">What else is better, as the harms going back would do (<see cref="Improvement.WatchGains"/>).</param>
+    /// <param name="watchIds">The watches to list, in order; others follow when something names them.</param>
+    /// <param name="uncheckedIds">The watches that could not be judged: never said to be unchanged.</param>
+    /// <param name="isComplete">Whether every check has run.</param>
     /// <param name="names">Names the watches, sections, instructors and rooms.</param>
     /// <param name="movedSectionId">The held section, left out of a clash's text; null to name both sections.</param>
+    /// <param name="statusOf">How far a watch could be checked, by id; null when not known.</param>
     /// <returns>The rows.</returns>
-    private static IReadOnlyList<PlaceRow> Rows(IEnumerable<Harm> harms, IReadOnlyList<RouteProblem> goalsFixed,
-        IReadOnlyList<string> watchIds, GuidanceNames names, string? movedSectionId)
+    private static IReadOnlyList<PlaceRow> Rows(IEnumerable<Harm> harms, IReadOnlyList<RouteProblem> goalsFixed, IReadOnlyList<Harm> gains,
+        IReadOnlyList<string> watchIds, IReadOnlyList<string> uncheckedIds, bool isComplete, GuidanceNames names, string? movedSectionId,
+        Func<string, WatchStatus>? statusOf)
     {
+        static void Add(Dictionary<string, List<string>> to, string id, string reason)
+        {
+            if (!to.TryGetValue(id, out var reasons)) to[id] = reasons = [];
+            reasons.Add(reason);
+        }
+
         var worse = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var clashes = new List<PlaceRow>();
         foreach (var harm in harms)
@@ -394,47 +434,44 @@ public static class GuidanceText
                 clashes.Add(new PlaceRow(PlaceLook.Worse, Name(harm.Kind), Clash(resource, harm, names, movedSectionId)));
                 continue;
             }
-            foreach (var id in SeatHarm.NamedWatchIds(harm))
-            {
-                if (!worse.TryGetValue(id, out var reasons)) worse[id] = reasons = [];
-                reasons.Add(Reason(harm, names));
-            }
+            foreach (var id in SeatHarm.NamedWatchIds(harm)) Add(worse, id, Reason(harm, names));
         }
         var fixedReasons = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var goal in goalsFixed)
-            if (goal.WatchId is { } id)
-            {
-                if (!fixedReasons.TryGetValue(id, out var reasons)) fixedReasons[id] = reasons = [];
-                reasons.Add(FixedReason(goal, names));
-            }
+            if (goal.WatchId is { } id) Add(fixedReasons, id, FixedReason(goal, names));
+        var better = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var gain in gains)
+            foreach (var id in SeatHarm.NamedWatchIds(gain)) Add(better, id, GainReason(gain, names));
 
         var rows = new List<PlaceRow>();
-        var listed = watchIds.Concat(worse.Keys.Concat(fixedReasons.Keys).Where(id => !watchIds.Contains(id)));
+        var listed = watchIds.Concat(worse.Keys.Concat(fixedReasons.Keys).Concat(better.Keys).Concat(uncheckedIds).Where(id => !watchIds.Contains(id)));
         foreach (var id in listed.Distinct(StringComparer.Ordinal))
         {
             bool any = false;
             if (worse.TryGetValue(id, out var bad)) { rows.Add(new PlaceRow(PlaceLook.Worse, names.Watch(id), string.Join("; ", bad))); any = true; }
             if (fixedReasons.TryGetValue(id, out var good)) { rows.Add(new PlaceRow(PlaceLook.Better, names.Watch(id), string.Join("; ", good))); any = true; }
-            if (!any) rows.Add(new PlaceRow(PlaceLook.Same, names.Watch(id), null));
+            // the check already says what got better
+            else if (better.TryGetValue(id, out var gained)) { rows.Add(new PlaceRow(PlaceLook.Improved, names.Watch(id), string.Join("; ", gained))); any = true; }
+            if (uncheckedIds.Contains(id)) rows.Add(new PlaceRow(PlaceLook.Unknown, names.Watch(id), NotCheckedReason(statusOf?.Invoke(id))));
+            else if (!any) rows.Add(isComplete ? new PlaceRow(PlaceLook.Same, names.Watch(id), NothingChangedText)
+                : new PlaceRow(PlaceLook.Unknown, names.Watch(id), NothingChangedSoFarText));
         }
         rows.AddRange(clashes);
         return rows;
     }
 
     /// <summary>
-    /// The small line under the rows of the box by the pointer: what is still being worked out or could not be judged
+    /// The small line under the rows of the box by the pointer: what is still being worked out
     /// (Greg, 2026-12-21: said some other way than the coloured rows). "Working this out…" while nothing is known; the
-    /// watches not checked; the section in no watch; then the stage mark. Null when there is nothing to say.
+    /// section in no watch; then the stage mark. Null when there is nothing to say.
     /// </summary>
     /// <param name="verdict">The place's verdict, or null while it is being worked out.</param>
-    /// <param name="names">The name lookups.</param>
     /// <returns>The line, or null.</returns>
-    public static string? PlaceFooter(SpotVerdict? verdict, GuidanceNames names)
+    public static string? PlaceFooter(SpotVerdict? verdict)
     {
         if (verdict is null) return WorkingThisOut;
         var parts = new List<string>();
-        if (verdict.UncheckedWatchIds.Count > 0) parts.Add(NotCheckedList(verdict.UncheckedWatchIds, names));
-        else if (verdict.Rank == SpotRank.NotChecked) parts.Add(NoWatchLine);
+        if (verdict.Rank == SpotRank.NotChecked && verdict.UncheckedWatchIds.Count == 0) parts.Add(NoWatchLine);
         if (!verdict.IsComplete) parts.Add(verdict.Stage == JudgeStage.Quick ? CheckingSeats : CheckingRegistration);
         return parts.Count == 0 ? null : string.Join(" ", parts);
     }
@@ -451,13 +488,33 @@ public static class GuidanceText
     // approved wording (Greg, 2026-12-27)
     private static string SeatsText(Harm harm, GuidanceNames names, string seats)
     {
-        string N(int n) => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-        string where = harm.WithWatchIds is { Count: > 0 } ? " in " + JoinAnd(SeatHarm.NamedWatchIds(harm).Select(names.Watch).ToList()) : string.Empty;
+        string where = SharedBy(harm, names);
         if (harm.Seated is { } now && !(harm.SeatedWas <= now.Seated))
             return $"{seats} for {N(now.Seated)} of {N(now.Students)} students{where}{(harm.SeatedWas is { } was ? $" (was {N(was)})" : string.Empty)}";
         int more = (harm.SeatsNow ?? 0) - (harm.SeatsWas ?? 0);
         return $"{(seats == "Seats" ? "Needs" : "needs")} {N(more)} more {(more == 1 ? "seat" : "seats")} to seat everyone{where}";
     }
+
+    /// <summary>A seat shortage that eased, as <see cref="SeatsText"/> says one that grew: "Seats for 410 of 410 students (was 402)".</summary>
+    /// <param name="undone">The shortage that going back would do: its "was" is the better figure.</param>
+    /// <param name="names">The name lookups.</param>
+    /// <returns>The clause.</returns>
+    // approved wording (Greg, 2026-12-27)
+    private static string MoreSeatedText(Harm undone, GuidanceNames names)
+    {
+        string where = SharedBy(undone, names);
+        if (undone.Seated is { } before && undone.SeatedWas is { } better && better > before.Seated)
+            return $"Seats for {N(better)} of {N(before.Students)} students{where} (was {N(before.Seated)})";
+        int fewer = (undone.SeatsNow ?? 0) - (undone.SeatsWas ?? 0);
+        return $"Needs {N(fewer)} fewer {(fewer == 1 ? "seat" : "seats")} to seat everyone{where}";
+    }
+
+    /// <summary>" in ENG-Y1 and MANU-Y3" for a shortage watches share; empty for a watch's own.</summary>
+    private static string SharedBy(Harm harm, GuidanceNames names) =>
+        harm.WithWatchIds is { Count: > 0 } ? " in " + JoinAnd(SeatHarm.NamedWatchIds(harm).Select(names.Watch).ToList()) : string.Empty;
+
+    /// <summary>A count with thousands separators.</summary>
+    private static string N(int n) => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Why a harm makes its watch worse, without the watch's name ("Strands CIVL204 101"). Draft wording.</summary>
     private static string Reason(Harm harm, GuidanceNames names)
@@ -472,6 +529,23 @@ public static class GuidanceText
             HarmKind.SeatShortage => SeatsText(harm, names, "Seats"),
             HarmKind.RegistrationRisk => $"Registration risk: about {Math.Max(1, (int)Math.Round((harm.RiskNow ?? 0) - (harm.RiskWas ?? 0)))} more",
             _ => Name(harm.Kind),
+        };
+    }
+
+    /// <summary>Why a watch is better, from the harm that going back would do, whose "was" is the better figure ("No longer strands CIVL204 101").</summary>
+    // approved wording (Greg, 2026-12-27)
+    private static string GainReason(Harm undone, GuidanceNames names)
+    {
+        string sections = string.Join(", ", undone.SectionIds.Select(names.Section));
+        return undone.Kind switch
+        {
+            HarmKind.Stranded or HarmKind.EveryFixStranded => $"No longer strands {sections}",
+            HarmKind.NoFullSlate => "Has a full slate",
+            HarmKind.MoreMoves => $"Needs {undone.MovesWas} {(undone.MovesWas == 1 ? "move" : "moves")}" + (undone.MovesNow is { } moves ? $" (was {moves})" : string.Empty),
+            HarmKind.Narrowing => $"Bottleneck eased: {sections}",
+            HarmKind.SeatShortage => MoreSeatedText(undone, names),
+            HarmKind.RegistrationRisk => $"Registration risk: about {Math.Max(1, (int)Math.Round((undone.RiskNow ?? 0) - (undone.RiskWas ?? 0)))} fewer",
+            _ => Name(undone.Kind),
         };
     }
 

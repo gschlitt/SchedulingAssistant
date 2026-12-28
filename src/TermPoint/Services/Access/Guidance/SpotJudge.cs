@@ -188,9 +188,9 @@ public static class SpotJudge
             bool fixes = _cache.Fixes(state);
             var notChecked = NotChecked(judgedNotChecked, seats);
             var notes = NotesIn(seats).Concat(InsideNotesIn(state, judged)).ToList();
-            bool improved = ImprovedIn(state, seats, judged);
+            var gains = GainsIn(state, seats, judged);
 
-            SpotVerdict Verdict(SpotRank rank) => new(rank, fixes, harms, null, notChecked, notes, improved, ReachIn(state), _stage);
+            SpotVerdict Verdict(SpotRank rank) => new(rank, fixes, harms, null, notChecked, notes, gains.Count > 0, ReachIn(state), _stage, gains);
 
             if (!anyChecked)
                 return Verdict(clashes.Count > 0 ? (fixes ? SpotRank.FixesWithNewProblems : SpotRank.Worse) : SpotRank.NotChecked);
@@ -201,8 +201,9 @@ public static class SpotJudge
                 var swapState = _cache.State([(spot.SectionId, spot.Schedule), (swap.SectionId, swap.Schedule)]);
                 var swapSeats = SeatsOf(swapState);
                 var swapNotes = NotesIn(swapSeats).Concat(InsideNotesIn(swapState, JudgedWatches(swapState.MovedIds))).ToList();
+                var swapGains = GainsIn(swapState, swapSeats, JudgedWatches(swapState.MovedIds));
                 return new SpotVerdict(SpotRank.Swap, true, [], swap, NotChecked(judgedNotChecked, swapSeats), Notes: swapNotes,
-                    Improved: ImprovedIn(swapState, swapSeats, JudgedWatches(swapState.MovedIds)), Reach: ReachIn(swapState), Stage: _stage);
+                    Improved: swapGains.Count > 0, Reach: ReachIn(swapState), Stage: _stage, Gains: swapGains);
             }
             if (fixes) return Verdict(SpotRank.FixesWithNewProblems);
             return Verdict(harms.Count > 0 ? SpotRank.Worse : SpotRank.HarmsNothing);
@@ -288,18 +289,19 @@ public static class SpotJudge
         }
 
         /// <summary>
-        /// Whether a state is better than the timetable now for access (<see cref="Improvement"/>): some judged watch's
-        /// facts, or the seat state, are better there. Only the watches that cover a moved section can differ, so the
+        /// What makes a state better than the timetable now for access (<see cref="Improvement"/>): some judged watch's
+        /// facts, or the seat state, are better there; empty when nothing is. Only the watches that cover a moved section can differ, so the
         /// judged ones are all that need comparing.
         /// </summary>
-        private bool ImprovedIn(JudgedState state, SeatState? seats, IEnumerable<AccessWatch> judged)
+        private IReadOnlyList<Harm> GainsIn(JudgedState state, SeatState? seats, IEnumerable<AccessWatch> judged)
         {
             // At the Quick stage no seat state is worked out for the spot: the seat state now stands in for it on both
             // sides, so narrowing is set aside for watches counted now and the seats themselves are not compared.
             var seatsNow = _route.UsesSeats ? _cache.SeatsNow : null;
             var seatsThere = seats ?? seatsNow;
-            if (judged.Any(w => Improvement.InWatch(_cache.FactsIn(w, state), _cache.FactsNow(w), seatsThere, seatsNow))) return true;
-            return !IsNow(seats) && Improvement.InSeats(seats!, _cache.SeatsNow);
+            var gains = judged.SelectMany(w => Improvement.WatchGains(_cache.FactsIn(w, state), _cache.FactsNow(w), seatsThere, seatsNow)).ToList();
+            if (!IsNow(seats)) gains.AddRange(Improvement.SeatGains(seats!, _cache.SeatsNow));
+            return gains;
         }
 
         /// <summary>

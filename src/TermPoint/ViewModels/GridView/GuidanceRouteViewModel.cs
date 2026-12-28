@@ -296,14 +296,14 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <summary>
     /// With the map off: the rows of the box beside the pointer for the place under it while a meeting is held (Greg,
     /// 2026-12-21: the answer goes where the user is looking, replacing the 1.2.5 drag box while a route is on; each watch
-    /// marked red, green or grey so the user need not keep reading; see <see cref="GuidanceText.PlaceRows"/>). Empty when
+    /// marked by <see cref="PlaceLook"/> so the user need not keep reading; see <see cref="GuidanceText.PlaceRows"/>). Empty when
     /// the pointer is on no place, nothing is held, or the map is on.
     /// </summary>
     [ObservableProperty] private IReadOnlyList<PlaceRow> _pointerRows = [];
 
     /// <summary>
-    /// With the map off: the small line under <see cref="PointerRows"/>, what is still being worked out or could not be
-    /// judged (<see cref="GuidanceText.PlaceFooter"/>); null when there is nothing to say, or when nothing is shown.
+    /// With the map off: the small line under <see cref="PointerRows"/>, what is still being worked out
+    /// (<see cref="GuidanceText.PlaceFooter"/>); null when there is nothing to say, or when nothing is shown.
     /// </summary>
     [ObservableProperty] private string? _pointerLine;
 
@@ -552,8 +552,8 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <param name="standing">Where the route stands.</param>
     private void ShowChecking(DropResult standing)
     {
-        CheckingRows = GuidanceText.CheckingRows(standing, _names);
-        CheckingNote = GuidanceText.CheckingNote(standing, _names);
+        CheckingRows = GuidanceText.CheckingRows(standing, _names, _session is { } session ? StatusIn(session) : null);
+        CheckingNote = GuidanceText.CheckingNote(standing);
         EndText = standing.IsDone ? GuidanceText.EndDone : GuidanceText.StopHere;
     }
 
@@ -686,11 +686,15 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         if (_session is not { } session) return;
         var section = session.Cache.NowSection(sectionId);
         var watchIds = section is null ? [] : session.Cache.Watches.Where(w => w.Covers(section)).Select(w => w.TagId).ToList();
-        var rows = GuidanceText.PlaceRows(verdict, watchIds, session.Current, _names, sectionId);
+        var rows = GuidanceText.PlaceRows(verdict, watchIds, session.Current, _names, sectionId, StatusIn(session));
         PointerRows = rows;
-        PointerLine = GuidanceText.PlaceFooter(verdict, _names);
+        PointerLine = GuidanceText.PlaceFooter(verdict);
         PointerLineIsBad = rows.Any(row => row.Look == PlaceLook.Worse);
     }
+
+    /// <summary>How far each watch of a route can be checked, by its id (the facts are the route's shared, already worked out ones).</summary>
+    private static Func<string, WatchStatus> StatusIn(RouteSession session) =>
+        id => session.Cache.Watches.FirstOrDefault(w => w.TagId == id) is { } watch ? session.Cache.FactsNow(watch).Status : WatchStatus.Checked;
 
     /// <summary>The pointer is on no place: the bar shows the route's state again (map on), or the pointer's box goes (map off).</summary>
     private void ClearPlaceLine()

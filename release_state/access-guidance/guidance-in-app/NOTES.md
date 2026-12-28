@@ -1706,6 +1706,18 @@ what, or that it is about moving. Approved instead (Greg, 2026-12-27), as UVic n
   for the goal). Approved wording (Greg, 2026-12-27): "Seats for 45 of 52 students: there aren't enough seats in the NRE3026 supervised laboratories, NRE3316
   section and NRE3026 lecture to meet the Registration Goal. No move adds seats." GT's type names end in an asterisk ("Lecture*"):
   `PartWord` drops it, `PluralWord` makes "laboratories", and `InlineFormatter` no longer takes two such names for italics.
+- *The grid hover "X can be part of a slate for W" is gone* (Greg, 2026-12-27: dimming already says it, and it cluttered). With it went
+  the code that hid it beside a conflict line saying the same (`RepeatedLooks`). Such a tile now has a hover only for its conflicts.
+- *One meaning for the dots, and a reason beside every one* (Greg, 2026-12-27: "Yes add grey, but we should also have brief text
+  beside any dot"). Plain drag, route drag and the route page's "Checking" list: red worse, green dot better, yellow no change, grey
+  not known (checks still running, or the watch not checked), green check for the user's own problem fixed. Yellow replaced a first
+  grey for "no change" the same day (Greg). Grey was dropped on 2026-12-21 for reading as "not working"; it had no
+  words then. Before, green covered "not checked", "still no full slate" and "no change". A verdict now carries what gets better
+  (`SpotVerdict.Gains`, `DropResult.Gains`: the harms that going back would do). Red wins in a plain drag; a route shows both rows.
+  "No change" is Greg's wording. Approved (Greg, 2026-12-27): "No change so far" (while checks run) · "Not checked: too many courses" / "a course is missing a
+  component" / "no courses to take" · "Seats not checked" · "Needs 1 move (was 3)" · "Seats for 410 of 410 students (was 402)" ·
+  "Needs 8 fewer seats to seat everyone" · "Registration risk: about 3 fewer". The small line no longer lists unchecked watches.
+  *Open:* a plain drag is red whenever a watch would hold fewer students, even above its goal; the route compares with the goal only.
 - *The blue change box* leads with students and ends with slates: "30 → 48 students · Added access to ECE340 B03 · 8 → 24 full slates"
   (approved, Greg, 2026-12-27). `AccessState.StudentsChange` compares the starting point's figure with now's; no full slate counts as 0.
   It also speaks when only the students changed (a new capacity). Nothing about students while they are being counted, with no seat

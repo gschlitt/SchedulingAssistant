@@ -44,6 +44,7 @@ gave seven changes, all built and waiting for a second look; more may follow.
 - Signups: does a student register in one sitting (now), or a course at a time with others in between, late students taking whatever fits? Decide by comparing both on UVic's moves.
 - Problem list: are the draft sentences for bottlenecks, seat shortages and no full slate OK, and the route's heading and hint (item notes)?
 - A watch's line against its goal, "400/450 (325/450) students" (a trial): keep it?
+- Plain drag: is losing students while still above the Registration Goal red?
 - With "Show on grid" gone, should the grid's suggestion lines be removed from the code too?
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Should Boise Nursing (CSV only) be imported as a fifth school, and are real legal times wanted for GT, UofT, UVic?

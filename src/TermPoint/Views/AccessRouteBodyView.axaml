@@ -34,7 +34,9 @@
 						<Grid Margin="0,1" ColumnDefinitions="14,Auto,*">
 							<Panel Margin="0,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
 								<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource AccessDragBoxBadBorder}" IsVisible="{Binding IsWorse}" />
-								<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource GuidanceSpotGreenBorder}" IsVisible="{Binding IsSame}" />
+								<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource GuidanceSpotGreenBorder}" IsVisible="{Binding IsImproved}" />
+								<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource GuidanceDotYellow}" IsVisible="{Binding IsSame}" />
+								<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource GuidanceDotGrey}" IsVisible="{Binding IsUnknown}" />
 								<Path Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Data="{StaticResource SmallCheckIcon}" IsVisible="{Binding IsBetter}" Stretch="Uniform" Stroke="{StaticResource GuidanceSpotGreenBorder}" StrokeThickness="2" />
 							</Panel>
 							<TextBlock Grid.Column="1" Classes="body" Margin="0,0,8,0" FontWeight="SemiBold" Text="{Binding Name}" />

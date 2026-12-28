@@ -23,16 +23,29 @@ public static class Improvement
     /// <param name="seatsNow">The seat state now, or null.</param>
     /// <returns><c>true</c> when the watch is better there than now; false also when either was not checked.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="there"/> or <paramref name="now"/> is null.</exception>
-    public static bool InWatch(WatchFacts there, WatchFacts now, SeatState? seatsThere, SeatState? seatsNow)
+    public static bool InWatch(WatchFacts there, WatchFacts now, SeatState? seatsThere, SeatState? seatsNow) =>
+        WatchGains(there, now, seatsThere, seatsNow).Count > 0;
+
+    /// <summary>
+    /// What makes a watch better <paramref name="there"/> than <paramref name="now"/> (<see cref="InWatch"/>), as the harms
+    /// that going back from there to now would do: a "was" figure is there's, a "now" figure is now's.
+    /// </summary>
+    /// <param name="there">The watch's facts in the timetable being judged.</param>
+    /// <param name="now">The watch's facts in the timetable now.</param>
+    /// <param name="seatsThere">The seat state there, or null when no watch of the route is counted in seats.</param>
+    /// <param name="seatsNow">The seat state now, or null.</param>
+    /// <returns>The harms undone; empty when the watch is no better, or either was not checked.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="there"/> or <paramref name="now"/> is null.</exception>
+    public static IReadOnlyList<Harm> WatchGains(WatchFacts there, WatchFacts now, SeatState? seatsThere, SeatState? seatsNow)
     {
         ArgumentNullException.ThrowIfNull(there);
         ArgumentNullException.ThrowIfNull(now);
         if (there.Status == WatchStatus.Checked && now.Status == WatchStatus.Checked && !there.HasFullSlate && now.HasFullSlate)
-            return false;
+            return [];
         IReadOnlyList<Harm> harms = WatchHarm.Since(there, now);
         if (seatsThere is not null) harms = SeatHarm.DropSeatNarrowing(harms, seatsThere);
         if (seatsNow is not null) harms = SeatHarm.DropSeatNarrowing(harms, seatsNow);
-        return harms.Count > 0;
+        return harms;
     }
 
     /// <summary>Whether the seats are better <paramref name="there"/> than <paramref name="now"/> (<see cref="SeatHarm.Since"/> finds something).</summary>
@@ -41,4 +54,12 @@ public static class Improvement
     /// <returns><c>true</c> when a seat shortage or a registration risk is lower there.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     public static bool InSeats(SeatState there, SeatState now) => SeatHarm.Since(there, now).Count > 0;
+
+    /// <summary>What makes the seats better <paramref name="there"/> than <paramref name="now"/>, as <see cref="WatchGains"/> gives it, with the students seated in both.</summary>
+    /// <param name="there">The seat state of the timetable being judged.</param>
+    /// <param name="now">The seat state of the timetable now.</param>
+    /// <returns>The seat harms undone; empty when the seats are no better.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    public static IReadOnlyList<Harm> SeatGains(SeatState there, SeatState now) =>
+        SeatHarm.Since(there, now).Select(h => SeatHarm.WithStudents(h, there, now)).ToList();
 }

@@ -391,9 +391,9 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
         _vm.Hold(_a1.Id, 0, moveAlone: true);
         _vm.Hover(Tuesday9.Day, Tuesday9.Start, moveAlone: true);
 
-        // W1's ticked stranding is fixed (green, with why); W2 is unchanged (grey). No progress line: no seats here.
+        // W1's ticked stranding is fixed (green, with why); W2 is unchanged (yellow). No progress line: no seats here.
         await Until(() => _vm.PointerRows.Count > 0, "Tuesday's rows");
-        Assert.Equal([new PlaceRow(PlaceLook.Better, "W1", "No longer strands A A1"), new PlaceRow(PlaceLook.Same, "W2", null)],
+        Assert.Equal([new PlaceRow(PlaceLook.Better, "W1", "No longer strands A A1"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)],
             _vm.PointerRows);
         Assert.Null(_vm.PointerLine);
         Assert.False(_vm.PointerLineIsBad);
@@ -404,8 +404,8 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
     }
 
     /// <summary>
-    /// With the map off and W2's stranding ticked, Friday 10:00 leaves both watches as they were: two grey rows (nothing
-    /// worse, nothing the user asked for fixed). Leaving every place empties the pointer's box.
+    /// With the map off and W2's stranding ticked, Friday 10:00 does not fix it (W2 yellow) but unstrands A1 for W1, which the
+    /// user did not ask for: a green dot, not a check. Leaving every place empties the pointer's box.
     /// </summary>
     [Fact]
     public async Task MapOff_MovingOn_ShowsTheNewPlace_AndLeavingShowsTheStatus()
@@ -419,7 +419,7 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
         _vm.Hover(5, 600, moveAlone: true);   // Friday 10:00
 
         await Until(() => _vm.PointerRows.Count > 0, "Friday's rows");
-        Assert.Equal([new PlaceRow(PlaceLook.Same, "W1", null), new PlaceRow(PlaceLook.Same, "W2", null)], _vm.PointerRows);
+        Assert.Equal([new PlaceRow(PlaceLook.Improved, "W1", "No longer strands A A1"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)], _vm.PointerRows);
         Assert.False(_vm.PointerLineIsBad);
         _vm.Unhover();
         Assert.Empty(_vm.PointerRows);

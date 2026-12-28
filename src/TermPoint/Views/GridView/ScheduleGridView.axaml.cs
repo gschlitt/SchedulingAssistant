@@ -1453,8 +1453,7 @@ public partial class ScheduleGridView : UserControl
                 // Meeting tiles get an attendee tooltip. Section tiles get one only when the Access conflict marks or an
                 // open watch have something to say about one of their entries (Markup: those lines alone, even a single
                 // one; a tile with nothing to say would show just its time, which the tile already shows).
-                var tileTooltip = ScheduleGridViewModel.BuildTileTooltip(tile, data.ConflictHoverLines, data.DayOfColumn(d),
-                    data.RepeatedAccessHovers);
+                var tileTooltip = ScheduleGridViewModel.BuildTileTooltip(tile, data.ConflictHoverLines, data.DayOfColumn(d));
                 if (tileTooltip.IsShownOnTile)
                     ToolTip.SetTip(border, BuildTileTooltipContent(tileTooltip));
 
@@ -2500,7 +2499,8 @@ public partial class ScheduleGridView : UserControl
 
     /// <summary>
     /// One line of the drag box with its mark in front (Greg, 2026-12-21: read at a glance, not by reading): a red dot
-    /// for worse, a green dot for nothing worse, a green check for a problem the user set out to fix, solved.
+    /// for worse, a green dot for better, a yellow dot for no change, a grey dot for not known, a green check for a problem the user set out
+    /// to fix, solved (<see cref="PlaceLook"/>).
     /// </summary>
     /// <param name="look">The mark.</param>
     /// <param name="fontSize">The line's font size, to centre the mark on its first line.</param>
@@ -2524,7 +2524,13 @@ public partial class ScheduleGridView : UserControl
                 Width        = size,
                 Height       = size,
                 CornerRadius = new CornerRadius(size / 2),
-                Background   = Res(look == PlaceLook.Worse ? "AccessDragBoxBadBorder" : "GuidanceSpotGreenBorder"),
+                Background   = Res(look switch
+                {
+                    PlaceLook.Worse    => "AccessDragBoxBadBorder",
+                    PlaceLook.Improved => "GuidanceSpotGreenBorder",
+                    PlaceLook.Same     => "GuidanceDotYellow",
+                    _                  => "GuidanceDotGrey",
+                }),
             };
         mark.VerticalAlignment = VerticalAlignment.Top;
         mark.Margin = new Thickness(0, Math.Max(0, (fontSize * 1.3 - mark.Height) / 2), 4, 0);
@@ -2568,7 +2574,7 @@ public partial class ScheduleGridView : UserControl
                     MaxWidth     = maxWidth,
                 };
                 text.Inlines!.Add(new Avalonia.Controls.Documents.Run(row.Name) { FontWeight = FontWeight.Bold });
-                if (row.Reason is { } reason) text.Inlines.Add(new Avalonia.Controls.Documents.Run($"  {reason}"));
+                text.Inlines.Add(new Avalonia.Controls.Documents.Run($"  {row.Reason}"));
                 lines.Children.Add(MarkedLine(row.Look, fontSize, text));
             }
             if (route.PointerLine is { } footer)
@@ -2599,7 +2605,7 @@ public partial class ScheduleGridView : UserControl
                 };
                 text.Inlines!.Add(new Avalonia.Controls.Documents.Run($"{line.Watch}:") { FontWeight = FontWeight.Bold });
                 text.Inlines.Add(new Avalonia.Controls.Documents.Run($" {line.Text}"));
-                lines.Children.Add(MarkedLine(line.IsLoss ? PlaceLook.Worse : PlaceLook.Same, size, text));
+                lines.Children.Add(MarkedLine(line.Look, size, text));
             }
         }
         _dragAccessBox = new Border

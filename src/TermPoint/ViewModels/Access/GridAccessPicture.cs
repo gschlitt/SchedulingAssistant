@@ -17,7 +17,6 @@ namespace TermPoint.ViewModels.Access;
 /// <param name="InSlate">In the slate being stepped to: drawn as a ghost.</param>
 /// <param name="Pinned">Pinned: only slates with it count.</param>
 /// <param name="Hover">The hover line; empty when there is nothing to say.</param>
-/// <param name="Usable">In at least one slate and nothing more to say (drawn as usual, with the "can be part of a slate" hover).</param>
 /// <param name="HasWhy">The Access panel has a "Why" list for this section (shown when it is selected), so the tile's
 /// hover ends with <see cref="AccessText.ClickForWhyText"/>.</param>
 public sealed record AccessTileLook(
@@ -29,22 +28,8 @@ public sealed record AccessTileLook(
     bool InSlate = false,
     bool Pinned = false,
     string Hover = "",
-    bool Usable = false,
     bool HasWhy = false)
 {
-    /// <summary>
-    /// Whether a conflict mark of the open watch already says what this look's hover says, so the tile's hover shows
-    /// the mark's line alone (Greg, 2026-11-25: the two lines repeated each other). The mark's line is kept because
-    /// it is the same with or without the watch open and names every conflict, where the look names one.
-    /// Usable repeats a harmless mark ("other sections still let students get around"). A suggestion's line says what
-    /// a move would do, which no look says, so both stay.
-    /// </summary>
-    /// <param name="mark">A mark of the open watch that involves this section on the tile's day.</param>
-    /// <param name="sectionId">This section's id.</param>
-    /// <returns>True when the look's hover adds nothing to the mark's line.</returns>
-    public bool IsRepeatedBy(ConflictMark mark, string sectionId) =>
-        !string.IsNullOrEmpty(Hover) && mark.Kind == ConflictMarkKind.Harmless && Usable;
-
     /// <summary>
     /// The mark drawn after the label: "▲" for can't fit, "◆" for a caution, "●" for essential; empty for none.
     /// </summary>
@@ -209,9 +194,7 @@ public static class GridAccessPicture
         // A section the user keeps in place says so where it would otherwise say little.
         if (a.KeptInPlace.Contains(s.Id))
             return new AccessTileLook(Hover: AccessText.KeptInPlaceTip(label));
-        // "Can be part of a slate" would be false with no full slate.
-        if (role == SectionRole.Usable && a.HasSlate)
-            return new AccessTileLook(Hover: AccessText.UsableTip(label, name), Usable: true);
+        // A section that can be in a slate says nothing: stranded ones are dimmed, so it only cluttered (Greg, 2026-12-27).
         // A suggested move's section: its line says what moving it would do; the panel says why it can't stay.
         return new AccessTileLook(HasWhy: withWhy.Contains(s.Id));
     }

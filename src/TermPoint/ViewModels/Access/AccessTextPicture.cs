@@ -280,13 +280,6 @@ public static partial class AccessText
         a.HasSlate || a.CountingSkipSets.Count == 0 ? null
         : a.Suggestions.ProblemCount == 2 ? "the suggested moves" : "the suggested move";
 
-    /// <summary>The hover line of a section that is in at least one slate.</summary>
-    /// <param name="label">The section's name.</param>
-    /// <param name="watchName">The watch's name.</param>
-    /// <returns>The sentence.</returns>
-    // approved wording (round 3)
-    public static string UsableTip(string label, string watchName) => $"{label} can be part of a slate for {watchName}.";
-
     /// <summary>The hover line of a section that fills no component.</summary>
     /// <param name="label">The section's name.</param>
     /// <returns>The sentence.</returns>
