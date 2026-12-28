@@ -22,7 +22,8 @@ public sealed record ChangeText(string Line, IReadOnlyList<string> Details)
 /// <param name="Text">The change, e.g. "would add access to 9 sections".</param>
 /// <param name="Look">
 /// The dot the drag box puts before the line (<see cref="PlaceLook"/>, never the check): red for any loss
-/// (<see cref="WatchChange.HasLoss"/> or fewer students), else green for a gain, else yellow; grey when the watch could not
+/// (<see cref="WatchChange.HasLoss"/>, or fewer students than the watch's goal), yellow when it holds fewer but still meets
+/// its goal, else green for a gain, else yellow; grey when the watch could not
 /// be checked (Greg, 2026-12-27). The text is its reason.
 /// </param>
 public sealed record WhatIfLine(string Watch, string Text, PlaceLook Look = PlaceLook.Same)
@@ -33,6 +34,12 @@ public sealed record WhatIfLine(string Watch, string Text, PlaceLook Look = Plac
     /// <inheritdoc/>
     public override string ToString() => $"{Watch}: {Text}";
 }
+
+/// <summary>How many students a watch would hold after an edit, for the drag box (<see cref="AccessText.WouldHoldText"/>).</summary>
+/// <param name="Text">The words, e.g. "would hold 452 students (470 now)".</param>
+/// <param name="Look">Worse, better or no change.</param>
+/// <param name="IsFewer">Whether it is fewer than now, also when that is no loss because the watch still meets its goal.</param>
+public sealed record StudentsFigure(string Text, PlaceLook Look, bool IsFewer = false);
 
 /// <summary>
 /// The wording of the change lines (design revision "reporting by change", 2026-11-30): the blue line under a watch's
@@ -247,42 +254,51 @@ public static partial class AccessText
     /// <param name="watchName">Gives a watch's name from its tag id.</param>
     /// <param name="seats">
     /// Gives a watch's students figure, now and after the edit (<see cref="WouldHoldText"/>), to lead in place of the
-    /// full slates, or null for a watch without one; null for none at all (the section card). A watch that would hold
-    /// fewer students is marked as a loss, one that would hold more as a gain.
+    /// full slates, or null for a watch without one; null for none at all (the section card). Its look counts
+    /// towards the line's; fewer students that still meet the goal keep a gain from showing green.
     /// </param>
     /// <returns>The lines, e.g. "**MECH-Y2:** still 34 full slates · would add access to 9 sections"; empty when no watch covers the section.</returns>
     // approved wording (reporting-by-change revision, "While editing")
     public static IReadOnlyList<WhatIfLine> WhatIfLines(AccessInputs inputs, IReadOnlyList<WatchChange> changes,
-        Func<string, string> watchName, Func<string, (string Text, PlaceLook Look)?>? seats = null) =>
+        Func<string, string> watchName, Func<string, StudentsFigure?>? seats = null) =>
         changes.Select(c =>
         {
             var figure = seats?.Invoke(c.WatchId);
             return new WhatIfLine(watchName(c.WatchId), ChangeLine(inputs, c, would: true, figure?.Text).Line,
                 c.TooLarge || c.Incomplete ? PlaceLook.Unknown
                 : c.HasLoss || figure is { Look: PlaceLook.Worse } ? PlaceLook.Worse
+                : figure is { IsFewer: true } ? PlaceLook.Same
                 : c.HasGain || figure is { Look: PlaceLook.Improved } ? PlaceLook.Improved
                 : PlaceLook.Same);
         }).ToList();
 
     /// <summary>
     /// The students figure of a what-if line (Greg, 2026-12-21: the drag box shows the max enrolment changing, not the
-    /// slates): "still 470 students", "would hold 452 students (470 now)", or "would have no seat limit".
+    /// slates): "still 470 students", "would hold 452 students (470 now)", or "would have no seat limit". Fewer is worse only
+    /// when the watch then misses its goal, or has none; when it still meets it, the text says so (Greg, 2026-12-27).
     /// </summary>
     /// <param name="now">The figure now (<see cref="AccessState.HostedOf"/>), or null when not known.</param>
     /// <param name="then">The figure after the edit.</param>
-    /// <returns>The text and whether it is worse, better or the same as now (the same when now is not known); null when <paramref name="then"/> can't be worked out (the line keeps the slates).</returns>
+    /// <param name="goal">The watch's Registration Goal; null when it has none.</param>
+    /// <returns>The figure (the same as now when now is not known); null when <paramref name="then"/> can't be worked out (the line keeps the slates).</returns>
     // draft wording
-    public static (string Text, PlaceLook Look)? WouldHoldText(TermPoint.Services.Access.Guidance.WatchHosted? now,
-        TermPoint.Services.Access.Guidance.WatchHosted then)
+    public static StudentsFigure? WouldHoldText(TermPoint.Services.Access.Guidance.WatchHosted? now,
+        TermPoint.Services.Access.Guidance.WatchHosted then, int? goal = null)
     {
         if (then.Unlimited)
-            return now is { Unlimited: true } ? ("still no seat limit", PlaceLook.Same)
-                : ("would have no seat limit", now is null ? PlaceLook.Same : PlaceLook.Improved);
+            return now is { Unlimited: true } ? new("still no seat limit", PlaceLook.Same)
+                : new("would have no seat limit", now is null ? PlaceLook.Same : PlaceLook.Improved);
         if (then is not { Hosted: { } n, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted }) return null;
+        static string N(int count) => count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
         string students = Plural(n, "student", "students");
-        if (now is { Hosted: { } was, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted })
-            return was == n ? ($"still {students}", PlaceLook.Same) : ($"would hold {students} ({was.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} now)", n < was ? PlaceLook.Worse : PlaceLook.Improved);
-        return ($"would hold {students}", now is { Unlimited: true } ? PlaceLook.Worse : PlaceLook.Same);
+        int? was = now is { Hosted: { } figure, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted } ? figure : null;
+        if (was == n) return new($"still {students}", PlaceLook.Same);
+        string text = $"would hold {students}" + (was is { } before ? $" ({N(before)} now)" : string.Empty);
+        if (n < was || now is { Unlimited: true })
+            return goal is { } g && n >= g
+                ? new($"{text}, still meets its goal of {N(g)}", PlaceLook.Same, IsFewer: true)
+                : new(text, PlaceLook.Worse, IsFewer: true);
+        return new(text, was is null ? PlaceLook.Same : PlaceLook.Improved);
     }
 
     /// <summary>"30 → 48 students": how many can have a seat in a full slate of the watch, at the starting point and now.</summary>

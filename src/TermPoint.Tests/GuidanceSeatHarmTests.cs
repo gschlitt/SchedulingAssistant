@@ -144,30 +144,29 @@ public sealed class GuidanceSeatHarmTests
     }
 
     /// <summary>
-    /// (d) Registration risk with no shortage. Lecture L (uncapped, Monday 9-10); tutorials T1, T2, T3 (Tuesday to
-    /// Thursday), 30 seats each; A has 30 students and ticks "students choose". The part holds 90 seats, so 60 outside
-    /// students share it with A. Before: demand 90 = seats 90, so nobody can be left out whatever the order. The spot
-    /// moves T3 to Monday 9:30 (clash with L): A can use only T1 and T2 (60 seats), enough for A alone (30), so nothing is
-    /// short. But the outside students take T3's 30 seats at most, so at least 30 of them go to T1 and T2, which A's
-    /// last arrivals find full: the typical signup leaves several of A's students out, at least one more than before.
+    /// (d) Registration risk with no shortage. Lectures L1 (Monday) and L2 (Tuesday), 40 seats each; labs P1 (30 seats)
+    /// and P2 (50); A has 76 students and ticks "students choose". Before: every lab fits both lectures, and 76 students
+    /// find 80 seats in each part whatever the order. The spot moves P1 over half of L2 (not exactly onto it, or
+    /// a swap would be offered): its 30 students then need L1, and
+    /// there is room for all 76 (30 and 10 in L1, 36 in L2), so nothing is short; but P2's students choose between the
+    /// lectures and fill L1 first.
     /// </summary>
     [Fact]
-    public void StrandingASectionWithNoSpareSeats_RaisesTheTypicalSignup()
+    public void NarrowingALab_RaisesTheTypicalSignup()
     {
         var inputs = In(
         [
-            S("X", "L", Lecture, At(0, 9, 10), null, "A"),
-            S("X", "T1", Discussion, At(1, 9, 10), 30, "A"), S("X", "T2", Discussion, At(2, 9, 10), 30, "A"),
-            S("X", "T3", Discussion, At(3, 9, 10), 30, "A"),
-        ], Crs("X", Lecture, Discussion));
-        var route = Declare(inputs, [W("A", 30, ticked: true)], "X T3");
+            S("X", "L1", Lecture, At(0, 9, 10), 40, "A"), S("X", "L2", Lecture, At(1, 9, 10), 40, "A"),
+            S("X", "P1", Lab, At(2, 9, 10), 30, "A"), S("X", "P2", Lab, At(3, 9, 10), 50, "A"),
+        ], Crs("X", Lecture, Lab));
+        var route = Declare(inputs, [W("A", 76, ticked: true)], "X P1");
 
-        var verdict = Judge(route, inputs, SpotFor(inputs, "X T3", 0, 0, 9.5));
+        var verdict = Judge(route, inputs, SpotFor(inputs, "X P1", 0, 1, 9.5));
 
         var risk = Assert.Single(verdict.Harms, h => h.Kind == HarmKind.RegistrationRisk);
         Assert.Equal("A", risk.WatchId);
         Assert.Equal(GuidanceBasis.Seats, risk.Basis);
-        Assert.Equal(30, risk.Cohort);
+        Assert.Equal(76, risk.Cohort);
         Assert.Equal(0, risk.RiskWas!.Value, 9);
         Assert.True(risk.RiskNow >= 1, $"the typical signup leaves {risk.RiskNow} out");
         Assert.DoesNotContain(verdict.Harms, h => h.Kind == HarmKind.SeatShortage);
@@ -262,7 +261,7 @@ public sealed class GuidanceSeatHarmTests
 
     /// <summary>
     /// (g) The memo. Watches A1 and A2 (6 students each, ticked) share lectures X1 and X2 (10 seats each); B (ticked, 6
-    /// students) takes Y1, Y2 and Z1. Work: the alone programs of A1, A2 and B and the joint program of {A1, A2} are 4
+    /// students) takes Y1, Y2 (4 seats) and Z1. Work: the alone programs of A1, A2 and B and the joint program of {A1, A2} are 4
     /// solves; the signups of the two groups are 2 simulations. A move of Z1 onto Y1 changes only B's slates, so only B is
     /// solved and simulated again (5 and 3); the group {A1, A2}, which the move does not touch, is not. A state worked out
     /// again is free. The results with a memo are exactly those without one.
@@ -273,7 +272,7 @@ public sealed class GuidanceSeatHarmTests
         var inputs = In(
         [
             S("X", "1", Lecture, At(0, 9, 10), 10, "A1", "A2"), S("X", "2", Lecture, At(1, 9, 10), 10, "A1", "A2"),
-            S("Y", "1", Lecture, At(0, 9, 10), 10, "B"), S("Y", "2", Lecture, At(1, 9, 10), 10, "B"),
+            S("Y", "1", Lecture, At(0, 9, 10), 10, "B"), S("Y", "2", Lecture, At(1, 9, 10), 4, "B"),
             S("Z", "1", Lecture, At(0, 11, 12), 10, "B"),
         ], Crs("X", Lecture), Crs("Y", Lecture), Crs("Z", Lecture));
         var watches = new[] { W("A1", 6, true), W("A2", 6, true), W("B", 6, true) };

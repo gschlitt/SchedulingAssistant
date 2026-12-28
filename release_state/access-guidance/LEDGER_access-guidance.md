@@ -5,7 +5,7 @@ it is pulled into an eventual 1.2.6 branch and this entry moves to that release'
 **Goal:** Access guidance as the charter describes it, in the app, with verdicts users can trust.
 **MinimumVersionToWrite:** Yes when this joins a release (a watch's size and checkbox and the overage setting are
 saved, which 1.2.5 keeps but can't edit). Nothing set on this trial branch.
-**Updated:** 2026-12-27
+**Updated:** 2026-12-28
 
 ## Work
 
@@ -40,11 +40,11 @@ gave seven changes, all built and waiting for a second look; more may follow.
 - Wording drafts to approve (item notes): the rows by the pointer and their small line, "Counting seats…", "No seat limit" and its hover, the drag box's students figure.
 - After a drop the map got wrong, the line says "the map didn't show this": what should it say now there is no map?
 - Early-stopped signups stop against the harm line (built): the bad-year figure now rests on the first 20 runs and nothing shows it; what should it rest on?
-- Signups: most simulated losses come from outside students filling every part exactly (the watch's own choices lose 0-5): keep assuming every course fills?
+- Registration risk as a watch problem (built, worded by Greg, item notes): is 1% of the goal, at least 2 students, the right point to list it? Should it offer "I want to fix this"?
 - Signups: does a student register in one sitting (now), or a course at a time with others in between, late students taking whatever fits? Decide by comparing both on UVic's moves.
 - Problem list: are the draft sentences for bottlenecks, seat shortages and no full slate OK, and the route's heading and hint (item notes)?
 - A watch's line against its goal, "400/450 (325/450) students" (a trial): keep it?
-- Plain drag: is losing students while still above the Registration Goal red?
+- "…, still meets its goal of 400" in a plain drag: wording OK (item notes)?
 - With "Show on grid" gone, should the grid's suggestion lines be removed from the code too?
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Should Boise Nursing (CSV only) be imported as a fifth school, and are real legal times wanted for GT, UofT, UVic?

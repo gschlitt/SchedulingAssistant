@@ -7,14 +7,8 @@ namespace TermPoint.Services.Access.Guidance;
 /// <param name="SimIndexOfCandidate">For each candidate index of <paramref name="Search"/>, the index of that section in the simulation's sections.</param>
 internal sealed record SimWatch(string WatchId, int Students, SlateSearch Search, int[] SimIndexOfCandidate);
 
-/// <summary>One course part's outside students for <see cref="SignupSimulation"/>.</summary>
-/// <param name="Key">The part's name in student keys: <c>courseId/componentTypeId</c>.</param>
-/// <param name="Students">How many outside students.</param>
-/// <param name="Sections">The part's sections as indexes into the simulation's sections, ordinal by section id.</param>
-internal sealed record SimOutside(string Key, int Students, int[] Sections);
-
 /// <summary>
-/// Random signups over whole seats. Every student of every watch and every outside student arrives in an order drawn
+/// Random signups over whole seats. Every student of every watch arrives in an order drawn
 /// from the student's own key and the run number (<see cref="StableRandom"/>), so the same student gets the same draws
 /// before and after a move and an unchanged timetable gives exactly the same answer.
 ///
@@ -38,8 +32,10 @@ internal sealed record SimOutside(string Key, int Students, int[] Sections);
 /// (2026-12-15) found the searches were nearly all of the time, most of them finding no slate. All draws are keyed by section id and
 /// course id, never by index, so a student keeps their draws when a timetable move changes the candidate lists.</para>
 ///
-/// <para>An outside student takes a random section with a seat left in its part. A section with no seat limit never
-/// fills. Built once, run many times, with arrays reused so a run allocates almost nothing.</para>
+/// <para>Students in no watch are not simulated: they enrol after the watches' students (see <see cref="TypicalSignup"/>).
+/// A section with no seat limit never fills. Whether a section is open is always asked for a watch
+/// (<see cref="IsOpenTo"/>, <see cref="Take"/>), though today every watch gets the same answer: seats reserved for a
+/// watch's students (Greg, 2026-12-28: a possible later feature) would change only those two. Built once, run many times, with arrays reused so a run allocates almost nothing.</para>
 /// </summary>
 internal sealed class SignupSimulation
 {
@@ -48,7 +44,6 @@ internal sealed class SignupSimulation
     private const ulong CoursePurpose = 0x434F555253455053UL;
 
     private readonly SimWatch[] _watches;
-    private readonly SimOutside[] _outside;
     private readonly int[] _seats0;
 
     // Fixed after construction, per watch.
@@ -62,11 +57,11 @@ internal sealed class SignupSimulation
     private readonly SlateBits.Scratch[] _scratch; // [watch] working space for its searches
     private readonly ulong[][] _open0;         // [watch] candidates with a seat at the start, as bits
 
-    // Students, in canonical order: watches in order, then outside parts in order.
+    // Students, in canonical order: watches in order.
     private readonly int _n;
     private readonly ulong[] _studentKey;
     private readonly int[] _studentRank;       // ordinal rank of the student's key text (tie break)
-    private readonly int[] _studentOwner;      // watch index, or watches.Length + outside index
+    private readonly int[] _studentOwner;      // watch index
 
     // Per-run working state.
     private readonly int[] _left;
@@ -88,6 +83,13 @@ internal sealed class SignupSimulation
     private SlateSearch? _sorting;
     private readonly Comparison<int> _byDraw;
 
+    /// <summary>
+    /// Called when a watch's student is the first of a run to find no full slate, with the simulation (which can then be
+    /// asked <see cref="IsOpenTo"/>), the watch index and the run. Every later student of the watch in that run is left out
+    /// too. Null for none.
+    /// </summary>
+    public Action<SignupSimulation, int, int>? OnStuck { get; init; }
+
     /// <summary>Called for each watch student who is placed, with the watch index, the run, and the candidate index held in each group. For tests; null for none.</summary>
     public Action<int, int, int[]>? OnPlaced { get; init; }
 
@@ -100,15 +102,12 @@ internal sealed class SignupSimulation
     /// <param name="sectionCount">How many sections the indexes in the other arguments range over.</param>
     /// <param name="seats">Each section's whole seats; <see cref="int.MaxValue"/> for no limit.</param>
     /// <param name="watches">The watches, in canonical order.</param>
-    /// <param name="outside">The outside students of the parts, in canonical order.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public SignupSimulation(int sectionCount, int[] seats, IReadOnlyList<SimWatch> watches, IReadOnlyList<SimOutside> outside)
+    public SignupSimulation(int sectionCount, int[] seats, IReadOnlyList<SimWatch> watches)
     {
         ArgumentNullException.ThrowIfNull(seats);
         ArgumentNullException.ThrowIfNull(watches);
-        ArgumentNullException.ThrowIfNull(outside);
         _watches = watches.ToArray();
-        _outside = outside.ToArray();
         _seats0 = seats;
         int w = _watches.Length;
         _byDraw = CompareByDraw;
@@ -149,7 +148,7 @@ internal sealed class SignupSimulation
         _openBuf = new int[maxCandidates];
         _drawOfCandidate = new ulong[maxCandidates];
 
-        int total = _watches.Sum(x => x.Students) + _outside.Sum(x => x.Students);
+        int total = _watches.Sum(x => x.Students);
         _n = total;
         _studentKey = new ulong[total];
         _studentRank = new int[total];
@@ -158,8 +157,6 @@ internal sealed class SignupSimulation
         int at = 0;
         for (int i = 0; i < w; i++)
             for (int s = 0; s < _watches[i].Students; s++, at++) { texts[at] = _watches[i].WatchId + "#" + s; _studentOwner[at] = i; }
-        for (int i = 0; i < _outside.Length; i++)
-            for (int s = 0; s < _outside[i].Students; s++, at++) { texts[at] = _outside[i].Key + "#" + s; _studentOwner[at] = w + i; }
         var rank = Enumerable.Range(0, total).OrderBy(i => texts[i], StringComparer.Ordinal).ToArray();
         for (int r = 0; r < total; r++) _studentRank[rank[r]] = r;
         for (int i = 0; i < total; i++) _studentKey[i] = StableRandom.Key(texts[i]);
@@ -287,19 +284,10 @@ internal sealed class SignupSimulation
             a = b;
         }
 
-        int w = _watches.Length;
         foreach (int s in _order)
         {
             int owner = _studentOwner[s];
-            if (owner < w)
-            {
-                if (!PlaceWatchStudent(owner, run, _studentKey[s])) result[owner][run]++;
-            }
-            else
-            {
-                double draw = StableRandom.Unit(StableRandom.Mix(StableRandom.Mix(_studentKey[s], (ulong)run), PickPurpose));
-                TakeOutside(_outside[owner - w].Sections, draw); // an outside student's loss is not reported
-            }
+            if (!PlaceWatchStudent(owner, run, _studentKey[s])) result[owner][run]++;
         }
         OnRunEnd?.Invoke(run, _left);
     }
@@ -323,7 +311,12 @@ internal sealed class SignupSimulation
         if (!(_hasCached[watch] && StillOpen(_cached[watch], avoided)))
         {
             Array.Fill(held, -1);
-            if (!_bits[watch].TryFind(_open[watch], held, _cached[watch], _scratch[watch])) { _dead[watch] = true; return false; }
+            if (!_bits[watch].TryFind(_open[watch], held, _cached[watch], _scratch[watch]))
+            {
+                _dead[watch] = true;
+                OnStuck?.Invoke(this, watch, run);
+                return false;
+            }
             _hasCached[watch] = true;
         }
         Array.Copy(_cached[watch], witness, witness.Length);
@@ -356,7 +349,7 @@ internal sealed class SignupSimulation
             }
 
         OnPlaced?.Invoke(watch, run, held);
-        foreach (int c in held) Take(_watches[watch].SimIndexOfCandidate[c]);
+        foreach (int c in held) Take(watch, c);
         return true;
     }
 
@@ -421,21 +414,18 @@ internal sealed class SignupSimulation
         return true;
     }
 
-    /// <summary>An outside student takes the k-th section with a seat left.</summary>
-    private bool TakeOutside(int[] sections, double draw)
-    {
-        int open = 0;
-        foreach (int s in sections) if (_left[s] > 0) open++;
-        if (open == 0) return false;
-        int k = (int)(draw * open);
-        foreach (int s in sections)
-            if (_left[s] > 0 && k-- == 0) { Take(s); return true; }
-        return false;
-    }
+    /// <summary>Whether a section still has a seat a watch's student may take, at this point of the run.</summary>
+    /// <param name="watch">The watch index.</param>
+    /// <param name="candidate">The candidate index of the watch's search.</param>
+    /// <returns><c>true</c> when it does.</returns>
+    internal bool IsOpenTo(int watch, int candidate) => _left[_watches[watch].SimIndexOfCandidate[candidate]] > 0;
 
-    /// <summary>Takes one seat of a section; when it was the last, marks the section avoided for every watch that holds it.</summary>
-    private void Take(int section)
+    /// <summary>A watch's student takes one seat of a section; when it was the last, marks the section avoided for every watch that holds it.</summary>
+    /// <param name="watch">The student's watch.</param>
+    /// <param name="candidate">The candidate index of the watch's search.</param>
+    private void Take(int watch, int candidate)
     {
+        int section = _watches[watch].SimIndexOfCandidate[candidate];
         if (_left[section] == int.MaxValue) return;
         if (--_left[section] > 0) return;
         var pairs = _holders[section];

@@ -181,18 +181,15 @@ public sealed class GuidanceTypicalSignupTests(ITestOutputHelper output)
         Assert.True(Of(with, "A").Mean > 2, "mean " + Of(with, "A").Mean);
     }
 
-    /// <summary>Outside students (seats the watches do not use) arrive in random order and take seats a watch needed.</summary>
+    /// <summary>
+    /// Students in no watch enrol after the watches' students, so they take no seat a watch needed (Greg, 2026-12-28):
+    /// X1 holds exactly the watch's students, and X2, which the watch cannot take, leaves room for others in the part.
+    /// </summary>
     [Fact]
-    public void OutsideStudents_TakeSeatsToo()
+    public void StudentsInNoWatch_TakeNoSeats()
     {
-        // 20 seats, a watch of 10: 10 outside students. Everyone fits in total, so nobody is left out even so.
-        var fits = In([S("X", "1", Lecture, At(0, 9, 10), 20, "A"), S("X", "2", Lecture, At(1, 9, 10), 20, "A")], Crs("X", Lecture));
-        Assert.Equal(0, Of(TypicalSignup.Run(fits, [W("A", 10)]), "A").Mean);
-
-        // X1 (cap 10) is the watch's only candidate; X2 (cap 10, untagged) is not. The part has 10 outside students
-        // (20 seats less the watch's 10), who may take X1 seats before the watch's students arrive.
         var tight = In([S("X", "1", Lecture, At(0, 9, 10), 10, "A"), S("X", "2", Lecture, At(1, 9, 10), 10)], Crs("X", Lecture));
-        Assert.True(Of(TypicalSignup.Run(tight, [W("A", 10)]), "A").Mean > 0);
+        Assert.Equal(0, Of(TypicalSignup.Run(tight, [W("A", 10)]), "A").Mean);
     }
 
     /// <summary>Not-run statuses: no full slate (sized or not).</summary>
@@ -332,7 +329,7 @@ public sealed class GuidanceTypicalSignupTests(ITestOutputHelper output)
         var seats = new int[search.CandidateCount];
         var simOf = new int[search.CandidateCount];
         for (int i = 0; i < seats.Length; i++) { seats[i] = search.SectionAt(i).Capacity ?? int.MaxValue; simOf[i] = i; }
-        var sim = new SignupSimulation(seats.Length, seats, [new SimWatch(tag, students, search, simOf)], [])
+        var sim = new SignupSimulation(seats.Length, seats, [new SimWatch(tag, students, search, simOf)])
         {
             OnPlaced = onPlaced,
             OnRunEnd = onRunEnd,

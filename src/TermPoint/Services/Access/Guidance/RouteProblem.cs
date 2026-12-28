@@ -25,6 +25,13 @@ public enum RouteProblemKind
 
     /// <summary>A watch counted in seats is short of seats (alone or together with other watches); replaces Narrowed for such a watch.</summary>
     SeatShortage,
+
+    /// <summary>
+    /// Students who choose their own sections could fill the wrong ones and leave others without a full slate, though
+    /// everyone could have a seat (<see cref="RegistrationRiskFinder"/>). Found apart from <see cref="WatchProblems"/>
+    /// (signups are slow) and has no options yet, so no route starts from it.
+    /// </summary>
+    RegistrationRisk,
 }
 
 /// <summary>One problem on a route. Immutable; pure data.</summary>
@@ -41,6 +48,7 @@ public enum RouteProblemKind
 /// </param>
 /// <param name="Cause">For <see cref="RouteProblemKind.SeatShortage"/>: why the watch is short (see <see cref="ShortCause"/>).</param>
 /// <param name="WithWatchIds">For a <see cref="ShortCause.Shared"/> shortage: the other watches of the group, ordinal sorted.</param>
+/// <param name="Registration">For <see cref="RouteProblemKind.RegistrationRisk"/>: how many students, and why.</param>
 /// <param name="AlsoFix">
 /// For <see cref="RouteProblemKind.Declared"/>: the problems of the section at the start the user ticked to fix too
 /// (from <see cref="RouteStart.SectionProblems"/>; see <see cref="RouteStart.WithAlsoFix"/>). Null or empty: the move
@@ -57,7 +65,8 @@ public sealed record RouteProblem(
     int? MovesNeeded = null,
     ShortCause? Cause = null,
     IReadOnlyList<string>? WithWatchIds = null,
-    IReadOnlyList<RouteProblem>? AlsoFix = null)
+    IReadOnlyList<RouteProblem>? AlsoFix = null,
+    RegistrationRisk? Registration = null)
 {
     /// <summary>"I need to move this": the meeting's current day and start are ruled out; Options is the section alone.</summary>
     /// <param name="section">The section to move.</param>

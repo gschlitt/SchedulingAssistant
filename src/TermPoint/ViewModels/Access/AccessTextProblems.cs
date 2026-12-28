@@ -83,10 +83,41 @@ public static partial class AccessText
                                          + "they need the same sections.",
                     _ => $"{lead}: the sections that fit together don't have enough seats.",
                 };
+            case RouteProblemKind.RegistrationRisk when problem.Registration is { } risk:
+                return RiskLine(inputs, risk);
             default:
                 return $"{ManyNames(inputs, sections)} would be stranded however the full slate is fixed.";
         }
     }
+
+    /// <summary>
+    /// "Registration risk: about 27 of 446 students could be left without a full slate. ENGR141 A02 students can register only
+    /// in CHEM150 B01, B05 or B06. ENGR141 A01 students can also register in those sections, in addition to other options.
+    /// If too many CHEM150 seats go to A01 students, A02 students will be left without a CHEM150 lab." The first sentence
+    /// alone when the cause is not known.
+    /// </summary>
+    // approved wording (Greg, 2026-12-28; the cause is in his words)
+    private static string RiskLine(AccessInputs inputs, RegistrationRisk risk)
+    {
+        string text = $"Registration risk: about {Count((int)Math.Round(risk.LeftOut, MidpointRounding.AwayFromZero))} of {Plural(risk.Students, "student", "students")} could be left without a full slate.";
+        if (risk.Cause is not { } cause) return text;
+        var (left, needed, choosers) = (SectionsOf(inputs, cause.LeftIds), SectionsOf(inputs, cause.NeededIds), SectionsOf(inputs, cause.ChooserIds));
+        var neededPart = PartOf(inputs, needed[0]);
+        string neededCourse = inputs.CourseCode(neededPart.CourseId);
+        string only = needed.Count <= MostNamed ? $"{neededCourse} {JoinOr(needed.Select(CodeOf).ToList())}"
+            : $"{needed.Count} of the {PartName(inputs, neededPart, needed.Count)}";
+        return $"{text} {StudentsIn(left, "")} can register only in {only}. {StudentsIn(choosers, "other ")} can also register in "
+             + $"{(needed.Count == 1 ? "that section" : "those sections")}, in addition to other options. "
+             + $"If too many {neededCourse} seats go to {ShortName(choosers, "them")}, {ShortName(left, "the first group")} will be left without {WithArticle(PartName(inputs, neededPart, 1))}.";
+
+        // "ENGR141 A01 students", or "Students in 5 other ENGR141 lectures" for too many to name
+        string StudentsIn(IReadOnlyList<Section> of, string other) =>
+            of.Count <= MostNamed ? $"{NamesAnd(inputs, of)} students" : $"Students in {of.Count} {other}{PartName(inputs, PartOf(inputs, of[0]), of.Count)}";
+        string ShortName(IReadOnlyList<Section> of, string many) => of.Count <= MostNamed ? $"{JoinAnd(of.Select(CodeOf).ToList())} students" : many;
+    }
+
+    /// <summary>A name with "a" or "an" before it, by its first letter: "an ENGR120 lecture".</summary>
+    private static string WithArticle(string name) => ("AEIO".Contains(char.ToUpperInvariant(name[0])) ? "an " : "a ") + name;
 
     /// <summary>
     /// The lines under "Sections that could move" for one problem, in the ranking's order. For a stranded section, the
@@ -213,9 +244,7 @@ public static partial class AccessText
         bool soleSection = option.Openings.Any(p => p.Part == part && p.Total == 1);
         string effect = $"{target.SectionCode}'s students could take {(soleSection ? "it" : "only that " + PartWord(inputs, part.ComponentTypeId))}";
         if (movers.Count == 1) return MoveLine(inputs, movers[0], effect);
-        string name = PartName(inputs, part, 1);
-        string article = "AEIO".Contains(char.ToUpperInvariant(name[0])) ? "an" : "a";
-        return new OptionLine($"Move {article} {name} ({movers.Count} to choose from): {effect}", string.Join(", ", movers.Select(CodeOf)));
+        return new OptionLine($"Move {WithArticle(PartName(inputs, part, 1))} ({movers.Count} to choose from): {effect}", string.Join(", ", movers.Select(CodeOf)));
     }
 
     /// <summary>

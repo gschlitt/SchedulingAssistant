@@ -1716,8 +1716,52 @@ what, or that it is about moving. Approved instead (Greg, 2026-12-27), as UVic n
   (`SpotVerdict.Gains`, `DropResult.Gains`: the harms that going back would do). Red wins in a plain drag; a route shows both rows.
   "No change" is Greg's wording. Approved (Greg, 2026-12-27): "No change so far" (while checks run) · "Not checked: too many courses" / "a course is missing a
   component" / "no courses to take" · "Seats not checked" · "Needs 1 move (was 3)" · "Seats for 410 of 410 students (was 402)" ·
-  "Needs 8 fewer seats to seat everyone" · "Registration risk: about 3 fewer". The small line no longer lists unchecked watches.
-  *Open:* a plain drag is red whenever a watch would hold fewer students, even above its goal; the route compares with the goal only.
+  "Needs 8 fewer seats to seat everyone". A registration risk gives both figures since 2026-12-28 (Greg: "27 more than what?"):
+  "Registration risk: about 27 of 446 students could be left without a full slate (was 0)", approved. Drafts: "No registration risk now
+  (was about 5 of 446 students)"; without a goal, a share: "about 12% of students could ... (was 5%)". The small line no longer lists unchecked watches.
+  In a plain drag, fewer students is red only below the watch's goal, or with no goal (Greg, 2026-12-27: "Only below goal, but if it
+  reduces while still above goal, note that by the yellow dot"); yellow wins over a gain then. Draft: "would hold 480 students (500
+  now), still meets its goal of 400". Another loss (a section stranded) is still red.
+- *Registration risk on real data* (Greg, 2026-12-27: never seen "in the wild"; wants it tested in the actual app). Why it was never
+  seen: it is checked only for a watch with "Students choose their own sections" ticked, and no watch in the GT, UVic or Toronto
+  data has it. It also shows only while fixing or moving on a route (by the pointer, and in "Checking" after a drop): not in a plain
+  drag, and today's own risk is shown nowhere (UVic ELEC-Y3 at 24 of the 30 it holds: about 7.5 left out on average today). Probe,
+  one watch ticked at a time, goal 80% or 95% of what it holds, about a minute a school: 34 of 348 moves raise it (GT 8 of 156, UVic
+  20 of 132, Toronto 6 of 60), 11 of them with no other harm, all UVic. One judgement took up to 21 s (Toronto), 5.6 s (UVic), 2 s
+  (GT). `GuidanceRegistrationRiskRealDataTests` pins two UVic moves through the watch's saved settings and the route's view model.
+  (These moves and figures rested on outside students, since removed; see the next entry. The pinned move is now ENG-Y1's.)
+  *Hand check (not done):* UVic, ENG-Y1, tick the box, goal 446, "I need to move this" on CHEM150 B02, drag Wed 13:30 to Thu 13:00:
+  red, "Registration risk: about 27 of 446 students could be left without a full slate (was 0)". And GT, ME-Y3, box ticked, goal 185 and no other goals: the problem in its detail.
+- *Registration risk as a watch problem, with its cause* (Greg, 2026-12-27: "should be registered as a problem on the access panel.
+  And I believe we can diagnose ... the topology causing the problem"). Built 2026-12-28 (below).
+  *Correction:* the figures in the entry above (ELEC-Y3 7.5 left out, the 34 moves) include outside students filling every course,
+  which the code still assumes although Greg decided on 2026-12-18 to leave the rest of the class out. Throwaway probe, each watch
+  alone, goal 80/90/95/100% of what it holds, 10-30 signups: with the rest of the class nearly every GT and UVic watch loses
+  students at any goal (UVic ENG-Y1 37 of 376); without, none at 80-90%, two at 95% (ME-Y3 0.4, UofT MECH-Y2 2.2) and nine at 100%
+  (ME-Y3 5.1 of 185, ME-Y1 3.0 of 500, NRE-Y1 0.9 of 824, UVic ENG-Y1 3.5 of 470, UofT MECH-Y2 14.2 of 251, ENGSCI-Y2 1.3 of 207,
+  ENGSCI-Y1 1.8 of 358, ENG-Y1 50.8 of 1272).
+  *The cause, without prices:* when a signup is stuck, look for two parts whose sections with seats left all clash with each other.
+  Such a pair was there in every losing signup for ME-Y3, ME-Y1, UVic ENG-Y1 and ENGSCI-Y2, and in most for MECH-Y2 (25 of 30); not for
+  ENGSCI-Y1, UofT ENG-Y1 or NRE-Y1 (three or more parts together). It names the same traps as the price method of 2026-12-19:
+  ENG-Y1 CHEM150 B03, B04 against ENGR141 A02 (they fit only A01, which others filled); ME-Y3 ME3017R A01 against ME3345R C01.
+  It costs almost nothing beyond the signups.
+  *Decided (Greg, 2026-12-28):* the rest of the class (students in no watch linked by shared courses) is left out: they "enrol after
+  the watch students, so there is no competition". Removed from `SignupSimulation`; `ModelPart.Outside` remains for the seat facts and
+  the exposure note, neither on screen for it. A linked watch without a goal is not counted, so it does not compete either.
+  *Built:* `RegistrationRiskFinder` (the risk and its cause), `RouteProblemKind.RegistrationRisk`, `WatchProblemList` (added after the
+  other problems, off the UI thread; Toronto ENG-Y1, 1,272 students, 3 s; others about 0.1 s). Only with the box ticked and a goal; not
+  when the watch is short of seats (that problem says it). A problem from 1% of the goal and at least 2 students left out on average
+  (Claude's proposal, Greg has not confirmed). Wording of the cause: Greg's
+  (2026-12-28; the first draft, "B03 fits only A01, which can fill with ...", didn't say what the problem was): "ENGR141 A02 students
+  can register only in CHEM150 B01, B05 or B06. ENGR141 A01 students can also register in those sections, in addition to other
+  options. If too many CHEM150 seats go to A01 students, A02 students will be left without a CHEM150 lab." Always told from the side
+  with fewer sections. More than three sections are counted ("Students in 4 other ME3017R sections ... go to them"; approved).
+  No cause is named
+  when no pair explains most of the loss (Toronto ENG-Y1). No "I want to fix this" yet: ranking moves means a signup each.
+  *Reserves (Greg, 2026-12-28):* a minimum of a section's seats kept for a watch's students may come later. Signup and cause ask
+  `SignupSimulation.IsOpenTo(watch, candidate)` and `Take(watch, candidate)`, so a reserve changes those two (and the seat program).
+  *Prices:* probed in December for naming traps, never built. The three-or-more-part traps are where they might still add something;
+  not tested.
 - *The blue change box* leads with students and ends with slates: "30 → 48 students · Added access to ECE340 B03 · 8 → 24 full slates"
   (approved, Greg, 2026-12-27). `AccessState.StudentsChange` compares the starting point's figure with now's; no full slate counts as 0.
   It also speaks when only the students changed (a new capacity). Nothing about students while they are being counted, with no seat

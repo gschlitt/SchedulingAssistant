@@ -641,13 +641,14 @@ public partial class ScheduleGridViewModel : ViewModelBase
                 if (AccessChanges.WhatIf(saved, new Proposal([moved], []), token) is not var (view, changes)) return null;
                 var names = saved.Watches.ToDictionary(w => w.Tag.Id, w => w.Tag.Name);
                 // The students figure after the drop, for the touched watches only (Greg, 2026-12-21: it leads the line
-                // in place of the full slates); a line is bad when its watch would hold fewer.
+                // in place of the full slates); a line is bad when its watch would hold fewer than its goal.
                 var touched = changes.Select(c => c.WatchId).ToHashSet(StringComparer.Ordinal);
+                var goals = saved.Watches.ToDictionary(w => w.Tag.Id, w => w.Watch.Students);
                 var then = SeatCheck.MostHosted(view, saved.Watches.Where(w => touched.Contains(w.Tag.Id)).Select(w => w.Watch).ToList())
                     .ToDictionary(h => h.WatchId);
                 if (token.IsCancellationRequested) return null;
                 var lines = AccessText.WhatIfLines(view, changes, id => names[id],
-                    id => then.TryGetValue(id, out var h) ? AccessText.WouldHoldText(hostedNow.GetValueOrDefault(id), h) : null);
+                    id => then.TryGetValue(id, out var h) ? AccessText.WouldHoldText(hostedNow.GetValueOrDefault(id), h, goals[id]) : null);
                 return new { Lines = lines, Bad = lines.Any(l => l.IsLoss) };
             });
             if (answer is not null && _dragAccessCancel == cancel) ShowDragAccess(answer.Lines, answer.Bad);

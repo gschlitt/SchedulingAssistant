@@ -618,6 +618,12 @@ public sealed class SlateSearch
     internal SlateBits Bits => LazyInitializer.EnsureInitialized(ref _bits,
         () => new SlateBits(_sections.Length, _groupOf, _groups.Count, (i, j) => Compatible(i, j, -1, -1)));
 
+    /// <summary>Whether two candidates of different groups may share a slate (time, the campus rule and freed sections, as the walk judges them).</summary>
+    /// <param name="a">A candidate index.</param>
+    /// <param name="b">Another group's candidate index.</param>
+    /// <returns><c>true</c> when they may.</returns>
+    internal bool FitTogether(int a, int b) => Compatible(a, b, -1, -1);
+
     /// <summary>
     /// Whether a candidate can take a group's place in a full slate: it may share a slate (time, the campus rule and
     /// freed sections, as the walk judges them) with the slate's pick of every other group. When it can, the slate with

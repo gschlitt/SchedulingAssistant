@@ -150,8 +150,9 @@ public sealed partial class AccessProblemViewModel : ObservableObject
 /// (Greg, 2026-12-27). The charter's flat list per watch: <see cref="WatchProblems"/> finds them, this class runs it off
 /// the UI thread, once per timetable and watch, and starts the route.
 ///
-/// <para>Seats are checked without the typical signups (<see cref="SeatState.SeatsOnly"/>): those take seconds and are no
-/// problem of their own, only a harm of a move. Sections the user keeps in place ("Don't suggest moving this") are not
+/// <para>Seats are checked without the typical signups (<see cref="SeatState.SeatsOnly"/>), which are slower: a watch's
+/// registration risk (<see cref="RegistrationRiskFinder"/>; Greg, 2026-12-27) is worked out after the other problems show,
+/// and joins the end of the list. Sections the user keeps in place ("Don't suggest moving this") are not
 /// offered.</para>
 /// </summary>
 public sealed class WatchProblemList
@@ -231,7 +232,7 @@ public sealed class WatchProblemList
         {
             var watches = semester.Watches.Select(w => w.Watch).ToList();
             // worked out once, by whichever needs it first: the problems, or a problem's options
-            var seats = new Lazy<SeatState>(() => SeatState.SeatsOnly(semester.Inputs, watches, null, null).State);
+            var seats = new Lazy<(SeatModel Model, SeatState State)>(() => SeatState.SeatsOnly(semester.Inputs, watches, null, null));
             var work = OffUi(() => Find(semester.Inputs, watches, tagId, seats));
             bool atOnce = work.IsCompleted;
             var found = await work;
@@ -239,6 +240,16 @@ public sealed class WatchProblemList
             _items = found.Select(f => Item(semester, watches, seats, f.Problem, f.Seats, select)).ToList();
             RefreshCanFix();
             foreach (var item in _items.Where(i => _open.Contains(KeyOf(i.Problem))).ToList()) item.IsOpen = true;
+            if (!atOnce) Changed?.Invoke();
+
+            if (watches.FirstOrDefault(w => w.TagId == tagId) is not { StudentsChoose: true, Students: not null }) return;
+            var riskWork = OffUi(() => RegistrationRiskFinder.Find(semester.Inputs, watches, tagId, seats.Value.Model, seats.Value.State));
+            atOnce = riskWork.IsCompleted;
+            var risk = await riskWork;
+            if (risk is null || !ReferenceEquals(semester, _semester) || tagId != _tagId) return;
+            var problem = new RouteProblem(RouteProblemKind.RegistrationRisk, tagId,
+                risk.Cause is { } cause ? [.. cause.LeftIds, .. cause.NeededIds] : [], [], Registration: risk);
+            _items = [.. _items, Item(semester, watches, seats, problem, null, select)];
             if (!atOnce) Changed?.Invoke();
         }
         catch (Exception ex)
@@ -256,11 +267,11 @@ public sealed class WatchProblemList
 
     /// <summary>The watch's problems, each seat shortage with how many of the students can have a seat.</summary>
     private static IReadOnlyList<(RouteProblem Problem, StudentsSeated? Seats)> Find(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, string tagId,
-        Lazy<SeatState> seats)
+        Lazy<(SeatModel Model, SeatState State)> seats)
     {
         if (watches.FirstOrDefault(w => w.TagId == tagId) is not { } watch) return [];
         if (watch.Students is null) return WatchProblems.Of(inputs, watch).Select(p => (p, (StudentsSeated?)null)).ToList();
-        return WatchProblems.Of(inputs, watch, seats.Value, watches).Select(p => (p, SeatedIn(p, inputs, watches))).ToList();
+        return WatchProblems.Of(inputs, watch, seats.Value.State, watches).Select(p => (p, SeatedIn(p, inputs, watches))).ToList();
     }
 
     /// <summary>How many students of the watches a shortage names can have a seat; null for any other problem.</summary>
@@ -270,13 +281,13 @@ public sealed class WatchProblemList
             watches.Where(w => w.TagId == problem.WatchId || (problem.WithWatchIds ?? []).Contains(w.TagId)).ToList(), null, out _);
 
     /// <summary>Makes a problem's item, leaving out the options the user keeps in place.</summary>
-    private AccessProblemViewModel Item(SemesterAccess semester, IReadOnlyList<AccessWatch> watches, Lazy<SeatState> seatState, RouteProblem problem,
+    private AccessProblemViewModel Item(SemesterAccess semester, IReadOnlyList<AccessWatch> watches, Lazy<(SeatModel Model, SeatState State)> seatState, RouteProblem problem,
         StudentsSeated? seats, ICommand select)
     {
         var offered = problem with { Options = problem.Options.Where(id => !_state.KeptInPlace.Contains(id)).ToList() };
         return new AccessProblemViewModel(offered, seats, async () =>
         {
-            var ranked = await OffUi(() => OptionReach.Rank(semester.Inputs, offered, watches, seats: seatState.Value.Seats));
+            var ranked = await OffUi(() => OptionReach.Rank(semester.Inputs, offered, watches, seats: seatState.Value.State.Seats));
             using var links = AccessText.LinkSections();
             return AccessText.OptionLines(semester.Inputs, offered, ranked, semester.WatchName).Select(l => new AccessOptionLineViewModel(l, select)).ToList();
         }, item => StartRoute(semester, item), OnOpenChanged);

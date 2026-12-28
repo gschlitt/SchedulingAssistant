@@ -260,6 +260,7 @@ public static class GuidanceText
         RouteProblemKind.Stranded or RouteProblemKind.EveryFixStranded => "Stranded",
         RouteProblemKind.Narrowed => "Bottleneck",
         RouteProblemKind.SeatShortage => "Seat shortage",
+        RouteProblemKind.RegistrationRisk => "Registration risk",
         _ => string.Empty,
     };
 
@@ -280,7 +281,7 @@ public static class GuidanceText
             HarmKind.InstructorClash => Clash(names.Instructor(harm.ResourceId ?? string.Empty), harm, names, movedSectionId),
             HarmKind.RoomClash => Clash(names.Room(harm.ResourceId ?? string.Empty), harm, names, movedSectionId),
             HarmKind.SeatShortage => harm.WithWatchIds is { Count: > 0 } ? SeatsText(harm, names, "seats") : $"{watch}: {SeatsText(harm, names, "seats")}",
-            HarmKind.RegistrationRisk => $"{watch}: about {Math.Max(1, (int)Math.Round((harm.RiskNow ?? 0) - (harm.RiskWas ?? 0)))} more",
+            HarmKind.RegistrationRisk => $"{watch}: {RiskText(harm.RiskNow, harm.RiskWas, harm)}",
             _ => watch,
         };
         return $"{Name(harm.Kind)}: {detail}";
@@ -513,6 +514,37 @@ public static class GuidanceText
     private static string SharedBy(Harm harm, GuidanceNames names) =>
         harm.WithWatchIds is { Count: > 0 } ? " in " + JoinAnd(SeatHarm.NamedWatchIds(harm).Select(names.Watch).ToList()) : string.Empty;
 
+    /// <summary>
+    /// How many students a typical signup leaves out, and how many before: "about 27 of 446 students could be left without a
+    /// full slate (was 0)". A watch without a Registration Goal has only a made-up number of students, so it is given as
+    /// a share: "about 12% of students could ... (was 5%)".
+    /// </summary>
+    /// <param name="left">The average number left out.</param>
+    /// <param name="before">The average number before.</param>
+    /// <param name="harm">The registration risk they belong to.</param>
+    /// <returns>The clause.</returns>
+    // approved wording (Greg, 2026-12-28); the share is a draft
+    private static string RiskText(double? left, double? before, Harm harm)
+    {
+        string of = harm.Basis == GuidanceBasis.Seats ? $" of {N(harm.Cohort ?? 0)} students" : " of students";
+        return $"about {RiskFigure(left, harm)}{of} could be left without a full slate (was {RiskFigure(before, harm)})";
+    }
+
+    /// <summary>A lower registration risk, from the harm that going back would do: <see cref="RiskText"/>, or that there is none now.</summary>
+    // draft wording for none
+    private static string RiskGainText(Harm undone) =>
+        RiskFigure(undone.RiskWas, undone) is "0" or "0%"
+            ? $"No registration risk now (was about {RiskFigure(undone.RiskNow, undone)}{(undone.Basis == GuidanceBasis.Seats ? $" of {N(undone.Cohort ?? 0)}" : " of")} students)"
+            : $"Registration risk: {RiskText(undone.RiskWas, undone.RiskNow, undone)}";
+
+    /// <summary>
+    /// An average number left out as a whole number, or as a share of a made-up number of students. Halves round up: two
+    /// averages a whole student apart (the least that counts as harm) then never read the same.
+    /// </summary>
+    private static string RiskFigure(double? left, Harm harm) =>
+        harm.Basis == GuidanceBasis.Seats ? N((int)Math.Round(left ?? 0, MidpointRounding.AwayFromZero))
+        : $"{Math.Round(100 * (left ?? 0) / Math.Max(1, harm.Cohort ?? 1), MidpointRounding.AwayFromZero)}%";
+
     /// <summary>A count with thousands separators.</summary>
     private static string N(int n) => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -527,7 +559,7 @@ public static class GuidanceText
             HarmKind.MoreMoves => $"Needs {harm.MovesNow} moves (was {harm.MovesWas})",
             HarmKind.Narrowing => $"Bottleneck: {sections}",
             HarmKind.SeatShortage => SeatsText(harm, names, "Seats"),
-            HarmKind.RegistrationRisk => $"Registration risk: about {Math.Max(1, (int)Math.Round((harm.RiskNow ?? 0) - (harm.RiskWas ?? 0)))} more",
+            HarmKind.RegistrationRisk => $"Registration risk: {RiskText(harm.RiskNow, harm.RiskWas, harm)}",
             _ => Name(harm.Kind),
         };
     }
@@ -544,7 +576,7 @@ public static class GuidanceText
             HarmKind.MoreMoves => $"Needs {undone.MovesWas} {(undone.MovesWas == 1 ? "move" : "moves")}" + (undone.MovesNow is { } moves ? $" (was {moves})" : string.Empty),
             HarmKind.Narrowing => $"Bottleneck eased: {sections}",
             HarmKind.SeatShortage => MoreSeatedText(undone, names),
-            HarmKind.RegistrationRisk => $"Registration risk: about {Math.Max(1, (int)Math.Round((undone.RiskNow ?? 0) - (undone.RiskWas ?? 0)))} fewer",
+            HarmKind.RegistrationRisk => RiskGainText(undone),
             _ => Name(undone.Kind),
         };
     }

@@ -17,15 +17,14 @@ namespace TermPoint.Services.Access.Guidance;
 ///
 /// <para><b>With seats</b> (the watch is counted by the <see cref="SeatModel"/>): the signup is in students. Every
 /// counted watch of a seat group (ticked or not: where the department would place the unticked ones' students is not
-/// known, so they sign up the same way) and the outside students of every course part the group touches arrive in
-/// random order. A watch's student builds their own slate: they go through their courses in random order and, for each
+/// known, so they sign up the same way) arrive in random order. A watch's student builds their own slate: they go through their courses in random order and, for each
 /// part of a course, take a random section that still has a seat and can still complete a full slate with what they
 /// already hold (see <see cref="SignupSimulation"/>); a student for whom no full slate with seats left exists is left
 /// out. With undirected registration that is all we can assume, and it needs no list of slates, so a watch of any size
 /// can be signed up. The odds differ from the old model (one uniformly random whole slate per student): a section that
-/// fits with many others is no longer favoured. Outside students
-/// must be in here, unlike in the seat programs: they arrive in random order and can take seats a watch's students
-/// needed. A group with no ticked watch is not simulated; a watch's figure depends on its own group alone, so a move
+/// fits with many others is no longer favoured. Students in no
+/// watch of the group are left out (Greg, 2026-12-18 and 2026-12-28): they generally enrol after the watches' students,
+/// so nobody competes with them for a seat. A group with no ticked watch is not simulated; a watch's figure depends on its own group alone, so a move
 /// in another group never changes it.</para>
 ///
 /// <para><b>Even shares</b> (no size, or a size but no section has a cap): the watch alone, a made-up cohort with
@@ -236,41 +235,83 @@ public static class TypicalSignup
     }
 
     /// <summary>
-    /// Simulates one seat group (every counted watch and the outside students of its parts) and records its ticked
-    /// watches. The slates are never listed, so a watch of any size is signed up; the memo key says which slates there
+    /// The factory of a seat group's simulation: every counted watch of the group. The slates are never listed, so a watch
+    /// of any size is signed up.
+    /// </summary>
+    /// <param name="model">The seat model.</param>
+    /// <param name="members">The group's counted watches, in the group's order.</param>
+    /// <param name="onStuck">See <see cref="SignupSimulation.OnStuck"/>; null for none.</param>
+    /// <returns>Builds the simulation; every call builds the same one, its watches in the order of <paramref name="members"/>.</returns>
+    private static Func<SignupSimulation> SimulationOf(SeatModel model, IReadOnlyList<CountedWatch> members,
+        Action<SignupSimulation, int, int>? onStuck = null)
+    {
+        var index = new Dictionary<string, int>(StringComparer.Ordinal);
+        int Index(string id) { if (!index.TryGetValue(id, out int i)) index[id] = i = index.Count; return i; }
+        var simWatches = new List<SimWatch>();
+        foreach (var m in members)
+        {
+            var search = m.Search.Search;
+            var simOfCandidate = new int[search.CandidateCount];
+            for (int c = 0; c < simOfCandidate.Length; c++) simOfCandidate[c] = Index(search.SectionAt(c).Id);
+            simWatches.Add(new SimWatch(m.WatchId, m.Students, search, simOfCandidate));
+        }
+        var seats = new int[index.Count];
+        foreach (var (id, i) in index) seats[i] = model.SeatsOf(id) ?? int.MaxValue;
+        return () => new SignupSimulation(index.Count, seats, simWatches) { OnStuck = onStuck };
+    }
+
+    /// <summary>The counted watches of a group, in the group's order.</summary>
+    private static List<CountedWatch> MembersOf(SeatModel model, SeatModelGroup group) =>
+        group.WatchIds.Select(id => model.Counted.First(w => w.WatchId == id)).ToList();
+
+    /// <summary>
+    /// Works out signup orders of a counted watch's group one by one, telling <paramref name="onStuck"/> where the
+    /// watch's students get stuck, to find out why (<see cref="RegistrationRiskFinder"/>).
+    /// </summary>
+    /// <param name="model">The seat model.</param>
+    /// <param name="watchId">The watch; it must be counted.</param>
+    /// <param name="runs">How many signup orders: the first ones of those <see cref="Run(AccessInputs, IReadOnlyList{AccessWatch})"/> uses.</param>
+    /// <param name="onStuck">Told of the first student of the watch to be left out in a run: the simulation, the watch's index in it, and the run.</param>
+    /// <returns>How many of the watch's students each run left out.</returns>
+    internal static int[] Watched(SeatModel model, string watchId, int runs, Action<SignupSimulation, int, int> onStuck)
+    {
+        var members = MembersOf(model, model.Groups.First(g => g.Id == model.GroupOf(watchId)));
+        int at = members.FindIndex(m => m.WatchId == watchId);
+        return SimulationOf(model, members, (sim, watch, run) => { if (watch == at) onStuck(sim, watch, run); })().Run(runs)[at];
+    }
+
+    /// <summary>
+    /// Whether a typical signup leaves at least a given number of students out on average, with the early stop of
+    /// <see cref="Compare"/>: more runs are worked out only while it is unclear which side of the line the average falls.
+    /// </summary>
+    /// <param name="risk">The signup's record.</param>
+    /// <param name="line">The number of students.</param>
+    /// <returns>Whether the average reaches the line, and the average the answer rests on; false and 0 for a record without runs.</returns>
+    internal static (bool Reaches, double Mean) Reaches(SignupRisk risk, double line)
+    {
+        if (risk.Status != SignupStatus.Run || risk.Source is null) return (false, 0);
+        for (int n = Math.Min(FirstRuns, risk.Source.Max); ; n = Math.Min(n + Batch, risk.Source.Max))
+        {
+            var left = risk.Source.Left(risk.Member, n);
+            double mean = left.Average();
+            double se = n > 1 ? Math.Sqrt(left.Sum(x => (x - mean) * (x - mean)) / (n - 1) / n) : 0;
+            if (n >= risk.Source.Max || mean - StopZ * se >= line || mean + StopZ * se < line) return (mean >= line, mean);
+        }
+    }
+
+    /// <summary>
+    /// Simulates one seat group (every counted watch) and records its ticked watches. The memo key says which slates there
     /// are (candidates, seats and clashes), so a group a move does not touch is not simulated again.
     /// </summary>
     private static void RunGroup(SeatModel model, SeatModelGroup group, IReadOnlyList<AccessWatch> ticked, int runs,
         Dictionary<string, SignupRisk> records, SeatMemo? memo)
     {
-        var members = group.WatchIds.Select(id => model.Counted.First(w => w.WatchId == id)).ToList();
-        var parts = members.SelectMany(m => m.Parts.Select(p => p.Part)).Distinct()
-            .Select(p => model.PartOf(p)!).OrderBy(p => p.Part.CourseId, StringComparer.Ordinal)
-            .ThenBy(p => p.Part.ComponentTypeId, StringComparer.Ordinal).ToList();
-
-        SignupRuns Simulate()
-        {
-            var index = new Dictionary<string, int>(StringComparer.Ordinal);
-            int Index(string id) { if (!index.TryGetValue(id, out int i)) index[id] = i = index.Count; return i; }
-            var simWatches = new List<SimWatch>();
-            foreach (var m in members)
-            {
-                var search = m.Search.Search;
-                var simOfCandidate = new int[search.CandidateCount];
-                for (int c = 0; c < simOfCandidate.Length; c++) simOfCandidate[c] = Index(search.SectionAt(c).Id);
-                simWatches.Add(new SimWatch(m.WatchId, m.Students, search, simOfCandidate));
-            }
-            var outside = parts.Where(p => p.Outside > 0).Select(p => new SimOutside(
-                p.Part.CourseId + "/" + p.Part.ComponentTypeId, p.Outside, p.SectionIds.Select(Index).ToArray())).ToList();
-
-            var seats = new int[index.Count];
-            foreach (var (id, i) in index) seats[i] = model.SeatsOf(id) ?? int.MaxValue;
-            return new SignupRuns(members.Count, runs, () => new SignupSimulation(index.Count, seats, simWatches, outside));
-        }
+        var members = MembersOf(model, group);
+        SignupRuns Simulate() => new(members.Count, runs, SimulationOf(model, members));
 
         var left = memo is null
             ? Simulate()
-            : memo.GroupSignup(SeatKeys.GroupSignup(model, SeatKeys.Together(members.Select(model.AloneKey)), parts, runs), Simulate);
+            : memo.GroupSignup(SeatKeys.GroupSignup(SeatKeys.Together(members.Select(model.AloneKey)), runs), Simulate);
         for (int i = 0; i < members.Count; i++)
         {
             if (!ticked.Any(t => t.TagId == members[i].WatchId)) continue;
@@ -317,7 +358,7 @@ public static class TypicalSignup
         }
         var sim = new SimWatch(watch.TagId, cohort, slateSearch, simOfCandidate);
         var seatArray = seatList.ToArray();
-        var runsOf = new SignupRuns(1, runs, () => new SignupSimulation(index.Count, seatArray, [sim], []));
+        var runsOf = new SignupRuns(1, runs, () => new SignupSimulation(index.Count, seatArray, [sim]));
         return FirstLook(watch.TagId, SignupBasis.EvenShares, cohort, runsOf, 0);
     }
 }

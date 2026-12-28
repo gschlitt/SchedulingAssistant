@@ -19,7 +19,7 @@ public enum SignupBasis
     /// <summary>No figure was made.</summary>
     None,
 
-    /// <summary>Real students and real seats, together with the other watches of the group and the outside students.</summary>
+    /// <summary>Real students and real seats, together with the other watches of the group.</summary>
     Seats,
 
     /// <summary>A made-up cohort of this watch alone, with even shares of its usable sections.</summary>

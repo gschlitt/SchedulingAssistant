@@ -130,28 +130,11 @@ internal static class SeatKeys
     /// <returns>The key; for one member, that member's alone key.</returns>
     public static string Together(IEnumerable<string> aloneKeys) => string.Join(Block, aloneKeys);
 
-    /// <summary>
-    /// The key of a group's typical signup: its together key, then each course part the members touch (in the
-    /// signup's order) with its outside students and its sections' seats, then the number of runs.
-    /// </summary>
-    /// <param name="model">The seat model.</param>
+    /// <summary>The key of a group's typical signup: its together key (which holds every section's seats) and the number of runs.</summary>
     /// <param name="togetherKey">The group's together key.</param>
-    /// <param name="parts">The group's course parts, in the order the signup lists them.</param>
     /// <param name="runs">How many signup orders are run.</param>
     /// <returns>The key.</returns>
-    public static string GroupSignup(SeatModel model, string togetherKey, IEnumerable<ModelPart> parts, int runs)
-    {
-        var text = new StringBuilder(togetherKey);
-        text.Append(Block).Append("runs=").Append(runs);
-        foreach (var part in parts)
-        {
-            text.Append(Block).Append(part.Part.CourseId).Append('/').Append(part.Part.ComponentTypeId).Append(Field)
-                .Append(part.Outside).Append(Field);
-            foreach (var id in part.SectionIds)
-                text.Append(id).Append('=').Append(model.SeatsOf(id)?.ToString() ?? "-").Append(Record);
-        }
-        return text.ToString();
-    }
+    public static string GroupSignup(string togetherKey, int runs) => $"{togetherKey}{Block}runs={runs}";
 
     /// <summary>
     /// The key of a watch's even-share signup: its id, every group's candidate ids in order, the clash signature of its

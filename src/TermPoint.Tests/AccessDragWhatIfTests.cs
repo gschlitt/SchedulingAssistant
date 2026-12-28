@@ -135,8 +135,8 @@ public sealed class AccessDragWhatIfTests : IDisposable
         var inputs = _state.Current.Semesters[_fall].Inputs;
         var section = inputs.Sections[0];
         var none = WatchChange.None("w") with { SlatesWas = 4, SlatesNow = 4 };
-        PlaceLook Look(WatchChange change, PlaceLook? students = null) =>
-            Assert.Single(AccessText.WhatIfLines(inputs, [change], _ => "W", _ => students is { } s ? ("students", s) : null)).Look;
+        PlaceLook Look(WatchChange change, PlaceLook? students = null, bool fewer = false) =>
+            Assert.Single(AccessText.WhatIfLines(inputs, [change], _ => "W", _ => students is { } s ? new StudentsFigure("students", s, fewer) : null)).Look;
 
         Assert.Equal(PlaceLook.Same, Look(none));
         Assert.Equal(PlaceLook.Same, Look(none with { SlatesNow = 2 }));
@@ -144,6 +144,8 @@ public sealed class AccessDragWhatIfTests : IDisposable
         Assert.Equal(PlaceLook.Worse, Look(none with { AddedAccess = [section], LostAccess = [section] }));
         Assert.Equal(PlaceLook.Improved, Look(none, PlaceLook.Improved));
         Assert.Equal(PlaceLook.Worse, Look(none with { AddedAccess = [section] }, PlaceLook.Worse));
+        // fewer students that still meet the goal: yellow, even beside a gain
+        Assert.Equal(PlaceLook.Same, Look(none with { AddedAccess = [section] }, PlaceLook.Same, fewer: true));
         Assert.Equal(PlaceLook.Same, Look(WatchChange.None("w")));   // still no full slate
         Assert.Equal(PlaceLook.Unknown, Look(WatchChange.None("w") with { TooLarge = true }, PlaceLook.Worse));
         Assert.Equal(PlaceLook.Unknown, Look(WatchChange.None("w") with { Incomplete = true }, PlaceLook.Improved));

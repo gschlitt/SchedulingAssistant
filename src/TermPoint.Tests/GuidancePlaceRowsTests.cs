@@ -93,6 +93,26 @@ public sealed class GuidancePlaceRowsTests
         Assert.Equal("Needs 3 more seats to seat everyone", Row(harm));
     }
 
+    /// <summary>
+    /// A registration risk says how many of the watch's students could be left out and how many before (Greg, 2026-12-28:
+    /// "27 more than what?"); two averages a student apart never read the same; a made-up cohort is a share.
+    /// </summary>
+    [Fact]
+    public void ARegistrationRisk_SaysHowManyOfTheStudents_AndHowManyBefore()
+    {
+        var harm = new Harm(HarmKind.RegistrationRisk, "w1", [], Basis: GuidanceBasis.Seats, RiskWas: 0, RiskNow: 26.8, Cohort: 446);
+        string Worse(Harm h) => Assert.Single(GuidanceText.PlaceRows(Verdict(false, [h]), ["w1"], Declared, Names, "s")).Reason;
+        string Better(Harm h) => Assert.Single(GuidanceText.PlaceRows(Verdict(false, []) with { Gains = [h] }, ["w1"], Declared, Names, "s")).Reason;
+
+        Assert.Equal("Registration risk: about 27 of 446 students could be left without a full slate (was 0)", Worse(harm));
+        Assert.Equal("Registration risk: W1: about 27 of 446 students could be left without a full slate (was 0)", GuidanceText.HarmText(harm, Names));
+        Assert.Contains("about 3 of 446 students could be left without a full slate (was 2)", Worse(harm with { RiskWas = 1.5, RiskNow = 2.5 }));
+        Assert.Equal("Registration risk: about 2 of 446 students could be left without a full slate (was 5)", Better(harm with { RiskWas = 2, RiskNow = 5 }));
+        Assert.Equal("No registration risk now (was about 5 of 446 students)", Better(harm with { RiskNow = 5 }));
+        Assert.Equal("Registration risk: about 12% of students could be left without a full slate (was 5%)",
+            Worse(harm with { Basis = GuidanceBasis.EvenShares, RiskWas = 10, RiskNow = 24, Cohort = 200 }));
+    }
+
     /// <summary>What the move improves beyond the user's own problems is a green dot with why; a check already says it, so no second row then.</summary>
     [Fact]
     public void AGain_IsAGreenDotWithWhy_UnlessTheCheckSaysIt()
@@ -146,11 +166,17 @@ public sealed class GuidancePlaceRowsTests
     {
         static WatchHosted H(int? n, bool unlimited = false, SeatStatus status = SeatStatus.Counted) => new("w", n, status, unlimited);
 
-        Assert.Equal(("still 470 students", PlaceLook.Same), AccessText.WouldHoldText(H(470), H(470)));
-        Assert.Equal(("would hold 452 students (470 now)", PlaceLook.Worse), AccessText.WouldHoldText(H(470), H(452)));
-        Assert.Equal(("would hold 1,200 students (470 now)", PlaceLook.Improved), AccessText.WouldHoldText(H(470), H(1200)));
-        Assert.Equal(("would hold 452 students", PlaceLook.Same), AccessText.WouldHoldText(null, H(452)));
-        Assert.Equal(("would have no seat limit", PlaceLook.Improved), AccessText.WouldHoldText(H(470), H(null, unlimited: true)));
+        Assert.Equal(new StudentsFigure("still 470 students", PlaceLook.Same), AccessText.WouldHoldText(H(470), H(470)));
+        Assert.Equal(new StudentsFigure("would hold 452 students (470 now)", PlaceLook.Worse, IsFewer: true), AccessText.WouldHoldText(H(470), H(452)));
+        Assert.Equal(new StudentsFigure("would hold 1,200 students (470 now)", PlaceLook.Improved), AccessText.WouldHoldText(H(470), H(1200)));
+        Assert.Equal(new StudentsFigure("would hold 452 students", PlaceLook.Same), AccessText.WouldHoldText(null, H(452)));
+        Assert.Equal(new StudentsFigure("would have no seat limit", PlaceLook.Improved), AccessText.WouldHoldText(H(470), H(null, unlimited: true)));
+        // fewer is worse only below the goal (Greg, 2026-12-27)
+        Assert.Equal(new StudentsFigure("would hold 480 students (500 now), still meets its goal of 400", PlaceLook.Same, IsFewer: true),
+            AccessText.WouldHoldText(H(500), H(480), 400));
+        Assert.Equal(PlaceLook.Same, AccessText.WouldHoldText(H(500), H(400), 400)!.Look);
+        Assert.Equal(PlaceLook.Worse, AccessText.WouldHoldText(H(500), H(399), 400)!.Look);
+        Assert.Equal(PlaceLook.Worse, AccessText.WouldHoldText(H(390), H(380), 400)!.Look);
         Assert.Null(AccessText.WouldHoldText(H(470), H(null, status: SeatStatus.NoSolver)));
     }
 }
