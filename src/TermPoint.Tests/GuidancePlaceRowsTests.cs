@@ -147,6 +147,21 @@ public sealed class GuidancePlaceRowsTests
         Assert.Equal(new PlaceRow(PlaceLook.Unknown, "W1", GuidanceText.NothingChangedSoFarText), Row(Verdict(false, [], JudgeStage.Quick), WatchStatus.Checked));
     }
 
+    /// <summary>A watch that only lacks a Registration Goal is grey once every check has run, never "No change"; what did get worse still shows.</summary>
+    [Fact]
+    public void AMissingGoal_IsSaid_OnceEveryCheckHasRun()
+    {
+        IReadOnlyList<PlaceRow> Rows(SpotVerdict verdict) =>
+            GuidanceText.PlaceRows(verdict, ["w1"], Declared, Names, "s", _ => WatchStatus.Checked, _ => true);
+        var needsGoal = new PlaceRow(PlaceLook.Unknown, "W1", "Registration risk not checked: set a Registration Goal");
+
+        Assert.Equal([needsGoal], Rows(Verdict(false, [])));
+        Assert.Equal([new PlaceRow(PlaceLook.Unknown, "W1", GuidanceText.NothingChangedSoFarText)], Rows(Verdict(false, [], JudgeStage.Quick)));
+        var worse = Rows(Verdict(false, [new Harm(HarmKind.Stranded, "w1", ["civl204-101"])]));
+        Assert.Equal([PlaceLook.Worse, PlaceLook.Unknown], worse.Select(r => r.Look));
+        Assert.Equal(needsGoal, worse[1]);
+    }
+
     /// <summary>The small line: working while nothing is known; the stage still running; nothing when complete.</summary>
     [Fact]
     public void TheSmallLine_SaysWhatIsStillBeingWorkedOut()

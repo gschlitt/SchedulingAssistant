@@ -79,12 +79,12 @@ public sealed class GuidanceEarlyStopTests(ITestOutputHelper output)
             var (before, _, watch) = Case(seed);
             var pieces = Risk(before, watch);
             var oneGo = Risk(before, watch);
-            Assert.Equal(TypicalSignup.FirstRuns, pieces.Source!.Done);
+            Assert.Equal(RegistrationTuning.FirstRuns, pieces.Source!.Done);
             pieces.Source.Left(0, 37);
             Assert.Equal(37, pieces.Source.Done);
-            Assert.Equal(oneGo.Source!.Left(0, TypicalSignup.Runs), pieces.Source.Left(0, TypicalSignup.Runs));
-            Assert.Equal(pieces.Source.Left(0, TypicalSignup.FirstRuns).Average(), pieces.Mean, 9);
-            Assert.Equal(TypicalSignup.FirstRuns, pieces.Runs);
+            Assert.Equal(oneGo.Source!.Left(0, RegistrationTuning.MostRuns), pieces.Source.Left(0, RegistrationTuning.MostRuns));
+            Assert.Equal(pieces.Source.Left(0, RegistrationTuning.FirstRuns).Average(), pieces.Mean, 9);
+            Assert.Equal(RegistrationTuning.FirstRuns, pieces.Runs);
         }
     }
 
@@ -96,7 +96,7 @@ public sealed class GuidanceEarlyStopTests(ITestOutputHelper output)
         var risk = Risk(before, watch);
         var compared = TypicalSignup.Compare(risk, risk);
         Assert.False(compared.Worse);
-        Assert.Equal(TypicalSignup.FirstRuns, risk.Source!.Done);
+        Assert.Equal(RegistrationTuning.FirstRuns, risk.Source!.Done);
     }
 
     /// <summary>
@@ -113,8 +113,8 @@ public sealed class GuidanceEarlyStopTests(ITestOutputHelper output)
             var b = Risk(before, watch);
             var a = Risk(after, watch);
             if (b.Source is null || a.Source is null) continue;
-            b.Source!.Left(0, TypicalSignup.Runs);
-            a.Source!.Left(0, TypicalSignup.Runs);
+            b.Source!.Left(0, RegistrationTuning.MostRuns);
+            a.Source!.Left(0, RegistrationTuning.MostRuns);
             Assert.Equal(fresh, TypicalSignup.Compare(b, a));
         }
     }
@@ -135,13 +135,13 @@ public sealed class GuidanceEarlyStopTests(ITestOutputHelper output)
             var a = Risk(after, watch);
             if (b.Status != SignupStatus.Run || a.Status != SignupStatus.Run) continue;
             var early = TypicalSignup.Compare(b, a);
-            double full = a.Source!.Left(0, TypicalSignup.Runs).Average() - b.Source!.Left(0, TypicalSignup.Runs).Average();
+            double full = a.Source!.Left(0, RegistrationTuning.MostRuns).Average() - b.Source!.Left(0, RegistrationTuning.MostRuns).Average();
             bool fullWorse = full >= 1 - 1e-9;
             cases++;
             runsUsed += early.Runs;
             longest = Math.Max(longest, early.Runs);
             if (early.Worse) worse++;
-            if (early.Runs == TypicalSignup.Runs) Assert.Equal(fullWorse, early.Worse);
+            if (early.Runs == RegistrationTuning.MostRuns) Assert.Equal(fullWorse, early.Worse);
             if (Math.Abs(full - 1) < 0.5)
             {
                 nearLine++;

@@ -94,13 +94,17 @@ public static partial class AccessText
     /// "Registration risk: about 27 of 446 students could be left without a full slate. ENGR141 A02 students can register only
     /// in CHEM150 B01, B05 or B06. ENGR141 A01 students can also register in those sections, in addition to other options.
     /// If too many CHEM150 seats go to A01 students, A02 students will be left without a CHEM150 lab." The first sentence
-    /// alone when the cause is not known.
+    /// alone when the cause is not known. Without capacities it is a share: "assuming the sections are similar in size,
+    /// about 1 in 7 students could be left without a full slate".
     /// </summary>
     // approved wording (Greg, 2026-12-28; the cause is in his words)
     private static string RiskLine(AccessInputs inputs, RegistrationRisk risk)
     {
-        string text = $"Registration risk: about {Count((int)Math.Round(risk.LeftOut, MidpointRounding.AwayFromZero))} of {Plural(risk.Students, "student", "students")} could be left without a full slate.";
-        if (risk.Cause is not { } cause) return text;
+        string text = risk.SizesAssumed
+            ? $"Registration risk: assuming the sections are similar in size, about {OneIn(risk.LeftOut / risk.Students)} students could be left without a full slate."
+            : $"Registration risk: about {Count((int)Math.Round(risk.LeftOut, MidpointRounding.AwayFromZero))} of {Plural(risk.Students, "student", "students")} could be left without a full slate.";
+        if (risk.Cause is not { } cause)
+            return risk.IsSeekingCause ? $"{text} {SeekingCauseText}" : risk.Parts is { } parts ? $"{text} {PartsCauseText(inputs, parts)}" : text;
         var (left, needed, choosers) = (SectionsOf(inputs, cause.LeftIds), SectionsOf(inputs, cause.NeededIds), SectionsOf(inputs, cause.ChooserIds));
         var neededPart = PartOf(inputs, needed[0]);
         string neededCourse = inputs.CourseCode(neededPart.CourseId);
@@ -115,6 +119,42 @@ public static partial class AccessText
             of.Count <= MostNamed ? $"{NamesAnd(inputs, of)} students" : $"Students in {of.Count} {other}{PartName(inputs, PartOf(inputs, of[0]), of.Count)}";
         string ShortName(IReadOnlyList<Section> of, string many) => of.Count <= MostNamed ? $"{JoinAnd(of.Select(CodeOf).ToList())} students" : many;
     }
+
+    /// <summary>Follows the risk's first sentence while its cause is being worked out (<see cref="RegistrationPrices"/>).</summary>
+    // approved with the design (Greg, 2026-12-28)
+    public const string SeekingCauseText = "Looking for the cause…";
+
+    /// <summary>
+    /// The cause told by course parts. A pair: "The main cause is how EOSC210 labs and EOSC220 labs fit together. Early students can
+    /// take seats that later students needed, until the seats left in one clash with the seats left in the other." One tight part: "The main
+    /// cause is APS110H1 tutorials: 1,272 seats for 1,272 students, with none to spare. Every tutorial seat that later students
+    /// can't fit into a full slate leaves a student out."
+    /// </summary>
+    // approved with the design (Greg, 2026-12-28); "of N watches", for a part other watches need too, is a draft
+    private static string PartsCauseText(AccessInputs inputs, PartsCause cause)
+    {
+        const int several = 2;   // any count but one: the plural
+        string first = PartName(inputs, cause.First, several);
+        if (cause.Second is { } second)
+            return $"The main cause is how {first} and {PartName(inputs, second, several)} fit together. Early students can take seats that later "
+                 + "students needed, until the seats left in one clash with the seats left in the other.";
+        if (cause.Room is not { } room) return string.Empty;
+        string of = room.Watches > 1 ? $" of {room.Watches} watches" : "";
+        string spare = room.Spare > 0 ? $"only {Count(room.Spare)}" : "none";
+        return $"The main cause is {first}: {Count(room.Seats)} seats for {Count(room.Students)} students{of}, with {spare} to spare. "
+             + $"Every {(cause.First.ComponentTypeId is null ? "" : PartWord(inputs, cause.First.ComponentTypeId) + " ")}seat that later students can't fit into a full slate leaves a student out.";
+    }
+
+    /// <summary>The share from which <see cref="OneIn"/> says "4 in 10" instead of "1 in 3".</summary>
+    private const double TenthsFrom = 0.4;
+
+    /// <summary>A share of students as "1 in 7"; from 2 in 5 up, where that would be too coarse, in tenths: "6 in 10".</summary>
+    private static string OneIn(double share) =>
+        share < TenthsFrom ? $"1 in {Count((int)Math.Round(1 / share))}" : $"{Math.Round(10 * share)} in 10";
+
+    /// <summary>Shown when only a Registration Goal is missing to check a watch's registration risk (<see cref="RegistrationRiskFinder.NeedsGoal"/>).</summary>
+    // approved wording (Greg, 2026-12-28)
+    public const string RiskNeedsGoalText = "Registration risk not checked: set a Registration Goal.";
 
     /// <summary>A name with "a" or "an" before it, by its first letter: "an ENGR120 lecture".</summary>
     private static string WithArticle(string name) => ("AEIO".Contains(char.ToUpperInvariant(name[0])) ? "an " : "a ") + name;

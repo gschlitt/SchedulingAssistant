@@ -222,7 +222,7 @@ public static class WatchProblems
     /// SeatShortage: the watch is counted in the seat check of <paramref name="state"/> (over the route's watches) and,
     /// for a Shared cause, its group's shared shortage, otherwise its own shortage, is under one whole seat; a watch
     /// not counted never fixes it.
-    /// RegistrationRisk: the watch is counted and has no such risk.
+    /// RegistrationRisk: the watch has a full slate and no such risk.
     /// WorseThanStart: no harm since the start. A watch that cannot be checked in <paramref name="state"/> never fixes a watch problem, but
     /// WorseThanStart compares nothing (see <see cref="WatchHarm"/>).
     /// </returns>
@@ -290,7 +290,8 @@ public static class WatchProblems
             case RouteProblemKind.RegistrationRisk:
             {
                 var (model, seats) = SeatState.SeatsOnly(state, route.AllWatches, null, route.Seeds);
-                return seats.IsCounted(watch.TagId) && RegistrationRiskFinder.Find(state, route.AllWatches, watch.TagId, model, seats) is null;
+                return WatchSearch.Of(state, watch) is { Status: WatchStatus.Checked } ws && ws.Search.Exists()
+                    && RegistrationRiskFinder.Find(state, route.AllWatches, watch.TagId, model, seats) is null;
             }
             default:
             {

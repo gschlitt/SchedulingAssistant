@@ -1758,10 +1758,48 @@ what, or that it is about moving. Approved instead (Greg, 2026-12-27), as UVic n
   with fewer sections. More than three sections are counted ("Students in 4 other ME3017R sections ... go to them"; approved).
   No cause is named
   when no pair explains most of the loss (Toronto ENG-Y1). No "I want to fix this" yet: ranking moves means a signup each.
+  *Without numbers* (Greg, 2026-12-28, recalling the charter's "Without numbers"; the list had left it out): with no capacities the
+  list uses the even-size signup, goal or not: "Registration risk: assuming the sections are similar in size, about 1 in 7 students
+  could be left without a full slate." plus the cause (approved, Greg, 2026-12-28). With capacities and no goal
+  it claims nothing and says "Registration risk not checked: set a Registration Goal." (approved). Why not even sizes there too:
+  measured, they flag 9 of 10 UVic and GT watches (ENG-Y1 17%) where real seats at the watch's most flag one (ENG-Y1 0.9%); on UBC,
+  without capacities, about 10 of 60. Drags match the page (Greg, 2026-12-28): with
+  capacities and no goal the signup gives no figure (`SignupStatus.NeedsGoal`), and once every check has run the watch's row is grey,
+  "Registration risk not checked: set a Registration Goal", in place of "No change" and under anything that got worse or better.
   *Reserves (Greg, 2026-12-28):* a minimum of a section's seats kept for a watch's students may come later. Signup and cause ask
   `SignupSimulation.IsOpenTo(watch, candidate)` and `Take(watch, candidate)`, so a reserve changes those two (and the seat program).
-  *Prices:* probed in December for naming traps, never built. The three-or-more-part traps are where they might still add something;
-  not tested.
+  *Prices for the risks with no cause: probe, 2026-12-28* (throwaway, removed; code `ZzPriceCauseProbe.cs.txt` in Claude's session notes
+  on GregDesktop; no app change). Each watch alone, at the most it can hold, or even sizes without capacities. Listed without a cause:
+  UofT ENG-Y1 and UBC CIVL-Y3, CPEN-Y2, GEOE-Y2, MECH-Y2. Greg's program re-solved after every student (40 replays on UBC's four):
+  the best prices put nearly every costly choice above 1 (583 of 596), so each lost place has a reason; but there is no one story per
+  watch. Share of the loss behind the most frequent set of priced sections: CPEN-Y2 57%, MECH-Y2 48%, GEOE-Y2 43%, CIVL-Y3 30%. So
+  with "one story explains over half" prices would add a cause to one of the four. By course parts, not sections, prices and the
+  price-free stuck pair nearly agree: GEOE-Y2 EOSC210 + EOSC220 labs 100% both; CPEN-Y2 57% / 50%; CIVL-Y3 53% / 46%; MECH-Y2
+  50% (three parts) / 53%. Why the built check misses these: which sections are left differs from signup to signup.
+  UofT ENG-Y1 (Greg asked why it was slow): the warm solver was not the cost (median 1.6 ms). The search for new slates between solves
+  was, late in registration, because the probe let it look through full sections. Leaving those out (a full section costs 1 for
+  free; same answer) took a replay from over 90 s unfinished to 18-34 s with the best prices (LP 8-9 s, search 4-19 s); UVic ENG-Y1
+  0.6 s; UBC's four 0.03-0.14 s a replay. Not tried: starting from the seat check's slates (first solve 1.4 s), halving. Five full replays
+  lost 39-60: no one story either. The most frequent parts, APS110H1 tutorials + MAT188H1 lectures, are about a third of the loss (14%
+  and 54% in two batches), but the APS110H1 tutorials (1,272 seats for 1,272 students) are in at least two thirds of it. Without prices,
+  about 70% of the loss needs six or more parts together, so only prices show that.
+  Known causes (UVic ENG-Y1, GT ME-Y3): prices
+  named the same pair in 100% of the loss.
+  *Pair shares and speedups measured, 2026-12-28* (Greg OK'd; throwaway, removed; `ZzPriceCauseProbe-halving.cs.txt` and its output are in the
+  same session notes). The first 20 registrations behind each figure; a trio counts for each of its pairs. Toronto: pair 57% (41-79% by
+  group of registrations), APS110H1 tutorials 79% (69-93%). Pairs: GEOE-Y2 100%, MECH-Y2 69%, CPEN-Y2 65%, CIVL-Y3 only 45%. The loss found
+  equalled the students left out in every watch. Halving plus the seat check's slates: about 12 s a Toronto registration. Skipping the
+  proof when the answer is already known saved almost nothing. HiGHS once ended "unknown" in the student-by-student replay.
+  Proposed to Greg: name the tight part unless the pair explains at least 90% of what it does.
+  *Thresholds in one place* (Greg, 2026-12-28: "no magic numbers", easy to tune against other timetables): `RegistrationTuning.cs` holds
+  every one of the registration-risk check and says how to run the tuning report (`RegistrationRiskReport`, a candidate dev tool).
+  *Price step built, 2026-12-28.* `RegistrationPrices.Measure` gives plain figures (`PriceReport`), `PartsCause.Of` decides,
+  `SeatingProgram` is Greg's program, `TypicalSignup.Trace` says who took what. The page shows "Looking for the cause…", then the
+  sentence; the work is cancelled when the timetable, a setting or the watch changes. Results: Toronto ENG-Y1 names the APS110H1
+  tutorials (5 registrations in 61 s, 78% against the pair's 58%); GEOE-Y2, MECH-Y2, CPEN-Y2 a pair; CIVL-Y3 none. Linked watches:
+  the program seats this watch only, so the losses add up to its own students left out. Left: Greg's look in the app, and the
+  draft words "of 2 watches". *Direction (Greg, 2026-12-28):* prices as the second step, after naming sections; design
+  `designs/access-guidance/registration-risk-cause.md`, approved 2026-12-28. Greg, 2026-12-28: major engineering decisions are discussed with him first.
 - *The blue change box* leads with students and ends with slates: "30 → 48 students · Added access to ECE340 B03 · 8 → 24 full slates"
   (approved, Greg, 2026-12-27). `AccessState.StudentsChange` compares the starting point's figure with now's; no full slate counts as 0.
   It also speaks when only the students changed (a new capacity). Nothing about students while they are being counted, with no seat

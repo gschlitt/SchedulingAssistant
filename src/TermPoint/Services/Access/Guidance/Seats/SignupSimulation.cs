@@ -90,7 +90,7 @@ internal sealed class SignupSimulation
     /// </summary>
     public Action<SignupSimulation, int, int>? OnStuck { get; init; }
 
-    /// <summary>Called for each watch student who is placed, with the watch index, the run, and the candidate index held in each group. For tests; null for none.</summary>
+    /// <summary>Called for each watch student who is placed, with the watch index, the run, and the candidate index held in each group (the array is used again: copy it to keep it). Null for none.</summary>
     public Action<int, int, int[]>? OnPlaced { get; init; }
 
     /// <summary>Called at the end of each run with the seats left in each section (<see cref="int.MaxValue"/> for no limit). For tests; null for none.</summary>

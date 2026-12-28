@@ -209,6 +209,22 @@ public sealed class GuidanceTypicalSignupTests(ITestOutputHelper output)
 
     }
 
+    /// <summary>Capacities without a goal give no figure, so a move is never said to add risk; a goal, or no capacities, gives one.</summary>
+    [Fact]
+    public void CapacitiesWithoutAGoal_GiveNoFigure()
+    {
+        AccessInputs Timetable(int? seats) => In(
+        [
+            S("X", "L1", Lecture, At(0, 9, 10), seats, "A"), S("X", "P1", Lab, At(1, 9, 10), seats, "A"),
+        ], Crs("X", Lecture, Lab));
+
+        var risk = Of(TypicalSignup.Run(Timetable(10), [W("A")]), "A");
+        Assert.Equal(SignupStatus.NeedsGoal, risk.Status);
+        Assert.False(TypicalSignup.IsWorse(risk, risk));
+        Assert.Equal(SignupBasis.Seats, Of(TypicalSignup.Run(Timetable(10), [W("A", 5)]), "A").Basis);
+        Assert.Equal(SignupBasis.EvenShares, Of(TypicalSignup.Run(Timetable(null), [W("A")]), "A").Basis);
+    }
+
     /// <summary>The even-share cohort: the smallest multiple of the lcm that is at least 100, and 200 over 200.</summary>
     [Theory]
     [InlineData(new[] { 1, 4, 4 }, 100)]

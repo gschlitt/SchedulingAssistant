@@ -13,8 +13,9 @@ namespace TermPoint.Tests;
 /// <summary>
 /// Registration risk as a problem in a watch's detail, with its cause (<see cref="RegistrationRiskFinder"/>; Greg,
 /// 2026-12-27). The timetable is the University of Victoria's first year in small: lab P1 fits only lecture L1, lab P2
-/// fits L1 and L2, so P2's students can fill L1 before P1's register. 76 students can all have a seat (P1 30 in L1; P2 46,
-/// 10 of them in L1 and 36 in L2).
+/// fits L1 and L2, so P2's students can fill L1 before P1's register. 78 students can all have a seat (P1 30 in L1; P2 48,
+/// 10 of them in L1 and 38 in L2). The ids are new each time, and the simulated students' draws with them: at 76 about 1 time in 150
+/// the average fell under the 2 students a listed risk needs; at 78 it stays between 3 and 6.
 /// </summary>
 public sealed class GuidanceRegistrationProblemTests : IDisposable
 {
@@ -71,14 +72,14 @@ public sealed class GuidanceRegistrationProblemTests : IDisposable
         _settingsGuard.Dispose();
     }
 
-    private void Add(string course, string code, int day, int seats) => _sections.Insert(new Section
+    private void Add(string course, string code, int day, int? seats) => _sections.Insert(new Section
     {
         SemesterId = _fall, CourseId = "c-" + course, SectionCode = code, TagIds = [_tag.Id], Capacity = seats,
         Schedule = [new SectionDaySchedule { Day = day, StartMinutes = 540, DurationMinutes = 60 }],
     });
 
     /// <summary>Saves the watch's settings and returns the texts of its problems.</summary>
-    private IReadOnlyList<string> ProblemsWith(bool studentsChoose, int goal)
+    private IReadOnlyList<string> ProblemsWith(bool studentsChoose, int? goal)
     {
         _toggler.SetStudentsChoose(_tag.Id, studentsChoose);
         _toggler.SetStudents(_tag.Id, goal);
@@ -89,17 +90,67 @@ public sealed class GuidanceRegistrationProblemTests : IDisposable
     [Fact]
     public void ARiskyWatch_SaysHowManyAndWhy()
     {
-        var text = Assert.Single(ProblemsWith(studentsChoose: true, goal: 76));
+        var text = Assert.Single(ProblemsWith(studentsChoose: true, goal: 78));
 
-        Assert.Matches(@"^Registration risk: about \d+ of 76 students could be left without a full slate\. "
+        Assert.Matches(@"^Registration risk: about \d+ of 78 students could be left without a full slate\. "
             + @"CHEM P1 students can register only in ENGR L1\. CHEM P2 students can also register in that section, in addition to other options\. "
             + @"If too many ENGR seats go to P2 students, P1 students will be left without an ENGR section\.$", text);
         Assert.False(_detail.Flags.Single(f => f.Problem is not null).Problem!.HasOptions);
     }
 
+    /// <summary>The approved words for a cause told by course parts (Greg, 2026-12-28), and for one still being worked out.</summary>
+    [Fact]
+    public void ACauseByCourseParts_InItsWords()
+    {
+        var engr = new PartKey("c-ENGR", null);
+        var chem = new PartKey("c-CHEM", null);
+        const string risk = "Registration risk: about 51 of 1,272 students could be left without a full slate.";
+
+        Assert.Equal(risk + " Looking for the cause…", Line(null, true));
+        Assert.Equal(risk, Line(null));
+        Assert.Equal(risk + " The main cause is how ENGR sections and CHEM sections fit together. Early students can take seats that later students "
+            + "needed, until the seats left in one clash with the seats left in the other.", Line(new PartsCause(engr, chem, null)));
+        Assert.Equal(risk + " The main cause is CHEM sections: 1,272 seats for 1,272 students, with none to spare. Every seat that later "
+            + "students can't fit into a full slate leaves a student out.", Line(new PartsCause(chem, null, new PartRoom(1272, 1272, 1))));
+        Assert.Contains(": 1,280 seats for 1,272 students, with only 8 to spare. ", Line(new PartsCause(chem, null, new PartRoom(1280, 1272, 1))));
+        Assert.Contains(": 1,280 seats for 1,272 students of 2 watches, with only 8 to spare. ", Line(new PartsCause(chem, null, new PartRoom(1280, 1272, 2))));
+
+        string Line(PartsCause? parts, bool seeking = false) => AccessText.Plain(AccessText.ProblemLine(_picture.Semester!,
+            new RouteProblem(RouteProblemKind.RegistrationRisk, _tag.Id, [], [], Registration: new RegistrationRisk(1272, 50.6, null, false, parts, seeking)), null));
+    }
+
     /// <summary>With the box unticked the department places the students, so there is no risk to report.</summary>
     [Fact]
-    public void WithTheBoxUnticked_ThereIsNoRisk() => Assert.Empty(ProblemsWith(studentsChoose: false, goal: 76));
+    public void WithTheBoxUnticked_ThereIsNoRisk() => Assert.Empty(ProblemsWith(studentsChoose: false, goal: 78));
+
+    /// <summary>With capacities but no goal the detail asks for one, and claims nothing; ticked and with a goal the line is gone.</summary>
+    [Fact]
+    public void WithoutAGoal_TheDetailAsksForOne()
+    {
+        Assert.Empty(ProblemsWith(studentsChoose: true, goal: null));
+        Assert.Single(_detail.Flags, f => f.Text == AccessText.RiskNeedsGoalText);
+
+        ProblemsWith(studentsChoose: true, goal: 40);
+        Assert.DoesNotContain(_detail.Flags, f => f.Text == AccessText.RiskNeedsGoalText);
+        ProblemsWith(studentsChoose: false, goal: null);
+        Assert.DoesNotContain(_detail.Flags, f => f.Text == AccessText.RiskNeedsGoalText);
+    }
+
+    /// <summary>Without capacities the sections are taken to be similar in size, with a goal or without, and the line says so.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(76)]
+    public void WithoutCapacities_TheRiskAssumesSimilarSizes(int? goal)
+    {
+        foreach (var section in _sections.GetAll(_fall)) { section.Capacity = null; _sections.Update(section); }
+        _store.Reload(_sections, [_fall]);
+
+        var text = Assert.Single(ProblemsWith(studentsChoose: true, goal));
+
+        Assert.Matches(@"^Registration risk: assuming the sections are similar in size, about 1 in \d+ students could be left without a full slate\. "
+            + @"CHEM P1 students can register only in ENGR L1\. ", text);
+        Assert.DoesNotContain(_detail.Flags, f => f.Text == AccessText.RiskNeedsGoalText);
+    }
 
     /// <summary>With seats to spare nobody is left out.</summary>
     [Fact]

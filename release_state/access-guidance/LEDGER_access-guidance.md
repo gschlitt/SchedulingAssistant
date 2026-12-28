@@ -40,7 +40,7 @@ gave seven changes, all built and waiting for a second look; more may follow.
 - Wording drafts to approve (item notes): the rows by the pointer and their small line, "Counting seats…", "No seat limit" and its hover, the drag box's students figure.
 - After a drop the map got wrong, the line says "the map didn't show this": what should it say now there is no map?
 - Early-stopped signups stop against the harm line (built): the bad-year figure now rests on the first 20 runs and nothing shows it; what should it rest on?
-- Registration risk as a watch problem (built, worded by Greg, item notes): is 1% of the goal, at least 2 students, the right point to list it? Should it offer "I want to fix this"?
+- Registration risk as a watch problem (built, worded by Greg, item notes): is 1% of the goal, at least 2 students, the right point to list it? Should it offer "I want to fix this"? Its cause by course parts is built: a look in the app (UBC GEOE-Y2, Toronto ENG-Y1), and the draft words "of 2 watches".
 - Signups: does a student register in one sitting (now), or a course at a time with others in between, late students taking whatever fits? Decide by comparing both on UVic's moves.
 - Problem list: are the draft sentences for bottlenecks, seat shortages and no full slate OK, and the route's heading and hint (item notes)?
 - A watch's line against its goal, "400/450 (325/450) students" (a trial): keep it?
@@ -55,7 +55,8 @@ gave seven changes, all built and waiting for a second look; more may follow.
 - Should a pattern move to other days (the stored day patterns, e.g. MWF to TR)? Held until pattern maps are tried.
 
 Notes, with the engine plan: [guidance-in-app/NOTES.md](guidance-in-app/NOTES.md) · Charter:
-[access-guidance-charter.md](../../designs/access-guidance/access-guidance-charter.md)
+[access-guidance-charter.md](../../designs/access-guidance/access-guidance-charter.md) · Cause of a registration risk:
+[registration-risk-cause.md](../../designs/access-guidance/registration-risk-cause.md)
 
 </details>
 

@@ -68,12 +68,18 @@ internal static class SeatSolver
         /// <summary>Never called: this build has no solver.</summary>
         internal int AddColumn(double cost, IReadOnlyList<int> rows) => -1;
 
+        /// <summary>Never called: this build has no solver.</summary>
+        internal void AddRow(double lower, double upper, IReadOnlyList<int> columns) { }
+
+        /// <summary>Never called: this build has no solver.</summary>
+        internal void SetRowUpper(int row, double upper) { }
+
         /// <inheritdoc/>
         public void Dispose() { }
 #else
         private readonly HighsLpSolver _solver = new();
         private readonly System.Diagnostics.Stopwatch _spent = new();
-        private readonly int _rows;
+        private int _rows;
         private int _columns;
         private bool _failed;
 
@@ -135,6 +141,25 @@ internal static class SeatSolver
                 == HighsStatus.kError)
                 _failed = true;
             return _columns++;
+        }
+
+        /// <summary>Adds a row at the end, with coefficient 1 in the given columns.</summary>
+        /// <param name="lower">Its lower bound.</param>
+        /// <param name="upper">Its upper bound (<see cref="double.PositiveInfinity"/> for none).</param>
+        /// <param name="columns">The columns in it.</param>
+        internal void AddRow(double lower, double upper, IReadOnlyList<int> columns)
+        {
+            if (_solver.addRow(lower, upper, columns.ToArray(), Enumerable.Repeat(1.0, columns.Count).ToArray()) == HighsStatus.kError)
+                _failed = true;
+            _rows++;
+        }
+
+        /// <summary>Changes the upper bound of a row that has no lower one; the next solve starts from the last one's answer.</summary>
+        /// <param name="row">The row.</param>
+        /// <param name="upper">Its new upper bound.</param>
+        internal void SetRowUpper(int row, double upper)
+        {
+            if (_solver.changeRowsBoundsBySet([row], [double.NegativeInfinity], [upper]) == HighsStatus.kError) _failed = true;
         }
 
         /// <summary>Frees the solver.</summary>

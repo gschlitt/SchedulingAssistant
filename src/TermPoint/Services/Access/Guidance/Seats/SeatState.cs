@@ -90,7 +90,7 @@ public sealed record SeatState(
         ArgumentNullException.ThrowIfNull(model);
         return seatsOnly with
         {
-            Signups = TypicalSignup.Run(inputs, watches, model, TypicalSignup.Runs, memo),
+            Signups = TypicalSignup.Run(inputs, watches, model, RegistrationTuning.MostRuns, memo),
             SignupsRun = true,
         };
     }

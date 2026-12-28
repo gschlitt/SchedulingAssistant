@@ -152,7 +152,10 @@ public sealed partial class AccessProblemViewModel : ObservableObject
 ///
 /// <para>Seats are checked without the typical signups (<see cref="SeatState.SeatsOnly"/>), which are slower: a watch's
 /// registration risk (<see cref="RegistrationRiskFinder"/>; Greg, 2026-12-27) is worked out after the other problems show,
-/// and joins the end of the list. Sections the user keeps in place ("Don't suggest moving this") are not
+/// and joins the end of the list. When its cause can't be named by sections, prices look for one in the background
+/// (<see cref="RegistrationPrices"/>; up to a minute on the biggest watches): the line shows at once and is replaced when the
+/// answer is in. That work stops when the timetable, a setting or the watch shown changes, and its answer is kept until the
+/// timetable or a setting does. Sections the user keeps in place ("Don't suggest moving this") are not
 /// offered.</para>
 /// </summary>
 public sealed class WatchProblemList
@@ -166,6 +169,8 @@ public sealed class WatchProblemList
     private SemesterAccess? _semester;
     private string? _tagId;
     private IReadOnlyList<AccessProblemViewModel> _items = [];
+    private readonly Dictionary<string, PartsCause?> _causes = new(StringComparer.Ordinal);   // by watch, of _semester
+    private CancellationTokenSource _seeking = new();
 
     /// <summary>Raised on the UI thread when the problems asked for with <see cref="For"/> are ready, and when a route starts or ends.</summary>
     public event Action? Changed;
@@ -218,6 +223,9 @@ public sealed class WatchProblemList
     {
         if (ReferenceEquals(semester, _semester) && tagId == _tagId) return _items;
         if (tagId != _tagId || semester.SemesterId != _semester?.SemesterId) _open.Clear();
+        if (!ReferenceEquals(semester, _semester)) _causes.Clear();
+        _seeking.Cancel();
+        _seeking = new CancellationTokenSource();
         _semester = semester;
         _tagId = tagId;
         _items = [];
@@ -228,6 +236,7 @@ public sealed class WatchProblemList
     /// <summary>Finds the problems off the UI thread and keeps them if they are still the ones wanted. Never throws.</summary>
     private async Task FindAsync(SemesterAccess semester, string tagId, ICommand select)
     {
+        var stop = _seeking.Token;
         try
         {
             var watches = semester.Watches.Select(w => w.Watch).ToList();
@@ -242,15 +251,34 @@ public sealed class WatchProblemList
             foreach (var item in _items.Where(i => _open.Contains(KeyOf(i.Problem))).ToList()) item.IsOpen = true;
             if (!atOnce) Changed?.Invoke();
 
-            if (watches.FirstOrDefault(w => w.TagId == tagId) is not { StudentsChoose: true, Students: not null }) return;
+            if (watches.FirstOrDefault(w => w.TagId == tagId) is not { StudentsChoose: true }) return;
             var riskWork = OffUi(() => RegistrationRiskFinder.Find(semester.Inputs, watches, tagId, seats.Value.Model, seats.Value.State));
             atOnce = riskWork.IsCompleted;
             var risk = await riskWork;
             if (risk is null || !ReferenceEquals(semester, _semester) || tagId != _tagId) return;
-            var problem = new RouteProblem(RouteProblemKind.RegistrationRisk, tagId,
-                risk.Cause is { } cause ? [.. cause.LeftIds, .. cause.NeededIds] : [], [], Registration: risk);
-            _items = [.. _items, Item(semester, watches, seats, problem, null, select)];
+            var others = _items;
+            bool seek = risk.Cause is null && SeatSolver.Available && !_causes.ContainsKey(tagId);
+            Show(risk with { IsSeekingCause = seek, Parts = _causes.GetValueOrDefault(tagId) });
             if (!atOnce) Changed?.Invoke();
+            if (!seek) return;
+
+            var watch = watches.First(w => w.TagId == tagId);
+            var causeWork = OffUi(() => PartsCause.Of(
+                RegistrationPrices.Measure(semester.Inputs, watch, seats.Value.Model, seats.Value.State, cancel: stop), risk.LeftOut));
+            atOnce = causeWork.IsCompleted;
+            var parts = await causeWork;
+            if (stop.IsCancellationRequested) return;
+            _causes[tagId] = parts;
+            Show(risk with { Parts = parts });
+            if (!atOnce) Changed?.Invoke();
+
+            // the risk's line, after the other problems and in place of the one before
+            void Show(RegistrationRisk now) => _items = [.. others, Item(semester, watches, seats, new RouteProblem(RouteProblemKind.RegistrationRisk, tagId,
+                now.Cause is { } cause ? [.. cause.LeftIds, .. cause.NeededIds] : [], [], Registration: now), null, select)];
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // another timetable or watch is wanted
         }
         catch (Exception ex)
         {

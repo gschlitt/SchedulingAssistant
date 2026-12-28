@@ -11,6 +11,9 @@ public enum SignupStatus
 
     /// <summary>The watch could not be checked in full (see <see cref="WatchStatus"/>).</summary>
     NotChecked,
+
+    /// <summary>Sections have capacities but the watch has no Registration Goal, so nothing is claimed (see <see cref="RegistrationRiskFinder.NeedsGoal"/>).</summary>
+    NeedsGoal,
 }
 
 /// <summary>What the signup's numbers are counted in.</summary>
@@ -28,7 +31,7 @@ public enum SignupBasis
 
 /// <summary>
 /// One watch's typical signup: how many students random signup orders leave without a full slate. Immutable data.
-/// The figures are a first look (<see cref="TypicalSignup.FirstRuns"/> runs); a comparison of two signups works out
+/// The figures are a first look (<see cref="RegistrationTuning.FirstRuns"/> runs); a comparison of two signups works out
 /// as many more runs as it needs from <see cref="Source"/> (<see cref="TypicalSignup.Compare"/>).
 /// </summary>
 /// <param name="WatchId">The watch's tag id.</param>

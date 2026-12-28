@@ -552,7 +552,9 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <param name="standing">Where the route stands.</param>
     private void ShowChecking(DropResult standing)
     {
-        CheckingRows = GuidanceText.CheckingRows(standing, _names, _session is { } session ? StatusIn(session) : null);
+        CheckingRows = _session is { } session
+            ? GuidanceText.CheckingRows(standing, _names, StatusIn(session), NeedsGoalIn(session))
+            : GuidanceText.CheckingRows(standing, _names);
         CheckingNote = GuidanceText.CheckingNote(standing);
         EndText = standing.IsDone ? GuidanceText.EndDone : GuidanceText.StopHere;
     }
@@ -686,7 +688,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         if (_session is not { } session) return;
         var section = session.Cache.NowSection(sectionId);
         var watchIds = section is null ? [] : session.Cache.Watches.Where(w => w.Covers(section)).Select(w => w.TagId).ToList();
-        var rows = GuidanceText.PlaceRows(verdict, watchIds, session.Current, _names, sectionId, StatusIn(session));
+        var rows = GuidanceText.PlaceRows(verdict, watchIds, session.Current, _names, sectionId, StatusIn(session), NeedsGoalIn(session));
         PointerRows = rows;
         PointerLine = GuidanceText.PlaceFooter(verdict);
         PointerLineIsBad = rows.Any(row => row.Look == PlaceLook.Worse);
@@ -695,6 +697,10 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <summary>How far each watch of a route can be checked, by its id (the facts are the route's shared, already worked out ones).</summary>
     private static Func<string, WatchStatus> StatusIn(RouteSession session) =>
         id => session.Cache.Watches.FirstOrDefault(w => w.TagId == id) is { } watch ? session.Cache.FactsNow(watch).Status : WatchStatus.Checked;
+
+    /// <summary>Whether only a Registration Goal is missing to check a watch's registration risk, by its id, as its page says it.</summary>
+    private static Func<string, bool> NeedsGoalIn(RouteSession session) =>
+        id => session.Cache.Watches.FirstOrDefault(w => w.TagId == id) is { } watch && RegistrationRiskFinder.NeedsGoal(session.Now, watch);
 
     /// <summary>The pointer is on no place: the bar shows the route's state again (map on), or the pointer's box goes (map off).</summary>
     private void ClearPlaceLine()

@@ -914,6 +914,8 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         }
         foreach (var p in problems)
             Flags.Add(new AccessFlagViewModel(AccessText.ProblemLine(_picture.Semester!, p.Problem, p.Seats), false) { Problem = p });
+        if (ShowsOwnProblems(a, check) && _picture.Watch?.Watch is { } watch && RegistrationRiskFinder.NeedsGoal(inputs, watch))
+            Flags.Add(new AccessFlagViewModel(AccessText.RiskNeedsGoalText, true));
         foreach (var c in cautions)
             Flags.Add(new AccessFlagViewModel(AccessText.CautionText(inputs, c), true));
         foreach (var m in a.MissingComponents)
@@ -974,11 +976,17 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
     /// <param name="check">Whether a course is checked alone.</param>
     /// <returns>The problems; empty while they are being worked out.</returns>
     private IEnumerable<AccessProblemViewModel> ProblemsOf(Analysis a, bool check) =>
-        _problems is null || check || a.IsSubset || a.PinnedSectionIds.Count > 0
+        _problems is null || !ShowsOwnProblems(a, check)
         || _picture.Semester is not { } semester || _picture.TagId is not { } tagId
             ? []
             : _problems.For(semester, tagId, SelectSectionCommand)
                 .Where(p => p.Problem.Kind != RouteProblemKind.NoFullSlate || p.HasOptions);
+
+    /// <summary>Whether the detail looks at the whole watch, so the watch's own problems belong in it (see <see cref="ProblemsOf"/>).</summary>
+    /// <param name="a">The analysis shown.</param>
+    /// <param name="check">Whether a course is checked alone.</param>
+    /// <returns><c>false</c> for a course checked alone, a few ticked courses, or pins.</returns>
+    private static bool ShowsOwnProblems(Analysis a, bool check) => !check && !a.IsSubset && a.PinnedSectionIds.Count == 0;
 
     /// <summary>Shows the "Why" list of the stranded section that is the one selected section, and hides the others.</summary>
     private void ShowWhyOfSelection()

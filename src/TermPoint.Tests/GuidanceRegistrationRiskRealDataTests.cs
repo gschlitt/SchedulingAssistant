@@ -25,6 +25,7 @@ namespace TermPoint.Tests;
 public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper output) : IDisposable
 {
     private const string UVic = @"C:\ProgramData\TermPoint\UVIC\ENG-TT.db";
+    private const string Ubc = @"C:\ProgramData\TermPoint\DEMO\FAS-TT.db";
     private const string GeorgiaTech = @"C:\ProgramData\TermPoint\GT\ENGR-TT.db";
 
     /// <summary>How long the registration check may take before a test fails (it runs last, after the seats).</summary>
@@ -49,6 +50,16 @@ public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper outp
         var rows = await RowsFor("ENG-Y1", studentsChoose: true, goal: 446, "CHEM150", "B02", day: 4, startMinutes: 13 * 60);
 
         Assert.Contains(rows, r => r is { Name: "ENG-Y1", IsWorse: true } && r.Reason.EndsWith("of 446 students could be left without a full slate (was 0)", StringComparison.Ordinal));
+    }
+
+    /// <summary>The same move without a goal: the sections have capacities, so the drag says a goal is missing, as the watch's page does, and claims no risk.</summary>
+    [FactRequiresDbFile(UVic)]
+    public async Task WithoutAGoal_TheSameMoveSaysItWasNotChecked()
+    {
+        var rows = await RowsFor("ENG-Y1", studentsChoose: true, goal: null, "CHEM150", "B02", day: 4, startMinutes: 13 * 60);
+
+        Assert.Contains(rows, r => r is { Name: "ENG-Y1", Look: PlaceLook.Unknown } && r.Reason == GuidanceText.RiskNeedsGoalReason);
+        Assert.DoesNotContain(rows, r => r.Reason.Contains("without a full slate", StringComparison.Ordinal));
     }
 
     /// <summary>The same move with the box unticked, as every scraped database starts: the goal alone brings no registration check.</summary>
@@ -80,13 +91,25 @@ public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper outp
             + "If too many CHEM150 seats go to A01 students, A02 students will be left without a CHEM150 lab.",
             ListedRisk(UVic, "ENG-Y1", 446, ("CHEM150", "B02", 4, 13 * 60)));
 
+    /// <summary>UBC's timetable has no capacities, so the sections are taken to be similar in size, and the line says so; no goal is needed.</summary>
+    [FactRequiresDbFile(Ubc)]
+    public void WithoutCapacitiesOrAGoal_TheRiskAssumesSimilarSizes() =>
+        Assert.StartsWith("Registration risk: assuming the sections are similar in size, about 1 in ", ListedRisk(Ubc, "ENPH-Y3", null));
+
+    /// <summary>A watch whose cause can't be told by its sections: the prices name the two sets of labs (the page's line once the answer is in).</summary>
+    [FactRequiresDbFile(Ubc)]
+    public void WhenNoSectionsCanBeNamed_ThePricesNameTwoCourseParts() =>
+        Assert.EndsWith(" students could be left without a full slate. The main cause is how EOSC210 labs and EOSC220 labs fit together. "
+            + "Early students can take seats that later students needed, until the seats left in one clash with the seats left in the other.",
+            ListedRisk(Ubc, "GEOE-Y2", null));
+
     /// <summary>The registration risk listed in a watch's detail, its box ticked and no other watch with a goal.</summary>
     /// <param name="path">The database; a copy is used.</param>
     /// <param name="watchName">The watch.</param>
-    /// <param name="goal">Its Registration Goal.</param>
+    /// <param name="goal">Its Registration Goal; null for none.</param>
     /// <param name="move">A section whose first meeting is saved at another day (1 = Monday) and start first; null for none.</param>
     /// <returns>The line.</returns>
-    private string ListedRisk(string path, string watchName, int goal, (string Course, string Code, int Day, int Start)? move = null)
+    private string ListedRisk(string path, string watchName, int? goal, (string Course, string Code, int Day, int Start)? move = null)
     {
         File.Copy(path, _copy);
         using var db = new DatabaseContext(_copy);
@@ -102,6 +125,8 @@ public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper outp
             other.WatchStudents = null;   // the goals saved in the file may change; this watch alone is the case
             env.Update(other);
         }
+        tag.IsAccessWatch = true;   // some of the files have the tag but not the watch
+        env.Update(tag);
         var toggler = new AccessWatchToggler(env, state, notifier, () => true);
         toggler.SetStudentsChoose(tag.Id, true);
         toggler.SetStudents(tag.Id, goal);
@@ -123,20 +148,20 @@ public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper outp
         picture.OpenWatch(tag.Id);
 
         var lines = detail.Flags.Where(f => f.Problem is not null).Select(f => AccessText.Plain(f.Text)).ToList();
-        output.WriteLine(string.Join("\n", lines));
-        return Assert.Single(lines, l => l.StartsWith("Registration risk: about ", StringComparison.Ordinal));
+        output.WriteLine(string.Join("\n", detail.Flags.Select(f => AccessText.Plain(f.Text))));
+        return Assert.Single(lines, l => l.StartsWith("Registration risk: ", StringComparison.Ordinal));
     }
 
     /// <summary>Saves the watch's settings, starts a route on a section's first meeting and rests on a place until every check has run.</summary>
     /// <param name="watchName">The watch.</param>
     /// <param name="studentsChoose">Whether its "Students choose their own sections" box is ticked.</param>
-    /// <param name="goal">Its Registration Goal.</param>
+    /// <param name="goal">Its Registration Goal; null for none.</param>
     /// <param name="course">The dragged section's course.</param>
     /// <param name="code">The dragged section's code.</param>
     /// <param name="day">The day rested on (1 = Monday).</param>
     /// <param name="startMinutes">The start rested on.</param>
     /// <returns>The rows by the pointer once nothing is being checked any more.</returns>
-    private async Task<IReadOnlyList<PlaceRow>> RowsFor(string watchName, bool studentsChoose, int goal, string course, string code,
+    private async Task<IReadOnlyList<PlaceRow>> RowsFor(string watchName, bool studentsChoose, int? goal, string course, string code,
         int day, int startMinutes)
     {
         File.Copy(UVic, _copy);

@@ -357,14 +357,15 @@ public static class GuidanceText
     /// <param name="names">The name lookups.</param>
     /// <param name="movedSectionId">The held section, so a clash names the other one.</param>
     /// <param name="statusOf">How far a watch could be checked, by id, to say why it was not; null when not known.</param>
+    /// <param name="needsGoal">Whether only a Registration Goal is missing to check a watch's registration risk, by id; null for none.</param>
     /// <returns>The rows.</returns>
     public static IReadOnlyList<PlaceRow> PlaceRows(SpotVerdict? verdict, IReadOnlyList<string> watchIds, RouteProblem current,
-        GuidanceNames names, string? movedSectionId, Func<string, WatchStatus>? statusOf = null)
+        GuidanceNames names, string? movedSectionId, Func<string, WatchStatus>? statusOf = null, Func<string, bool>? needsGoal = null)
     {
         if (verdict is null) return [];
         IReadOnlyList<RouteProblem> goals = !verdict.Fixes ? []
             : current.Kind == RouteProblemKind.Declared ? current.AlsoFix ?? [] : [current];
-        return Rows(verdict.Harms, goals, verdict.GainList, watchIds, verdict.UncheckedWatchIds, verdict.IsComplete, names, movedSectionId, statusOf);
+        return Rows(verdict.Harms, goals, verdict.GainList, watchIds, verdict.UncheckedWatchIds, verdict.IsComplete, names, movedSectionId, statusOf, needsGoal);
     }
 
     /// <summary>
@@ -374,14 +375,16 @@ public static class GuidanceText
     /// <param name="standing">Where the route stands.</param>
     /// <param name="names">Names the watches, sections, instructors and rooms.</param>
     /// <param name="statusOf">How far a watch could be checked, by id, to say why it was not; null when not known.</param>
+    /// <param name="needsGoal">Whether only a Registration Goal is missing to check a watch's registration risk, by id; null for none.</param>
     /// <returns>The rows; empty when no watch covers what the route touched and nothing clashes.</returns>
-    public static IReadOnlyList<PlaceRow> CheckingRows(DropResult standing, GuidanceNames names, Func<string, WatchStatus>? statusOf = null)
+    public static IReadOnlyList<PlaceRow> CheckingRows(DropResult standing, GuidanceNames names, Func<string, WatchStatus>? statusOf = null,
+        Func<string, bool>? needsGoal = null)
     {
         var analysis = standing.Analysis;
         // A shared seat harm is listed under each watch it names: count it once, Rows spreads it again.
         var harms = analysis.WorseThanStart.Values.SelectMany(h => h).Distinct().Concat(standing.NewClashes).ToList();
         var watchIds = analysis.Checked.Select(w => w.TagId).ToList();
-        return Rows(harms, standing.GoalsFixed, standing.Gains, watchIds, standing.UncheckedWatchIds, true, names, null, statusOf);
+        return Rows(harms, standing.GoalsFixed, standing.Gains, watchIds, standing.UncheckedWatchIds, true, names, null, statusOf, needsGoal);
     }
 
     /// <summary>The small line under <see cref="CheckingRows"/>: that no watch covers the section.</summary>
@@ -403,6 +406,9 @@ public static class GuidanceText
         _ => "Not checked",
     };
 
+    /// <summary>Beside the grey dot of a watch that only lacks a Registration Goal: the line of its page, without the full stop.</summary>
+    public static readonly string RiskNeedsGoalReason = AccessText.RiskNeedsGoalText.TrimEnd('.');
+
     /// <summary>What <see cref="PlaceRows"/> and <see cref="CheckingRows"/> share: one row per watch (more when it is harmed and also better, or not fully checked), then the clashes.</summary>
     /// <param name="harms">The harms.</param>
     /// <param name="goalsFixed">The problems the user set out to fix that are fixed.</param>
@@ -413,10 +419,11 @@ public static class GuidanceText
     /// <param name="names">Names the watches, sections, instructors and rooms.</param>
     /// <param name="movedSectionId">The held section, left out of a clash's text; null to name both sections.</param>
     /// <param name="statusOf">How far a watch could be checked, by id; null when not known.</param>
+    /// <param name="needsGoal">Whether only a Registration Goal is missing to check a watch's registration risk, by id; null for none.</param>
     /// <returns>The rows.</returns>
     private static IReadOnlyList<PlaceRow> Rows(IEnumerable<Harm> harms, IReadOnlyList<RouteProblem> goalsFixed, IReadOnlyList<Harm> gains,
         IReadOnlyList<string> watchIds, IReadOnlyList<string> uncheckedIds, bool isComplete, GuidanceNames names, string? movedSectionId,
-        Func<string, WatchStatus>? statusOf)
+        Func<string, WatchStatus>? statusOf, Func<string, bool>? needsGoal)
     {
         static void Add(Dictionary<string, List<string>> to, string id, string reason)
         {
@@ -454,6 +461,8 @@ public static class GuidanceText
             // the check already says what got better
             else if (better.TryGetValue(id, out var gained)) { rows.Add(new PlaceRow(PlaceLook.Improved, names.Watch(id), string.Join("; ", gained))); any = true; }
             if (uncheckedIds.Contains(id)) rows.Add(new PlaceRow(PlaceLook.Unknown, names.Watch(id), NotCheckedReason(statusOf?.Invoke(id))));
+            // as the watch's page says it (Greg, 2026-12-28); never "No change" for a watch whose risk was not looked at
+            else if (isComplete && needsGoal?.Invoke(id) == true) rows.Add(new PlaceRow(PlaceLook.Unknown, names.Watch(id), RiskNeedsGoalReason));
             else if (!any) rows.Add(isComplete ? new PlaceRow(PlaceLook.Same, names.Watch(id), NothingChangedText)
                 : new PlaceRow(PlaceLook.Unknown, names.Watch(id), NothingChangedSoFarText));
         }
