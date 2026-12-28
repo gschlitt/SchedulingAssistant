@@ -183,7 +183,7 @@ public sealed class GuidanceRegistrationPricesTests
         Assert.True(report.ByOthers > 0);
     }
 
-    /// <summary>Out of time at once: nothing is claimed.</summary>
+    /// <summary>Out of time at once, or stopped: nothing is claimed, and nothing is thrown.</summary>
     [Fact]
     public void WithNoTime_NothingIsNamed()
     {
@@ -197,6 +197,6 @@ public sealed class GuidanceRegistrationPricesTests
         Assert.Null(PartsCause.Of(report, 12));
         using var stop = new CancellationTokenSource();
         stop.Cancel();
-        Assert.Throws<OperationCanceledException>(() => RegistrationPrices.Measure(inputs, watch, model, seats, null, stop.Token));
+        Assert.Null(RegistrationPrices.Measure(inputs, watch, model, seats, null, stop.Token));
     }
 }

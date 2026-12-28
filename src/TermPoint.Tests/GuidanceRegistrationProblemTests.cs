@@ -110,10 +110,10 @@ public sealed class GuidanceRegistrationProblemTests : IDisposable
         Assert.Equal(risk, Line(null));
         Assert.Equal(risk + " The main cause is how ENGR sections and CHEM sections fit together. Early students can take seats that later students "
             + "needed, until the seats left in one clash with the seats left in the other.", Line(new PartsCause(engr, chem, null)));
-        Assert.Equal(risk + " The main cause is CHEM sections: 1,272 seats for 1,272 students, with none to spare. Every seat that later "
-            + "students can't fit into a full slate leaves a student out.", Line(new PartsCause(chem, null, new PartRoom(1272, 1272, 1))));
-        Assert.Contains(": 1,280 seats for 1,272 students, with only 8 to spare. ", Line(new PartsCause(chem, null, new PartRoom(1280, 1272, 1))));
-        Assert.Contains(": 1,280 seats for 1,272 students of 2 watches, with only 8 to spare. ", Line(new PartsCause(chem, null, new PartRoom(1280, 1272, 2))));
+        Assert.Equal(risk + " The main cause is that CHEM sections have no seats to spare: 1,272 seats for 1,272 students. Everyone gets a full slate "
+            + "only if every one of those seats is used, but as sections fill, some of the seats left no longer fit with the other sections still open.", Line(new PartsCause(chem, null, new PartRoom(1272, 1272, 1))));
+        Assert.Contains(" have only 8 seats to spare: 1,280 seats for 1,272 students. Everyone gets a full slate only if nearly every one ", Line(new PartsCause(chem, null, new PartRoom(1280, 1272, 1))));
+        Assert.Contains(" have only 1 seat to spare: 1,273 seats for the 1,272 students of 2 watches. ", Line(new PartsCause(chem, null, new PartRoom(1273, 1272, 2))));
 
         string Line(PartsCause? parts, bool seeking = false) => AccessText.Plain(AccessText.ProblemLine(_picture.Semester!,
             new RouteProblem(RouteProblemKind.RegistrationRisk, _tag.Id, [], [], Registration: new RegistrationRisk(1272, 50.6, null, false, parts, seeking)), null));

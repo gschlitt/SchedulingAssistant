@@ -20,18 +20,19 @@ every drop spot stays in the code, switched off, for later (Greg, 2026-12-21). D
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** On branch access-guidance. Built 2026-12-27: a watch's problems with "I want to fix this" (the route shows under the
-problem), the sections that could move, the over-capacity setting, seats counted in students. Greg's first look at the Access tab
-gave seven changes, all built and waiting for a second look; more may follow.
+**State:** On branch access-guidance. Built 2026-12-28 and the full suite passes: a watch's registration risk and its cause, by sections
+or by course parts. Greg has seen one of its sentences in the app. Next is a practice database that shows every one of them.
 
 <details>
-<summary>Steps (4 left)</summary>
+<summary>Steps (6 left)</summary>
 
-1. Greg's eye pass goes on: the seven changes, the route under its problem and on its page, the watch's line with both figures (UVic shows none), the over-capacity box
+1. Practice database, registration risk first (Greg, 2026-12-28; plan in the item notes): one small watch per different sentence, a checklist beside it, and a test that keeps the two in step.
+2. Greg walks through it, then a short tour of the four real schools; then the same for seat shortages, bottlenecks and the rest of the drag wording.
+3. Greg's eye pass goes on: the seven changes, the route under its problem and on its page, the watch's line with both figures (UVic shows none), the over-capacity box
    under the watches, a watch's problems and "I want to fix this" (UVic ENG-Y1: PHYS111 B07), and whether an undo now feels as quick as a move.
-2. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
-3. Greg's usability check goes on alongside.
-4. Greg's hand check, then a field test.
+4. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
+5. Greg's usability check goes on alongside.
+6. Greg's hand check, then a field test.
 
 </details>
 
@@ -40,7 +41,7 @@ gave seven changes, all built and waiting for a second look; more may follow.
 - Wording drafts to approve (item notes): the rows by the pointer and their small line, "Counting seats…", "No seat limit" and its hover, the drag box's students figure.
 - After a drop the map got wrong, the line says "the map didn't show this": what should it say now there is no map?
 - Early-stopped signups stop against the harm line (built): the bad-year figure now rests on the first 20 runs and nothing shows it; what should it rest on?
-- Registration risk as a watch problem (built, worded by Greg, item notes): is 1% of the goal, at least 2 students, the right point to list it? Should it offer "I want to fix this"? Its cause by course parts is built: a look in the app (UBC GEOE-Y2, Toronto ENG-Y1), and the draft words "of 2 watches".
+- Registration risk as a watch problem (built, worded by Greg, item notes): is 1% of the goal, at least 2 students, the right point to list it? Should it offer "I want to fix this"?
 - Signups: does a student register in one sitting (now), or a course at a time with others in between, late students taking whatever fits? Decide by comparing both on UVic's moves.
 - Problem list: are the draft sentences for bottlenecks, seat shortages and no full slate OK, and the route's heading and hint (item notes)?
 - A watch's line against its goal, "400/450 (325/450) students" (a trial): keep it?

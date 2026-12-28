@@ -267,7 +267,7 @@ public sealed class WatchProblemList
                 RegistrationPrices.Measure(semester.Inputs, watch, seats.Value.Model, seats.Value.State, cancel: stop), risk.LeftOut));
             atOnce = causeWork.IsCompleted;
             var parts = await causeWork;
-            if (stop.IsCancellationRequested) return;
+            if (stop.IsCancellationRequested) return;   // another timetable or watch is wanted
             _causes[tagId] = parts;
             Show(risk with { Parts = parts });
             if (!atOnce) Changed?.Invoke();
@@ -275,10 +275,6 @@ public sealed class WatchProblemList
             // the risk's line, after the other problems and in place of the one before
             void Show(RegistrationRisk now) => _items = [.. others, Item(semester, watches, seats, new RouteProblem(RouteProblemKind.RegistrationRisk, tagId,
                 now.Cause is { } cause ? [.. cause.LeftIds, .. cause.NeededIds] : [], [], Registration: now), null, select)];
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested)
-        {
-            // another timetable or watch is wanted
         }
         catch (Exception ex)
         {

@@ -8,7 +8,10 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Start here (2026-12-27, latest session):** the last three sections of this file ("Options ranked by reach" onwards): what is built
+- **Start here (2026-12-28): the practice database**, the last section of this file, then the design
+  [registration-risk-cause.md](../../../designs/access-guidance/registration-risk-cause.md) (its wording section), then
+  `ViewModels/Access/AccessTextProblems.cs` (`RiskLine`, `PartsCauseText`) and `Seats/RegistrationTuning.cs` (when each sentence appears).
+- **The problem list (2026-12-27):** the last three sections of this file ("Options ranked by reach" onwards): what is built
   (`OptionReach.Rank`, `Spot.FreedCopy`; tests `GuidanceOptionReachTests`) and the drafts Greg must approve before the
   problem list goes on screen.
 - **The route's page and the undo fix (2026-12-22):** the two sections before it, "Route panel, next slice: the route in
@@ -1797,11 +1800,53 @@ what, or that it is about moving. Approved instead (Greg, 2026-12-27), as UVic n
   `SeatingProgram` is Greg's program, `TypicalSignup.Trace` says who took what. The page shows "Looking for the cause…", then the
   sentence; the work is cancelled when the timetable, a setting or the watch changes. Results: Toronto ENG-Y1 names the APS110H1
   tutorials (5 registrations in 61 s, 78% against the pair's 58%); GEOE-Y2, MECH-Y2, CPEN-Y2 a pair; CIVL-Y3 none. Linked watches:
-  the program seats this watch only, so the losses add up to its own students left out. Left: Greg's look in the app, and the
-  draft words "of 2 watches". *Direction (Greg, 2026-12-28):* prices as the second step, after naming sections; design
+  the program seats this watch only, so the losses add up to its own students left out. Greg saw Toronto's in the app the same day and
+  had the tight part reworded (approved, in the design). Left: seeing every other wording in the app ("The practice database", below).
+  Stopping the price step returns nothing instead of throwing (Greg hit it in Visual Studio, which halts on a cancellation thrown
+  on a background thread even though the page caught it). *Direction (Greg, 2026-12-28):* prices as the second step, after naming sections; design
   `designs/access-guidance/registration-risk-cause.md`, approved 2026-12-28. Greg, 2026-12-28: major engineering decisions are discussed with him first.
 - *The blue change box* leads with students and ends with slates: "30 → 48 students · Added access to ECE340 B03 · 8 → 24 full slates"
   (approved, Greg, 2026-12-27). `AccessState.StudentsChange` compares the starting point's figure with now's; no full slate counts as 0.
   It also speaks when only the students changed (a new capacity). Nothing about students while they are being counted, with no seat
   limit, or once the over-capacity setting changed since the last save.
 - *Tests:* the full suite passed on commit 700012f (5,835 passed, 134 skipped). The second figure came after it: Access and Guidance areas.
+
+## The practice database (agreed with Greg 2026-12-28, not started)
+
+**Why:** Greg wants to see every situation and its wording in the running app. Real timetables only show what they happen to hold:
+none tried has a tight part with a few seats to spare, or one that several watches need.
+
+**What:** a made-up database Greg opens in the app, with one small watch per situation, named and numbered after what it shows ("05 Tight
+part, none to spare"), and a checklist beside it: the watch, the expected sentence, and the drag to try where there is one. The same
+definitions feed a test that checks each watch still shows its sentence, and that no sentence of the area is without a watch.
+
+**Greg's decisions:**
+1. Every different *sentence* once, plus singular and plural where the words change; not every combination.
+2. Real-looking course names, very few sections, so each claim can be checked by eye on the grid.
+3. Registration risk first. If the method works for Greg, then seat shortages, bottlenecks and the rest of the drag wording.
+
+**Situations on the watch's page:**
+- nothing shown: "Students choose their own sections" unticked; ticked with no risk
+- capacities but no goal: "Registration risk not checked: set a Registration Goal."
+- a goal that doesn't fit: the seat shortage only, no risk
+- cause by sections: one, two or three, more than three (on each side of the sentence); one needed section ("that section") or several
+- cause by a pair of course parts
+- cause by a tight part: no seats, 1 seat, several seats to spare; shared by several watches; a course without section types ("seats left", no part word)
+- no cause found: the first sentence alone
+- no capacities: "assuming the sections are similar in size, about 1 in 7", with and without a goal, alone, by sections, by a pair (a tight part never
+  applies: made-up sizes can't be tight)
+
+**Drags (a second list):** the risk appears, gets worse, gets smaller, goes away, isn't checked (no goal).
+
+**What it can't show:** "Looking for the cause…" flashes by on a small watch, so Toronto ENG-Y1 (goal 1,272) is the place to see it and to move
+a section while it runs (the old answer must not appear). Failure messages: approve them from a list. Finish with a short tour of UBC, UVic,
+Georgia Tech and Toronto, because small timetables read more neatly than real ones.
+
+**Watch out for:**
+- The simulated draws are seeded from the ids. A watch near a cutoff (1% of the goal, 2 students) shows its sentence only for some ids: one test
+  failed about 1 time in 150 this way. Give the database fixed ids and keep each watch well clear of the lines in `RegistrationTuning`.
+- The tuning report (`RegistrationRiskReport`, how to run it is in `RegistrationTuning.cs`) prints how close each watch is to every line.
+- Finding a small timetable whose cause is a pair, or a tight part with a few to spare, may need a search over random small ones;
+  `GuidanceRegistrationPricesTests` has examples of both kinds of cause.
+- Watches must not share courses unless the situation is about sharing: linked watches change each other's figures.
+- Not decided: where the database is built (a test helper, or a dev tool in `tools/`) and where the checklist lives. Discuss with Greg first.

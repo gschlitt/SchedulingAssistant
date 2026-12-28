@@ -127,10 +127,12 @@ public static partial class AccessText
     /// <summary>
     /// The cause told by course parts. A pair: "The main cause is how EOSC210 labs and EOSC220 labs fit together. Early students can
     /// take seats that later students needed, until the seats left in one clash with the seats left in the other." One tight part: "The main
-    /// cause is APS110H1 tutorials: 1,272 seats for 1,272 students, with none to spare. Every tutorial seat that later students
-    /// can't fit into a full slate leaves a student out."
+    /// cause is that APS110H1 tutorials have no seats to spare: 1,272 seats for 1,272 students. Everyone gets a full slate only if
+    /// every one of those seats is used, but as sections fill, some of the tutorial seats left no longer fit with the other sections
+    /// still open." It gives no more of a story than that: the loss is many small knock-on effects, and the seats are not gone, they are
+    /// left where nobody can use them.
     /// </summary>
-    // approved with the design (Greg, 2026-12-28); "of N watches", for a part other watches need too, is a draft
+    // approved wording (Greg, 2026-12-28)
     private static string PartsCauseText(AccessInputs inputs, PartsCause cause)
     {
         const int several = 2;   // any count but one: the plural
@@ -139,10 +141,11 @@ public static partial class AccessText
             return $"The main cause is how {first} and {PartName(inputs, second, several)} fit together. Early students can take seats that later "
                  + "students needed, until the seats left in one clash with the seats left in the other.";
         if (cause.Room is not { } room) return string.Empty;
-        string of = room.Watches > 1 ? $" of {room.Watches} watches" : "";
-        string spare = room.Spare > 0 ? $"only {Count(room.Spare)}" : "none";
-        return $"The main cause is {first}: {Count(room.Seats)} seats for {Count(room.Students)} students{of}, with {spare} to spare. "
-             + $"Every {(cause.First.ComponentTypeId is null ? "" : PartWord(inputs, cause.First.ComponentTypeId) + " ")}seat that later students can't fit into a full slate leaves a student out.";
+        string students = room.Watches > 1 ? $"the {Plural(room.Students, "student", "students")} of {room.Watches} watches" : Plural(room.Students, "student", "students");
+        string word = cause.First.ComponentTypeId is null ? "" : PartWord(inputs, cause.First.ComponentTypeId) + " ";
+        return $"The main cause is that {first} have {(room.Spare > 0 ? $"only {Plural(room.Spare, "seat", "seats")}" : "no seats")} to spare: {Count(room.Seats)} seats for {students}. "
+             + $"Everyone gets a full slate only if {(room.Spare > 0 ? "nearly " : "")}every one of those seats is used, but as sections fill, "
+             + $"some of the {word}seats left no longer fit with the other sections still open.";
     }
 
     /// <summary>The share from which <see cref="OneIn"/> says "4 in 10" instead of "1 in 3".</summary>

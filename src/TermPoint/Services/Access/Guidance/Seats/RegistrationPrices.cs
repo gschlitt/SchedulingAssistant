@@ -35,6 +35,9 @@ internal sealed class RegistrationPrices
     private readonly CancellationToken _cancel;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
+    /// <summary>Whether to start on nothing more: out of time, or stopped.</summary>
+    private bool IsOver => _cancel.IsCancellationRequested || _clock.Elapsed >= _limit;
+
     private RegistrationPrices(SignupTrace trace, IReadOnlyList<IReadOnlyList<string>> start, TimeSpan limit, CancellationToken cancel)
     {
         _trace = trace;
@@ -52,10 +55,12 @@ internal sealed class RegistrationPrices
     /// <param name="model">The seat model of the timetable and every watch.</param>
     /// <param name="seats">The seat state from the same model; its slates are the ones started from.</param>
     /// <param name="limit">When to stop starting on more; null for <see cref="RegistrationTuning.PriceTimeLimit"/>.</param>
-    /// <param name="cancel">Stops the work.</param>
-    /// <returns>The figures; null when this build has no solver.</returns>
+    /// <param name="cancel">
+    /// Stops the work soon, without an exception: being stopped is ordinary here (another watch is opened), and one thrown on a
+    /// background thread halts the debugger each time.
+    /// </param>
+    /// <returns>The figures; null when this build has no solver, or the work was stopped.</returns>
     /// <exception cref="ArgumentNullException">An argument that may not be null is.</exception>
-    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
     public static PriceReport? Measure(AccessInputs inputs, AccessWatch watch, SeatModel model, SeatState seats,
         TimeSpan? limit = null, CancellationToken cancel = default)
     {
@@ -63,7 +68,7 @@ internal sealed class RegistrationPrices
         ArgumentNullException.ThrowIfNull(watch);
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(seats);
-        if (!SeatSolver.Available) return null;
+        if (!SeatSolver.Available || cancel.IsCancellationRequested) return null;
         var trace = TypicalSignup.Trace(inputs, watch, model, RegistrationTuning.MostReplays);
         IReadOnlyList<IReadOnlyList<string>> start =
             [.. seats.Seeds.For(watch.TagId), .. model.Counted.FirstOrDefault(w => w.WatchId == watch.TagId)?.StartSlates ?? []];
@@ -89,6 +94,7 @@ internal sealed class RegistrationPrices
                 }
             }
         }
+        if (cancel.IsCancellationRequested) return null;
         bool timedOut = replayed + failed < trace.Runs.Count(r => r.LeftOut > 0);
 
         var keys = trace.Search.Groups.Select(g => new PartKey(g.CourseId, g.ComponentTypeId)).ToArray();
@@ -139,9 +145,9 @@ internal sealed class RegistrationPrices
             foreach (var run in _trace.Runs.Where(r => r.LeftOut > 0))
             {
                 program ??= SeatingProgram.Open(_trace.Search, _trace.Seats, _trace.Students, _start);
-                if (program is null || _clock.Elapsed >= _limit) yield break;
-                var choices = CostlyIn(program, run, out bool outOfTime);
-                if (outOfTime) yield break;
+                if (program is null || IsOver) yield break;
+                var choices = CostlyIn(program, run, out bool over);
+                if (over) yield break;
                 yield return choices;
                 if (choices is not null) continue;
                 program.Dispose();   // a solver that failed once is not asked again
@@ -157,9 +163,9 @@ internal sealed class RegistrationPrices
     /// <summary>The costly choices of one registration, in order.</summary>
     /// <param name="program">The watch's program.</param>
     /// <param name="run">The registration.</param>
-    /// <param name="outOfTime">Whether the time ran out; the answer is then null and means nothing.</param>
+    /// <param name="over">Whether the time ran out or the work was stopped; the answer is then null and means nothing.</param>
     /// <returns>The choices; null when the solver failed.</returns>
-    private IReadOnlyList<CostlyChoice>? CostlyIn(SeatingProgram program, SignupRun run, out bool outOfTime)
+    private IReadOnlyList<CostlyChoice>? CostlyIn(SeatingProgram program, SignupRun run, out bool over)
     {
         int n = run.Choices.Count;
         var left = new int[n + 1][];
@@ -176,7 +182,7 @@ internal sealed class RegistrationPrices
         var found = new List<CostlyChoice>();
         bool late = false;
         bool done = Halve(0, n);
-        outOfTime = late;
+        over = late;
         return done ? found : null;
 
         // the watch's students who can have a slate after k choices, those placed already among them; null to give up
@@ -184,8 +190,7 @@ internal sealed class RegistrationPrices
         {
             if (!answers.TryGetValue(k, out var answer))
             {
-                _cancel.ThrowIfCancellationRequested();
-                late = _clock.Elapsed >= _limit;
+                late = IsOver;
                 if (late || program.Solve(left[k], _trace.Students - placed[k]) is not { } solved) return null;
                 answers[k] = answer = solved;
             }

@@ -16,7 +16,7 @@ sections run short in most simulated registrations. Five real watches show a ris
 **ENG-Y1 (Toronto, 1,272 students).**
 - *Today:* "about 51 of 1,272 students could be left without a full slate", and no cause.
 - *With this design:* the line shows at once, with "Looking for the cause…" under it. Later that becomes: "The main cause is
-  APS110H1 tutorials: 1,272 seats for 1,272 students, with none to spare. …"
+  that APS110H1 tutorials have no seats to spare: 1,272 seats for 1,272 students. …"
 
 ## The three steps
 
@@ -131,10 +131,11 @@ Each follows the approved risk line.
 
 - **A pair:** "The main cause is how EOSC210 labs and EOSC220 labs fit together. Early students can take seats that later
   students needed, until the seats left in one clash with the seats left in the other."
-- **One tight part:** "The main cause is APS110H1 tutorials: 1,272 seats for 1,272 students, with none to spare. Every
-  tutorial seat that later students can't fit into a full slate leaves a student out."
-  With a few spare: "…: 1,280 seats for 1,272 students, with only 8 to spare."
-  *Draft, for a part other watches need too:* "…: 600 seats for 600 students of 2 watches, with none to spare."
+- **One tight part:** "The main cause is that APS110H1 tutorials have no seats to spare: 1,272 seats for 1,272 students. Everyone gets
+  a full slate only if every one of those seats is used, but as sections fill, some of the tutorial seats left no longer fit with
+  the other sections still open." (Greg, 2026-12-28, after seeing the first version in the app: "later than what?")
+  With a few spare: "… have only 8 seats to spare: 1,280 seats for 1,272 students. Everyone gets a full slate only if nearly every …"
+  When other watches need the part too: "… 1,280 seats for the 1,272 students of 2 watches. …"
 - **While step 2 runs:** "Looking for the cause…"
 - **Nothing found:** the risk line alone, as today.
 
