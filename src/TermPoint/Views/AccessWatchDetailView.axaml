@@ -4,6 +4,8 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:b="using:TermPoint.Behaviors"
 	xmlns:h="using:TermPoint.Helpers"
+	xmlns:v="using:TermPoint.Views"
+	xmlns:gvm="using:TermPoint.ViewModels.GridView"
 	x:CompileBindings="False">
 
 	<!--
@@ -56,35 +58,7 @@
 			</ItemsControl.ItemTemplate>
 		</ItemsControl>
 
-		<!--  Moves that would help (Greg, 2026-11-27: tiles show what is, lines show what you could do): the same
-		      moves as the grid's lines, best first; section names are links, and the hover says what "a free
-		      time" means. The "Show on grid" box beside the heading draws them on the grid (off by default; Greg,
-		      2026-12-01)  -->
-		<StackPanel Margin="0,2,0,0" IsVisible="{Binding HasSuggestions}" Spacing="1">
-			<StackPanel Orientation="Horizontal" Spacing="10">
-				<TextBlock Classes="body" VerticalAlignment="Center" FontSize="{StaticResource FontSizeAccessText}" Foreground="{StaticResource TextSecondary}" Text="{Binding MovesHeadingText}" ToolTip.Tip="{Binding FreeTimeTip}" />
-				<CheckBox
-					Classes="small"
-					VerticalAlignment="Center"
-					Content="{Binding ShowMovesOnGridText}"
-					FontSize="{StaticResource FontSizeAccessText}"
-					IsChecked="{Binding ShowMovesOnGrid}"
-					IsVisible="{Binding CanShowMovesOnGrid}" />
-			</StackPanel>
-			<ItemsControl Margin="8,0,0,0" ItemsSource="{Binding Suggestions}">
-				<ItemsControl.ItemTemplate>
-					<DataTemplate>
-						<TextBlock
-							Classes="body"
-							FontSize="{StaticResource FontSizeAccessText}"
-							TextWrapping="Wrap"
-							h:InlineFormatter.LinkCommand="{Binding #DetailRoot.DataContext.SelectSectionCommand}"
-							h:InlineFormatter.Text="{Binding}" />
-					</DataTemplate>
-				</ItemsControl.ItemTemplate>
-			</ItemsControl>
-		</StackPanel>
-		<!--  No one or two moves would give a full slate: say so, so the missing moves aren't taken for a fault  -->
+		<!--  No one or two moves would give a full slate: say so, since no section below can fix it alone  -->
 		<TextBlock
 			Margin="0,2,0,0"
 			Classes="quiet"
@@ -128,17 +102,17 @@
 			</DockPanel>
 		</Border>
 
-		<!--  Flags: stranded, missing component, not counted, rule 8a (▲); cautions (◆)  -->
-		<ItemsControl ItemsSource="{Binding Flags}">
+		<!--  Flags: stranded, missing component, not counted, rule 8a (▲); cautions (◆). A long list is cut (Greg, 2026-12-27)  -->
+		<ItemsControl ItemsSource="{Binding VisibleFlags}">
 			<ItemsControl.ItemTemplate>
 				<DataTemplate>
 					<Grid Margin="0,1" ColumnDefinitions="14,*">
-						<Panel Grid.Column="0" Margin="0,3,0,0" VerticalAlignment="Top">
+						<Panel Grid.Column="0" Margin="0,3,0,0" VerticalAlignment="Top" IsVisible="{Binding HasText}">
 							<Path Width="9" Height="9" Data="{StaticResource AccessMarkAttentionIcon}" Fill="{StaticResource AccessMarkAttention}" IsVisible="{Binding !IsCaution}" Stretch="Uniform" />
 							<Path Width="8" Height="8" Data="{StaticResource AccessMarkCautionIcon}" Fill="{StaticResource AccessMarkFragile}" IsVisible="{Binding IsCaution}" Stretch="Uniform" />
 						</Panel>
 						<StackPanel Grid.Column="1">
-							<TextBlock Classes="body" h:InlineFormatter.LinkCommand="{Binding #DetailRoot.DataContext.SelectSectionCommand}" h:InlineFormatter.Text="{Binding Text}" />
+							<TextBlock Classes="body" IsVisible="{Binding HasText}" h:InlineFormatter.LinkCommand="{Binding #DetailRoot.DataContext.SelectSectionCommand}" h:InlineFormatter.Text="{Binding Text}" />
 							<!--  The selected stranded section's numbered "why" (clarity design, Greg 2026-11-27): the hover gives the last step only  -->
 							<ItemsControl Margin="8,2,0,2" IsVisible="{Binding IsWhyShown}" ItemsSource="{Binding WhyLines}">
 								<ItemsControl.ItemTemplate>
@@ -147,11 +121,52 @@
 									</DataTemplate>
 								</ItemsControl.ItemTemplate>
 							</ItemsControl>
+							<!--  One of the watch's problems (Greg, 2026-12-27): start fixing it, and the sections that could move, folded  -->
+							<Panel IsVisible="{Binding ShowsProblem}">
+							<StackPanel Margin="0,1,0,3" DataContext="{Binding Problem}">
+								<WrapPanel>
+									<Button Classes="abtn afix" Margin="0,0,10,0" Command="{Binding FixCommand}" Content="{Binding FixText}" IsVisible="{Binding CanFix}" ToolTip.Tip="{Binding FixTip}" />
+									<Button Classes="alink" VerticalAlignment="Center" Command="{Binding ToggleCommand}">
+										<StackPanel Orientation="Horizontal" Spacing="3">
+											<Path Width="6" Height="6" VerticalAlignment="Center" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource TextSecondary}" IsVisible="{Binding !IsOpen}" Stretch="Uniform" />
+											<Path Width="6" Height="6" VerticalAlignment="Center" Data="{StaticResource ChevronDownIcon}" Fill="{StaticResource TextSecondary}" IsVisible="{Binding IsOpen}" Stretch="Uniform" />
+											<TextBlock VerticalAlignment="Center" Text="{Binding OptionsHeading}" />
+										</StackPanel>
+									</Button>
+								</WrapPanel>
+								<StackPanel Margin="10,1,0,0" IsVisible="{Binding IsOpen}">
+									<TextBlock Classes="quiet" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding Note}" />
+									<v:AccessOptionLinesView DataContext="{Binding Lines}" />
+								</StackPanel>
+							</StackPanel>
+							</Panel>
+							<!--  The route that fixes it, in place, lightly shaded (Greg, 2026-12-27). Built only for the line that
+							      has one: with no route the content is null, and the template below does not apply  -->
+							<ContentControl HorizontalContentAlignment="Stretch" Content="{Binding Route}">
+								<ContentControl.DataTemplates>
+									<DataTemplate DataType="gvm:GuidanceRouteViewModel">
+										<Border Margin="0,3,0,4" Padding="7,5" Background="{StaticResource AccessRouteBackground}" CornerRadius="3">
+											<StackPanel Spacing="6">
+												<v:AccessRouteBodyView />
+												<v:AccessRouteEndView />
+											</StackPanel>
+										</Border>
+									</DataTemplate>
+								</ContentControl.DataTemplates>
+							</ContentControl>
 						</StackPanel>
 					</Grid>
 				</DataTemplate>
 			</ItemsControl.ItemTemplate>
 		</ItemsControl>
+
+		<Button Classes="alink" Margin="14,0,0,0" HorizontalAlignment="Left" Command="{Binding ToggleMoreFlagsCommand}" IsVisible="{Binding HasMoreFlags}">
+			<StackPanel Orientation="Horizontal" Spacing="3">
+				<Path Width="6" Height="6" VerticalAlignment="Center" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource TextSecondary}" IsVisible="{Binding !IsShowingAllFlags}" Stretch="Uniform" />
+				<Path Width="6" Height="6" VerticalAlignment="Center" Data="{StaticResource ChevronDownIcon}" Fill="{StaticResource TextSecondary}" IsVisible="{Binding IsShowingAllFlags}" Stretch="Uniform" />
+				<TextBlock VerticalAlignment="Center" Text="{Binding MoreFlagsText}" />
+			</StackPanel>
+		</Button>
 
 		<!--  8g: one very quiet line, never a list  -->
 		<TextBlock Classes="quiet" FontStyle="Italic" IsVisible="{Binding ShowUntagged}" Text="{Binding UntaggedText}" />
@@ -207,8 +222,8 @@
 							</Grid.ColumnDefinitions>
 							<CheckBox
 								Grid.Column="0"
-								MinHeight="0"
-								Padding="2,0"
+								Classes="small"
+								Margin="0,2,2,0"
 								VerticalAlignment="Top"
 								IsChecked="{Binding IsTicked}"
 								IsEnabled="{Binding IsTickEnabled}"
@@ -244,7 +259,7 @@
 								</ItemsControl.ItemTemplate>
 							</ItemsControl>
 						</Grid>
-						<ItemsControl Margin="22,0,0,0" ItemsSource="{Binding ExpandedLines}">
+						<ItemsControl Margin="17,0,0,0" ItemsSource="{Binding ExpandedLines}">
 							<ItemsControl.ItemTemplate>
 								<DataTemplate>
 									<TextBlock Classes="quiet" h:InlineFormatter.LinkCommand="{Binding #DetailRoot.DataContext.SelectSectionCommand}" h:InlineFormatter.Text="{Binding}" />
@@ -261,34 +276,44 @@
 
 		<!--  Round 6e: Multi-campus, quiet, under the courses; only when the watch's in-person sections span campuses  -->
 		<CheckBox
-			MinHeight="0"
+			Classes="small"
+			Margin="0,2,0,0"
 			Content="{Binding MultiCampusLabel}"
 			FontSize="{StaticResource FontSizeAccessText}"
 			IsChecked="{Binding MultiCampus}"
 			IsEnabled="{Binding CanChange}"
 			IsVisible="{Binding ShowMultiCampus}"
-			ToolTip.ShowOnDisabled="True"
-			ToolTip.Tip="{Binding MultiCampusTip}" />
+			ToolTip.ShowOnDisabled="True">
+			<ToolTip.Tip>
+				<TextBlock MaxWidth="{StaticResource AccessTipMaxWidth}" Text="{Binding MultiCampusTip}" TextWrapping="Wrap" />
+			</ToolTip.Tip>
+		</CheckBox>
 
 		<!--
 			The watch's own settings (Greg, 2026-12-21; charter, How students get their sections and Seats): whether its
-			students choose their own sections, and how many there are. Blank Students: no seat checks for the watch.
+			students choose their own sections, and how many there are. Blank Registration Goal: no seat checks for the watch.
 		-->
 		<CheckBox
-			MinHeight="0"
+			Classes="small"
+			Margin="0,2,0,0"
 			Content="{Binding StudentsChooseLabel}"
 			FontSize="{StaticResource FontSizeAccessText}"
 			IsChecked="{Binding StudentsChoose}"
 			IsEnabled="{Binding CanChange}"
 			IsVisible="{Binding ShowWatchSettings}"
-			ToolTip.ShowOnDisabled="True"
-			ToolTip.Tip="{Binding StudentsChooseTip}" />
+			ToolTip.ShowOnDisabled="True">
+			<ToolTip.Tip>
+				<TextBlock MaxWidth="{StaticResource AccessTipMaxWidth}" Text="{Binding StudentsChooseTip}" TextWrapping="Wrap" />
+			</ToolTip.Tip>
+		</CheckBox>
 		<StackPanel
 			Orientation="Horizontal"
 			Spacing="4"
 			IsVisible="{Binding ShowWatchSettings}"
-			ToolTip.ShowOnDisabled="True"
-			ToolTip.Tip="{Binding StudentsTip}">
+			ToolTip.ShowOnDisabled="True">
+			<ToolTip.Tip>
+				<TextBlock MaxWidth="{StaticResource AccessTipMaxWidth}" Text="{Binding StudentsTip}" TextWrapping="Wrap" />
+			</ToolTip.Tip>
 			<TextBlock Classes="body" VerticalAlignment="Center" FontSize="{StaticResource FontSizeAccessText}" Text="{Binding StudentsLabel}" />
 			<TextBox
 				Width="{StaticResource AccessStudentsBoxWidth}"

@@ -69,23 +69,9 @@ public static partial class AccessText
 
     // ── Suggested moves (Greg, 2026-11-27: tiles show what is, lines show what you could do) ─────────
 
-    /// <summary>The heading of the Access panel's list of suggested moves.</summary>
-    // approved wording (Greg, 2026-12-01: "might", was "would")
-    public const string MovesHeadingText = "Moves that might help:";
-
-    /// <summary>In place of the moves when no one or two moves would give a full slate (moves stop at two).</summary>
+    /// <summary>In the watch's detail when no one or two moves would give a full slate (moves stop at two).</summary>
     // approved wording (Greg, 2026-12-02)
     public const string ThreeOrMoreMovesText = "It would take three or more moves to give a full slate.";
-
-    /// <summary>The box beside <see cref="MovesHeadingText"/> that draws the moves on the grid.</summary>
-    // approved wording (Greg, 2026-12-01)
-    public const string ShowMovesOnGridText = "Show on grid";
-
-    /// <summary>The hover of a suggestion in the Access panel: what "a free time" means.</summary>
-    // approved wording (Greg, 2026-12-02)
-    public const string FreeTimeTip =
-        "What the move gives if the section no longer clashes with other sections of the watches it's in. There may be no "
-        + "such time. Instructors, rooms and other courses aren't checked.";
 
     /// <summary>
     /// The hover of a suggestion's line on the grid (on both its sections' tiles): the conflict the move clears, and
@@ -127,36 +113,6 @@ public static partial class AccessText
             : $"frees {Plural(s.Freed.Count, "stranded section", "stranded sections")} in {watchName}{SlatesGainText(s)}";
         // approved wording (Greg, 2026-12-02): "out of the way", not "to a free time"; there rarely is one.
         return $"{conflict}Moving {mover} out of the way {gain}.{ElsewhereText(elsewhere)}";
-    }
-
-    /// <summary>
-    /// A suggestion as a line of the Access panel's "Moves that would help".
-    /// </summary>
-    /// <param name="inputs">The semester view.</param>
-    /// <param name="s">The suggestion.</param>
-    /// <param name="watchName">The watch's name, already bold.</param>
-    /// <param name="elsewhere">What the move would do for other watches.</param>
-    /// <returns>
-    /// "Try moving CIVL303 T1A or CIVL315 101: CIVL-Y3 gets a full slate (214 slates, 2 sections stranded).",
-    /// "Try moving MECH220 101: frees 9 stranded sections (4 → 112 slates).", each other watch adding "It also
-    /// frees 2 in CIVL-Y3." For one of two separate problems: "Try moving X or Y: fixes one of 2 separate
-    /// problems keeping W from a full slate."
-    /// </returns>
-    // approved wording (suggestions, Greg 2026-11-27; "Try moving", Greg 2026-12-02). The separate-problems line was
-    // approved as drafted on 2026-12-02 (with the "Try moving" lead the other lines have); the 2 is always 2 because
-    // that case exists only for exactly two problems (AccessSuggestions.ProblemCount).
-    public static string SuggestionLine(AccessInputs inputs, Suggestion s, string watchName,
-        IReadOnlyList<(SchedulingEnvironmentValue Tag, MoveEffect Effect)> elsewhere)
-    {
-        // approved wording (Greg, 2026-12-02): "Try moving X", never promising a free time, which rarely exists
-        string move = $"Try moving {ByCourseOr(inputs, s.Sections)}: ";
-        return s.Kind switch
-        {
-            SuggestionKind.FullSlate => $"{move}{watchName} gets a full slate ({FixOutcomeText(s)}).{ElsewhereText(elsewhere)}",
-            SuggestionKind.Frees =>
-                $"{move}frees {Plural(s.Freed.Count, "stranded section", "stranded sections")}{SlatesGainText(s)}.{ElsewhereText(elsewhere)}",
-            _ => $"{move}fixes one of 2 separate problems keeping {watchName} from a full slate.",
-        };
     }
 
     /// <summary>"214 slates, 2 sections stranded", "68 slates" (none stranded), "more than 10,000 slates, …" when capped.</summary>

@@ -68,17 +68,38 @@ public static partial class AccessText
     public const string StudentsChooseNotSavedText = "The Students choose setting couldn't be saved. Your work is safe; try again.";
 
     /// <summary>The label of the watch's number of students.</summary>
-    // approved wording (Greg, 2026-12-21)
-    public const string StudentsLabel = "Students";
+    // approved wording (Greg, 2026-12-27; "Students" before)
+    public const string StudentsLabel = "Registration Goal";
 
     /// <summary>The tooltip of the watch's number of students.</summary>
-    // approved wording (Greg, 2026-12-21)
+    // approved wording (Greg, 2026-12-27)
     public const string StudentsTip =
-        "How many students follow this watch. TermPoint uses it to check that every section has seats for them. Blank: seats aren't checked for this watch. Saved with the watch.";
+        "The minimum number of students who should be able to register in a full slate for this watch.";
 
     /// <summary>What the detail says when saving the number of students failed.</summary>
-    // approved wording (Greg, 2026-12-21)
-    public const string StudentsNotSavedText = "The Students setting couldn't be saved. Your work is safe; try again.";
+    // approved wording (Greg, 2026-12-21; the setting's name changed 2026-12-27)
+    public const string StudentsNotSavedText = "The Registration Goal couldn't be saved. Your work is safe; try again.";
+
+    /// <summary>The words before the box of the over-capacity setting: "Sections may go over capacity by [0] %".</summary>
+    // approved wording (Greg, 2026-12-27)
+    public const string OverageLabel = "Sections may go over capacity by";
+
+    /// <summary>The word after the box of the over-capacity setting.</summary>
+    // approved wording (Greg, 2026-12-27)
+    public const string OverageUnit = "%";
+
+    /// <summary>The over-capacity setting's tooltip.</summary>
+    // approved wording (Greg, 2026-12-27)
+    public const string OverageTip =
+        "Applies to every watch, wherever TermPoint counts seats. Students outside the watches are assumed to fill the rest of each course's seats.";
+
+    /// <summary>The over-capacity setting's tooltip while a route is on, when it can't be changed.</summary>
+    // approved wording (Greg, 2026-12-27)
+    public const string OverageOnRouteTip = "This can't be changed while you're moving a section. Finish or stop that first.";
+
+    /// <summary>What the list says when saving the over-capacity setting failed.</summary>
+    // approved wording (Greg, 2026-12-27)
+    public const string OverageNotSavedText = "The over capacity setting couldn't be saved. Your work is safe; try again.";
 
     /// <summary>
     /// The first phrase of a watch's line in the Access tab (Greg, 2026-12-21, in place of the full slates): the most
@@ -89,38 +110,48 @@ public static partial class AccessText
     /// <para>"470 (410) students" when linked watches have a number of students, their minimum: the second figure is the
     /// most with every one of them at its minimum. When they can't all meet it, "470 students (note)", the note in red,
     /// and the hover says which (Greg, 2026-12-21).</para>
+    /// <para>With a Registration Goal each figure is set against it, "400/450 (325/450) students", and one below the goal
+    /// is red (Greg, 2026-12-27).</para>
     /// </summary>
     /// <param name="hosted">The figure (<see cref="AccessState.HostedOf"/>), or null when not known yet.</param>
     /// <param name="pending">True while the figures are still being worked out.</param>
     /// <param name="watchName">Gives a watch's name from its tag id, for the note's hover.</param>
+    /// <param name="overagePercent">How far the figure lets sections go over capacity, so the hover says what was counted.</param>
+    /// <param name="goal">The watch's Registration Goal; null when it has none.</param>
     /// <returns>The phrase, or null.</returns>
     // approved wording (Greg, 2026-12-21: "470 students", "470 (410) students", "470 students (note)",
-    // and the hovers of both figures and the note); "Counting seats…" and "No seat limit" with its hover are drafts
+    // and the hovers of both figures and the note; 2026-12-27: "at most 10% over capacity"); "400/450 (325/450) students"); and the hover's sentence about the goal; "Counting seats…" and "No seat limit" with its hover are drafts
     public static HealthPhrase? HostedPhrase(TermPoint.Services.Access.Guidance.WatchHosted? hosted, bool pending,
-        Func<string, string> watchName)
+        Func<string, string> watchName, int overagePercent = 0, int? goal = null)
     {
         if (hosted is null) return pending ? new HealthPhrase("Counting seats…") : null;
         if (hosted.Unlimited)
             return new HealthPhrase("No seat limit", "Some full slate of this watch has no section with a cap.");
         if (hosted is not { Hosted: { } n, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted }) return null;
         string students = Plural(n, "student", "students");
-        const string CanEnroll = "can enroll in all of the courses in this watch, with each section at or below capacity.";
-        string tip = $"{students} {CanEnroll} This figure does not take into account registration in courses shared with " +
+        string canEnroll = "can enroll in all of the courses in this watch, with each section " +
+            (overagePercent > 0 ? $"at most {overagePercent}% over capacity." : "at or below capacity.");
+        string tip = $"{students} {canEnroll} This figure does not take into account registration in courses shared with " +
             "other watches.";
+        static string N(int n) => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        string AgainstGoal(int figure) => goal is not { } g ? N(figure)
+            : figure < g ? $"{{{NoteColour}}}{N(figure)}/{N(g)}{{/}}" : $"{N(figure)}/{N(g)}";
+        string unit = (goal ?? n) == 1 ? "student" : "students";
+        string goalTip = goal is { } wanted
+            ? $"\n\nThis watch's Registration Goal is {Plural(wanted, "student", "students")}. A figure below it is red." : string.Empty;
         if (hosted.OthersShort is { Count: > 0 } others)
         {
             var names = JoinAnd(others.Select(watchName).Order(StringComparer.OrdinalIgnoreCase).ToList());
-            return new HealthPhrase($"{students} {{{NoteColour}}}(note){{/}}", tip + "\n\n" + (others.Count == 1
+            return new HealthPhrase($"{AgainstGoal(n)} {unit} {{{NoteColour}}}(note){{/}}", tip + "\n\n" + (others.Count == 1
                 ? $"Note: {names} shares courses with this watch and isn't meeting its minimum yet. It can't seat the number " +
-                  "in its Students box, even with this watch taking no seats."
+                  "in its Registration Goal box, even with this watch taking no seats."
                 : $"Note: {names} share courses with this watch and aren't all meeting their minimums yet. They can't all seat " +
-                  "the number in their Students boxes, even with this watch taking no seats."));
+                  "the number in their Registration Goal boxes, even with this watch taking no seats.") + goalTip);
         }
-        if (hosted.WithOthers is not { } with) return new HealthPhrase(students, tip);
-        string figure = with.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-        return new HealthPhrase(students.Insert(students.IndexOf(' '), $" ({figure})"), tip + "\n\n" +
-            $"({figure}) {Plural(with, "student", "students")} {CanEnroll} This figure allows for registration in courses " +
-            "shared with other watches, allowing them to meet their minimums.");
+        if (hosted.WithOthers is not { } with) return new HealthPhrase($"{AgainstGoal(n)} {unit}", tip + goalTip);
+        return new HealthPhrase($"{AgainstGoal(n)} ({AgainstGoal(with)}) {unit}", tip + "\n\n" +
+            $"({N(with)}) {Plural(with, "student", "students")} {canEnroll} This figure allows for registration in courses " +
+            "shared with other watches, allowing them to meet their minimums." + goalTip);
     }
 
     /// <summary>The resource key of the note's red (<c>AppColors.axaml</c>).</summary>

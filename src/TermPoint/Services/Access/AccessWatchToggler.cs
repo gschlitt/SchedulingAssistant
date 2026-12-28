@@ -23,6 +23,7 @@ public sealed class AccessWatchToggler
     private readonly AccessState _state;
     private readonly GridChangeNotifier _notifier;
     private readonly Func<bool> _canWrite;
+    private readonly IAccessSeatSettingsRepository? _seatSettings;
 
     /// <summary>Raised when <see cref="CanToggle"/> may have changed (the write lock was gained or lost).</summary>
     public event Action? CanToggleChanged;
@@ -32,9 +33,11 @@ public sealed class AccessWatchToggler
     /// <param name="state">Made stale after a change.</param>
     /// <param name="notifier">Tells the grid its content changed.</param>
     /// <param name="lockService">Says whether this computer holds the write lock.</param>
+    /// <param name="seatSettings">Reads and saves how far sections may go over capacity.</param>
     public AccessWatchToggler(
-        ISchedulingEnvironmentRepository envRepo, AccessState state, GridChangeNotifier notifier, WriteLockService lockService)
-        : this(envRepo, state, notifier, () => lockService.IsWriter)
+        ISchedulingEnvironmentRepository envRepo, AccessState state, GridChangeNotifier notifier, WriteLockService lockService,
+        IAccessSeatSettingsRepository seatSettings)
+        : this(envRepo, state, notifier, () => lockService.IsWriter, seatSettings)
     {
         lockService.LockStateChanged += () => CanToggleChanged?.Invoke();
     }
@@ -44,9 +47,12 @@ public sealed class AccessWatchToggler
     /// <param name="state">Made stale after a change.</param>
     /// <param name="notifier">Tells the grid its content changed.</param>
     /// <param name="canWrite">Whether this computer may save now.</param>
+    /// <param name="seatSettings">Reads and saves how far sections may go over capacity; null for a test that needs none.</param>
     internal AccessWatchToggler(
-        ISchedulingEnvironmentRepository envRepo, AccessState state, GridChangeNotifier notifier, Func<bool> canWrite)
+        ISchedulingEnvironmentRepository envRepo, AccessState state, GridChangeNotifier notifier, Func<bool> canWrite,
+        IAccessSeatSettingsRepository? seatSettings = null)
     {
+        _seatSettings = seatSettings;
         _envRepo = envRepo;
         _state = state;
         _notifier = notifier;
@@ -55,6 +61,26 @@ public sealed class AccessWatchToggler
 
     /// <summary>Whether a watch may be turned on or off now: this computer holds the write lock.</summary>
     public bool CanToggle => _canWrite();
+
+    /// <summary>How far sections may go over capacity, in percent, as saved: one setting for every watch. 0 when there is none.</summary>
+    public int OveragePercent => _seatSettings?.GetOveragePercent() ?? 0;
+
+    /// <summary>
+    /// Saves how far sections may go over capacity, then makes the access state stale and tells the grid, as the other
+    /// settings here do. Does nothing when that is already the setting. Refused without the write lock.
+    /// </summary>
+    /// <param name="percent">The percent, 0 to 100.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="percent"/> is below 0 or above 100; nothing is saved.</exception>
+    /// <exception cref="InvalidOperationException">The write lock is not ours (<see cref="CanToggle"/> is false); nothing is saved.</exception>
+    public void SetOveragePercent(int percent)
+    {
+        if (!CanToggle)
+            throw new InvalidOperationException("The seat setting can only be changed while this computer can save.");
+        if (_seatSettings is null || OveragePercent == percent) return;
+        _seatSettings.SetOveragePercent(percent);
+        _state.Invalidate();
+        _notifier.NotifyGridContentChanged();
+    }
 
     /// <summary>
     /// Sets whether a tag is an access watch and saves the tag. Does nothing when the tag is gone or already has

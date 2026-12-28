@@ -20,20 +20,18 @@ every drop spot stays in the code, switched off, for later (Greg, 2026-12-21). D
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** On branch access-guidance. The route is a page of the Access tab (what it checks, its
-steps, ways back); it follows Undo, and a save ends it. Undo and redo refresh only the changed card (they lagged behind moves).
-Full suite 2026-12-25: one failure, a fault in a new test, since fixed. Nothing since the drag map was switched off has been checked on screen.
+**State:** On branch access-guidance. Built 2026-12-27: a watch's problems with "I want to fix this" (the route shows under the
+problem), the sections that could move, the over-capacity setting, seats counted in students. Greg's first look at the Access tab
+gave seven changes, all built and waiting for a second look; more may follow.
 
 <details>
-<summary>Steps (5 left)</summary>
+<summary>Steps (4 left)</summary>
 
-1. Greg's eye pass on GT: the route's page, the watch's line with both figures (UVic shows none), and whether an undo
-   now feels as quick as a move.
-2. Route panel, the rest: the overage setting, the problem list with its "Why", options ranked by reach (slow for
-   seat harms, so in the background).
-3. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
-4. Greg's usability check goes on alongside.
-5. Greg's hand check, then a field test.
+1. Greg's eye pass goes on: the seven changes, the route under its problem and on its page, the watch's line with both figures (UVic shows none), the over-capacity box
+   under the watches, a watch's problems and "I want to fix this" (UVic ENG-Y1: PHYS111 B07), and whether an undo now feels as quick as a move.
+2. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
+3. Greg's usability check goes on alongside.
+4. Greg's hand check, then a field test.
 
 </details>
 
@@ -44,8 +42,9 @@ Full suite 2026-12-25: one failure, a fault in a new test, since fixed. Nothing 
 - Early-stopped signups stop against the harm line (built): the bad-year figure now rests on the first 20 runs and nothing shows it; what should it rest on?
 - Signups: most simulated losses come from outside students filling every part exactly (the watch's own choices lose 0-5): keep assuming every course fills?
 - Signups: does a student register in one sitting (now), or a course at a time with others in between, late students taking whatever fits? Decide by comparing both on UVic's moves.
-- Seats: harms still count the fewest extra seats; the watch's figure counts students seated (Greg, 2026-12-21). Should harms switch to students too?
-- Overage setting: is its draft label OK, and may the students hovers say "at most 10% over capacity" when one is set?
+- Problem list: are the draft sentences for bottlenecks, seat shortages and no full slate OK, and the route's heading and hint (item notes)?
+- A watch's line against its goal, "400/450 (325/450) students" (a trial): keep it?
+- With "Show on grid" gone, should the grid's suggestion lines be removed from the code too?
 - Are "Reserve Codes" numbers reserved seats? If so, the seat check should use them.
 - Should Boise Nursing (CSV only) be imported as a fifth school, and are real legal times wanted for GT, UofT, UVic?
 - The brute-force check leaves registration risk and exposure notes to the after-drop check: is that enough?

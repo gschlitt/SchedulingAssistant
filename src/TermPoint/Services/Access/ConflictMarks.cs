@@ -79,7 +79,7 @@ public static class ConflictMarks
     /// <param name="analysis">The watch's analysis, with no subset and no pins, made with the sections kept in place.</param>
     /// <param name="markAll">Whether the watch's conflict switch is on (mark all its conflicts).</param>
     /// <param name="showMoves">
-    /// Whether the suggested moves are drawn (the open watch's "Show on grid" box, <see cref="AccessState.ShowMovesWatchId"/>).
+    /// Whether the suggested moves are drawn (<see cref="AccessState.ShowMovesWatchId"/>).
     /// When false no conflict is a <see cref="ConflictMarkKind.Suggestion"/>; with Mark all on, those pairs are marked
     /// like any other conflict.
     /// </param>

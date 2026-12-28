@@ -56,7 +56,7 @@ public sealed class AccessState : IDisposable
     private bool _stale = true;
 
     // The starting point per semester and watch, and the changes since it (rebuilt with every snapshot).
-    private readonly Dictionary<string, Dictionary<string, WatchAccess>> _start = [];
+    private readonly Dictionary<string, Dictionary<string, (WatchAccess Access, SemesterAccess From)>> _start = [];
     private readonly Dictionary<string, IReadOnlyList<WatchChange>> _changes = [];
     // A restart is pending: at the next recompute (a save), or at the next section reload (after a reopen).
     private bool _restartAtCompute;
@@ -96,6 +96,48 @@ public sealed class AccessState : IDisposable
         return _seated.TryGetValue((semesterId, tagId), out var seated) ? seated : null;
     }
 
+    /// <summary>
+    /// Every seat figure worked out, by the semester results it is for: a watch's starting point keeps its figure this
+    /// way after the timetable has moved on. An entry goes with its semester results.
+    /// </summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SemesterAccess, IReadOnlyDictionary<string, WatchHosted>> _hosted = [];
+
+    /// <summary>Keeps the figures worked out for a snapshot in <see cref="_hosted"/>. UI thread.</summary>
+    private void KeepHosted(AccessSnapshot snapshot, IReadOnlyDictionary<(string SemesterId, string TagId), WatchHosted> found)
+    {
+        foreach (var (semesterId, semester) in snapshot.Semesters)
+            _hosted.AddOrUpdate(semester, found.Where(f => f.Key.SemesterId == semesterId).ToDictionary(f => f.Key.TagId, f => f.Value));
+    }
+
+    /// <summary>
+    /// How many students a watch could seat at its starting point and can now, when that changed (Greg, 2026-12-27: it
+    /// leads the blue line). No full slate counts as 0 students. Null when the number is the same or not known at either
+    /// point (still being worked out, no limit), when the watch is Incomplete or too large now, and when the seat rules
+    /// changed since: then the difference is not what the edits did.
+    /// </summary>
+    /// <param name="semesterId">The semester.</param>
+    /// <param name="tagId">The watched tag.</param>
+    /// <returns>The two numbers, or null.</returns>
+    public (int Was, int Now)? StudentsChange(string semesterId, string tagId)
+    {
+        static int? Count(WatchHosted? h) => h switch
+        {
+            { Status: SeatStatus.NoFullSlate } => 0,
+            { Status: SeatStatus.Counted, Unlimited: false } => h.Hosted,
+            _ => null,
+        };
+        if (Count(HostedOf(semesterId, tagId)) is not { } now
+            || !Current.Semesters.TryGetValue(semesterId, out var semester)
+            || semester.Watches.FirstOrDefault(w => w.Tag.Id == tagId) is not { } watch
+            || watch.Analysis.IsIncomplete || watch.Analysis.Health == AccessHealth.TooLarge
+            || !_start.TryGetValue(semesterId, out var start) || !start.TryGetValue(tagId, out var began)
+            || began.From.Inputs.SeatRules != semester.Inputs.SeatRules
+            || !_hosted.TryGetValue(began.From, out var figures)
+            || Count(figures.GetValueOrDefault(tagId)) is not { } was || was == now)
+            return null;
+        return (was, now);
+    }
+
     /// <summary>True when the seat figures of the current snapshot are still being worked out.</summary>
     public bool SeatsPending { get; private set; }
 
@@ -129,7 +171,7 @@ public sealed class AccessState : IDisposable
         var context = SynchronizationContext.Current as Avalonia.Threading.AvaloniaSynchronizationContext;
         if (context is null)
         {
-            try { _seated = Work(); }
+            try { KeepHosted(snapshot, _seated = Work()); }
             catch (Exception ex) { App.Logger.LogError(ex, "AccessState.StartSeated"); }
             SeatsPending = false;
             return;
@@ -141,7 +183,13 @@ public sealed class AccessState : IDisposable
                 var found = Work();
                 context.Post(_ =>
                 {
-                    if (IsDisposed || !ReferenceEquals(_seatedFor, snapshot)) return;
+                    if (IsDisposed) return;
+                    KeepHosted(snapshot, found);   // also when the timetable has moved on: it may be a starting point
+                    if (!ReferenceEquals(_seatedFor, snapshot))
+                    {
+                        if (!SeatsPending) SeatsChanged?.Invoke();
+                        return;
+                    }
                     _seated = found;
                     SeatsPending = false;
                     SeatsChanged?.Invoke();
@@ -243,9 +291,9 @@ public sealed class AccessState : IDisposable
     }
 
     /// <summary>
-    /// The watch whose suggested moves are drawn on the grid (its "Show on grid" box under "Moves that might help"), or
-    /// null for none. Only the open watch can have it, and it starts off (Greg, 2026-12-01: suggestion lines for every
-    /// watch at once were too much). Session only, never saved; the Access tab clears it when the watch closes.
+    /// The watch whose suggested moves are drawn on the grid, or null for none. Nothing in the app sets it since its box
+    /// left the Access tab with "Moves that might help" (Greg, 2026-12-27: the problem list says the same); the drawing
+    /// of the lines is kept until it is decided whether they come back. Session only, never saved.
     /// </summary>
     public string? ShowMovesWatchId { get; private set; }
 
@@ -379,7 +427,7 @@ public sealed class AccessState : IDisposable
         {
             // The results in hand are what was saved: no recompute needed.
             foreach (var (semesterId, semester) in _snapshot.Semesters)
-                _start[semesterId] = semester.Watches.ToDictionary(w => w.Tag.Id);
+                _start[semesterId] = semester.Watches.ToDictionary(w => w.Tag.Id, w => (w, semester));
             _changes.Clear();
         }
         Changed?.Invoke();
@@ -417,13 +465,13 @@ public sealed class AccessState : IDisposable
                 var found = new List<WatchChange>();
                 foreach (var w in semester.Watches)
                 {
-                    if (restart || !start.TryGetValue(w.Tag.Id, out var was) || was.Watch != w.Watch
-                        || TouchesCourses(was, w, componentCourses))
+                    if (restart || !start.TryGetValue(w.Tag.Id, out var was) || was.Access.Watch != w.Watch
+                        || TouchesCourses(was.Access, w, componentCourses))
                     {
-                        start[w.Tag.Id] = w;
+                        start[w.Tag.Id] = (w, semester);
                         continue;
                     }
-                    var change = AccessChanges.Compare(w.Tag.Id, was.Analysis, w.Analysis);
+                    var change = AccessChanges.Compare(w.Tag.Id, was.Access.Analysis, w.Analysis);
                     if (!change.IsEmpty) found.Add(change);
                 }
                 // A watch no longer watched drops its starting point: watching it again starts afresh.

@@ -535,7 +535,7 @@ public static partial class AccessText
             bool fix = suggestions.Top is { Kind: SuggestionKind.FullSlate };
             foreach (var x in a.SelfFailCourses) segs.Add(SelfFailWhy(inputs, a, x, campusName));
             // The line says what is, never what to do: the list's rows no longer name the top move ("try moving X";
-            // Greg, 2026-12-01), and the open watch lists the moves under "Moves that would help". With nothing
+            // Greg, 2026-12-01), and the open watch lists the sections that could move. With nothing
             // suggested, the best partial.
             // approved wording (Greg, 2026-11-26 and 2026-11-27)
             if (a.CampusReason is { } cr) segs.Add(new(CampusWhy(inputs, cr, false, campusName), CampusTip(cr, false)));

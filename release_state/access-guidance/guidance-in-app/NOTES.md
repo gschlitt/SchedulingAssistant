@@ -8,7 +8,10 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Start here (2026-12-27, latest session):** the last two sections of this file, "Route panel, next slice: the route in
+- **Start here (2026-12-27, latest session):** the last three sections of this file ("Options ranked by reach" onwards): what is built
+  (`OptionReach.Rank`, `Spot.FreedCopy`; tests `GuidanceOptionReachTests`) and the drafts Greg must approve before the
+  problem list goes on screen.
+- **The route's page and the undo fix (2026-12-22):** the two sections before it, "Route panel, next slice: the route in
   the Access tab" and "Undo lagged behind the move it undid". Code: `GuidanceRouteViewModel` (class remarks, `OnHistoryChanged`,
   `TakeTimetableAsync`), `RouteSession.Standing`, `GuidanceText.CheckingRows`, page 4 of `Views/AccessTabView.axaml`,
   `SectionHistory.ShowApplied`. Next is Greg's eye pass on GT, then the rest of the route panel (ledger steps 1 and 2).
@@ -1581,3 +1584,118 @@ highlights cards); the subject focus does. The app's log showed about 0.25 s per
 *Fix:* undo and redo of an edit to one existing section name it, and undoing several steps reloads once, at the end or where
 it was refused. Adds, deletes and swaps still rebuild the list. Nothing written to the database changed.
 *Not timed in the app.* If an undo still lags, time its parts there next.
+
+## Options ranked by reach (engine built 2026-12-27; on screen: see "The problem list")
+
+The 2026-12-14 decision ("a problem's options ranked by reach"). `OptionReach.Rank(now, problem, watches)` gives every
+option, the one that opens the most first; rationale in its class remarks. An option is freed (clashes with nothing), so
+its figure is the most its move could open, not a promise about a place.
+- *Stranded, bottleneck, no full slate one move away:* per course part, how many sections the problem's section could go
+  with. Options are compared on their tightest part first, then the next, so a part that is tight whatever moves decides
+  nothing and the blocking part need not be found separately.
+- *Seat shortage:* by whole seats still short. Pairs would mislead: a lab can open to everyone and seat nobody more.
+- *Unranked, in the problem's order:* a watch two or more moves from a full slate (one move opens nothing yet).
+- *A worse watch's problem* is ranked like a stranded one, on its sections that are in no full slate now, **also when its
+  harm is seats only**. Its problem doesn't carry its harms, so a seats-only one should be ranked by seats once the panel
+  shows it. Reading its options is still the slow part (27 to 110 s on ENG-Y1), so that stays in the background.
+*Real data (throwaway probe):* UVic PHYS111 B07: B07 first, then the 22 ENGR120 lectures at 1 of 22 each. Slowest ranking
+20 ms for time problems (UVic, GT), 74 ms for a seat shortage (UVic; sizes set 20 above what each watch holds). Not
+timed: seat shortages shared between watches, and a worse watch's problem.
+*Flaw found on the way, fixed:* a section was "freed" for seats by removing its meetings, which also lifted the one-campus
+rule, so a worse watch's options (`RouteAnalysis`) could name a section on another campus that no move can help.
+`Spot.FreedCopy` keeps the campus; both callers use it.
+*Tests:* 350 Guidance tests pass (8 skipped, needing opt-in real data); openings equal a brute-force count on 331 options.
+The full suite was not run.
+
+## The over-capacity setting (built 2026-12-27, not seen on screen)
+
+"Sections may go over capacity by [0] %" (approved wording, Greg, 2026-12-27, replacing 2026-12-11's "run over their cap by"),
+under the watches in the Access tab, shown once there is a watch. It works like the Students box: saved on Enter or on leaving
+it, blank is 0, red when it is no whole percent from 0 to 100. `AccessWatchToggler.SetOveragePercent` saves it (write lock,
+then the figures are worked out again); it is the existing `AppConfiguration` row, so no new storage.
+- *Locked while a route is on* (Opus): a route compares now with its start, so a change would be credited to the moves. A
+  watch's Students box has no such lock. Not covered: a colleague's change arriving in a read-only session during a route.
+- *Wording approved* (Greg, 2026-12-27): the hover "Applies to every watch, wherever TermPoint counts seats. Students outside the watches are
+  assumed to fill the rest of each course's seats." (the approved note said "Used where watches have a number of students",
+  untrue since every watch shows a students figure); "This can't be changed while you're moving a section. Finish or stop
+  that first."; "The over capacity setting couldn't be saved. Your work is safe; try again."; and in the students hovers "with
+  each section at most 10% over capacity" when one is set.
+- *Tests:* Access and Guidance areas, 940 passed, 10 skipped; both compile checks. The full suite was not run.
+
+## The problem list (built 2026-12-27, not seen on screen)
+
+Greg asked what "PHYS111 B07: could go with all 22 ENGR120 lectures" meant, so the draft failed: it didn't say who goes with
+what, or that it is about moving. Approved instead (Greg, 2026-12-27), as UVic now shows it:
+> PHYS111 B07 is stranded: it clashes with all 22 ENGR120 lectures.
+> Move PHYS111 B07: its students could take any of the 22 ENGR120 lectures
+> Move an ENGR120 lecture (22 to choose from): B07's students could take only that lecture
+> Seats: "Move X: everyone could have a seat" / "Move X: still 2 seats short" (now in students, see below).
+
+- *Where:* in the watch's detail, on the lines that were already there. A stranded section's flag gets "I want to fix this" and
+  a folded "Sections that could move"; other problems get a line of their own after the flags. `WatchProblemList` finds them off
+  the UI thread, once per timetable and watch. Not shown for a course checked alone, a few ticked courses, or with pins.
+- *Why one line per part is true:* a slate with the stranded section must use the section that moved (else it wasn't stranded),
+  so moving any lecture opens that one lecture and no other.
+- *The stranded section's own line* names the part that blocks it, then the part it would still reach least of ("the only ME2110
+  lecture and 9 of the 10 ECE3710 sections"). The tightest part alone named a course unrelated to the reason (seen on GT).
+- *More than three blocking sections* are counted, not named ("clashes with all 22"), in the detail and the grid's hover.
+- *The route:* `StartFixing`, root = the problem; no "Also fix" box. The page lists the same lines until the first step. The
+  button hides in read-only mode and while a route is on. Sections kept in place are not offered.
+- *"Moves that might help" removed* (Greg, 2026-12-27: it repeated the problem list), with its "Show on grid" box and their
+  wording. "It would take three or more moves…" and the "Why" of a clicked section to move stay. Gone from the panel with it:
+  slate counts after a move, and any advice on moves for a course checked alone, with a few courses ticked or with pins. The grid's own suggestion lines (`AccessState.SetShowMoves`,
+  `ConflictMarks`' `showMoves`, `SuggestionTip`, the folded days' mark) can no longer be switched on; their code is kept until
+  Greg decides.
+- *What else a move could fix* (Greg, 2026-12-27: "Yes, add it"): a line ends ". The move could also fix 3 other problems and
+  2 in CIVL-Y3, and give ENVE-Y3 a full slate" (`OptionGain`, `AccessText.AlsoFixes`). It counts stranded sections, missing full
+  slates, bottlenecks (in watches not counted in seats) and seats, in the watches that are on (Greg, 2026-12-27: "Yes, add
+  both"): "…, clear 1 bottleneck in CIVL-Y3, and let ENG-Y1 seat 402 of its 410 students, up from 372". A line that stands for several sections says only
+  what each of them would do alike, seats as "at least" the fewest. It breaks ties in the ranking, never outranks what a move does for the problem itself.
+- *Seats are counted in students* (`SeatCheck.MostSeatedTogether`, `StudentsSeated`), not extra seats: they compare with the
+  Students box and the watch's own figure, and a student short in three courses is one student. A shortage watches share is
+  counted for them together, and includes what each lacks alone.
+- *The drag check counts students too* (Greg, 2026-12-27: "Yes, switch it"): "Seats for 402 of 410 students (was 410)", a shared one
+  "… in ENG-Y1 and MANU-Y3 (was 410)". Only what is shown changed: what counts as harm is still one whole seat (`SeatHarm`), so
+  `Harm.Seated` is left out of `SameAs`. When more seats are needed but no fewer students have one: "Needs 3 more seats to seat
+  everyone" (never seen on real data). Wording approved (Greg, 2026-12-27). Worked out only for a reported harm: at most 11 ms on UVic; GT's trial drags gave no
+  seat harm, so a shared one was not timed.
+- *Moves that seat nobody more* share one line: on GT all 44 options of a shared shortage did, and each had read as an improvement.
+- *Time* (probe, removed): every watch sized near its limit, ranking took at most 0.5 s on UVic and 2.2 s on GT (44 options, two
+  watches sharing seats), in the background; typically 0.2 and 0.4 s.
+- *A bottleneck's "Why"* (why each section can't be reached) is not built; a stranded section keeps its 1.2.5 "Why".
+- *Drafts for Greg:* "PHYS111 B07 and B08 are a bottleneck: their students can take only 3 of the 22 ENGR120 lectures." · "Seats for
+  372 of 410 students: the seats in 5 sections can't be used, because they are stranded." · "Seats for 383 of 410 students: there are more
+  students than seats in the CHEM150 labs and CHEM150 lectures. No move adds seats." · "Seats for 402 of 410 students in ENG-Y1 and
+  MANU-Y3: they need the same sections." · "Move X: 402 of the 410 students could have a seat, up from 372" · "Move X: no more students
+  would be seated" · "Moving any one of the other 39 sections would not seat any more students" (these two approved, Greg, 2026-12-27) · "Seats for 402 of 410 students: the sections that fit together don't have enough seats." · "No full slate: moving one section could
+  fix it." · "No full slate: it takes 2 moves, one of them a section below." · "X would be stranded however the full slate is
+  fixed." · route heading "Fixing PHYS111 B07, stranded in ENG-Y1" · hint "Drag one of these sections and rest on a place to see
+  what it would do." · button hover "Then drag a section on the grid: TermPoint shows what each place would do."
+- *Real data (throwaway probe, UVic and GT):* finding a watch's problems took at most 1.2 s, ranking a problem 0.12 s, each watch
+  alone (watches sharing seats not timed).
+- *Tests:* Access and Guidance areas, 951 passed, 10 skipped (`GuidanceProblemListTests` is new). The full suite was not run.
+
+## Greg's first look at the Access tab (2026-12-27; seven changes built, seen only in an off-screen render)
+
+- *Checkboxes* in an open watch use `CheckBox.small` (box as high as the text), which now also dims when disabled. The rule for
+  every new checkbox is in `CLAUDE.md`, "UI Design Principles"; checkboxes elsewhere in the app were not changed.
+- *Hovers wrap* on "Students choose their own sections", "Registration Goal", Multi-campus and the over-capacity box
+  (`AccessTipMaxWidth`).
+- *"Students" is now "Registration Goal"*, with Greg's hover. It no longer says that blank means seats aren't checked. The box's name
+  followed into the "(note)" hover and the save-failed message. The field in the data is still `Students`.
+- *A long problem list* shows five lines, then "17 more problems" (`MaxFlagsShown`; "Show fewer problems" once open; both approved). It counts every
+  line, cautions (◆) included. A folded section's "Why" doesn't show when it is clicked on the grid.
+- *"I want to fix this"* is always blue (`Button.afix`), darker under the pointer.
+- *The route shows in place* under its problem, lightly shaded, instead of on its own page (`PlaceRoute`; the views
+  `AccessRouteBodyView` and `AccessRouteEndView` are shared with the page). Until the first step it replaces the button and the
+  folded sections, which it lists itself. Once the problem is fixed its line goes and the route keeps the place, so "Done" and
+  "Back to start" stay in reach. With its watch closed, the list links to it. "I need to move this" has no problem line, so it
+  keeps the page; so does a route whose watch is no longer watched, or it could not be ended.
+- *Against the goal* (Greg, 2026-12-27, a trial): with a Registration Goal the watch's line reads "400/450 (325/450) students", each
+  figure red when below it; without one, as before. The hover's last lines (approved): "This watch's Registration Goal is 450 students. A
+  figure below it is red." A watch with no full slate or no seat limit says that instead, without the goal.
+- *The blue change box* leads with students and ends with slates: "30 → 48 students · Added access to ECE340 B03 · 8 → 24 full slates"
+  (approved, Greg, 2026-12-27). `AccessState.StudentsChange` compares the starting point's figure with now's; no full slate counts as 0.
+  It also speaks when only the students changed (a new capacity). Nothing about students while they are being counted, with no seat
+  limit, or once the over-capacity setting changed since the last save.
+- *Tests:* Access and Guidance areas, 955 passed, 10 skipped; both compile checks. The full suite was not run.

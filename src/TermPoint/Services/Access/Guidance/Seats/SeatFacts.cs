@@ -116,6 +116,15 @@ public sealed record SeatGroup(
 /// <param name="Status">Whether the watch was counted, and if not why not.</param>
 public sealed record WatchSeated(string WatchId, int Students, int? Seated, SeatStatus Status);
 
+/// <summary>How many of some students can have a seat, each in a full slate (<see cref="SeatCheck.MostSeatedTogether"/>). Immutable.</summary>
+/// <param name="Seated">The most that can be seated, whole students, at most <paramref name="Students"/>.</param>
+/// <param name="Students">The students: a watch's number, or several watches' numbers added up.</param>
+public sealed record StudentsSeated(int Seated, int Students)
+{
+    /// <summary>The students left without a seat.</summary>
+    public int Unseated => Students - Seated;
+}
+
 /// <summary>The most students a watch's sections can hold (<see cref="SeatCheck.MostHosted"/>). Immutable.</summary>
 /// <param name="WatchId">The watch's tag id.</param>
 /// <param name="Hosted">The most students, whole; 0 with no full slate; null when there is no limit or it was not worked out.</param>

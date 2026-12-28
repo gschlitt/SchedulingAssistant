@@ -68,16 +68,18 @@ public static partial class AccessText
     /// depends on a section, campuses, sections), joined with " · ". The plain form ("No full slate now") speaks of the
     /// change since the starting point; the <paramref name="would"/> form ("would have no full slate") of an edit not
     /// yet made, and starts in lower case so it can follow the watch's name ("MECH-Y2: would add access to 9 sections").
-    /// <para>The number of full slates leads (Greg, 2026-12-02): the plain form only when it changed ("34 → 12 full
-    /// slates"); the would form always, so the drag box and the card answer for every watch they touch, changed or not
+    /// <para>The plain form leads with the change in students when there is one ("30 → 48 students",
+    /// <see cref="StudentsChangeText"/>) and ends with the change in full slates ("8 → 24 full slates"), which matters
+    /// less (Greg, 2026-12-27; it led before). The number of full slates leads the would form always (Greg, 2026-12-02), so the drag box and the card answer for every watch they touch, changed or not
     /// ("still 34 full slates", "still no full slate · 6 of 8 courses fit", "too many courses to check").</para>
     /// </summary>
     /// <param name="inputs">The semester view the later point was analysed on (for course codes).</param>
     /// <param name="change">The change; may be empty only in the would form.</param>
     /// <param name="would">True for the what-if form.</param>
     /// <param name="seats">
-    /// The would form only: the students figure that leads in place of the number of full slates (the drag box, Greg
-    /// 2026-12-21: "the max enrolment number, not the slates"; see <see cref="WouldHoldText"/>); null keeps the slates.
+    /// The students figure that leads. In the would form it stands in place of the number of full slates (the drag box, Greg
+    /// 2026-12-21: "the max enrolment number, not the slates"; see <see cref="WouldHoldText"/>); null keeps the slates. In
+    /// the plain form it is <see cref="StudentsChangeText"/>, or null when the number did not change or is not known.
     /// </param>
     /// <returns>The line and, when it was collapsed, its full list.</returns>
     // approved wording (reporting-by-change table, Greg 2026-11-30); the "would" forms follow the table with "would"
@@ -90,6 +92,8 @@ public static partial class AccessText
         // approved wording (Greg, 2026-12-03): as the panel's "Too many courses to check" and "Incomplete:" say it.
         if (c.TooLarge || c.Incomplete)
             return new ChangeText(!would ? string.Empty : c.TooLarge ? "too many courses to check" : "Incomplete: not checked", []);
+
+        if (!would && seats is not null) events.Add(seats);
 
         // approved wording (Greg, 2026-12-02): "now", not "again" (the watch may never have had one), and a gain says
         // what it strands, so later moves show as that count changing.
@@ -132,8 +136,6 @@ public static partial class AccessText
                 }
             }
         }
-        else if (c.SlateCountChanged && !c.SingleSection)
-            events.Add(SlateCountChangeText(c, lead: true));
 
         if (!would && c.Partial != 0 && c.PartialNow is { } best)
         {
@@ -203,6 +205,9 @@ public static partial class AccessText
             if (c.LostAccess.Count > 0) events.Add($"{loseWord} {CompactSections(inputs, c.LostAccess)}");
         }
 
+        if (!would && c.SlateCountChanged && !c.SingleSection)
+            events.Add(SlateCountChangeText(c, lead: events.Count == 0));
+
         return new ChangeText(string.Join(PhraseSeparator, events), details);
     }
 
@@ -270,6 +275,13 @@ public static partial class AccessText
             return was == n ? ($"still {students}", false) : ($"would hold {students} ({was.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} now)", n < was);
         return ($"would hold {students}", now is { Unlimited: true });
     }
+
+    /// <summary>"30 → 48 students": how many can have a seat in a full slate of the watch, at the starting point and now.</summary>
+    /// <param name="change">The two numbers (<see cref="AccessState.StudentsChange"/>); null when the same or not known.</param>
+    /// <returns>The text, or null.</returns>
+    // approved wording (Greg, 2026-12-27)
+    public static string? StudentsChangeText((int Was, int Now)? change) => change is not var (was, now) ? null
+        : $"{was.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} → {Plural(now, "student", "students")}";
 
     /// <summary>
     /// Sections new to a watch that no slate can use: "CHEM 101 L5 joined the watch, but no slate can use it"; in the

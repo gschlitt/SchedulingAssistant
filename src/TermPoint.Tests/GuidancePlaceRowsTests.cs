@@ -63,17 +63,34 @@ public sealed class GuidancePlaceRowsTests
     [Fact]
     public void ASharedShortage_MarksEveryWatchOfTheGroup_AndAClashIsItsOwnRow()
     {
-        var shortage = new Harm(HarmKind.SeatShortage, "w1", [], Cause: ShortCause.Shared, SeatsWas: 0, SeatsNow: 3, WithWatchIds: ["w3"]);
+        var shortage = new Harm(HarmKind.SeatShortage, "w1", [], Cause: ShortCause.Shared, SeatsWas: 0, SeatsNow: 3, WithWatchIds: ["w3"])
+            { Seated = new StudentsSeated(47, 50), SeatedWas = 50 };
         var clash = new Harm(HarmKind.InstructorClash, null, ["s", "t"], ResourceId: "i1");
 
         var rows = GuidanceText.PlaceRows(Verdict(false, [shortage, clash]), ["w1", "w2"], Declared, Names, "s");
 
         Assert.Equal([
-            new PlaceRow(PlaceLook.Worse, "W1", "3 seats short"),
+            new PlaceRow(PlaceLook.Worse, "W1", "Seats for 47 of 50 students in W1 and W3 (was 50)"),
             new PlaceRow(PlaceLook.Same, "W2", null),
-            new PlaceRow(PlaceLook.Worse, "W3", "3 seats short"),
+            new PlaceRow(PlaceLook.Worse, "W3", "Seats for 47 of 50 students in W1 and W3 (was 50)"),
             new PlaceRow(PlaceLook.Worse, "Instructor clash", "Lee, with T"),
         ], rows);
+    }
+
+    /// <summary>
+    /// A watch's own shortage counts its students; when no fewer have a seat, or it isn't known, the seats more it needs.
+    /// </summary>
+    [Fact]
+    public void AShortage_IsSaidInStudents_AndInSeatsWhenNoFewerHaveOne()
+    {
+        var harm = new Harm(HarmKind.SeatShortage, "w1", [], Cause: ShortCause.Stranded, SeatsWas: 2, SeatsNow: 5);
+        string? Row(Harm h) => Assert.Single(GuidanceText.PlaceRows(Verdict(false, [h]), ["w1"], Declared, Names, "s")).Reason;
+
+        var fewer = harm with { Seated = new StudentsSeated(402, 410), SeatedWas = 410 };
+        Assert.Equal("Seats for 402 of 410 students (was 410)", Row(fewer));
+        Assert.Equal("Seat shortage: W1: seats for 402 of 410 students (was 410)", GuidanceText.HarmText(fewer, Names));
+        Assert.Equal("Needs 3 more seats to seat everyone", Row(harm with { Seated = new StudentsSeated(402, 410), SeatedWas = 402 }));
+        Assert.Equal("Needs 3 more seats to seat everyone", Row(harm));
     }
 
     /// <summary>The small line: working while nothing is known; the watches not checked; the stage still running; nothing when complete.</summary>

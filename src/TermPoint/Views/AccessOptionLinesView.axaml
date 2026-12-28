@@ -1,0 +1,32 @@
+<UserControl
+	x:Class="TermPoint.Views.AccessOptionLinesView"
+	xmlns="https://github.com/avaloniaui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:h="using:TermPoint.Helpers"
+	x:CompileBindings="False">
+
+	<!--
+		The sections that could move to fix a problem. DataContext: a list of AccessOptionLineViewModel. Used under a
+		problem in the watch's detail and on the route's page. The classes it uses come from AccessTabView, as in
+		AccessWatchDetailView. A line for several sections opens to show them.
+	-->
+	<ItemsControl ItemsSource="{Binding}">
+		<ItemsControl.ItemTemplate>
+			<DataTemplate>
+				<StackPanel Margin="0,1">
+					<TextBlock Classes="body" IsVisible="{Binding !HasMembers}" h:InlineFormatter.LinkCommand="{Binding SelectCommand}" h:InlineFormatter.Text="{Binding Text}" />
+					<Button Classes="alink" HorizontalAlignment="Left" Command="{Binding ToggleCommand}" IsVisible="{Binding HasMembers}">
+						<Grid ColumnDefinitions="*,Auto">
+							<TextBlock Classes="body" Text="{Binding Text}" />
+							<Panel Grid.Column="1" Margin="3,0,0,0" VerticalAlignment="Center">
+								<Path Width="6" Height="6" Data="{StaticResource ChevronRightIcon}" Fill="{StaticResource TextSecondary}" IsVisible="{Binding !IsOpen}" Stretch="Uniform" />
+								<Path Width="6" Height="6" Data="{StaticResource ChevronDownIcon}" Fill="{StaticResource TextSecondary}" IsVisible="{Binding IsOpen}" Stretch="Uniform" />
+							</Panel>
+						</Grid>
+					</Button>
+					<TextBlock Classes="quiet" Margin="8,0,0,0" IsVisible="{Binding IsOpen}" TextWrapping="Wrap" h:InlineFormatter.LinkCommand="{Binding SelectCommand}" h:InlineFormatter.Text="{Binding Members}" />
+				</StackPanel>
+			</DataTemplate>
+		</ItemsControl.ItemTemplate>
+	</ItemsControl>
+</UserControl>

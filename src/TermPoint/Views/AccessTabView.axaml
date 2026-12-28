@@ -10,7 +10,7 @@
 
 	<!--
 		The Access tab (Access Analyzer, D17). DataContext: AccessTabViewModel. Four pages, one shown at a time:
-		the list (one row per watched tag, by name, each expanding in place to its detail), the page of a course checked alone (DataContext Detail), Check all courses (DataContext Check), and the route that is on (DataContext Route). The
+		the list (one row per watched tag, by name, each expanding in place to its detail), the page of a course checked alone (DataContext Detail), Check all courses (DataContext Check), and a "I need to move this" route (DataContext Route; a route that fixes a problem shows in the watch's detail). The
 		detail is AccessWatchDetailView, which takes its styles from this view.
 		The wording comes from the view models (AccessText). Marks are Paths shown by direct bools, never
 		class-conditioned styles; chevrons are Paths too (the WASM fonts lack the glyphs). Escape backs out one page
@@ -36,6 +36,13 @@
 			<Setter Property="Padding" Value="6,1" />
 			<Setter Property="MinHeight" Value="0" />
 			<Setter Property="FontSize" Value="{StaticResource FontSizePanelList}" />
+		</Style>
+		<!--  "I want to fix this": always filled, so it is seen as a button without the pointer on it (Greg, 2026-12-27)  -->
+		<Style Selector="Button.afix">
+			<Setter Property="Background" Value="{StaticResource ButtonHover}" />
+		</Style>
+		<Style Selector="Button.afix:pointerover /template/ ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource ButtonPressed}" />
 		</Style>
 		<!--  A watch's row: the whole row opens it; a hover tint and the chevron say so  -->
 		<Style Selector="Button.arow">
@@ -113,14 +120,14 @@
 					ToolTip.Tip="{Binding AddWatchTip}" />
 			</DockPanel>
 
-			<!--  A route is on and the user left its page: its heading leads back  -->
+			<!--  A route is on but not in view (its page was left, or its watch closed): its heading leads back  -->
 			<Button
 				Classes="alink"
 				Margin="0,0,0,6"
 				HorizontalAlignment="Left"
 				Command="{Binding ShowRoutePageCommand}"
 				DockPanel.Dock="Top"
-				IsVisible="{Binding Route.IsActive, FallbackValue=False}">
+				IsVisible="{Binding ShowsRouteLink}">
 				<TextBlock Text="{Binding Route.Heading}" TextDecorations="Underline" TextWrapping="Wrap" />
 			</Button>
 
@@ -309,7 +316,38 @@
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>
 
-					<!--  The eye did nothing: read-only, or the save failed  -->
+					<!--  How far sections may go over capacity: one setting for every watch, so it sits under them all  -->
+					<StackPanel
+						Margin="0,4,0,0"
+						Orientation="Horizontal"
+						Spacing="4"
+						IsVisible="{Binding ShowOverage}"
+						ToolTip.ShowOnDisabled="True">
+						<ToolTip.Tip>
+							<TextBlock MaxWidth="{StaticResource AccessTipMaxWidth}" Text="{Binding OverageTip}" TextWrapping="Wrap" />
+						</ToolTip.Tip>
+						<TextBlock Classes="body" VerticalAlignment="Center" Text="{Binding OverageLabel}" />
+						<TextBox
+							Width="{StaticResource AccessOverageBoxWidth}"
+							MinHeight="0"
+							Padding="3,1"
+							b:EnterKeyCommandBehavior.Command="{Binding CommitOverageCommand}"
+							b:LostFocusCommandBehavior.Command="{Binding CommitOverageCommand}"
+							Classes.invalid="{Binding OverageIsInvalid}"
+							FontSize="{StaticResource FontSizeAccessText}"
+							IsEnabled="{Binding CanChangeOverage}"
+							Text="{Binding OverageText}">
+							<TextBox.Styles>
+								<!--  one box, so a class style is cheap here; the theme's own border is in the template  -->
+								<Style Selector="TextBox.invalid /template/ Border#PART_BorderElement">
+									<Setter Property="BorderBrush" Value="{StaticResource AccessDragBoxBadBorder}" />
+								</Style>
+							</TextBox.Styles>
+						</TextBox>
+						<TextBlock Classes="body" VerticalAlignment="Center" Text="{Binding OverageUnit}" />
+					</StackPanel>
+
+					<!--  The eye or the over-capacity box did nothing: read-only, a route is on, or the save failed  -->
 					<TextBlock
 						FontSize="{StaticResource FontSizeAccessText}"
 						Foreground="{StaticResource TextError}"
@@ -461,70 +499,10 @@
 			</Button>
 
 			<!--  The ways out, always in view under the scrolling part  -->
-			<StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" Spacing="4">
-				<TextBlock Classes="body" IsVisible="{Binding UndoMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding UndoMessage}" />
-				<StackPanel Orientation="Horizontal" Spacing="6">
-					<Button Classes="abtn" Command="{Binding StopCommand}" Content="{Binding EndText}" ToolTip.Tip="{Binding EndTip}" />
-					<Button Classes="abtn" Command="{Binding BackToStartCommand}" Content="{Binding BackToStartText}" IsVisible="{Binding HasSteps}" ToolTip.Tip="{Binding BackToStartTip}" />
-				</StackPanel>
-			</StackPanel>
+			<v:AccessRouteEndView DockPanel.Dock="Bottom" Margin="0,6,0,0" />
 
 			<ScrollViewer VerticalScrollBarVisibility="Auto">
-				<StackPanel Spacing="3">
-					<TextBlock
-						FontSize="{StaticResource FontSizeAccessHeading}"
-						FontWeight="Bold"
-						Foreground="{StaticResource TextPrimary}"
-						Text="{Binding Heading}"
-						TextWrapping="Wrap" />
-					<TextBlock Classes="body" Text="{Binding BarText}" />
-
-					<StackPanel Margin="0,5,0,0" IsVisible="{Binding HasChecking}" Spacing="1">
-						<TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding CheckingHeading}" />
-						<ItemsControl ItemsSource="{Binding CheckingRows}">
-							<ItemsControl.ItemTemplate>
-								<DataTemplate>
-									<Grid Margin="0,1" ColumnDefinitions="14,Auto,*">
-										<Panel Margin="0,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-											<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource AccessDragBoxBadBorder}" IsVisible="{Binding IsWorse}" />
-											<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource GuidanceSpotGreenBorder}" IsVisible="{Binding IsSame}" />
-											<Path Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Data="{StaticResource SmallCheckIcon}" IsVisible="{Binding IsBetter}" Stretch="Uniform" Stroke="{StaticResource GuidanceSpotGreenBorder}" StrokeThickness="2" />
-										</Panel>
-										<TextBlock Grid.Column="1" Classes="body" Margin="0,0,8,0" FontWeight="SemiBold" Text="{Binding Name}" />
-										<TextBlock Grid.Column="2" Classes="body" Text="{Binding Reason}" />
-									</Grid>
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-						<TextBlock Classes="quiet" IsVisible="{Binding CheckingNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding CheckingNote}" />
-					</StackPanel>
-
-					<StackPanel Margin="0,5,0,0" IsVisible="{Binding HasSteps}" Spacing="1">
-						<TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding StepsHeading}" />
-						<ItemsControl ItemsSource="{Binding Steps}">
-							<ItemsControl.ItemTemplate>
-								<DataTemplate>
-									<Grid Margin="0,1" ColumnDefinitions="Auto,*,Auto">
-										<TextBlock Classes="body" Margin="0,0,5,0" Text="{Binding NumberText}" />
-										<TextBlock Grid.Column="1" Classes="body" Text="{Binding Label}" />
-										<Button
-											Grid.Column="2"
-											Classes="alink"
-											Margin="6,0,0,0"
-											VerticalAlignment="Top"
-											Command="{Binding $parent[ItemsControl].DataContext.BackToCommand}"
-											CommandParameter="{Binding}"
-											IsVisible="{Binding !IsLast}"
-											ToolTip.Tip="{Binding BackTip}">
-											<TextBlock Text="{Binding BackText}" TextDecorations="Underline" />
-										</Button>
-										<TextBlock Grid.Column="2" Classes="quiet" Margin="6,0,0,0" IsVisible="{Binding IsLast}" Text="{Binding HereText}" />
-									</Grid>
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-					</StackPanel>
-				</StackPanel>
+				<v:AccessRouteBodyView />
 			</ScrollViewer>
 		</DockPanel>
 	</Panel>

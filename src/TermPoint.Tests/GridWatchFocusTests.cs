@@ -97,7 +97,7 @@ public sealed class GridWatchFocusTests : IDisposable
         // Open the Fall semester and load its sections, as the section list does in the app.
         _semesterContext.Reload(ayRepo, semesterRepo, year.Id, new HashSet<string> { fall.Id });
         _sectionStore.Reload(sectionRepo, [fall.Id]);
-        // The watch's moves draw on the grid only while its "Show on grid" box is ticked (Greg, 2026-12-01).
+        // The watch's suggested moves draw on the grid only when asked for.
         access.SetShowMoves(tag.Id);
     }
 

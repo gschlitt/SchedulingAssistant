@@ -193,10 +193,31 @@ public sealed class GuidanceHostedWithOthersTests
             P(alone with { WithOthers = 410 }).Tip);
         Assert.Equal("1 (0) student", P(alone with { Hosted = 1, WithOthers = 0 }).Text);
 
+        var over = AccessText.HostedPhrase(alone with { WithOthers = 410 }, false, id => id, overagePercent: 10)!;
+        Assert.DoesNotContain("at or below capacity", over.Tip);
+        Assert.Equal(3, over.Tip!.Split("with each section at most 10% over capacity.").Length);
+
         var note = P(alone with { OthersShort = ["B"] });
         Assert.Equal("1,470 students {AccessMarkAttention}(note){/}", note.Text);
         Assert.Equal("1,470 students (note)", AccessText.Plain(note.Text));
         Assert.Contains("B-Y1 shares courses with this watch and isn't meeting its minimum yet", note.Tip);
         Assert.Contains("B-Y1 and C-Y1 share courses", P(alone with { OthersShort = ["C", "B"] }).Tip);
+    }
+
+    /// <summary>With a Registration Goal each figure is set against it, red when below it (Greg, 2026-12-27).</summary>
+    [Fact]
+    public void TheWords_AgainstTheGoal()
+    {
+        static HealthPhrase P(WatchHosted h, int goal) => AccessText.HostedPhrase(h, false, id => $"{id}-Y1", goal: goal)!;
+        var alone = new WatchHosted("A", 400, SeatStatus.Counted, false);
+        var both = alone with { WithOthers = 325 };
+
+        Assert.Equal("{AccessMarkAttention}400/450{/} ({AccessMarkAttention}325/450{/}) students", P(both, 450).Text);
+        Assert.Equal("400/450 (325/450) students", AccessText.Plain(P(both, 450).Text));
+        Assert.Equal("400/350 ({AccessMarkAttention}325/350{/}) students", P(both, 350).Text);
+        Assert.Equal("400/325 (325/325) students", P(both, 325).Text);   // met exactly: not red
+        Assert.Equal("400/400 students", P(alone, 400).Text);
+        Assert.Equal("{AccessMarkAttention}400/1,450{/} students {AccessMarkAttention}(note){/}", P(alone with { OthersShort = ["B"] }, 1450).Text);
+        Assert.EndsWith("This watch's Registration Goal is 450 students. A figure below it is red.", P(both, 450).Tip);
     }
 }

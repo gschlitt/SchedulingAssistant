@@ -1,0 +1,20 @@
+<UserControl
+	x:Class="TermPoint.Views.AccessRouteEndView"
+	xmlns="https://github.com/avaloniaui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	x:CompileBindings="False">
+
+	<!--
+		The ways out of the route that is on: "Stop here" or "Done", "Back to start", and what an undo said.
+		DataContext: GuidanceRouteViewModel. Used in place under the problem being fixed (AccessWatchDetailView; Greg,
+		2026-12-27) and on the route's page ("I need to move this"). The classes it uses come from AccessTabView, as in
+		AccessWatchDetailView.
+	-->
+	<StackPanel Spacing="4">
+		<TextBlock Classes="body" IsVisible="{Binding UndoMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding UndoMessage}" />
+		<StackPanel Orientation="Horizontal" Spacing="6">
+			<Button Classes="abtn" Command="{Binding StopCommand}" Content="{Binding EndText}" ToolTip.Tip="{Binding EndTip}" />
+			<Button Classes="abtn" Command="{Binding BackToStartCommand}" Content="{Binding BackToStartText}" IsVisible="{Binding HasSteps}" ToolTip.Tip="{Binding BackToStartTip}" />
+		</StackPanel>
+	</StackPanel>
+</UserControl>

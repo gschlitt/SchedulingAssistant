@@ -73,7 +73,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// <summary>Check all courses: the tab's third page.</summary>
     public AccessCheckViewModel Check { get; }
 
-    /// <summary>The "I need to move this" route: the tab's fourth page while one is on. Null in tests that need none.</summary>
+    /// <summary>The "I need to move this" route: the tab's fourth page while one is on (one that fixes a watch's problem shows in the watch's detail instead). Null in tests that need none.</summary>
     public GuidanceRouteViewModel? Route { get; }
 
     /// <summary>Which page the tab shows.</summary>
@@ -102,8 +102,11 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// <summary>Leaves the route's page; the route stays on.</summary>
     public IRelayCommand LeaveRoutePageCommand { get; }
 
-    /// <summary>Shows the route's page again (the list's link).</summary>
+    /// <summary>Brings the route that is on back into view (the list's link, <see cref="ShowsRouteLink"/>).</summary>
     public IRelayCommand ShowRoutePageCommand { get; }
+
+    /// <summary>Whether the list shows the link to the route: one is on, and it does not already show in the open watch's detail.</summary>
+    public bool ShowsRouteLink => Route is { IsActive: true } && !IsRouteInPlace;
 
     /// <summary>The Check all courses button's text.</summary>
     public string CheckAllCoursesText => AccessText.CheckAllCoursesText;
@@ -167,6 +170,40 @@ public sealed partial class AccessTabViewModel : ViewModelBase
 
     /// <summary>Why the eye on a row did nothing (read-only, or the save failed); null when it worked.</summary>
     [ObservableProperty] private string? _listErrorMessage;
+
+    /// <summary>True when the over-capacity setting shows: there is a watch it applies to.</summary>
+    public bool ShowOverage => _isSetUp && Rows.Count > 0;
+
+    /// <summary>
+    /// Whether the over-capacity setting can be changed: this computer can save, and no route is on. A route compares the
+    /// timetable with how it was at the start, so a change part way would credit or blame the user's moves for it.
+    /// </summary>
+    public bool CanChangeOverage => CanAddWatch && Route is not { IsActive: true };
+
+    /// <summary>The words before the over-capacity box.</summary>
+    public string OverageLabel => AccessText.OverageLabel;
+
+    /// <summary>The word after the over-capacity box.</summary>
+    public string OverageUnit => AccessText.OverageUnit;
+
+    /// <summary>The over-capacity setting's tooltip, or why it can't be changed.</summary>
+    public string OverageTip => !CanAddWatch ? AccessText.ReadOnlyTip
+        : CanChangeOverage ? AccessText.OverageTip : AccessText.OverageOnRouteTip;
+
+    /// <summary>
+    /// How far sections may go over capacity, in percent, as typed; saved by <see cref="CommitOverageCommand"/> when
+    /// focus leaves the box or Enter is pressed. Blank means 0.
+    /// </summary>
+    [ObservableProperty] private string _overageText = "0";
+
+    /// <summary>True when <see cref="OverageText"/> is neither blank nor a whole number from 0 to 100 (the box shows red and nothing is saved).</summary>
+    [ObservableProperty] private bool _overageIsInvalid;
+
+    /// <summary>Saves <see cref="OverageText"/> when it is valid and changed.</summary>
+    public IRelayCommand CommitOverageCommand { get; }
+
+    /// <summary>The saved percent <see cref="OverageText"/> last showed, so a redraw for any other reason keeps what is typed.</summary>
+    private int? _overageSeen;
 
     /// <summary>The list's bold heading.</summary>
     public string ListHeadingText => AccessText.ListHeadingText;
@@ -238,7 +275,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     {
         Route = route;
         LeaveRoutePageCommand = new RelayCommand(() => GoBack());
-        ShowRoutePageCommand = new RelayCommand(() => { if (Route is { IsActive: true }) Page = AccessTabPage.Route; });
+        ShowRoutePageCommand = new RelayCommand(ShowRoute);
         if (route is not null)
             route.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(GuidanceRouteViewModel.IsActive)) OnRouteOnOrOff(); };
         _sectionStore = sectionStore;
@@ -254,6 +291,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         SetUpCommand = new RelayCommand(() => _setup.RequestSetupWizard(), () => _setup.CanSave);
         CheckAllCoursesCommand = new RelayCommand(Check.Run);
         UnwatchCommand = new RelayCommand<AccessWatchRowViewModel>(Unwatch, _ => CanAddWatch);
+        CommitOverageCommand = new RelayCommand(CommitOverage);
         ToggleExpandCommand = new RelayCommand<AccessWatchRowViewModel>(ToggleExpand);
         ToggleMarkAllCommand = new RelayCommand<AccessWatchRowViewModel>(row =>
         {
@@ -295,12 +333,71 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The typed percent: 0 for blank, the number when it is a whole number from 0 to 100.</summary>
+    /// <param name="text">The text typed.</param>
+    /// <returns>The percent, or null when the text is none.</returns>
+    internal static int? ParseOverage(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        return int.TryParse(text.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            && n <= 100 ? n : null;
+    }
+
+    /// <summary>Marks the box red while what is typed can't be saved.</summary>
+    /// <param name="value">The text now typed.</param>
+    partial void OnOverageTextChanged(string value) => OverageIsInvalid = ParseOverage(value) is null;
+
+    /// <summary>Shows the saved percent in the box.</summary>
+    /// <param name="saved">The saved percent.</param>
+    private void ShowSavedOverage(int saved)
+    {
+        _overageSeen = saved;
+        OverageText = saved.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Saves the typed percent when it is valid. Afterwards the box shows what is saved, also when the save was refused
+    /// or failed; the reason then shows in <see cref="ListErrorMessage"/>.
+    /// </summary>
+    private void CommitOverage()
+    {
+        if (ParseOverage(OverageText) is not { } percent) return;
+        try
+        {
+            if (percent != _toggler.OveragePercent)
+            {
+                ListErrorMessage = CanAddWatch && !CanChangeOverage ? AccessText.OverageOnRouteTip : null;
+                if (ListErrorMessage is null) _toggler.SetOveragePercent(percent);
+            }
+            ShowSavedOverage(_toggler.OveragePercent);
+        }
+        catch (InvalidOperationException)
+        {
+            ListErrorMessage = AccessText.ReadOnlyTip;
+            ShowSavedOverage(_overageSeen ?? 0);
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "AccessTabViewModel.CommitOverage");
+            ListErrorMessage = AccessText.OverageNotSavedText;
+            ShowSavedOverage(_overageSeen ?? 0);
+        }
+    }
+
+    /// <summary>Re-reads whether the over-capacity setting can be changed, and its tooltip.</summary>
+    private void OnCanChangeOverageChanged()
+    {
+        OnPropertyChanged(nameof(CanChangeOverage));
+        OnPropertyChanged(nameof(OverageTip));
+    }
+
     /// <summary>Re-reads the write lock for the Add a watch button.</summary>
     private void OnCanToggleChanged()
     {
         OnPropertyChanged(nameof(CanAddWatch));
         OnPropertyChanged(nameof(AddWatchTip));
         OnPropertyChanged(nameof(UnwatchTip));
+        OnCanChangeOverageChanged();
         UnwatchCommand.NotifyCanExecuteChanged();
         AddWatchCommand.NotifyCanExecuteChanged();
         SetUpCommand.NotifyCanExecuteChanged();
@@ -323,6 +420,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
             OnPropertyChanged(nameof(ShowSetupReadOnlyLine));
             OnPropertyChanged(nameof(SetupReadOnlyText));
             RebuildRows();
+            if (_toggler.OveragePercent is var saved && saved != _overageSeen) ShowSavedOverage(saved);
         }
         catch (Exception ex)
         {
@@ -363,7 +461,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         {
             var analysis = watch.Analysis;
             var seats = AccessText.HostedPhrase(_state.HostedOf(semester.SemesterId, watch.Tag.Id), _state.SeatsPending,
-                semester.WatchName);
+                semester.WatchName, semester.Inputs.SeatRules.OveragePercent, watch.Watch.Students);
             var line = AccessText.HealthLine(semester.Inputs, analysis, CampusName, seats);
             if (several)
                 line = $"{(semesterNames.TryGetValue(semester.SemesterId, out var sn) ? sn : semester.SemesterId)}: {line}";
@@ -391,6 +489,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(ShowNoWatchesLine));
         OnPropertyChanged(nameof(ShowAddWatch));
+        OnPropertyChanged(nameof(ShowOverage));
         NeedsALook = _anyRowNeedsALook;
     }
 
@@ -461,6 +560,7 @@ public sealed partial class AccessTabViewModel : ViewModelBase
             row.IsExpanded = row.TagId == open;
             row.Detail = row.IsExpanded ? Detail : null;
         }
+        OnPropertyChanged(nameof(ShowsRouteLink));
     }
 
     private bool _anyRowNeedsALook;
@@ -483,22 +583,48 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         foreach (var semester in snapshot.Semesters.Values)
         {
             var change = _state.ChangesSinceStart(semester.SemesterId).FirstOrDefault(c => c.WatchId == tagId);
-            if (change is null) continue;
+            // a section's capacity changes only the students, which no event above speaks of
+            var students = AccessText.StudentsChangeText(_state.StudentsChange(semester.SemesterId, tagId));
+            if (change is null && students is null) continue;
             string prefix = several
                 ? $"{(semesterNames.TryGetValue(semester.SemesterId, out var sn) ? sn : semester.SemesterId)}: "
                 : string.Empty;
-            var line = new AccessChangeLineViewModel(AccessText.ChangeLine(semester.Inputs, change, would: false), prefix);
+            var line = new AccessChangeLineViewModel(AccessText.ChangeLine(semester.Inputs, change ?? WatchChange.None(tagId), would: false, students), prefix);
             line.IsListOpen = previous.Any(p => p.IsListOpen && p.Text == line.Text);
             lines.Add(line);
         }
         return lines;
     }
 
-    /// <summary>A route started: its page shows. It ended: the page beside it does.</summary>
+    /// <summary>
+    /// A route started: its page shows, unless it fixes a watch's problem and so shows in place under it (Greg,
+    /// 2026-12-27). It ended: the page beside it does.
+    /// </summary>
     private void OnRouteOnOrOff()
     {
-        if (Route is { IsActive: true }) Page = AccessTabPage.Route;
+        OnCanChangeOverageChanged();
+        if (Route is { IsActive: true, FixingProblem: null }) Page = AccessTabPage.Route;
         else if (Page == AccessTabPage.Route) Page = PageBesideRoute;
+        OnPropertyChanged(nameof(ShowsRouteLink));
+    }
+
+    /// <summary>Whether the route that is on shows in place, in the open watch's detail.</summary>
+    private bool IsRouteInPlace => Route is { IsActive: true, FixingProblem: { } fixing } route
+        && GridTagId == fixing.WatchId && _picture.SemesterId == route.SemesterId;
+
+    /// <summary>
+    /// Brings the route that is on into view: opens the watch whose problem it fixes, or turns to its page. The page also
+    /// serves a route whose watch can't be opened any more (no longer watched), so there is always a way to end it.
+    /// </summary>
+    private void ShowRoute()
+    {
+        if (Route is not { IsActive: true } route) return;
+        if (route.FixingProblem?.WatchId is { } tagId && Rows.Any(r => r.TagId == tagId))
+        {
+            Page = AccessTabPage.List;
+            _picture.OpenWatch(tagId, route.SemesterId);
+        }
+        if (!IsRouteInPlace) Page = AccessTabPage.Route;
     }
 
     /// <summary>Where leaving the route's page goes: the course checked alone when one is still open, else the list.</summary>
@@ -514,8 +640,6 @@ public sealed partial class AccessTabViewModel : ViewModelBase
     /// </summary>
     private void OnPictureChanged()
     {
-        // A watch's moves are drawn only while it is open: closing it, or opening another, turns its box off.
-        if (_state.ShowMovesWatchId is { } shown && shown != GridTagId) _state.SetShowMoves(null);
         bool courseWasOpen = _courseWasOpen;
         _courseWasOpen = _picture.IsCourseOnly;
         if (_picture.IsCourseOnly)

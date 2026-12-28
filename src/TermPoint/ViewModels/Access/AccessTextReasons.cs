@@ -13,6 +13,9 @@ public static partial class AccessText
     /// <summary>The day names of a common time, indexed by day number (1 = Monday).</summary>
     private static readonly string[] DayNames = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+    /// <summary>The most sections a sentence names one by one before it counts them instead.</summary>
+    private const int MostNamed = 3;
+
     /// <summary>
     /// Names sections grouped by course, each course's codes joined with "and": "EOSC329 L1B and L1C", "EOSC321 L1A,
     /// EOSC323 L1A and L1D and EOSC329 L1A". The narratives' approved examples read this way; <see cref="ByCourse"/>
@@ -90,6 +93,12 @@ public static partial class AccessText
     public static string? StrandedClause(AccessInputs inputs, Analysis a, Section x)
     {
         if (a.Reasons.StepFor(x) is not { } step) return null;
+        if (step.Kind == ReasonStepKind.Clash && step.Against.Count > MostNamed && !step.Narrowed && step.Against.All(y => SectionOverlap.Conflicts(x, y)))
+        {
+            // approved wording (Greg, 2026-12-27): naming 22 lectures hides that it is all of them
+            var (code, noun) = ComponentWords(inputs, step.Against);
+            return $"it clashes with all {step.Against.Count} {code} {noun}.";
+        }
         if (step.Kind == ReasonStepKind.Clash)
             return step.Against.All(y => SectionOverlap.Conflicts(x, y))
                 ? $"it conflicts with {NamesAnd(inputs, step.Against)}, {Qualifier(inputs, step.Against, step.Narrowed)}."

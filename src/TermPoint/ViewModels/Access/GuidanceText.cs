@@ -109,6 +109,10 @@ public static class GuidanceText
     /// </summary>
     public const string DragHintNoMap = "Drag the meeting and rest on a place to see what it would do.";
 
+    /// <summary>The page's line when a route to fix a watch's problem is ready: any of several sections could be dragged.</summary>
+    // draft wording
+    public const string FixHint = "Drag one of these sections and rest on a place to see what it would do.";
+
     /// <summary>
     /// The line for a place that fixes the problem and harms nothing so far, while later checks are still running (a
     /// verdict short of <see cref="JudgeStage.Full"/>): it must not claim that nothing got worse.
@@ -186,6 +190,24 @@ public static class GuidanceText
     public static string Heading(string sectionName, int day, int startMinutes) =>
         $"Moving {sectionName} ({TimeOf(day, startMinutes)})";
 
+    /// <summary>The heading of a route begun with "I want to fix this", "Fixing PHYS111 B07, stranded in ENG-Y1".</summary>
+    /// <param name="p">The problem to fix.</param>
+    /// <param name="names">The name lookups.</param>
+    /// <returns>The heading.</returns>
+    // draft wording
+    public static string FixHeading(RouteProblem p, GuidanceNames names)
+    {
+        string watch = names.Watch(p.WatchId ?? string.Empty);
+        return p.Kind switch
+        {
+            RouteProblemKind.Stranded or RouteProblemKind.EveryFixStranded when p.SectionIds.Count > 0 =>
+                $"Fixing {names.Section(p.SectionIds[0])}, stranded in {watch}",
+            RouteProblemKind.Narrowed => $"Fixing the bottleneck in {watch}",
+            RouteProblemKind.SeatShortage => $"Fixing the seat shortage in {watch}",
+            _ => $"Fixing {watch}: no full slate",
+        };
+    }
+
     /// <summary>A day and time, "Mon 9:00".</summary>
     /// <param name="day">The stored day (1 = Monday).</param>
     /// <param name="startMinutes">The start, in minutes from midnight.</param>
@@ -236,7 +258,7 @@ public static class GuidanceText
             HarmKind.Stranded or HarmKind.EveryFixStranded or HarmKind.Narrowing => $"{watch}, {sections}",
             HarmKind.InstructorClash => Clash(names.Instructor(harm.ResourceId ?? string.Empty), harm, names, movedSectionId),
             HarmKind.RoomClash => Clash(names.Room(harm.ResourceId ?? string.Empty), harm, names, movedSectionId),
-            HarmKind.SeatShortage => $"{watch}: {harm.SeatsNow} short",
+            HarmKind.SeatShortage => harm.WithWatchIds is { Count: > 0 } ? SeatsText(harm, names, "seats") : $"{watch}: {SeatsText(harm, names, "seats")}",
             HarmKind.RegistrationRisk => $"{watch}: about {Math.Max(1, (int)Math.Round((harm.RiskNow ?? 0) - (harm.RiskWas ?? 0)))} more",
             _ => watch,
         };
@@ -417,6 +439,26 @@ public static class GuidanceText
         return parts.Count == 0 ? null : string.Join(" ", parts);
     }
 
+    /// <summary>
+    /// A seat shortage in students, as the problem list has it (Greg, 2026-12-27): "Seats for 402 of 410 students (was 410)",
+    /// a shared one with its watches, "Seats for 402 of 410 students in ENG-Y1 and MANU-Y3 (was 410)". More seats can be
+    /// needed though no fewer students have one (a student short in two courses instead of one); then the seats are said.
+    /// </summary>
+    /// <param name="harm">The shortage.</param>
+    /// <param name="names">The name lookups.</param>
+    /// <param name="seats">"Seats", or "seats" inside a sentence.</param>
+    /// <returns>The clause.</returns>
+    // approved wording (Greg, 2026-12-27)
+    private static string SeatsText(Harm harm, GuidanceNames names, string seats)
+    {
+        string N(int n) => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        string where = harm.WithWatchIds is { Count: > 0 } ? " in " + JoinAnd(SeatHarm.NamedWatchIds(harm).Select(names.Watch).ToList()) : string.Empty;
+        if (harm.Seated is { } now && !(harm.SeatedWas <= now.Seated))
+            return $"{seats} for {N(now.Seated)} of {N(now.Students)} students{where}{(harm.SeatedWas is { } was ? $" (was {N(was)})" : string.Empty)}";
+        int more = (harm.SeatsNow ?? 0) - (harm.SeatsWas ?? 0);
+        return $"{(seats == "Seats" ? "Needs" : "needs")} {N(more)} more {(more == 1 ? "seat" : "seats")} to seat everyone{where}";
+    }
+
     /// <summary>Why a harm makes its watch worse, without the watch's name ("Strands CIVL204 101"). Draft wording.</summary>
     private static string Reason(Harm harm, GuidanceNames names)
     {
@@ -427,7 +469,7 @@ public static class GuidanceText
             HarmKind.NoFullSlate => "No full slate",
             HarmKind.MoreMoves => $"Needs {harm.MovesNow} moves (was {harm.MovesWas})",
             HarmKind.Narrowing => $"Bottleneck: {sections}",
-            HarmKind.SeatShortage => $"{harm.SeatsNow} seats short",
+            HarmKind.SeatShortage => SeatsText(harm, names, "Seats"),
             HarmKind.RegistrationRisk => $"Registration risk: about {Math.Max(1, (int)Math.Round((harm.RiskNow ?? 0) - (harm.RiskWas ?? 0)))} more",
             _ => Name(harm.Kind),
         };

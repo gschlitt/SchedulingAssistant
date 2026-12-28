@@ -336,6 +336,37 @@ public sealed class GuidanceRoutePageTests : IDisposable
         Assert.True(tab.IsListPage);
     });
 
+    /// <summary>
+    /// The over-capacity setting is locked while a route is on (a route compares now with its start, so a change would be
+    /// credited to the user's moves): nothing is saved, the hover says why, and it opens again when the route ends.
+    /// </summary>
+    [Fact]
+    public void TheOverCapacitySetting_IsLockedWhileARouteIsOn() => OneThread.Run(async () =>
+    {
+        var env = new SchedulingEnvironmentRepository(_db);
+        var notifier = new GridChangeNotifier();
+        var seats = new AccessSeatSettingsRepository(_db);
+        var setup = new AccessSetupService(_db, env, new CourseRepository(_db), _sections, new AccessChecksSetupRepository(_db),
+            _state, notifier, () => true);
+        var tab = AccessStateTestSupport.TabFor(_db, _state, _semesters, _store,
+            new AccessWatchToggler(env, _state, notifier, () => true, seats), setup, out _, _vm);
+        Assert.True(tab.CanChangeOverage);
+
+        await Start();
+        Assert.False(tab.CanChangeOverage);
+        Assert.Equal(AccessText.OverageOnRouteTip, tab.OverageTip);
+        tab.OverageText = "10";
+        tab.CommitOverageCommand.Execute(null);
+        Assert.Equal(0, seats.GetOveragePercent());
+        Assert.Equal("0", tab.OverageText);
+
+        _vm.StopCommand.Execute(null);
+        Assert.True(tab.CanChangeOverage);
+        tab.OverageText = "10";
+        tab.CommitOverageCommand.Execute(null);
+        Assert.Equal(10, seats.GetOveragePercent());
+    });
+
     /// <summary>A section list with a card open or not.</summary>
     private sealed class Card : ISectionCardState
     {

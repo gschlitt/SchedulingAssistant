@@ -65,6 +65,11 @@ public sealed record WatchChange(
     bool Incomplete = false,
     IReadOnlyList<Section>? JoinedUnusable = null)
 {
+    /// <summary>No change at all (<see cref="IsEmpty"/>), for a watch where only the students it can seat changed.</summary>
+    /// <param name="watchId">The watched tag's id.</param>
+    /// <returns>The empty change.</returns>
+    public static WatchChange None(string watchId) => new(watchId, null, false, 0, null, [], [], [], [], null, [], []);
+
     /// <summary><see cref="JoinedUnusable"/>, empty when null.</summary>
     public IReadOnlyList<Section> UnusableJoiners => JoinedUnusable ?? [];
 

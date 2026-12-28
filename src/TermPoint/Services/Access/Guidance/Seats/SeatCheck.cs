@@ -175,6 +175,52 @@ public static class SeatCheck
         return result;
     }
 
+    /// <summary>
+    /// The most students some watches can seat at once, as <see cref="MostSeated"/> does for one: the watches' numbers
+    /// added up, less the fewest that must go without. Watches not given take no seats.
+    /// </summary>
+    /// <param name="inputs">The timetable, with its seat rules.</param>
+    /// <param name="watches">The watches to seat together (one or more, each with a number of students).</param>
+    /// <param name="seeds">Slates to start from, from an earlier call for the same watches; null for none. They never change the answer.</param>
+    /// <param name="ended">The slates this program ended with, to start a like timetable from.</param>
+    /// <returns>The figure; null when a watch can't be counted, or it was not solved.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="inputs"/> or <paramref name="watches"/> is null.</exception>
+    internal static StudentsSeated? MostSeatedTogether(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, SeatSeeds? seeds,
+        out SeatSeeds? ended)
+    {
+        ArgumentNullException.ThrowIfNull(watches);
+        ended = null;
+        var model = SeatModel.Build(inputs, watches, seeds);
+        if (watches.Count == 0 || model.Counted.Count != watches.Count) return null;
+        var seating = Solve(model, model.Counted, mostSeated: true);
+        ended = SeatSeeds.From(model.Counted.Select((w, i) => (w.WatchId, seating.Slates[i])));
+        return Figure(seating, model.Counted);
+    }
+
+    /// <summary>
+    /// <see cref="MostSeatedTogether(AccessInputs, IReadOnlyList{AccessWatch}, SeatSeeds?, out SeatSeeds?)"/> for some
+    /// watches of a model that is already built.
+    /// </summary>
+    /// <param name="model">The seat model.</param>
+    /// <param name="watchIds">The watches to seat together.</param>
+    /// <param name="memo">Work shared between states of one press; null computes it.</param>
+    /// <returns>The figure; null when a watch is not counted, or it was not solved.</returns>
+    internal static StudentsSeated? MostSeatedTogether(SeatModel model, IReadOnlyCollection<string> watchIds, SeatMemo? memo)
+    {
+        var watches = model.Counted.Where(w => watchIds.Contains(w.WatchId)).ToList();
+        if (watches.Count == 0 || watches.Count != watchIds.Count) return null;
+        StudentsSeated? Work() => Figure(Solve(model, watches, mostSeated: true), watches);
+        return memo is null ? Work() : memo.Seated(SeatKeys.Together(watches.Select(model.AloneKey)), Work);
+    }
+
+    /// <summary>The students a "most seated" program seats; null when it was not solved.</summary>
+    private static StudentsSeated? Figure(Seating seating, IReadOnlyList<CountedWatch> watches)
+    {
+        if (seating.Solution is not { Optimal: true } solution) return null;
+        int students = watches.Sum(w => w.Students);
+        return new StudentsSeated(Math.Max(0, students - SeatFacts.Whole(solution.Objective)), students);
+    }
+
     /// <summary>The stand-in number of students for <see cref="MostHosted"/>: far above any real section's seats.</summary>
     private const int HostProbe = 1_000_000;
 

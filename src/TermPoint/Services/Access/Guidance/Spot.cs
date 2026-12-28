@@ -68,6 +68,21 @@ public sealed record Spot(
         return copy;
     }
 
+    /// <summary>
+    /// A copy of a section moved to a free time: it conflicts with nothing, but keeps its campus, as
+    /// <see cref="WatchSearch.Freed"/> does inside one watch's search. For work that needs a whole timetable (seats).
+    /// Each meeting becomes an empty one at midnight. Removing the meetings instead would also lift the one-campus rule
+    /// (<see cref="CampusRule.IsInPerson"/> needs a meeting), and a move changes a time, never a campus.
+    /// </summary>
+    /// <param name="original">The section.</param>
+    /// <returns>The copy; the original is unchanged.</returns>
+    internal static Section FreedCopy(Section original)
+    {
+        var copy = CopyWith(original, original.Schedule);
+        foreach (var meeting in copy.Schedule) (meeting.StartMinutes, meeting.DurationMinutes) = (0, 0);
+        return copy;
+    }
+
     /// <summary>The copy of a section of the inputs with a new schedule.</summary>
     private static Section CopyOf(AccessInputs inputs, string sectionId, IReadOnlyList<SectionDaySchedule> schedule)
     {

@@ -255,6 +255,9 @@
 		<Style Selector="CheckBox.small:pointerover /template/ Border#SmallBox">
 			<Setter Property="BorderBrush" Value="{StaticResource TextPrimary}" />
 		</Style>
+		<Style Selector="CheckBox.small:disabled">
+			<Setter Property="Opacity" Value="{StaticResource SmallCheckBoxDisabledOpacity}" />
+		</Style>
 
 		<!--
 			Meeting-row dropdown with nothing chosen (it shows "—"). Each dropdown binds Classes.unset

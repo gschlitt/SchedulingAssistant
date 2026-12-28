@@ -103,10 +103,10 @@ public static class SeatHarm
         {
             var already = nowHarms.FirstOrDefault(h => h.Kind == harm.Kind && h.WatchId == harm.WatchId
                 && (h.Cause == ShortCause.Shared) == (harm.Cause == ShortCause.Shared));
-            if (already is null) { added.Add(harm); continue; }
+            if (already is null) { added.Add(WithStudents(harm, now, spot)); continue; }
             if (harm.Kind == HarmKind.SeatShortage)
             {
-                if (harm.SeatsNow > already.SeatsNow) added.Add(harm with { SeatsWas = already.SeatsNow });
+                if (harm.SeatsNow > already.SeatsNow) added.Add(WithStudents(harm with { SeatsWas = already.SeatsNow }, now, spot));
             }
             else if (now.SignupOf(harm.WatchId!) is { } nowRisk && spot.SignupOf(harm.WatchId!) is { } spotRisk
                 && TypicalSignup.Compare(nowRisk, spotRisk) is { Worse: true } step)
@@ -115,6 +115,21 @@ public static class SeatHarm
             }
         }
         return added;
+    }
+
+    /// <summary>
+    /// A seat shortage with the students it leaves with a seat, to show in place of the seats; any other harm as it is.
+    /// Can take as long as a seat check, so it is asked only for harms that are shown.
+    /// </summary>
+    /// <param name="harm">The harm.</param>
+    /// <param name="before">The seat state the harm is measured from.</param>
+    /// <param name="after">The seat state the harm is in.</param>
+    /// <returns>The harm with <see cref="Harm.Seated"/> and <see cref="Harm.SeatedWas"/> set where they are known.</returns>
+    internal static Harm WithStudents(Harm harm, SeatState before, SeatState after)
+    {
+        if (harm.Kind != HarmKind.SeatShortage) return harm;
+        var ids = NamedWatchIds(harm).ToList();
+        return harm with { Seated = after.MostSeated(ids), SeatedWas = before.MostSeated(ids)?.Seated };
     }
 
     /// <summary>

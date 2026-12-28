@@ -26,7 +26,7 @@ public sealed record RouteAnalysis(
     /// <see cref="SeatHarm.Since"/> names it. Seat harms are listed under each watch they name (a shared one under every
     /// member), and the watches they name join <see cref="Checked"/>. The options of a worse watch's problem are its
     /// sections with a time whose move would leave it no worse than at the start (the wireframe's <c>lostProblem</c>);
-    /// when its only harms are seat harms, they are its sections with a time whose freeing (no meetings) leaves no seat
+    /// when its only harms are seat harms, they are its sections with a time whose freeing leaves no seat
     /// harm naming it.
     ///
     /// <para><b>The options are worked out only when read</b> (<see cref="DeferredList{T}"/>). Every section of the watch
@@ -62,7 +62,7 @@ public sealed record RouteAnalysis(
         {
             seats = cache?.SeatsNow
                 ?? (ReferenceEquals(now, route.Inputs) ? route.SeatsAtStart : SeatState.Of(now, route.AllWatches, memo, route.Seeds));
-            seatHarms = SeatHarm.Since(route.SeatsAtStart, seats);
+            seatHarms = SeatHarm.Since(route.SeatsAtStart, seats).Select(h => SeatHarm.WithStudents(h, route.SeatsAtStart, seats)).ToList();
             var named = seatHarms.SelectMany(SeatHarm.NamedWatchIds).ToHashSet(StringComparer.Ordinal);
             watches.AddRange(route.AllWatches.Where(w => named.Contains(w.TagId) && watches.All(x => x.TagId != w.TagId)).ToList());
         }
@@ -103,8 +103,8 @@ public sealed record RouteAnalysis(
         seats is null ? harms : SeatHarm.DropSeatNarrowing(harms, seats);
 
     /// <summary>
-    /// Whether a seat harm still names the watch when a section is freed (given no meetings): the seat state of the
-    /// timetable with the section emptied, compared with the start. The timetable is built through a
+    /// Whether a seat harm still names the watch when a section is freed (<see cref="Spot.FreedCopy"/>): the seat state of the
+    /// timetable with the section free, compared with the start. The timetable is built through a
     /// <see cref="JudgedState"/>, as a spot's is; with a cache, its seat state is the cache's for that state.
     /// </summary>
     private static bool SeatsHarmWhenFreed(RouteStart route, AccessInputs now, Section section, AccessWatch watch, SeatMemo memo,
@@ -112,7 +112,7 @@ public sealed record RouteAnalysis(
     {
         var freed = new JudgedState(now, new Dictionary<string, Section>(StringComparer.Ordinal)
         {
-            [section.Id] = Spot.CopyWith(section, []),
+            [section.Id] = Spot.FreedCopy(section),
         });
         var state = cache?.SeatsIn(freed) ?? SeatState.Of(freed.Inputs, route.AllWatches, memo, route.Seeds);
         return SeatHarm.Since(route.SeatsAtStart, state).Any(h => SeatHarm.NamedWatchIds(h).Contains(watch.TagId));

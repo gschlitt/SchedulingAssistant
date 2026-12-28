@@ -107,6 +107,8 @@
 	<SolidColorBrush x:Key="AccessGridEyeOn" Color="#2B4C7E" />
 	<!--  The tinted banner while pins narrow the slates, and the bar above the grid while a watch is open.  -->
 	<SolidColorBrush x:Key="AccessPinBannerBackground" Color="#EEF4FC" />
+	<!--  The light shading of a route shown in place, under the problem it fixes.  -->
+	<SolidColorBrush x:Key="AccessRouteBackground" Color="#F1F5F9" />
 	<SolidColorBrush x:Key="AccessLegendBackground" Color="#F1F5F9" />
 	<SolidColorBrush x:Key="AccessLegendBorder" Color="#CBD5E1" />
 	<!--  An open watch's picture on the grid: the outline of a section every slate uses (essential by timing).  -->

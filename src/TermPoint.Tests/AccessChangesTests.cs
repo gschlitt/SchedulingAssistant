@@ -275,10 +275,51 @@ public sealed class AccessChangesTests : IDisposable
         Move(_fall, "A", 4, code: "2"); // Thursday: A 2 fits now
         var change = Assert.Single(_state.ChangesSinceStart(_fall));
         Assert.Null(change.FullSlate);
-        Assert.Equal("1 → 2 full slates · Slates no longer all use A 1 · Added access to A 2", LineOf(_fall));
+        Assert.Equal("Slates no longer all use A 1 · Added access to A 2 · 1 → 2 full slates", LineOf(_fall));
 
         Move(_fall, "A", 2, code: "2"); // back on Tuesday: net nothing
         Assert.Empty(_state.ChangesSinceStart(_fall));
+    }
+
+    /// <summary>
+    /// The students a watch can seat, at its starting point and now (Greg, 2026-12-27: they lead the blue line, the full
+    /// slates end it): followed through a move, a loss of the full slate and a change of capacity alone, and started
+    /// afresh by a save.
+    /// </summary>
+    [Fact]
+    public void AChangeInStudents_LeadsTheBlueLine()
+    {
+        void Cap(string code, int cap)
+        {
+            var s = Get(_fall, "A", code);
+            s.Capacity = cap;
+            _sectionRepo.Update(s);
+            _store.Reload(_sectionRepo, [_fall]);
+        }
+        (int, int)? Students() => _state.StudentsChange(_fall, _tag.Id);
+        string? Line() => AccessText.ChangeLine(_state.Current.Semesters[_fall].Inputs,
+            _state.ChangesSinceStart(_fall).SingleOrDefault() ?? WatchChange.None(_tag.Id), false, AccessText.StudentsChangeText(Students())).Line;
+
+        AddSection(_fall, "A", "2", 2);   // on B 1's day: stranded
+        Cap("1", 30);
+        Cap("2", 18);
+        _signals.RaiseSaveCompleted();
+        Assert.Null(Students());
+
+        Move(_fall, "A", 4, code: "2");
+        Assert.Equal((30, 48), Students());
+        Assert.Equal("30 → 48 students · Slates no longer all use A 1 · Added access to A 2 · 1 → 2 full slates", Line());
+
+        Cap("1", 25);
+        Assert.Equal((30, 43), Students());
+        _signals.RaiseSaveCompleted();
+        Assert.Null(Students());
+        Cap("1", 20);
+        Assert.Empty(_state.ChangesSinceStart(_fall));
+        Assert.Equal("43 → 38 students", Line());
+
+        Move(_fall, "B", 3);   // onto C 1: no full slate
+        Assert.StartsWith("43 → 0 students · No full slate now", Line());
     }
 
     [Fact]

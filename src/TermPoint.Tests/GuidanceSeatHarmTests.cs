@@ -359,6 +359,7 @@ public sealed class GuidanceSeatHarmTests
         Assert.Equal("A", harm.WatchId);
         Assert.Equal(["B"], harm.WithWatchIds);
         Assert.Equal(6, harm.SeatsNow);
+        Assert.Equal((new StudentsSeated(10, 16), 16), (harm.Seated, harm.SeatedWas));   // both watches' students, in P1's 10 seats
         Assert.Contains(analysis.WorseThanStart["A"], h => h.Kind == HarmKind.SeatShortage);
         var problem = analysis.WorseProblems.Single(p => p.WatchId == "B");
         // Listing the options is slow for seat harms, so the analysis must not do it: only reading them does.
@@ -368,6 +369,29 @@ public sealed class GuidanceSeatHarmTests
         Assert.Equal(["X P1"], problem.SectionIds);
         Assert.Null(analysis.Current);
         Assert.False(analysis.AtFinish);
+    }
+
+    /// <summary>
+    /// The students a seat harm is shown in: from the timetable now, not the route's start, when now is already worse.
+    /// A has 25 students and three labs of 10: with P2 stranded 20 have a seat, with P3 stranded too 10.
+    /// </summary>
+    [Fact]
+    public void ANewShortage_CountsStudentsFromTheTimetableNow()
+    {
+        var start = In(
+        [
+            S("X", "L1", Lecture, At(0, 9, 10), null, "A"),
+            S("X", "P1", Lab, At(1, 9, 10), 10, "A"), S("X", "P2", Lab, At(2, 9, 10), 10, "A"), S("X", "P3", Lab, At(3, 9, 10), 10, "A"),
+        ], Crs("X", Lecture, Lab));
+        var now = Moved(start, "X P2", At(0, 9, 10));
+        var spot = Moved(now, "X P3", At(0, 9, 10));
+        SeatState Of(AccessInputs inputs) => SeatState.SeatsOnly(inputs, [W("A", 25)], null, null).State;
+
+        var harm = Assert.Single(SeatHarm.New(Of(start), Of(now), Of(spot)));
+
+        Assert.Equal((5, 15), (harm.SeatsWas, harm.SeatsNow));
+        Assert.Equal((new StudentsSeated(10, 25), 20), (harm.Seated, harm.SeatedWas));
+        Assert.True(harm.SameAs(harm with { Seated = null, SeatedWas = null }));   // for showing only
     }
 
     /// <summary>The new fields count in <c>SameAs</c>: every one, lists in order, risk figures within a tiny tolerance.</summary>

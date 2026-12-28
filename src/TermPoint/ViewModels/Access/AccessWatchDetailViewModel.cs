@@ -5,6 +5,7 @@ using TermPoint.Data.Repositories;
 using TermPoint.Services;
 using TermPoint.Models;
 using TermPoint.Services.Access;
+using TermPoint.Services.Access.Guidance;
 using TermPoint.ViewModels.Management;
 
 namespace TermPoint.ViewModels.Access;
@@ -30,6 +31,24 @@ public sealed partial class AccessFlagViewModel : ObservableObject
 
     /// <summary>The numbered "Why" lines of a stranded section whose narrative has two or more steps; empty otherwise.</summary>
     public IReadOnlyList<string> WhyLines { get; }
+
+    /// <summary>"I want to fix this" and the sections that could move, for a line that is one of the watch's problems; null for any other.</summary>
+    public AccessProblemViewModel? Problem { get; init; }
+
+    /// <summary>
+    /// The route that is on, when it fixes this line's problem: it shows in place under the line (Greg, 2026-12-27). Null
+    /// for every other line. Set while the lines are built, before they show.
+    /// </summary>
+    public GridView.GuidanceRouteViewModel? Route { get; internal set; }
+
+    /// <summary>False for the line that only holds <see cref="Route"/>, once the problem it fixes is gone from the list.</summary>
+    public bool HasText => Text.Length > 0;
+
+    /// <summary>
+    /// Whether "I want to fix this" and the sections that could move show. Not while the route shows the same sections
+    /// itself, which it does until its first step.
+    /// </summary>
+    public bool ShowsProblem => Problem is { HasOptions: true } && Route is not { HasSteps: false };
 
     /// <summary>
     /// True while the "Why" list is shown: exactly one section is selected, it is <see cref="SectionId"/>, and there are
@@ -227,6 +246,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
     private string? _openKey;
     private bool _multiCampus;
     private readonly Action<IReadOnlySet<string>> _onSelectionChanged;
+    private readonly WatchProblemList? _problems;
 
     /// <summary>Raised when the user asks to go back (to the list, or to Check all courses in check mode).</summary>
     public event Action? BackRequested;
@@ -294,46 +314,41 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
     /// <summary>The flags: stranded sections, cautions, missing components, sections with no type, mismatches.</summary>
     public ObservableCollection<AccessFlagViewModel> Flags { get; } = [];
 
+    /// <summary>How many flags show before the rest are folded away (Greg, 2026-12-27: a watch may have a great many).</summary>
+    public const int MaxFlagsShown = 5;
+
+    /// <summary>The flags that show: all of <see cref="Flags"/>, or the first <see cref="MaxFlagsShown"/>.</summary>
+    [ObservableProperty] private IReadOnlyList<AccessFlagViewModel> _visibleFlags = [];
+
+    /// <summary>Whether there are more flags than <see cref="MaxFlagsShown"/>.</summary>
+    [ObservableProperty] private bool _hasMoreFlags;
+
+    /// <summary>Whether the user opened the rest of a long list; forgotten when another watch opens.</summary>
+    [ObservableProperty] private bool _isShowingAllFlags;
+
+    /// <summary>The link under the flags: "17 more problems", or "Show fewer problems" once open.</summary>
+    [ObservableProperty] private string _moreFlagsText = string.Empty;
+
+    /// <summary>Shows or folds away the flags after the first <see cref="MaxFlagsShown"/>.</summary>
+    [RelayCommand]
+    private void ToggleMoreFlags()
+    {
+        IsShowingAllFlags = !IsShowingAllFlags;
+        ShowFlags();
+    }
+
+    /// <summary>Where in <see cref="Flags"/> the route last showed, so it stays there once its problem is fixed and gone.</summary>
+    private int _routeAt;
+
     /// <summary>
-    /// The suggested moves, best first, as the lines of "Moves that would help" (Greg, 2026-11-27: the same moves as
-    /// the grid's lines); empty when there are none. Each is <see cref="Helpers.InlineFormatter"/> markup with links.
-    /// </summary>
-    [ObservableProperty] private IReadOnlyList<string> _suggestions = [];
-
-    /// <summary>Whether <see cref="Suggestions"/> has moves to show (the heading and list show).</summary>
-    [ObservableProperty] private bool _hasSuggestions;
-
-    /// <summary>The heading of the suggested moves.</summary>
-    public string MovesHeadingText => AccessText.MovesHeadingText;
-
-    /// <summary>
-    /// "It would take three or more moves…" in place of the moves, so an empty moves area isn't taken for a fault;
+    /// "It would take three or more moves…" when no section that could move is offered, so that isn't taken for a fault;
     /// null when it doesn't apply (<see cref="Analysis.NeedsThreeOrMoreMoves"/>).
     /// </summary>
     [ObservableProperty] private string? _noSmallFixText;
 
-    /// <summary>The label of the box that draws the suggested moves on the grid.</summary>
-    public string ShowMovesOnGridText => AccessText.ShowMovesOnGridText;
-
-    /// <summary>True when the "Show on grid" box shows: a watch (not a course checked alone) with moves to suggest.</summary>
-    public bool CanShowMovesOnGrid => HasSuggestions && !IsCheckMode;
-
     /// <summary>
-    /// The "Show on grid" box beside "Moves that might help": draws this watch's suggested moves as lines on the
-    /// grid (<see cref="AccessState.SetShowMoves"/>). Off by default and never saved; closing the watch turns it off.
-    /// </summary>
-    public bool ShowMovesOnGrid
-    {
-        get => !_picture.IsCourseOnly && _picture.TagId is { } t && _state.IsShowingMoves(t);
-        set => _state.SetShowMoves(value && !_picture.IsCourseOnly ? _picture.TagId : null);
-    }
-
-    /// <summary>The hover of a suggested move: what "a free time" means.</summary>
-    public string FreeTimeTip => AccessText.FreeTimeTip;
-
-    /// <summary>
-    /// The "Why" list of the selected section when it is one a suggested move offers to move (shown under the
-    /// suggestions); empty otherwise.
+    /// The "Why" list of the selected section when it is one a suggested move offers to move (its tile's
+    /// hover says to click it for this); empty otherwise.
     /// </summary>
     [ObservableProperty] private IReadOnlyList<string> _moveWhyLines = [];
 
@@ -665,10 +680,12 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
     /// <param name="semesters">The loaded semesters (their names, for the switch).</param>
     /// <param name="campusRepo">Campus names for the sentences.</param>
     /// <param name="sectionStore">Selects a section when its name is clicked in the detail.</param>
+    /// <param name="problems">The watch's problems with "I want to fix this"; null for none (some tests).</param>
     public AccessWatchDetailViewModel(
         AccessPicture picture, AccessState state, AccessWatchToggler toggler, SemesterContext semesters, ICampusRepository campusRepo,
-        SectionStore sectionStore)
+        SectionStore sectionStore, WatchProblemList? problems = null)
     {
+        _problems = problems;
         _sectionStore = sectionStore;
         SelectSectionCommand = new RelayCommand<string?>(SelectSection);
         _picture = picture;
@@ -691,6 +708,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         _state.Changed += Refresh;
         _state.SeatsChanged += Refresh;
         _toggler.CanToggleChanged += Refresh;
+        if (_problems is not null) _problems.Changed += Refresh;
         Refresh();
     }
 
@@ -703,6 +721,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         _state.Changed -= Refresh;
         _state.SeatsChanged -= Refresh;
         _toggler.CanToggleChanged -= Refresh;
+        if (_problems is not null) _problems.Changed -= Refresh;
     }
 
     /// <summary>Selects the section a clicked section link names; ignores any other target.</summary>
@@ -755,6 +774,8 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
             _openKey = key;
             _expanded.Clear();
             IsFoldOpen = false;
+            IsShowingAllFlags = false;
+            _routeAt = 0;
             LastErrorMessage = null;
         }
 
@@ -778,7 +799,8 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
             phrases.Add($"{AccessText.Plural(a.PinnedSectionIds.Count, "section", "sections")} pinned");
         // A watch leads with its seats in place of the full slates (Greg, 2026-12-21); a course checked alone keeps them.
         HealthPhrase? seats = !check && _picture.Semester is { } shown && _picture.TagId is { } watchId
-            ? AccessText.HostedPhrase(_state.HostedOf(shown.SemesterId, watchId), _state.SeatsPending, shown.WatchName)
+            ? AccessText.HostedPhrase(_state.HostedOf(shown.SemesterId, watchId), _state.SeatsPending, shown.WatchName,
+                shown.Inputs.SeatRules.OveragePercent, _picture.Watch?.Watch.Students)
             : null;
         phrases.AddRange(AccessText.HealthPhrases(inputs, a, CampusName, cautions, watchName: check ? null : name, courseAlone: check, seats: seats));
         if (PermittedOverlapsPhrase(inputs) is { } permits) phrases.Add(permits);
@@ -786,18 +808,12 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
             i < phrases.Count - 1 ? " · " : string.Empty)).ToList();
         HealthLine = AccessText.Plain(string.Join(" · ", phrases.Select(p => p.Text)));
 
-        // The suggested moves, with what each would do for the other watches (a course checked alone names none).
-        var semester = _picture.Semester;
-        string watchName = check ? name : AccessText.Bold(name);
-        Suggestions = tooLarge ? [] : a.Suggestions.Moves.Select(m => AccessText.SuggestionLine(inputs, m, watchName,
-            !check && semester is not null && _picture.TagId is { } tagId ? semester.EffectsElsewhere(tagId, m) : [])).ToList();
-        HasSuggestions = Suggestions.Count > 0;
-        NoSmallFixText = !tooLarge && !HasSuggestions && a.NeedsThreeOrMoreMoves ? AccessText.ThreeOrMoreMovesText : null;
-        OnPropertyChanged(nameof(CanShowMovesOnGrid));
-        OnPropertyChanged(nameof(ShowMovesOnGrid));
+        NoSmallFixText = !tooLarge && a.Suggestions.Moves.Count == 0 && a.NeedsThreeOrMoreMoves ? AccessText.ThreeOrMoreMovesText : null;
 
         RebuildPins(inputs);
         RebuildFlags(inputs, a, cautions, name, check, CampusName, tooLarge);
+        PlaceRoute(check);
+        ShowFlags();
         ShowUntagged = !check && !tooLarge && a.HasUntaggedSections;
         RebuildCourses(inputs, a);
 
@@ -829,13 +845,10 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         HasSemesterChoice = false;
         HealthPhrases = [];
         HealthLine = string.Empty;
-        Suggestions = [];
-        HasSuggestions = false;
-        OnPropertyChanged(nameof(CanShowMovesOnGrid));
-        OnPropertyChanged(nameof(ShowMovesOnGrid));
         PinChips.Clear();
         HasPins = false;
         Flags.Clear();
+        ShowFlags();
         _moveWhy = [];
         MoveWhyLines = [];
         IsMoveWhyShown = false;
@@ -890,9 +903,17 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
             if (a.Reasons.MoveReasonFor(section) is { } reason
                 && AccessText.MoveWhyLines(inputs, a, section, reason) is { Count: > 0 } lines)
                 _moveWhy.TryAdd(section.Id, lines);
+        var problems = ProblemsOf(a, check).ToList();
         foreach (var s in a.StrandedSections)
+        {
+            var problem = problems.FirstOrDefault(p =>
+                p.Problem.Kind is RouteProblemKind.Stranded or RouteProblemKind.EveryFixStranded && p.Problem.SectionIds.Contains(s.Id));
+            if (problem is not null) problems.Remove(problem);
             Flags.Add(new AccessFlagViewModel(AccessText.StrandedFlagText(inputs, a, s, name, check, campusName), false,
-                s.Id, AccessText.WhyLines(inputs, a, s)));
+                s.Id, AccessText.WhyLines(inputs, a, s)) { Problem = problem });
+        }
+        foreach (var p in problems)
+            Flags.Add(new AccessFlagViewModel(AccessText.ProblemLine(_picture.Semester!, p.Problem, p.Seats), false) { Problem = p });
         foreach (var c in cautions)
             Flags.Add(new AccessFlagViewModel(AccessText.CautionText(inputs, c), true));
         foreach (var m in a.MissingComponents)
@@ -909,6 +930,55 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         }
         ShowWhyOfSelection();
     }
+
+    /// <summary>
+    /// Puts the route that is on under the problem it fixes. When that problem is not listed (it is fixed, or the
+    /// problems of a changed timetable are still being worked out) the route keeps its place, on a line of its own: it
+    /// still says what was done and has the ways out.
+    /// </summary>
+    /// <param name="check">Whether a course is checked alone.</param>
+    private void PlaceRoute(bool check)
+    {
+        if (check || _picture.Semester is not { } semester || _picture.TagId is not { } tagId
+            || _problems?.RouteFixing(semester.SemesterId, tagId) is not { FixingProblem: { } fixing } route)
+            return;
+        bool stranded = fixing.Kind is RouteProblemKind.Stranded or RouteProblemKind.EveryFixStranded;
+        var line = Flags.FirstOrDefault(f => f.Problem is { } p && WatchProblemList.IsSame(p.Problem, fixing))
+            ?? Flags.FirstOrDefault(f => stranded && f.SectionId is { } id && fixing.SectionIds.Contains(id));
+        if (line is null)
+            Flags.Insert(Math.Min(_routeAt, Flags.Count), line = new AccessFlagViewModel(string.Empty, false));
+        line.Route = route;
+        _routeAt = Flags.IndexOf(line);
+    }
+
+    /// <summary>
+    /// Sets <see cref="VisibleFlags"/> and the link under them from <see cref="Flags"/>. A long list opens by itself when
+    /// the route is further down, so the route is never folded away.
+    /// </summary>
+    private void ShowFlags()
+    {
+        // the line that only holds the route is no problem, so it takes no place from one
+        int limit = MaxFlagsShown + Flags.Count(f => !f.HasText);
+        HasMoreFlags = Flags.Count > limit;
+        if (HasMoreFlags && Flags.Skip(limit).Any(f => f.Route is not null)) IsShowingAllFlags = true;
+        VisibleFlags = (IsShowingAllFlags ? Flags : Flags.Take(limit)).ToList();
+        MoreFlagsText = !HasMoreFlags ? string.Empty : IsShowingAllFlags ? AccessText.FewerProblemsText : AccessText.MoreProblemsText(Flags.Count - limit);
+    }
+
+    /// <summary>
+    /// The open watch's problems, to put beside its flags. None while the detail looks at something other than the whole
+    /// watch (a course checked alone, a few ticked courses, pins): the problems are the watch's own. A missing full slate
+    /// that no single move brings nearer is left out: <see cref="NoSmallFixText"/> says it.
+    /// </summary>
+    /// <param name="a">The analysis shown.</param>
+    /// <param name="check">Whether a course is checked alone.</param>
+    /// <returns>The problems; empty while they are being worked out.</returns>
+    private IEnumerable<AccessProblemViewModel> ProblemsOf(Analysis a, bool check) =>
+        _problems is null || check || a.IsSubset || a.PinnedSectionIds.Count > 0
+        || _picture.Semester is not { } semester || _picture.TagId is not { } tagId
+            ? []
+            : _problems.For(semester, tagId, SelectSectionCommand)
+                .Where(p => p.Problem.Kind != RouteProblemKind.NoFullSlate || p.HasOptions);
 
     /// <summary>Shows the "Why" list of the stranded section that is the one selected section, and hides the others.</summary>
     private void ShowWhyOfSelection()

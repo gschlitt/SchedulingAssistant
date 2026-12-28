@@ -14,6 +14,7 @@ namespace TermPoint.Services.Access.Guidance;
 /// whole seats) and which candidates clash (<see cref="SeatKeys.Alone"/>). Those fix the watch's full slates, so the key
 /// stands for the slate set without listing it.</item>
 /// <item>A group's <b>together</b> program: its members' alone keys in order. A group of one watch is its alone program.</item>
+/// <item>The <b>most students seated</b> for some watches: the key of their together (or alone) program.</item>
 /// <item>A group's <b>typical signup</b>: its together key (which stands for its members' slate sets), plus each of its course parts' outside students and its
 /// sections with their seats, plus the number of runs. Which of the group's watches are ticked is not in the key: every
 /// member signs up the same way, and the ticked ones are picked out afterwards.</item>
@@ -39,6 +40,7 @@ public sealed class SeatMemo
     private readonly ConcurrentDictionary<string, Lazy<SeatCheck.Seating>> _seatings = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<SignupRuns>> _groupSignups = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Lazy<SignupRisk>> _evenShares = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<StudentsSeated?>> _seated = new(StringComparer.Ordinal);
     private int _solves;
     private int _simulations;
 
@@ -58,6 +60,13 @@ public sealed class SeatMemo
             Interlocked.Increment(ref _solves);
             return solve();
         })).Value;
+
+    /// <summary>The most students a seat program's watches can seat, worked out once per key (the program's own key, see the class remarks).</summary>
+    /// <param name="key">The program's key.</param>
+    /// <param name="work">Works it out; must not observe a cancellation token.</param>
+    /// <returns>The figure; null when it could not be worked out.</returns>
+    internal StudentsSeated? Seated(string key, Func<StudentsSeated?> work) =>
+        _seated.GetOrAdd(key, _ => new Lazy<StudentsSeated?>(work)).Value;
 
     /// <summary>
     /// A group's signup runs (the students each member leaves without a full slate in each run), made once per key; the

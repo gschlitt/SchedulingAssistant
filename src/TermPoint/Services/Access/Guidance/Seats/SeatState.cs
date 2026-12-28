@@ -62,10 +62,12 @@ public sealed record SeatState(
         ArgumentNullException.ThrowIfNull(watches);
         var model = SeatModel.Build(inputs, watches, seeds);
         var check = SeatCheck.Check(model, memo, out var produced);
+        var figures = memo ?? new SeatMemo();   // so a state asked about the same watches for many places answers once
         var state = new SeatState(check, [], OutsideExposureFinder.Find(inputs, watches, model))
         {
             Seeds = produced,
             SignupsRun = false,
+            MostSeated = ids => SeatCheck.MostSeatedTogether(model, ids, figures),
         };
         return (model, state);
     }
@@ -106,6 +108,12 @@ public sealed record SeatState(
     /// built from those, never from its own.
     /// </summary>
     internal SeatSeeds Seeds { get; init; } = SeatSeeds.Empty;
+
+    /// <summary>
+    /// How many students of some watches can have a seat in this state, seated together; worked out when asked, since only
+    /// a shortage that is shown needs it. Answers null for watches that are not counted, or a state not made from a timetable.
+    /// </summary>
+    internal Func<IReadOnlyCollection<string>, StudentsSeated?> MostSeated { get; init; } = _ => null;
 
     /// <summary>Whether a watch's students are counted in the seat check.</summary>
     /// <param name="watchId">The watch's tag id.</param>

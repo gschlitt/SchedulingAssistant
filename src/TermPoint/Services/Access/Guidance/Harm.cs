@@ -77,6 +77,16 @@ public sealed record Harm(
     double? RiskNow = null,
     int? Cohort = null)
 {
+    /// <summary>
+    /// For <see cref="HarmKind.SeatShortage"/>: how many students of the watches it names can have a seat now. Only for
+    /// showing (Greg, 2026-12-27: students, as in the problem list): what counts as harm is judged in whole seats, so
+    /// this is no part of <see cref="SameAs"/>. Null when it was not worked out.
+    /// </summary>
+    public StudentsSeated? Seated { get; init; }
+
+    /// <summary>For <see cref="HarmKind.SeatShortage"/>: the students of the same watches that could have a seat before; null when it was not worked out.</summary>
+    public int? SeatedWas { get; init; }
+
     /// <summary>How close two narrowing shortfalls must be to be the same finding.</summary>
     private const double ShortfallTolerance = 1e-9;
 

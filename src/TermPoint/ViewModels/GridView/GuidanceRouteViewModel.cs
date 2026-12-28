@@ -101,7 +101,7 @@ public sealed record RouteStep(int Number, string Label, long? NextId)
 /// everything works as before.</para>
 ///
 /// <para><b>The route's page</b> (Greg, 2026-12-22, as in the wireframe access-route-r2). The route shows as a page of the
-/// Access tab: the heading and what is next, the watches it checks against the route's start (<see cref="CheckingRows"/>),
+/// Access tab, or in place under the problem it fixes (<see cref="FixingProblem"/>): the heading and what is next, the watches it checks against the route's start (<see cref="CheckingRows"/>),
 /// the steps (<see cref="Steps"/>) and the ways out. The bar under the grid stays only for the map
 /// (<see cref="ShowsBar"/>). The steps are the undo steps recorded since the route began, so backing out is the app's own
 /// undo and there is no new write path; edits made elsewhere meanwhile are steps too (charter, principle 7). A save
@@ -203,6 +203,16 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     private bool _isActive;
 
     /// <summary>
+    /// The watch's problem a route begun with "I want to fix this" fixes; null for "I need to move this". Such a route
+    /// shows in place under the problem in the watch's detail, any other on the Access tab's route page (Greg,
+    /// 2026-12-27). Set before <see cref="IsActive"/> is announced.
+    /// </summary>
+    public RouteProblem? FixingProblem { get; private set; }
+
+    /// <summary>The semester of the route that is on; null for none. Set before <see cref="IsActive"/> is announced.</summary>
+    public string? SemesterId => _semesterId;
+
+    /// <summary>
     /// Whether the bar under the grid shows: only with the map on, whose places have nowhere else to say what they would
     /// do. Users never see it (Greg, 2026-12-22: the route's page in the Access tab says the rest).
     /// </summary>
@@ -224,9 +234,21 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// <summary>The route's steps, oldest first.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSteps))]
+    [NotifyPropertyChangedFor(nameof(ShowsOptions))]
     [NotifyPropertyChangedFor(nameof(BackToStartTip))]
     [NotifyCanExecuteChangedFor(nameof(BackToStartCommand))]
     private IReadOnlyList<RouteStep> _steps = [];
+
+    /// <summary>For a route to fix a watch's problem: the sections that could move, as in the watch's detail; else empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsOptions))]
+    private IReadOnlyList<AccessOptionLineViewModel> _optionLines = [];
+
+    /// <summary>Whether <see cref="OptionLines"/> show: only until the first step, since they describe the timetable before it.</summary>
+    public bool ShowsOptions => OptionLines.Count > 0 && !HasSteps;
+
+    /// <summary>The heading over <see cref="OptionLines"/>.</summary>
+    public string OptionsHeading => AccessText.CouldMoveText;
 
     /// <summary>Whether the route has a step.</summary>
     public bool HasSteps => Steps.Count > 0;
@@ -327,33 +349,81 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// starts at the same time, keeping their days (Alt held while right-clicking; Greg, 2026-12-15).
     /// </param>
     public void Start(SemesterAccess semester, string sectionId, int meetingIndex, IReadOnlyList<LegalStartTime> legal, string heading,
-        bool moveAlone = true)
+        bool moveAlone = true) =>
+        Begin(semester, legal, _ => heading, (sectionId, meetingIndex, moveAlone),
+            () => RouteProblem.Declared(semester.Inputs.Sections.First(s => s.Id == sectionId), meetingIndex));
+
+    /// <summary>
+    /// Starts a route to fix a watch's problem ("I want to fix this", Greg, 2026-12-27). A route already on is replaced.
+    /// No meeting counts as clicked, since any of the problem's options may be the one dragged; the page lists them until
+    /// the first step.
+    /// </summary>
+    /// <param name="semester">The semester's access results the problem was found in.</param>
+    /// <param name="problem">The problem.</param>
+    /// <param name="legal">The academic year's legal start times.</param>
+    /// <param name="options">The sections that could move, as lines; may still be being worked out.</param>
+    public void StartFixing(SemesterAccess semester, RouteProblem problem, IReadOnlyList<LegalStartTime> legal,
+        Task<IReadOnlyList<AccessOptionLineViewModel>> options)
+    {
+        Begin(semester, legal, names => GuidanceText.FixHeading(problem, names), null, () => problem, problem);
+        _ = ShowOptionsAsync(_generation, options);
+    }
+
+    /// <summary>Shows the sections that could move once their lines are ready. The page does without them when that fails.</summary>
+    /// <param name="generation">The route's generation; nothing is shown if it was stopped or replaced meanwhile.</param>
+    /// <param name="options">The lines.</param>
+    private async Task ShowOptionsAsync(int generation, Task<IReadOnlyList<AccessOptionLineViewModel>> options)
+    {
+        try
+        {
+            var lines = await options;
+            if (generation == _generation) OptionLines = lines;
+        }
+        catch (Exception ex)
+        {
+            App.Logger.LogError(ex, "GuidanceRouteViewModel.ShowOptionsAsync");
+        }
+    }
+
+    /// <summary>What <see cref="Start"/> and <see cref="StartFixing"/> share: shows the page and sets the route up in the background.</summary>
+    /// <param name="semester">The semester's access results.</param>
+    /// <param name="legal">The academic year's legal start times.</param>
+    /// <param name="heading">Words the page's heading.</param>
+    /// <param name="firstMap">The meeting the route began with; null for a watch's problem.</param>
+    /// <param name="root">Gives the route's problem; called on the thread pool.</param>
+    /// <param name="fixing">The watch's problem the route fixes; null for "I need to move this".</param>
+    private void Begin(SemesterAccess semester, IReadOnlyList<LegalStartTime> legal, Func<GuidanceNames, string> heading,
+        (string SectionId, int MeetingIndex, bool Alone)? firstMap, Func<RouteProblem> root, RouteProblem? fixing = null)
     {
         Stop();
         int generation = _generation;
         _lastStepBefore = _history?.UndoableSteps.FirstOrDefault()?.Id ?? 0;
         _savedAtStart = _history?.LastSaveTime ?? default;
+        _semesterId = semester.SemesterId;
+        FixingProblem = fixing;
         IsActive = true;
-        _baseHeading = heading;
+        _names = BuildNames(semester);
+        _baseHeading = heading(_names);
         _alsoFixingText = string.Empty;
         UpdateHeading();
         BarText = GuidanceText.WorkingThisOut;
-        _semesterId = semester.SemesterId;
-        _firstMap = (sectionId, meetingIndex, moveAlone);
-        _names = BuildNames(semester);
-        _ = StartAsync(generation, semester, sectionId, meetingIndex, legal);
+        _firstMap = firstMap;
+        _ = StartAsync(generation, semester, root, legal);
     }
 
     /// <summary>Sets the route up on the thread pool, then shows the hint.</summary>
-    private async Task StartAsync(int generation, SemesterAccess semester, string sectionId, int meetingIndex, IReadOnlyList<LegalStartTime> legal)
+    /// <param name="generation">The route's generation; nothing is shown if it was stopped or replaced meanwhile.</param>
+    /// <param name="semester">The semester's access results.</param>
+    /// <param name="root">Gives the route's problem.</param>
+    /// <param name="legal">The academic year's legal start times.</param>
+    private async Task StartAsync(int generation, SemesterAccess semester, Func<RouteProblem> root, IReadOnlyList<LegalStartTime> legal)
     {
         try
         {
             var watches = semester.Watches.Select(w => w.Watch).ToList();
             var route = await Task.Run(() =>
             {
-                var section = semester.Inputs.Sections.First(s => s.Id == sectionId);
-                var r = RouteStart.Begin(semester.Inputs, watches, RouteProblem.Declared(section, meetingIndex), PlacementGrid.Weekdays(legal));
+                var r = RouteStart.Begin(semester.Inputs, watches, root(), PlacementGrid.Weekdays(legal));
                 _ = r.SectionProblems;   // the facts at the start of the section's watches, off the UI thread
                 return r;
             });
@@ -414,7 +484,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             _session = session;
             ShowChecking(standing);
             OnTimetableChanged();   // an edit made while the route was being set up
-            ShowStatus(_showsMap ? GuidanceText.DragHint : GuidanceText.DragHintNoMap);
+            ShowStatus(_showsMap ? GuidanceText.DragHint : _firstMap is null ? GuidanceText.FixHint : GuidanceText.DragHintNoMap);
             // The meeting the route began with counts as clicked: its map shows without a drag (with the map on).
             if (_firstMap is { } first) ShowMap(first.SectionId, first.MeetingIndex, first.Alone);
         }
@@ -456,6 +526,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         CancelDrag();
         _session = null;
         _semesterId = null;
+        FixingProblem = null;
         _pending = Task.CompletedTask;
         _verdicts.Clear();
         _statusLine = string.Empty;
@@ -469,6 +540,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         BarText = string.Empty;
         CheckingRows = [];
         CheckingNote = null;
+        OptionLines = [];
         Steps = [];
         UndoMessage = null;
         EndText = GuidanceText.StopHere;

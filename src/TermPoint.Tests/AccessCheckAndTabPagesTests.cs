@@ -347,25 +347,6 @@ public sealed class AccessCheckAndTabPagesTests : IDisposable
     }
 
     [Fact]
-    public void TheMovesShowOnGridBox_DrawsTheOpenWatchsMoves_AndClosingTurnsItOff()
-    {
-        DoSetup();
-        bool AnySuggestion() => _state.Current.Semesters[_fall].Watches.Single().Marks.Any(m => m.Kind == ConflictMarkKind.Suggestion);
-        Assert.False(AnySuggestion()); // off by default
-
-        var row = _tab.Rows[0];
-        _tab.ToggleExpandCommand.Execute(row);
-        Assert.False(row.Detail!.ShowMovesOnGrid);
-        row.Detail.ShowMovesOnGrid = true;
-        Assert.Equal(_tag.Id, _state.ShowMovesWatchId);
-        Assert.True(AnySuggestion());
-
-        _tab.ToggleExpandCommand.Execute(row); // closing the watch turns the box off
-        Assert.Null(_state.ShowMovesWatchId);
-        Assert.False(AnySuggestion());
-    }
-
-    [Fact]
     public void AWatchOpenedElsewhere_ExpandsItsRow()
     {
         var row = _tab.Rows[0];

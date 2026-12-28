@@ -8,7 +8,7 @@ namespace TermPoint.Tests;
 
 /// <summary>
 /// The approved wording of suggested moves (Greg, 2026-11-27): the grid hover <see cref="AccessText.SuggestionTip"/>,
-/// the panel line <see cref="AccessText.SuggestionLine"/>, <see cref="AccessText.TryMovingText"/>, and the health
+/// <see cref="AccessText.TryMovingText"/>, and the health
 /// line's stranded summary.
 /// </summary>
 public sealed class AccessSuggestionTextTests
@@ -98,7 +98,7 @@ public sealed class AccessSuggestionTextTests
 
     /// <summary>Other watches the move would help are named at the end, each in bold.</summary>
     [Fact]
-    public void Tip_AndLine_NameTheEffectOnOtherWatches()
+    public void Tip_NamesTheEffectOnOtherWatches()
     {
         var (inputs, a) = Run([Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10))]);
         var s = Assert.Single(a.Suggestions.Moves);
@@ -106,43 +106,6 @@ public sealed class AccessSuggestionTextTests
         Assert.Equal("A 1 conflicts with B 1. Moving either out of the way gives **W** a full slate (1 slate)."
                      + " It also frees 2 in **CIVL-Y3**. It also gives **ENVE-Y3** a full slate.",
             AccessText.SuggestionTip(inputs, s, W, other));
-        Assert.Equal("Try moving A 1 or B 1: **W** gets a full slate (1 slate)."
-                     + " It also frees 2 in **CIVL-Y3**. It also gives **ENVE-Y3** a full slate.",
-            AccessText.SuggestionLine(inputs, s, W, other));
-    }
-
-    // ── SuggestionLine, TryMovingText, constants ─────────────────────────────────────────────────
-
-    /// <summary>The panel's line for each kind of suggestion.</summary>
-    [Fact]
-    public void Line_EachKind()
-    {
-        var (inputs, a) = Run(TwoFixes());
-        Assert.Equal("Try moving B 1: **W** gets a full slate (2 slates).",
-            AccessText.SuggestionLine(inputs, a.Suggestions.Moves[0], W, []));
-        Assert.Equal("Try moving A 1: **W** gets a full slate (1 slate, 1 section stranded).",
-            AccessText.SuggestionLine(inputs, a.Suggestions.Moves[1], W, []));
-
-        var (inputs2, frees) = Run(FullSlateWithStranded());
-        Assert.Equal($"Try moving A 1: frees 2 stranded sections (1 {Arrow} 3 slates).",
-            AccessText.SuggestionLine(inputs2, Assert.Single(frees.Suggestions.Moves), W, []));
-
-        var (inputs3, two) = Run([
-            Sec("A", "1", Lecture, At(0, 9, 10)), Sec("B", "1", Lecture, At(0, 9, 10)),
-            Sec("C", "1", Lecture, At(1, 9, 10)), Sec("D", "1", Lecture, At(1, 9, 10)),
-        ]);
-        Assert.Equal("Try moving A 1 or B 1: fixes one of 2 separate problems keeping **W** from a full slate.",
-            AccessText.SuggestionLine(inputs3, two.Suggestions.Moves[0], W, []));
-    }
-
-    /// <summary>The approved fixed texts.</summary>
-    [Fact]
-    public void FixedTexts_AreTheApprovedWording()
-    {
-        Assert.Equal("Moves that might help:", AccessText.MovesHeadingText);
-        Assert.Equal("Show on grid", AccessText.ShowMovesOnGridText);
-        Assert.Equal("What the move gives if the section no longer clashes with other sections of the watches it's in. There may be no such time. Instructors, rooms and other courses aren't checked.",
-            AccessText.FreeTimeTip);
     }
 
     // ── The health line ──────────────────────────────────────────────────────────────────────────

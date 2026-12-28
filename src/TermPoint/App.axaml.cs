@@ -794,6 +794,7 @@ public partial class App : Application
         // and the right-click menu. Built right after AccessState so it drops its cache before any view reloads.
         services.AddSingleton<AccessPicture>();
         // The Access tab beside Workload (desktop and WASM demo).
+        services.AddSingleton<WatchProblemList>();   // the open watch's problems with "I want to fix this"
         services.AddSingleton<AccessWatchDetailViewModel>();
         services.AddSingleton<AccessCheckViewModel>();
         // The "I need to move this" route: started from the grid, shown as a page of the Access tab.

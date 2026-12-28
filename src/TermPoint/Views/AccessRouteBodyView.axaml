@@ -1,0 +1,75 @@
+<UserControl
+	x:Class="TermPoint.Views.AccessRouteBodyView"
+	xmlns="https://github.com/avaloniaui"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:v="using:TermPoint.Views"
+	x:CompileBindings="False">
+
+	<!--
+		The route that is on: what is next, the sections that could move, how the watches compare with its start, its steps.
+		DataContext: GuidanceRouteViewModel. Used in place under the problem being fixed (AccessWatchDetailView; Greg,
+		2026-12-27) and on the route's page ("I need to move this"). The classes it uses come from AccessTabView, as in
+		AccessWatchDetailView.
+	-->
+	<StackPanel Spacing="3">
+		<TextBlock
+			FontSize="{StaticResource FontSizeAccessHeading}"
+			FontWeight="Bold"
+			Foreground="{StaticResource TextPrimary}"
+			Text="{Binding Heading}"
+			TextWrapping="Wrap" />
+		<TextBlock Classes="body" Text="{Binding BarText}" />
+
+		<!--  A route begun with "I want to fix this": the sections that could move, until the first step  -->
+		<StackPanel Margin="0,5,0,0" IsVisible="{Binding ShowsOptions}" Spacing="1">
+			<TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding OptionsHeading}" />
+			<v:AccessOptionLinesView DataContext="{Binding OptionLines}" />
+		</StackPanel>
+
+		<StackPanel Margin="0,5,0,0" IsVisible="{Binding HasChecking}" Spacing="1">
+			<TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding CheckingHeading}" />
+			<ItemsControl ItemsSource="{Binding CheckingRows}">
+				<ItemsControl.ItemTemplate>
+					<DataTemplate>
+						<Grid Margin="0,1" ColumnDefinitions="14,Auto,*">
+							<Panel Margin="0,4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+								<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource AccessDragBoxBadBorder}" IsVisible="{Binding IsWorse}" />
+								<Ellipse Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Fill="{StaticResource GuidanceSpotGreenBorder}" IsVisible="{Binding IsSame}" />
+								<Path Width="{StaticResource GuidancePlaceDotSize}" Height="{StaticResource GuidancePlaceDotSize}" Data="{StaticResource SmallCheckIcon}" IsVisible="{Binding IsBetter}" Stretch="Uniform" Stroke="{StaticResource GuidanceSpotGreenBorder}" StrokeThickness="2" />
+							</Panel>
+							<TextBlock Grid.Column="1" Classes="body" Margin="0,0,8,0" FontWeight="SemiBold" Text="{Binding Name}" />
+							<TextBlock Grid.Column="2" Classes="body" Text="{Binding Reason}" />
+						</Grid>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+			<TextBlock Classes="quiet" IsVisible="{Binding CheckingNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding CheckingNote}" />
+		</StackPanel>
+
+		<StackPanel Margin="0,5,0,0" IsVisible="{Binding HasSteps}" Spacing="1">
+			<TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding StepsHeading}" />
+			<ItemsControl ItemsSource="{Binding Steps}">
+				<ItemsControl.ItemTemplate>
+					<DataTemplate>
+						<Grid Margin="0,1" ColumnDefinitions="Auto,*,Auto">
+							<TextBlock Classes="body" Margin="0,0,5,0" Text="{Binding NumberText}" />
+							<TextBlock Grid.Column="1" Classes="body" Text="{Binding Label}" />
+							<Button
+								Grid.Column="2"
+								Classes="alink"
+								Margin="6,0,0,0"
+								VerticalAlignment="Top"
+								Command="{Binding $parent[ItemsControl].DataContext.BackToCommand}"
+								CommandParameter="{Binding}"
+								IsVisible="{Binding !IsLast}"
+								ToolTip.Tip="{Binding BackTip}">
+								<TextBlock Text="{Binding BackText}" TextDecorations="Underline" />
+							</Button>
+							<TextBlock Grid.Column="2" Classes="quiet" Margin="6,0,0,0" IsVisible="{Binding IsLast}" Text="{Binding HereText}" />
+						</Grid>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+		</StackPanel>
+	</StackPanel>
+</UserControl>

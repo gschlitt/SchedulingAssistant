@@ -44,6 +44,75 @@ public sealed class AccessSetupScreensTests : IDisposable
         AccessStateTestSupport.TabFor(_rig.Fx.Db, _rig.State, new SemesterContext(), _rig.Store,
             new AccessWatchToggler(_rig.Env, _rig.State, _rig.Notifier, () => _rig.CanWrite), service, out _);
 
+    /// <summary>A tab whose over-capacity setting is stored in the rig's database.</summary>
+    private AccessTabViewModel NewTabWithSeats(out AccessSeatSettingsRepository seats)
+    {
+        seats = new AccessSeatSettingsRepository(_rig.Fx.Db);
+        return AccessStateTestSupport.TabFor(_rig.Fx.Db, _rig.State, new SemesterContext(), _rig.Store,
+            new AccessWatchToggler(_rig.Env, _rig.State, _rig.Notifier, () => _rig.CanWrite, seats), _rig.Service(), out _);
+    }
+
+    /// <summary>The over-capacity box saves a whole percent; blank is 0; the box then shows what is saved.</summary>
+    [Fact]
+    public void Overage_IsSaved_AndBlankIsZero()
+    {
+        DoSetup();
+        var tab = NewTabWithSeats(out var seats);
+        Assert.Equal(("0", true), (tab.OverageText, tab.CanChangeOverage));
+
+        tab.OverageText = " 10 ";
+        tab.CommitOverageCommand.Execute(null);
+        Assert.Equal(10, seats.GetOveragePercent());
+        Assert.Equal("10", tab.OverageText);
+
+        tab.OverageText = "";
+        tab.CommitOverageCommand.Execute(null);
+        Assert.Equal(0, seats.GetOveragePercent());
+        Assert.Equal("0", tab.OverageText);
+        Assert.Null(tab.ListErrorMessage);
+    }
+
+    /// <summary>What is no percent from 0 to 100 turns the box red and saves nothing; a redraw keeps what is typed.</summary>
+    [Theory]
+    [InlineData("101")]
+    [InlineData("-1")]
+    [InlineData("2.5")]
+    [InlineData("10%")]
+    public void Overage_ThatIsNoPercent_IsMarkedAndNotSaved(string typed)
+    {
+        DoSetup();
+        var tab = NewTabWithSeats(out var seats);
+        seats.SetOveragePercent(5);
+        tab.Refresh();
+
+        tab.OverageText = typed;
+        tab.CommitOverageCommand.Execute(null);
+        tab.Refresh();
+
+        Assert.True(tab.OverageIsInvalid);
+        Assert.Equal(typed, tab.OverageText);
+        Assert.Equal(5, seats.GetOveragePercent());
+    }
+
+    /// <summary>Read-only: nothing is saved, the box goes back and the list says why.</summary>
+    [Fact]
+    public void Overage_ReadOnly_IsRefused()
+    {
+        DoSetup();
+        var tab = NewTabWithSeats(out var seats);
+        _rig.CanWrite = false;
+        tab.Refresh();
+        Assert.False(tab.CanChangeOverage);
+        Assert.Equal(AccessText.ReadOnlyTip, tab.OverageTip);
+
+        tab.OverageText = "10";
+        tab.CommitOverageCommand.Execute(null);
+
+        Assert.Equal(0, seats.GetOveragePercent());
+        Assert.Equal("0", tab.OverageText);
+        Assert.Equal(AccessText.ReadOnlyTip, tab.ListErrorMessage);
+    }
+
     /// <summary>Before the setup the tab invites it (naming the likely components); a read-only computer gets the quiet line; after the setup neither shows.</summary>
     [Fact]
     public void Tab_InvitesTheSetup_UntilItIsDone()
