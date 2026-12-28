@@ -19,7 +19,8 @@ namespace TermPoint.Helpers
     /// attribute values with no XML escaping:</para>
     /// <list type="bullet">
     ///   <item><c>**text**</c> — bold.</item>
-    ///   <item><c>*text*</c> — italic (one asterisk each side, not part of a <c>**</c>).</item>
+    ///   <item><c>*text*</c> — italic (one asterisk each side, not part of a <c>**</c>). The first must not follow a letter or digit, nor
+    ///         come before a space, so names that end in an asterisk ("Lecture*", "Georgia Tech-Atlanta *") stay as they are.</item>
     ///   <item><c>[[text]]</c> or <c>[[text|color]]</c> — a rounded colored "pill" badge.
     ///         color = <c>accent</c>(default)/<c>info</c>/<c>warn</c>/<c>success</c>/<c>neutral</c> or a <c>#hex</c>.</item>
     ///   <item><c>[label](url)</c> — an underlined link; click opens the URL via the OS handler. A target that
@@ -73,10 +74,10 @@ namespace TermPoint.Helpers
         // pill (`[[ ]]`) is tried before link (`[ ]( )`) so the double-bracket wins.
         // The break token matches a real newline OR a literal [br], eating the
         // surrounding horizontal whitespace XAML leaves around it.
-        private static readonly Regex TokenRegex = new(
+        internal static readonly Regex TokenRegex = new(
             @"(?<brk>[ \t]*(?:\n|\[br\])[ \t]*)" +
             @"|(?<bold>\*\*(?<bcontent>.+?)\*\*)" +
-            @"|(?<ital>(?<!\*)\*(?<icontent>[^*\n]+?)\*(?!\*))" +
+            @"|(?<ital>(?<![\w*])\*(?!\s)(?<icontent>[^*\n]+?)(?<!\s)\*(?!\*))" +
             @"|(?<pill>\[\[(?<pcontent>[^\]|]+?)(?:\|(?<pcolor>[^\]]+?))?\]\])" +
             @"|(?<link>\[(?<lcontent>[^\]]+?)\]\((?<href>[^)]+?)\))" +
             @"|(?<color>\{(?<cname>[^{}]*?)\}(?<ccontent>.*?)\{/\})",

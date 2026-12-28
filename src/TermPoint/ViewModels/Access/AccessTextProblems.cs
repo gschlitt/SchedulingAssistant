@@ -76,7 +76,8 @@ public static partial class AccessText
                 string lead = seats is null ? "Not enough seats" : $"Seats for {Count(seats.Seated)} of {Plural(seats.Students, "student", "students")}";
                 return problem.Cause switch
                 {
-                    ShortCause.CourseSmaller => $"{lead}: there are more students than seats in {ManyParts(inputs, sections)}. No move adds seats.",
+                    // approved wording (Greg, 2026-12-27)
+                    ShortCause.CourseSmaller => $"{lead}: there aren't enough seats in {ManyParts(inputs, sections)} to meet the Registration Goal. No move adds seats.",
                     ShortCause.Stranded => $"{lead}: the seats in {ManyNames(inputs, sections)} can't be used, because {(sections.Count == 1 ? "it is" : "they are")} stranded.",
                     ShortCause.Shared => $"{lead} in {JoinAnd([semester.WatchName(problem.WatchId!), .. (problem.WithWatchIds ?? []).Select(semester.WatchName)])}: "
                                          + "they need the same sections.",
@@ -178,7 +179,7 @@ public static partial class AccessText
             var here = gains.FirstOrDefault(g => g.WatchId == problem.WatchId);
             if (here is not null) parts.Add(Plural(here.Count, ownWord, ownWord + "s"));
             var elsewhere = gains.Where(g => g.WatchId != problem.WatchId).ToList();
-            string Several(int n) => parts.Count == 0 ? Plural(n, word, word + "s") : Count(n);
+            string Several(int n) => parts.Count == 0 ? Plural(n, word, PluralWord(word)) : Count(n);
             if (elsewhere.Count > MostNamed) parts.Add($"{Several(elsewhere.Sum(g => g.Count))} in {elsewhere.Count} other watches");
             else foreach (var g in elsewhere) parts.Add($"{Several(g.Count)} in {watchName(g.WatchId)}");
             return JoinAnd(parts);
@@ -273,7 +274,7 @@ public static partial class AccessText
 
     /// <summary>A course part by name: "ENGR120 lecture", or "ENGR120 lectures" for a count other than one.</summary>
     private static string PartName(AccessInputs inputs, PartKey part, int count) =>
-        $"{inputs.CourseCode(part.CourseId)} {PartWord(inputs, part.ComponentTypeId)}{(count == 1 ? string.Empty : "s")}";
+        $"{inputs.CourseCode(part.CourseId)} {(count == 1 ? PartWord(inputs, part.ComponentTypeId) : PluralWord(PartWord(inputs, part.ComponentTypeId)))}";
 
     /// <summary>The course part a section belongs to: its type counts only when its course has two or more components (as in <see cref="ComponentWords"/>).</summary>
     private static PartKey PartOf(AccessInputs inputs, Section section) =>

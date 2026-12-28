@@ -43,7 +43,7 @@ public static partial class AccessText
         string code = first.CourseId is null ? string.Empty : inputs.CourseCode(first.CourseId);
         string? typeId = first.CourseId is not null && inputs.ComponentsOf(first.CourseId).Count >= 2 ? first.SectionTypeId : null;
         string part = PartWord(inputs, typeId);
-        return (code, against.Count > 1 ? part + "s" : part);
+        return (code, against.Count > 1 ? PluralWord(part) : part);
     }
 
     /// <summary>

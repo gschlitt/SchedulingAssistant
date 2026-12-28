@@ -132,8 +132,8 @@ public sealed record StudentsSeated(int Seated, int Students)
 /// <param name="Unlimited">True when some full slate has no capped section at all (or no candidate has a cap): no limit.</param>
 /// <param name="WithOthers">
 /// The most students the watch can hold while every watch it is linked to still seats its number of students (its
-/// minimum); at most <paramref name="Hosted"/>. Null when no linked watch has a number, when their numbers can't be met
-/// (<paramref name="OthersShort"/>), or when it was not worked out. Two watches' figures are not reachable together: each
+/// minimum), or, when they can't (<paramref name="OthersShort"/>), as many of those students in all as they can; at most
+/// <paramref name="Hosted"/>. Null when no linked watch has a number or can seat anyone, or when it was not worked out. Two watches' figures are not reachable together: each
 /// leaves the other only its minimum. Only <see cref="SeatCheck.MostHostedWithOthers"/> fills it.
 /// </param>
 /// <param name="OthersShort">

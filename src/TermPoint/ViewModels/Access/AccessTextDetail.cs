@@ -108,8 +108,8 @@ public static partial class AccessText
     /// section. Null when it can't be worked out (no solver, the solver failed, not checked): the line then says the
     /// full slates as before.
     /// <para>"470 (410) students" when linked watches have a number of students, their minimum: the second figure is the
-    /// most with every one of them at its minimum. When they can't all meet it, "470 students (note)", the note in red,
-    /// and the hover says which (Greg, 2026-12-21).</para>
+    /// most with every one of them at its minimum. When they can't all meet it, they are as near to it as they can get, and
+    /// the line ends with a red "(note)" whose hover says which: "470 (410) students (note)" (Greg, 2026-12-21 and 27).</para>
     /// <para>With a Registration Goal each figure is set against it, "400/450 (325/450) students", and one below the goal
     /// is red (Greg, 2026-12-27).</para>
     /// </summary>
@@ -120,7 +120,9 @@ public static partial class AccessText
     /// <param name="goal">The watch's Registration Goal; null when it has none.</param>
     /// <returns>The phrase, or null.</returns>
     // approved wording (Greg, 2026-12-21: "470 students", "470 (410) students", "470 students (note)",
-    // and the hovers of both figures and the note; 2026-12-27: "at most 10% over capacity"); "400/450 (325/450) students"); and the hover's sentence about the goal; "Counting seats…" and "No seat limit" with its hover are drafts
+    // and the hovers of both figures and the note; 2026-12-27: "at most 10% over capacity",
+    // "400/450 (325/450) students", the hover's sentence about the goal, and "with those watches as close to their minimums as
+    // they can get."). Drafts: "Counting seats…", and "No seat limit" with its hover
     public static HealthPhrase? HostedPhrase(TermPoint.Services.Access.Guidance.WatchHosted? hosted, bool pending,
         Func<string, string> watchName, int overagePercent = 0, int? goal = null)
     {
@@ -139,19 +141,27 @@ public static partial class AccessText
         string unit = (goal ?? n) == 1 ? "student" : "students";
         string goalTip = goal is { } wanted
             ? $"\n\nThis watch's Registration Goal is {Plural(wanted, "student", "students")}. A figure below it is red." : string.Empty;
-        if (hosted.OthersShort is { Count: > 0 } others)
+        var others = hosted.OthersShort ?? [];
+        string line = AgainstGoal(n);
+        if (hosted.WithOthers is { } with)
+        {
+            line += $" ({AgainstGoal(with)})";
+            tip += $"\n\n({N(with)}) {Plural(with, "student", "students")} {canEnroll} This figure allows for registration in " +
+                "courses shared with other watches, " +
+                (others.Count == 0 ? "allowing them to meet their minimums." : "with those watches as close to their minimums as they can get.");
+        }
+        line += $" {unit}";
+        if (others.Count > 0)
         {
             var names = JoinAnd(others.Select(watchName).Order(StringComparer.OrdinalIgnoreCase).ToList());
-            return new HealthPhrase($"{AgainstGoal(n)} {unit} {{{NoteColour}}}(note){{/}}", tip + "\n\n" + (others.Count == 1
+            line += $" {{{NoteColour}}}(note){{/}}";
+            tip += "\n\n" + (others.Count == 1
                 ? $"Note: {names} shares courses with this watch and isn't meeting its minimum yet. It can't seat the number " +
                   "in its Registration Goal box, even with this watch taking no seats."
                 : $"Note: {names} share courses with this watch and aren't all meeting their minimums yet. They can't all seat " +
-                  "the number in their Registration Goal boxes, even with this watch taking no seats.") + goalTip);
+                  "the number in their Registration Goal boxes, even with this watch taking no seats.");
         }
-        if (hosted.WithOthers is not { } with) return new HealthPhrase($"{AgainstGoal(n)} {unit}", tip + goalTip);
-        return new HealthPhrase($"{AgainstGoal(n)} ({AgainstGoal(with)}) {unit}", tip + "\n\n" +
-            $"({N(with)}) {Plural(with, "student", "students")} {canEnroll} This figure allows for registration in courses " +
-            "shared with other watches, allowing them to meet their minimums." + goalTip);
+        return new HealthPhrase(line, tip + goalTip);
     }
 
     /// <summary>The resource key of the note's red (<c>AppColors.axaml</c>).</summary>

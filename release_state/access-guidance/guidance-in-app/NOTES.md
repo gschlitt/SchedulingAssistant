@@ -1664,8 +1664,8 @@ what, or that it is about moving. Approved instead (Greg, 2026-12-27), as UVic n
   watches sharing seats), in the background; typically 0.2 and 0.4 s.
 - *A bottleneck's "Why"* (why each section can't be reached) is not built; a stranded section keeps its 1.2.5 "Why".
 - *Drafts for Greg:* "PHYS111 B07 and B08 are a bottleneck: their students can take only 3 of the 22 ENGR120 lectures." · "Seats for
-  372 of 410 students: the seats in 5 sections can't be used, because they are stranded." · "Seats for 383 of 410 students: there are more
-  students than seats in the CHEM150 labs and CHEM150 lectures. No move adds seats." · "Seats for 402 of 410 students in ENG-Y1 and
+  372 of 410 students: the seats in 5 sections can't be used, because they are stranded." (the CHEM150 "more students than seats" draft
+  was replaced, see below) · "Seats for 402 of 410 students in ENG-Y1 and
   MANU-Y3: they need the same sections." · "Move X: 402 of the 410 students could have a seat, up from 372" · "Move X: no more students
   would be seated" · "Moving any one of the other 39 sections would not seat any more students" (these two approved, Greg, 2026-12-27) · "Seats for 402 of 410 students: the sections that fit together don't have enough seats." · "No full slate: moving one section could
   fix it." · "No full slate: it takes 2 moves, one of them a section below." · "X would be stranded however the full slate is
@@ -1694,8 +1694,20 @@ what, or that it is about moving. Approved instead (Greg, 2026-12-27), as UVic n
 - *Against the goal* (Greg, 2026-12-27, a trial): with a Registration Goal the watch's line reads "400/450 (325/450) students", each
   figure red when below it; without one, as before. The hover's last lines (approved): "This watch's Registration Goal is 450 students. A
   figure below it is red." A watch with no full slate or no seat limit says that instead, without the goal.
+- *The second figure when the others can't meet their goals* (Greg, 2026-12-27: "Yes, build it"). It was dropped, so shared students
+  vanished from the line just when seats were tightest. Now the related watches are held to as many of their goal students in all as
+  they can seat, and this watch gets the most over every way to split that: "185 (185) students (note)". A related watch with no
+  full slate takes no seats and is left out. `MostHostedWithOthers`, `heldShort`; equal to the whole program written out on 300
+  random timetables. Approved wording (Greg, 2026-12-27): the hover's "This figure allows for registration in courses shared with other watches, with those
+  watches as close to their minimums as they can get."
+  *GT, every goal 20 above what the watch holds alone:* NRE-Y1 824 (324), ME-Y1 500 (0); the Y2 and Y3 pairs lose nothing (ME-Y3
+  185 (185)): they share sections, but there are seats enough for both. 1.7 s for all six, in the background.
+- *A watch with too few seats* read oddly (Greg, 2026-12-27: it is not that there are more students than seats, but not enough seats
+  for the goal). Approved wording (Greg, 2026-12-27): "Seats for 45 of 52 students: there aren't enough seats in the NRE3026 supervised laboratories, NRE3316
+  section and NRE3026 lecture to meet the Registration Goal. No move adds seats." GT's type names end in an asterisk ("Lecture*"):
+  `PartWord` drops it, `PluralWord` makes "laboratories", and `InlineFormatter` no longer takes two such names for italics.
 - *The blue change box* leads with students and ends with slates: "30 → 48 students · Added access to ECE340 B03 · 8 → 24 full slates"
   (approved, Greg, 2026-12-27). `AccessState.StudentsChange` compares the starting point's figure with now's; no full slate counts as 0.
   It also speaks when only the students changed (a new capacity). Nothing about students while they are being counted, with no seat
   limit, or once the over-capacity setting changed since the last save.
-- *Tests:* Access and Guidance areas, 955 passed, 10 skipped; both compile checks. The full suite was not run.
+- *Tests:* the full suite passed on commit 700012f (5,835 passed, 134 skipped). The second figure came after it: Access and Guidance areas.

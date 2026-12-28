@@ -252,6 +252,10 @@ public static class SeatCheck
     /// watch: if any are left over, the minimums can't be met and <see cref="WatchHosted.OthersShort"/> says whose. The
     /// second starts from the first one's slates, so it always has an answer, holds the linked watches to their
     /// numbers and seats as many of this watch's students as it can.</para>
+    /// <para>When the minimums can't be met, the second program holds the linked watches to as many of those students as
+    /// they can seat in all (Greg, 2026-12-27: the shared students must not drop out just when seats are tightest). How
+    /// that total is split between them is left open, so the figure is the best for this watch over every split. A linked
+    /// watch with no full slate takes no seats and is left out; with no other left there is no second figure.</para>
     /// </summary>
     /// <param name="inputs">The timetable, with its seat rules.</param>
     /// <param name="watches">Every watch, in any order; one with no number of students asks nothing of the others.</param>
@@ -278,17 +282,22 @@ public static class SeatCheck
             if (others.Count == 0) return h;
             var cannot = others.Where(id => searchStatus[id] == WatchStatus.Incomplete
                 || alone[id].Status == SeatStatus.NoFullSlate || alone[id].Hosted < minimum[id]).ToList();
-            if (cannot.Count > 0) return h with { OthersShort = cannot };
+            if (cannot.Count > 0) h = h with { OthersShort = cannot };
+            // these seat nobody, so they take no seats from this watch
+            others = others.Where(id => searchStatus[id] != WatchStatus.Incomplete && alone[id].Status != SeatStatus.NoFullSlate).ToList();
+            if (others.Count == 0) return h;
             if (others.Any(id => !counted.ContainsKey(id))) return h;   // one can't be checked: no claim about the others
 
             var first = Solve(model, others.Select(id => counted[id]).ToList(), mostSeated: true);
             if (first.Solution is not { Optimal: true }) return h;
-            if (SeatFacts.Whole(first.Solution.Objective) > 0) return h with { OthersShort = others };
+            bool areShort = SeatFacts.Whole(first.Solution.Objective) > 0;
+            if (areShort && h.OthersShort is null) h = h with { OthersShort = others };
 
             var together = others.Select((id, i) => counted[id] with { StartSlates = first.Slates[i] })
                 .Append(counted[h.WatchId] with { Students = most })
                 .OrderBy(w => w.WatchId, StringComparer.Ordinal).ToList();
-            var both = Solve(model, together, mostSeated: true, held: others);
+            var both = Solve(model, together, mostSeated: true, held: others,
+                heldShort: areShort ? first.Solution.Objective + SeatFacts.Tolerance : 0);
             return both.Solution is { Optimal: true }
                 ? h with { WithOthers = Math.Max(0, most - SeatFacts.Whole(both.Solution.Objective)) }
                 : h;
@@ -369,27 +378,30 @@ public static class SeatCheck
     /// <para>With <paramref name="held"/> too, those watches get no "unseated" column, so all their students are
     /// seated. One more seat can then free several others for the rest, so a price may be above 1. Their start slates
     /// must be able to seat them all, or the first round has no answer.</para>
+    /// <para>With <paramref name="heldShort"/> above 0 the held watches may leave that many students unseated in all, at no
+    /// cost: they get unseated columns of cost 0 and one last row that caps their sum. Finding slates does not change.</para>
     /// </summary>
     /// <param name="model">The seat model.</param>
     /// <param name="watches">The counted watches, ordinal by id.</param>
     /// <param name="mostSeated">False for the fewest extra seats; true for the fewest students left unseated.</param>
     /// <param name="held">With <paramref name="mostSeated"/>: the watches whose students must all be seated; null for none.</param>
+    /// <param name="heldShort">How many students of the held watches, added up, may be left unseated all the same.</param>
     /// <returns>
     /// The solved program; a solution that is not optimal when the solver failed or the rounds ran out (the caller
     /// reports <see cref="SeatStatus.SolverFailed"/>); no solution when this build has no solver.
     /// </returns>
     private static Seating Solve(SeatModel model, IReadOnlyList<CountedWatch> watches, bool mostSeated = false,
-        IReadOnlyCollection<string>? held = null)
+        IReadOnlyCollection<string>? held = null, double heldShort = 0)
     {
         var slates = watches.Select(w => w.StartSlates.ToList()).ToList();
         var known = slates.Select(list => list.Select(SlateKey).ToHashSet(StringComparer.Ordinal)).ToList();
         var capped = watches.SelectMany(w => w.Parts.SelectMany(p => p.UsableIds))
             .Where(id => model.SeatsOf(id).HasValue).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
-        var (lp, extras) = BuildProgram(model, watches, slates, capped, mostSeated, held);
+        var (lp, extras) = BuildProgram(model, watches, slates, capped, mostSeated, held, heldShort);
         using var program = SeatSolver.Open(lp, maximize: false);
         if (program is null) return new Seating(null, extras, new Dictionary<string, double>(), Snapshot(slates));
-        // The rows: one per watch, then one per capped section (BuildProgram).
+        // The rows: one per watch, then one per capped section, then the held watches' cap if any (BuildProgram).
         var rowOf = capped.Select((id, k) => (id, Row: watches.Count + k)).ToDictionary(x => x.id, x => x.Row, StringComparer.Ordinal);
 
         for (int round = 0; round < MaxRounds; round++)
@@ -440,13 +452,15 @@ public static class SeatCheck
     /// <param name="slates">The slates so far of each watch, in the watches' order.</param>
     /// <param name="capped">The capped usable sections of the watches, ordinal.</param>
     /// <param name="mostSeated">True for the fewest unseated students instead: an unseated column (cost 1) per watch, no extra seats (see <see cref="Solve"/>).</param>
-    /// <param name="held">The watches that get no unseated column; null for none.</param>
+    /// <param name="held">The watches that get no unseated column (of cost 1); null for none.</param>
+    /// <param name="heldShort">Above 0: how many students of the held watches may be left unseated in all (see <see cref="Solve"/>).</param>
     /// <returns>The program and each extra-seats column (none with <paramref name="mostSeated"/>).</returns>
     private static (LpModel Program, List<(string SectionId, int Column)> Extras) BuildProgram(
         SeatModel model, IReadOnlyList<CountedWatch> watches, List<List<IReadOnlyList<string>>> slates, IReadOnlyList<string> capped,
-        bool mostSeated = false, IReadOnlyCollection<string>? held = null)
+        bool mostSeated = false, IReadOnlyCollection<string>? held = null, double heldShort = 0)
     {
         var lp = new LpModel();
+        var heldUnseated = new List<int>();
         var through = capped.ToDictionary(id => id, _ => new List<int>(), StringComparer.Ordinal);
         for (int w = 0; w < watches.Count; w++)
         {
@@ -459,6 +473,11 @@ public static class SeatCheck
                     if (through.TryGetValue(id, out var list)) list.Add(c);
             }
             if (mostSeated && held?.Contains(watches[w].WatchId) != true) columns.Add(lp.AddColumn(1, 0, double.PositiveInfinity));   // unseated
+            else if (mostSeated && heldShort > 0)
+            {
+                heldUnseated.Add(lp.AddColumn(0, 0, double.PositiveInfinity));
+                columns.Add(heldUnseated[^1]);
+            }
             lp.AddRow(watches[w].Students, watches[w].Students, columns.Select(c => (c, 1.0)));
         }
 
@@ -474,6 +493,7 @@ public static class SeatCheck
             extras.Add((id, e));
             lp.AddRow(double.NegativeInfinity, model.SeatsOf(id)!.Value, through[id].Select(c => (c, 1.0)).Append((e, -1.0)));
         }
+        if (heldUnseated.Count > 0) lp.AddRow(double.NegativeInfinity, heldShort, heldUnseated.Select(c => (c, 1.0)));
         return (lp, extras);
     }
 

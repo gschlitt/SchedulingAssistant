@@ -67,7 +67,9 @@ public sealed class GuidanceHostedWithOthersTests
 
     /// <summary>
     /// Short alone: B needs 120 of 100 seats, so A says so, and B still has its own figure. C, linked to A only through B,
-    /// says so too. A watch with no full slate can't meet any number.
+    /// says so too. The second figure still counts B, at the most it can seat (Greg, 2026-12-27): it fills A's section, and C
+    /// gets what is left when B and A share theirs in the way best for C. A watch with no full slate can't meet any number
+    /// and takes no seats: no second figure.
     /// </summary>
     [Fact]
     public void AnotherWatchThatCantMeetItsMinimum_IsNamed()
@@ -79,15 +81,18 @@ public sealed class GuidanceHostedWithOthersTests
         var hosted = Hosted(inputs, W("A", 10), W("B", 120), W("C", 10));
 
         Assert.Equal(["B"], hosted["A"].OthersShort);
-        Assert.Null(hosted["A"].WithOthers);
+        Assert.Equal((100, 0), (hosted["A"].Hosted, hosted["A"].WithOthers));
         Assert.Equal(["B"], hosted["C"].OthersShort);
+        Assert.Equal((200, 110), (hosted["C"].Hosted, hosted["C"].WithOthers));   // A 10 and B 90 of the 100
         Assert.Equal((100, 90), (hosted["B"].Hosted, hosted["B"].WithOthers));
 
         var clash = In(
         [
             S("X", "1", Lecture, At(0, 9, 10), 100, "A", "B"), S("Y", "1", Lecture, At(0, 9, 10), 50, "B"),
         ], Crs("X", Lecture), Crs("Y", Lecture));
-        Assert.Equal(["B"], Hosted(clash, W("A", 10), W("B", 5))["A"].OthersShort);
+        var besideClash = Hosted(clash, W("A", 10), W("B", 5))["A"];
+        Assert.Equal(["B"], besideClash.OthersShort);
+        Assert.Null(besideClash.WithOthers);
     }
 
     /// <summary>B and C each fit 60 in the section of 100, but not both: A names the two of them; B and C are fine without the other's trouble.</summary>
@@ -98,17 +103,19 @@ public sealed class GuidanceHostedWithOthersTests
             W("A", 10), W("B", 60), W("C", 60));
 
         Assert.Equal(["B", "C"], hosted["A"].OthersShort);
+        Assert.Equal(0, hosted["A"].WithOthers);
         Assert.Equal(30, hosted["B"].WithOthers);
     }
 
     /// <summary>
     /// Against the whole program written out (every full slate, no column generation), on random timetables: the same
-    /// figure, and no answer there exactly when the others are named short.
+    /// figure, and no answer there exactly when the others are named short; then the same figure once they may leave as many
+    /// students unseated as they must.
     /// </summary>
     [Fact]
     public void MatchesTheWholeProgram_OnRandomTimetables()
     {
-        int figures = 0, belowAlone = 0, shorts = 0;
+        int figures = 0, belowAlone = 0, shorts = 0, shortFigures = 0;
         for (int seed = 1; seed <= 300; seed++)
         {
             var rng = new Random(seed);
@@ -134,14 +141,25 @@ public sealed class GuidanceHostedWithOthersTests
                 // Watches not linked to this one don't change the figure, but could make the whole program unanswerable.
                 var linked = watches.Where(w => w.TagId == h.WatchId || Linked(inputs, h.WatchId, w.TagId)).ToList();
                 double? whole = Whole(inputs, linked, h.WatchId);
-                if (h.OthersShort is not null) { shorts++; Assert.Null(whole); continue; }
+                if (h.OthersShort is not null)
+                {
+                    shorts++;
+                    Assert.Null(whole);
+                    double? least = Whole(inputs, linked, h.WatchId, fewestUnseated: true);
+                    if (h.WithOthers is not { } figure) { Assert.Null(least); continue; }   // no other can seat anyone
+                    whole = Whole(inputs, linked, h.WatchId, mayLeave: least!.Value + 1e-7);
+                    Assert.Equal((int)Math.Floor(whole!.Value + 1e-5), figure);
+                    if (figure > 0 && figure < most) shortFigures++;
+                    continue;
+                }
                 Assert.NotNull(whole);
                 Assert.Equal((int)Math.Floor(whole.Value + 1e-6), h.WithOthers);
                 figures++;
                 if (h.WithOthers < most) belowAlone++;
             }
         }
-        Assert.True(figures > 50 && belowAlone > 20 && shorts > 20, $"{figures} figures, {belowAlone} below alone, {shorts} short");
+        Assert.True(figures > 50 && belowAlone > 20 && shorts > 20 && shortFigures > 20,
+            $"{figures} figures, {belowAlone} below alone, {shorts} short, {shortFigures} of them between none and alone");
     }
 
     /// <summary>Whether two of the watches A, B and C share a capped section, directly or through the third.</summary>
@@ -153,9 +171,17 @@ public sealed class GuidanceHostedWithOthersTests
         return a != b && (Shares(a, b) || (Shares(a, third) && Shares(third, b)));
     }
 
-    /// <summary>The most students of one watch with the others all seated, every slate written out; null when the others can't be.</summary>
-    private static double? Whole(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, string maximise)
+    /// <summary>
+    /// The most students of one watch with the others all seated, every slate written out; null when the others can't be.
+    /// With <paramref name="mayLeave"/> the others may leave that many unseated in all. With <paramref name="fewestUnseated"/>
+    /// the answer is instead the fewest they must leave unseated (null when none of them has a slate). In both, a watch with
+    /// no slate is left out.
+    /// </summary>
+    private static double? Whole(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, string maximise, double? mayLeave = null,
+        bool fewestUnseated = false)
     {
+        bool mayBeShort = fewestUnseated || mayLeave is not null;
+        var unseated = new List<int>();
         var lp = new LpModel();
         var through = inputs.Sections.Where(s => s.Capacity.HasValue).ToDictionary(s => s.Id, _ => new List<int>());
         foreach (var w in watches)
@@ -163,18 +189,26 @@ public sealed class GuidanceHostedWithOthersTests
             var columns = new List<int>();
             foreach (var slate in WatchSearch.Of(inputs, w).Search.List(20001))
             {
-                int c = lp.AddColumn(w.TagId == maximise ? -1 : 0, 0, double.PositiveInfinity);
+                int c = lp.AddColumn(w.TagId == maximise && !fewestUnseated ? -1 : 0, 0, double.PositiveInfinity);
                 columns.Add(c);
                 foreach (var s in slate) if (through.TryGetValue(s.Id, out var list)) list.Add(c);
             }
             if (w.TagId == maximise) continue;
+            if (columns.Count == 0 && mayBeShort) continue;
             if (columns.Count == 0) return null;
+            if (mayBeShort)
+            {
+                unseated.Add(lp.AddColumn(fewestUnseated ? 1 : 0, 0, double.PositiveInfinity));
+                columns.Add(unseated[^1]);
+            }
             lp.AddRow(w.Students!.Value, w.Students.Value, columns.Select(c => (c, 1.0)));
         }
         foreach (var s in inputs.Sections)
             if (s.Capacity is { } cap && through[s.Id].Count > 0) lp.AddRow(double.NegativeInfinity, cap, through[s.Id].Select(c => (c, 1.0)));
+        if (mayBeShort && unseated.Count == 0) return null;
+        if (mayLeave is { } leave) lp.AddRow(double.NegativeInfinity, leave, unseated.Select(c => (c, 1.0)));
         var solution = SeatSolver.Solve(lp, maximize: false);
-        return solution!.Optimal ? -solution.Objective : null;
+        return !solution!.Optimal ? null : fewestUnseated ? solution.Objective : -solution.Objective;
     }
 
     /// <summary>The words: both figures, the red note, the watches named in its hover; plain text loses the colour.</summary>
@@ -201,6 +235,9 @@ public sealed class GuidanceHostedWithOthersTests
         Assert.Equal("1,470 students {AccessMarkAttention}(note){/}", note.Text);
         Assert.Equal("1,470 students (note)", AccessText.Plain(note.Text));
         Assert.Contains("B-Y1 shares courses with this watch and isn't meeting its minimum yet", note.Tip);
+        var both = P(alone with { WithOthers = 410, OthersShort = ["B"] });
+        Assert.Equal("1,470 (410) students (note)", AccessText.Plain(both.Text));
+        Assert.Contains("shared with other watches, with those watches as close to their minimums as they can get.\n\nNote: B-Y1", both.Tip);
         Assert.Contains("B-Y1 and C-Y1 share courses", P(alone with { OthersShort = ["C", "B"] }).Tip);
     }
 

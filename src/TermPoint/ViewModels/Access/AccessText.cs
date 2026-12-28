@@ -269,17 +269,24 @@ public static partial class AccessText
 
     /// <summary>
     /// A component's name inside a sentence, from its section type: "Laboratory" is "lab", any other type is its
-    /// name in lower case; "section" when there is no type.
+    /// name in lower case; "section" when there is no type. The asterisk Banner schools have after a type ("Lecture*") is
+    /// left out: it means nothing in a sentence (Greg, 2026-12-27).
     /// </summary>
     /// <param name="inputs">The semester view (for the section type names).</param>
     /// <param name="typeId">The section type id; may be null.</param>
     /// <returns>The word.</returns>
     public static string PartWord(AccessInputs inputs, string? typeId)
     {
-        var name = typeId is null ? null : inputs.SectionTypes.FirstOrDefault(t => t.Id == typeId)?.Name;
+        var name = typeId is null ? null : inputs.SectionTypes.FirstOrDefault(t => t.Id == typeId)?.Name?.TrimEnd('*', ' ');
         if (string.IsNullOrWhiteSpace(name)) return "section";
         return name.Equals("Laboratory", StringComparison.OrdinalIgnoreCase) ? "lab" : name.ToLowerInvariant();
     }
+
+    /// <summary>The plural of a component's word (<see cref="PartWord"/>): "labs", "supervised laboratories".</summary>
+    /// <param name="word">The word, in lower case.</param>
+    /// <returns>Its plural.</returns>
+    public static string PluralWord(string word) =>
+        word.Length > 1 && word[^1] == 'y' && !"aeiou".Contains(word[^2]) ? word[..^1] + "ies" : word + "s";
 
     /// <summary>
     /// Why a course cannot be taken even on its own (the mock's <c>selfFailWhy</c>), in a phrase that follows
@@ -303,9 +310,9 @@ public static partial class AccessText
             if (r.Kind == SelfFailKind.TimeConflict)
                 return h.Candidates.Count == 1
                     ? $"{c}'s only {hw} ({CodeOf(h.Candidates[0])}) conflicts with {only}"
-                    : $"{c}'s {hw}s all conflict with {only}";
+                    : $"{c}'s {PluralWord(hw)} all conflict with {only}";
             if (r.Kind == SelfFailKind.Campus)
-                return $"{c}'s {hw}s are all at {campusName(h.Candidates[0].CampusId)}, but {only} is at {campusName(o.CampusId)}";
+                return $"{c}'s {PluralWord(hw)} are all at {campusName(h.Candidates[0].CampusId)}, but {only} is at {campusName(o.CampusId)}";
         }
         var words = analysis.Groups.Where(x => x.CourseId == failure.CourseId)
             .Select(x => PartWord(inputs, x.ComponentTypeId)).ToList();
@@ -458,7 +465,7 @@ public static partial class AccessText
             foreach (var x in a.MissingComponents)
             {
                 string course = inputs.CourseCode(x.CourseId), word = PartWord(inputs, x.ComponentTypeId);
-                segs.Add(x.SectionsExistInView ? $"{course}'s {word}s aren't in this watch" : $"{course} has no {word}s this term");
+                segs.Add(x.SectionsExistInView ? $"{course}'s {PluralWord(word)} aren't in this watch" : $"{course} has no {PluralWord(word)} this term");
             }
             if (a.HasSlate)
             {

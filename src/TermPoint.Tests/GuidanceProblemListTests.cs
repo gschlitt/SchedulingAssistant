@@ -317,6 +317,34 @@ public sealed class GuidanceProblemListTests : IDisposable
             AccessText.ProblemLine(semester, problem, new StudentsSeated(37, 40)));
         Assert.Equal("Seats for 37 of 40 students in Y1 and Y1: they need the same sections.", AccessText.ProblemLine(semester,
             problem with { Cause = ShortCause.Shared, WithWatchIds = [_tag.Id] }, new StudentsSeated(37, 40)));
+        Assert.Matches("^Seats for 37 of 40 students: there aren't enough seats in the .+ to meet the Registration Goal. No move adds seats.$",
+            AccessText.ProblemLine(semester, problem with { Cause = ShortCause.CourseSmaller }, new StudentsSeated(37, 40)));
+    }
+
+    /// <summary>Type names as Georgia Tech has them: no asterisk in a sentence, and a proper plural.</summary>
+    [Theory]
+    [InlineData("Supervised Laboratory*", "supervised laboratory", "supervised laboratories")]
+    [InlineData("Laboratory *", "lab", "labs")]
+    [InlineData("Survey", "survey", "surveys")]
+    [InlineData("*", "section", "sections")]
+    public void PartWords_LoseTheAsterisk(string name, string one, string many)
+    {
+        var inputs = new AccessInputs([], new Dictionary<string, Course>(), [new SchedulingEnvironmentValue { Id = "t", Name = name }], true,
+            new Dictionary<string, IReadOnlySet<string>>());
+        Assert.Equal(one, AccessText.PartWord(inputs, "t"));
+        Assert.Equal(many, AccessText.PluralWord(one));
+    }
+
+    /// <summary>Two names that end in an asterisk do not make what is between them italic; authored italics still work.</summary>
+    [Theory]
+    [InlineData("the lecture*, X section and Y lecture*. No move", null)]
+    [InlineData("at Georgia Tech-Atlanta * and at GT Lorraine * too", null)]
+    [InlineData("sections of parallel *courses*, such as", "courses")]
+    [InlineData("(*two words*)", "two words")]
+    public void Italics_AreNotReadIntoNames(string text, string? italic)
+    {
+        var match = TermPoint.Helpers.InlineFormatter.TokenRegex.Match(text);
+        Assert.Equal(italic, match.Success ? match.Groups["icontent"].Value : null);
     }
 
     /// <summary>
