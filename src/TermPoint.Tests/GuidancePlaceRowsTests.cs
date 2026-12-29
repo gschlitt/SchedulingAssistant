@@ -168,6 +168,9 @@ public sealed class GuidancePlaceRowsTests
         Assert.Equal([new PlaceRow(PlaceLook.Improved, "W1", "Slates would no longer all mix campuses")],
             Rows(new PlaceNote([], ["slates would no longer all mix campuses"], null)));
         Assert.Equal([new PlaceRow(PlaceLook.Same, "W1", "Would hold 452 students (470 now), still meets its goal of 400")], Rows(new PlaceNote([], [], enough)));
+        // a figure that stays the same is said only beside a fix
+        var still = new StudentsFigure("still holds 80 students", PlaceLook.Same);
+        Assert.Equal([new PlaceRow(PlaceLook.Same, "W1", GuidanceText.NothingChangedText)], Rows(new PlaceNote([], [], still)));
         // yellow only once every check has run
         Assert.Equal(PlaceLook.Unknown, Assert.Single(Rows(new PlaceNote([], [], enough), stillChecking: true)).Look);
     }

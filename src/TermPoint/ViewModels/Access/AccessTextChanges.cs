@@ -326,16 +326,51 @@ public static partial class AccessText
     /// </summary>
     /// <param name="now">The share of its students the watch has room for now; null when not known.</param>
     /// <param name="then">The share after the edit; null when not known.</param>
-    /// <returns>The figure; null when either is not known or both read the same.</returns>
+    /// <returns>
+    /// The figure; "still room for about 67% ..." when both read the same (said only beside a problem that was fixed); null when
+    /// either is not known, and for a watch that had and has room for everyone.
+    /// </returns>
     // approved wording (Greg, 2026-12-29)
     public static StudentsFigure? RoomText(double? now, double? then)
     {
         if (now is not { } a || then is not { } b) return null;
         int was = TermPoint.Services.Access.Guidance.EvenRoom.Percent(a), will = TermPoint.Services.Access.Guidance.EvenRoom.Percent(b);
-        return was == will ? null
-            : new($"room for about {will}% of the students it could hold (was {was}%)",
+        if (was == will) return was == 100 ? null : new($"still room for about {will}% of the students it could hold", PlaceLook.Same);
+        return new($"room for about {will}% of the students it could hold (was {was}%)",
                 will < was ? PlaceLook.Worse : PlaceLook.Improved, IsFewer: will < was);
     }
+
+    /// <summary>
+    /// What a route did to how many students a watch can hold: "holds 96 students (was 80)", "still holds 80 students" (said only
+    /// beside a problem that was fixed), or <see cref="RoomText"/> without capacities. Fewer is no loss while the watch meets its
+    /// goal, as in <see cref="WouldHoldText"/>. No full slate counts as 0 before; after it nothing is said, "No full slate" says it.
+    /// </summary>
+    /// <param name="change">The watch at the route's start and now.</param>
+    /// <returns>The figure; null when it can't be told.</returns>
+    // approved wording (Greg, 2026-12-29)
+    public static StudentsFigure? HoldsText(TermPoint.Services.Access.Guidance.HostedChange change)
+    {
+        if (change.Now.Status == TermPoint.Services.Access.Guidance.SeatStatus.NoFullSlate) return null;
+        if (change.Room is var (a, b)) return RoomText(a, b);
+        if (change.Now is not { Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted, Hosted: { } now }) return null;
+        int? before = change.Was.Status == TermPoint.Services.Access.Guidance.SeatStatus.NoFullSlate ? 0
+            : change.Was.Status == TermPoint.Services.Access.Guidance.SeatStatus.Counted ? change.Was.Hosted : null;
+        if (before is not { } was) return null;
+        string holds = $"holds {Plural(now, "student", "students")}";
+        if (was == now) return new($"still {holds}", PlaceLook.Same);
+        string text = $"{holds} (was {was.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)})";
+        if (now > was) return new(text, PlaceLook.Improved);
+        return change.Watch.Students is { } goal && now >= goal
+            ? new($"{text}, still meets its goal of {goal.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}", PlaceLook.Same, IsFewer: true)
+            : new(text, PlaceLook.Worse, IsFewer: true);
+    }
+
+    /// <summary>"Room for 67% → 83% of students": <see cref="StudentsChangeText"/> for a watch with no capacities.</summary>
+    /// <param name="change">The two percentages (<see cref="AccessState.RoomChange"/>); null when the same or not known.</param>
+    /// <returns>The text, or null.</returns>
+    // approved wording (Greg, 2026-12-29)
+    public static string? RoomChangeText((int Was, int Now)? change) => change is not var (was, now) ? null
+        : $"Room for {was}% → {now}% of students";
 
     /// <summary>"30 → 48 students": how many can have a seat in a full slate of the watch, at the starting point and now.</summary>
     /// <param name="change">The two numbers (<see cref="AccessState.StudentsChange"/>); null when the same or not known.</param>

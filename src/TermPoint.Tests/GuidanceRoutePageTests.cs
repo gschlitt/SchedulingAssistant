@@ -197,7 +197,7 @@ public sealed class GuidanceRoutePageTests : IDisposable
         Drop(_a1, 0, 2, 540, "Move A A1");
 
         await Until(() => _vm.BarText == DoneLine, "Done");
-        Assert.Equal([new PlaceRow(PlaceLook.Better, "W1", "No longer strands A A1"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)],
+        Assert.Equal([new PlaceRow(PlaceLook.Better, "W1", "No longer strands A A1; room for about 100% of the students it could hold (was 50%)"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)],
             _vm.CheckingRows);
         Assert.Equal([new RouteStep(1, "Move A A1", null)], _vm.Steps);
         Assert.Equal("Done", _vm.EndText);

@@ -395,7 +395,7 @@ public sealed class AccessCheckAndTabPagesTests : IDisposable
 
         var row = _tab.Rows.Single(r => r.Name == "W");
         var line = Assert.Single(row.Changes);
-        Assert.Equal("No full slate now", line.Text);
+        Assert.Equal("Room for 50% → 0% of students · No full slate now", line.Text);
         Assert.False(line.IsCollapsed);
         Assert.True(_tab.NeedsALook);
     }

@@ -20,14 +20,15 @@ every drop spot stays in the code, switched off, for later (Greg, 2026-12-21). D
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** On branch access-guidance. Built 2026-12-28 and tested: registration risk and its cause, and the practice database with its checklist.
-Greg is walking through it. Every drag now shows the same box, route or not (built 2026-12-28); nobody has seen it on screen yet.
+**State:** On branch access-guidance; nothing half-built. The practice database is walked through, and Greg is touring the real schools in the app.
+Newest (2026-12-29): lost room estimated without capacities, and a move or a fix says what it did to enrolment. Greg hasn't seen
+the last part on screen, and its cost on Toronto is not timed.
 
 <details>
 <summary>Steps (7 left)</summary>
 
-1. Greg sees their five comments from the practice database in the app (built, item notes). The practice database is walked through; left is a short tour of the four real schools (Georgia Tech begun: a seat shortage no move can fix no longer offers one; Greg looks at NRE-Y1 again; UBC begun: without capacities, lost room now shows as an estimate; Greg looks at ENVE-Y2 again).
-2. The same answer in every drag: Greg tries it on the practice drags and on a slow Toronto one (item notes).
+1. Greg goes on touring the four real schools: looks again at UBC GEOE-Y2 (a freed lab says the room it gained) and ENVE-Y2, and Georgia Tech NRE-Y1; then UVic and Toronto.
+2. On Toronto: a slow drag (ENG-Y1 with a goal; CIV100H1 LEC0107 to Monday 08:30), and how soon the route updates after a drop; time it if it feels slow.
 3. If the method works for Greg: the same for seat shortages, bottlenecks and the rest of the drag wording.
 4. Greg's eye pass goes on: the seven changes, the route under its problem and on its page, the watch's line with both figures (UVic shows none), the over-capacity box
    under the watches, a watch's problems and "I want to fix this" (UVic ENG-Y1: PHYS111 B07), and whether an undo now feels as quick as a move.
@@ -38,6 +39,9 @@ Greg is walking through it. Every drag now shows the same box, route or not (bui
 </details>
 
 **Open questions:**
+- Draft wording to approve: "No move would seat any more students.", "Couldn't work this out.", "would have no seat limit", and the drag's line for a shortage shared by several watches.
+- The Help page on registration risk needs a sentence for sections without capacities (draft in the item notes): OK?
+- A watch's page folds after five warnings, so "Fewer seats" can be hidden: move it above the stranded sections? Show only one of it and "Registration risk" when both say the same?
 - A drag that leaves a watch short of seats also gives its registration risk, though the page shows only the shortage: should the drag do the same?
 - A new instructor or room clash now keeps a route from being "Done" and is named as what is next: OK?
 - Wording drafts to approve (item notes): the rows by the pointer and their small line, "Counting seats…", the drag box's students figure.

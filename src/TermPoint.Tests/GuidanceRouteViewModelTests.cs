@@ -393,7 +393,7 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
 
         // W1's ticked stranding is fixed (green, with why); W2 is unchanged (yellow). No progress line: no seats here.
         await Until(() => _vm.PointerRows.Count > 0 && _vm.PointerLine is null, "Tuesday's rows");
-        Assert.Equal([new PlaceRow(PlaceLook.Better, "W1", "No longer strands A A1"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)],
+        Assert.Equal([new PlaceRow(PlaceLook.Better, "W1", "No longer strands A A1; room for about 100% of the students it could hold (was 50%)"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)],
             _vm.PointerRows);
         Assert.Null(_vm.PointerLine);
         Assert.False(_vm.PointerLineIsBad);

@@ -31,7 +31,18 @@ namespace TermPoint.Services.Access.Guidance;
 public sealed record DropResult(
     RouteAnalysis Analysis, RouteProblem? Next, IReadOnlyList<Disagreement> Disagreements, bool IsDone,
     IReadOnlyList<RouteProblem> RootLeft, IReadOnlyList<RouteProblem> Fixed, IReadOnlyList<RouteProblem> GoalsFixed,
-    IReadOnlyList<Harm> NewClashes, IReadOnlyList<string> UncheckedWatchIds, IReadOnlyList<Harm> Gains);
+    IReadOnlyList<Harm> NewClashes, IReadOnlyList<string> UncheckedWatchIds, IReadOnlyList<Harm> Gains)
+{
+    /// <summary>How many students each checked watch can hold, at the route's start and now (Greg, 2026-12-29: a fix says what it gained); empty where there is no solver.</summary>
+    public IReadOnlyList<HostedChange> Hosted { get; init; } = [];
+}
+
+/// <summary>A watch's students at two points. Immutable; pure data.</summary>
+/// <param name="Watch">The watch.</param>
+/// <param name="Was">The most students it could hold before.</param>
+/// <param name="Now">The most students it can hold after.</param>
+/// <param name="Room">Without capacities, the shares it had and has room for (<see cref="EvenRoom.Change"/>); null otherwise.</param>
+public sealed record HostedChange(AccessWatch Watch, WatchHosted Was, WatchHosted Now, (double Was, double Now)? Room);
 
 /// <summary>
 /// One "I need to move this" route as the app runs it: the route's fixed start plus the timetable now, the problem
@@ -52,6 +63,7 @@ public sealed class RouteSession
     private readonly object _lock = new();
     private readonly object _dropLock = new();
     private Snapshot _state;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, WatchHosted> _hostedAtStart = new(StringComparer.Ordinal);
 
     /// <summary>The route's fixed start.</summary>
     public RouteStart Route { get; }
@@ -249,7 +261,26 @@ public sealed class RouteSession
 
         bool done = analysis.AtFinish && clashes.Count == 0;
         return new DropResult(analysis, analysis.Current, disagreements, done, rootLeft,
-            done ? [Route.Root, .. Route.Root.AlsoFix ?? []] : [], goalsFixed, clashes, notChecked, gains);
+            done ? [Route.Root, .. Route.Root.AlsoFix ?? []] : [], goalsFixed, clashes, notChecked, gains) { Hosted = HostedSinceStart(now, analysis.Checked) };
+    }
+
+    /// <summary>The students the checked watches could hold at the route's start (worked out once each) and can now.</summary>
+    /// <param name="now">The timetable now.</param>
+    /// <param name="watches">The watches.</param>
+    /// <returns>A change per watch the seat check takes, also when nothing changed.</returns>
+    private IReadOnlyList<HostedChange> HostedSinceStart(AccessInputs now, IReadOnlyList<AccessWatch> watches)
+    {
+        if (!SeatSolver.Available || watches.Count == 0) return [];
+        IReadOnlyList<WatchHosted> Of(AccessInputs inputs, IReadOnlyList<AccessWatch> of) => EvenRoom.Fill(inputs, of, SeatCheck.MostHosted(inputs, of));
+        var missing = watches.Where(w => !_hostedAtStart.ContainsKey(w.TagId)).ToList();
+        if (missing.Count > 0)
+            foreach (var h in Of(Route.Inputs, missing)) _hostedAtStart[h.WatchId] = h;
+        var after = Of(now, watches).ToDictionary(h => h.WatchId, StringComparer.Ordinal);
+        return watches.Where(w => after.ContainsKey(w.TagId) && _hostedAtStart.ContainsKey(w.TagId)).Select(w =>
+        {
+            var (was, then) = (_hostedAtStart[w.TagId], after[w.TagId]);
+            return new HostedChange(w, was, then, EvenRoom.Change(was, Route.Inputs, then, now, w));
+        }).ToList();
     }
 
     /// <summary>

@@ -121,6 +121,21 @@ public sealed class GuidanceProblemListTests : IDisposable
         Assert.Null(_detail.SizesAssumedNote);
     }
 
+    /// <summary>The blue line's figure without capacities: the room at the starting point and now, once the lab is freed (Greg, 2026-12-29).</summary>
+    [Fact]
+    public void WithoutCapacities_TheChangeInRoomSinceTheStartIsKnown()
+    {
+        Assert.Null(_state.RoomChange(_fall, _tag.Id));
+        var lab = _sections.GetById(_p1)!;
+        lab.Schedule[0].Day = 3;
+        _sections.Update(lab);
+        Reload();
+
+        Assert.Equal((50, 100), _state.RoomChange(_fall, _tag.Id));
+        Assert.Null(_state.StudentsChange(_fall, _tag.Id));
+        Assert.Equal("Room for 50% → 100% of students", AccessText.RoomChangeText(_state.RoomChange(_fall, _tag.Id)));
+    }
+
     /// <summary>The stranded section's own line carries the problem, says it clashes with all the lectures, and lists the two kinds of move.</summary>
     [Fact]
     public void AStrandedSection_SaysWhatEachMoveCouldOpen()

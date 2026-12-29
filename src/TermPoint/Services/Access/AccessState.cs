@@ -126,16 +126,39 @@ public sealed class AccessState : IDisposable
             { Status: SeatStatus.Counted, Unlimited: false } => h.Hosted,
             _ => null,
         };
-        if (Count(HostedOf(semesterId, tagId)) is not { } now
+        return SinceStart(semesterId, tagId) is var (was, _, now, _, _) && Count(was) is { } before && Count(now) is { } after && before != after
+            ? (before, after) : null;
+    }
+
+    /// <summary>
+    /// Without capacities, the share of its students a watch had room for at its starting point and has now, in percent, when
+    /// that changed (Greg, 2026-12-29). Null as for <see cref="StudentsChange"/>, and when the watch's sections are not the
+    /// same ones (<see cref="EvenRoom.Change"/>).
+    /// </summary>
+    /// <param name="semesterId">The semester.</param>
+    /// <param name="tagId">The watched tag.</param>
+    /// <returns>The two percentages, or null.</returns>
+    public (int Was, int Now)? RoomChange(string semesterId, string tagId)
+    {
+        if (SinceStart(semesterId, tagId) is not var (was, before, now, after, watch)
+            || EvenRoom.Change(was, before, now, after, watch) is not var (a, b)) return null;
+        var change = (Was: EvenRoom.Percent(a), Now: EvenRoom.Percent(b));
+        return change.Was == change.Now ? null : change;
+    }
+
+    /// <summary>A watch's seat figures at its starting point and now, each with its timetable; null when they are not both known or not comparable.</summary>
+    private (WatchHosted Was, AccessInputs Before, WatchHosted Now, AccessInputs After, AccessWatch Watch)? SinceStart(string semesterId, string tagId)
+    {
+        if (HostedOf(semesterId, tagId) is not { } now
             || !Current.Semesters.TryGetValue(semesterId, out var semester)
             || semester.Watches.FirstOrDefault(w => w.Tag.Id == tagId) is not { } watch
             || watch.Analysis.IsIncomplete || watch.Analysis.Health == AccessHealth.TooLarge
             || !_start.TryGetValue(semesterId, out var start) || !start.TryGetValue(tagId, out var began)
             || began.From.Inputs.SeatRules != semester.Inputs.SeatRules
             || !_hosted.TryGetValue(began.From, out var figures)
-            || Count(figures.GetValueOrDefault(tagId)) is not { } was || was == now)
+            || figures.GetValueOrDefault(tagId) is not { } was)
             return null;
-        return (was, now);
+        return (was, began.From.Inputs, now, semester.Inputs, watch.Watch);
     }
 
     /// <summary>True when the seat figures of the current snapshot are still being worked out.</summary>
@@ -163,7 +186,7 @@ public sealed class AccessState : IDisposable
         {
             var found = new Dictionary<(string SemesterId, string TagId), WatchHosted>();
             foreach (var (semesterId, inputs, watches) in sized)
-                foreach (var hosted in SeatCheck.MostHostedWithOthers(inputs, watches))
+                foreach (var hosted in EvenRoom.Fill(inputs, watches, SeatCheck.MostHostedWithOthers(inputs, watches)))
                     found[(semesterId, hosted.WatchId)] = hosted;
             return found;
         }

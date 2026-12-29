@@ -8,7 +8,10 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Start here (2026-12-28): the practice database** (built), the last section of this file, with its
+- **Start here (2026-12-29): enrolment without capacities**, the last sections of this file. Code: `Seats/EvenRoom.cs` (the estimate and when two can be
+  compared), `RouteSession.HostedSinceStart`, `AccessState.RoomChange`, `AccessTextChanges.cs` (`HoldsText`, `RoomText`, `RoomChangeText`),
+  `GuidanceText.Rows` (what a fixed row adds), `PlaceNotes.cs`; tests `GuidanceEvenRoomTests`.
+- **The practice database (2026-12-28)** (built), its section near the end of this file, with its
   [checklist](PRACTICE_CHECKLIST.md) and `PracticeWatches.cs` in the test project, then the design
   [registration-risk-cause.md](../../../designs/access-guidance/registration-risk-cause.md) (its wording section), then
   `ViewModels/Access/AccessTextProblems.cs` (`RiskLine`, `PartsCauseText`) and `Seats/RegistrationTuning.cs` (when each sentence appears).
@@ -1950,3 +1953,17 @@ ticked, CIV100H1 LEC0107 to Monday 08:30: does the drag stay smooth while the do
 - *To watch for:* with a bottleneck the registration risk counts some of the same lost students (practice watch 20: room for 3 in 5, risk 5 in 10). With
   capacities a seat shortage hides the risk; here both show.
 - Practice watches 19 (one drag) and 20 (page) have the new words; their checklist lines are written again. The practice database itself is the same.
+
+## A fix says what it did to enrolment (Greg on UBC GEOE-Y2, 2026-12-29; built, wording approved)
+
+- *Before:* the blue line gave the change in students only with capacities. A route's rows, and the box of a drag that fixes the route's problem, gave
+  neither with nor without them (a seat shortage's row said only "Seat shortage fixed").
+- *Now.* Blue line without capacities: "Room for 67% → 83% of students" (`AccessState.RoomChange`), leading as "30 → 48 students" does. A route's rows
+  and a fixing drag: "No longer strands X; room for about 83% of the students it could hold (was 67%)", with capacities "holds 96 students (was 80)"
+  (`DropResult.Hosted`, `AccessText.HoldsText`). A fix that gains nothing says "still room for about 67% ..." or "still holds 80 students"; elsewhere an unchanged
+  figure is not said. Fewer is a red reason, unless the watch still meets its goal.
+- *Only while the watch has the same sections* (`EvenRoom.Change`): the share is of what its own sections could hold, so adding or removing one changes what 100% means.
+- *Seen in a test on the UBC demo:* freeing EOSC220 L1A (to Monday 08:00) takes GEOE-Y2 from 67% to 83%.
+- *Still drafts:* the Help sentence "If your sections have no capacities, TermPoint assumes each course's sections of the same type are similar in size, and gives a
+  share, such as 'about 1 in 7 students'."
+- *Cost:* each step of a route counts its checked watches' students again (the start once), in the background; not timed on Toronto yet.

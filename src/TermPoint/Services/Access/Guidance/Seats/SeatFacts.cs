@@ -141,7 +141,11 @@ public sealed record StudentsSeated(int Seated, int Students)
 /// when each can alone, all of the linked watches (they can't together). Null when there are none.
 /// </param>
 public sealed record WatchHosted(string WatchId, int? Hosted, SeatStatus Status, bool Unlimited,
-    int? WithOthers = null, IReadOnlyList<string>? OthersShort = null);
+    int? WithOthers = null, IReadOnlyList<string>? OthersShort = null)
+{
+    /// <summary>With no capacities, the share of its students the watch has room for; filled by <see cref="EvenRoom.Fill"/>, null otherwise.</summary>
+    public double? Room { get; init; }
+}
 
 /// <summary>Students from outside every counted watch who take seats in one course part. Immutable.</summary>
 /// <param name="CourseId">The course id.</param>

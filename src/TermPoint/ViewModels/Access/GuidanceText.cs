@@ -419,7 +419,9 @@ public static class GuidanceText
         // A shared seat harm is listed under each watch it names: count it once, Rows spreads it again.
         var harms = analysis.WorseThanStart.Values.SelectMany(h => h).Distinct().Concat(standing.NewClashes).ToList();
         var watchIds = analysis.Checked.Select(w => w.TagId).ToList();
-        return Rows(harms, standing.GoalsFixed, standing.Gains, watchIds, standing.UncheckedWatchIds, true, names, null, statusOf, needsGoal, null);
+        var notes = standing.Hosted.Select(h => (h.Watch.TagId, Students: AccessText.HoldsText(h))).Where(h => h.Students is not null)
+            .ToDictionary(h => h.TagId, h => new PlaceNote([], [], h.Students), StringComparer.Ordinal);
+        return Rows(harms, standing.GoalsFixed, standing.Gains, watchIds, standing.UncheckedWatchIds, true, names, null, statusOf, needsGoal, notes);
     }
 
     /// <summary>The small line under <see cref="CheckingRows"/>: that no watch covers the section.</summary>
@@ -506,7 +508,15 @@ public static class GuidanceText
         {
             foreach (var reason in note.Worse) Add(worse, id, reason);
             foreach (var reason in note.Better) Add(better, id, reason);
-            if (note.Students is not { } students || seatsSaid.Contains(id)) continue;
+            if (note.Students is not { } students) continue;
+            bool isSame = students is { Look: PlaceLook.Same, IsFewer: false };
+            // a fix says what it gained, or that it gained nothing (Greg, 2026-12-29); its row has none of the check's own figures
+            if (fixedReasons.ContainsKey(id) && (students.Look == PlaceLook.Improved || isSame && !seatsSaid.Contains(id)))
+            {
+                if (!isSame || goalsFixed.All(g => g.WatchId != id || g.Kind != RouteProblemKind.SeatShortage)) Add(fixedReasons, id, students.Text);
+                continue;
+            }
+            if (isSame || seatsSaid.Contains(id)) continue;
             if (students.Look == PlaceLook.Worse) Add(worse, id, students.Text);
             else if (students.Look == PlaceLook.Improved) Add(better, id, students.Text);
             else neither[id] = students.Text;   // fewer, but the watch still meets its goal

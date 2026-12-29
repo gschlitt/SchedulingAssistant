@@ -584,7 +584,8 @@ public sealed partial class AccessTabViewModel : ViewModelBase
         {
             var change = _state.ChangesSinceStart(semester.SemesterId).FirstOrDefault(c => c.WatchId == tagId);
             // a section's capacity changes only the students, which no event above speaks of
-            var students = AccessText.StudentsChangeText(_state.StudentsChange(semester.SemesterId, tagId));
+            var students = AccessText.StudentsChangeText(_state.StudentsChange(semester.SemesterId, tagId))
+                ?? AccessText.RoomChangeText(_state.RoomChange(semester.SemesterId, tagId));
             if (change is null && students is null) continue;
             string prefix = several
                 ? $"{(semesterNames.TryGetValue(semester.SemesterId, out var sn) ? sn : semester.SemesterId)}: "

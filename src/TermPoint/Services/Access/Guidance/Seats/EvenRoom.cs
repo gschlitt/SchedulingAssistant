@@ -46,8 +46,35 @@ public static class EvenRoom
         return Math.Min(1, (double)most / whole);
     }
 
+    /// <summary>Adds the estimate (<see cref="WatchHosted.Room"/>) to the figures of the watches with no capacities.</summary>
+    /// <param name="inputs">The timetable the figures are for.</param>
+    /// <param name="watches">The watches, at least those of the figures.</param>
+    /// <param name="figures">The figures, from <see cref="SeatCheck.MostHosted"/>.</param>
+    /// <returns>The figures, in their order.</returns>
+    public static IReadOnlyList<WatchHosted> Fill(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, IReadOnlyList<WatchHosted> figures) =>
+        figures.Select(h => h.Status == SeatStatus.NoCaps ? h with { Room = Of(inputs, watches.First(w => w.TagId == h.WatchId)) } : h).ToList();
+
+    /// <summary>
+    /// The shares of a watch in two timetables, when they can be compared: no capacities, and the same sections in the watch
+    /// (the share is of what its own sections could hold, so adding or removing one changes what 100% means). No full slate
+    /// counts as no room.
+    /// </summary>
+    /// <param name="was">The watch's figure before, with its room.</param>
+    /// <param name="before">The timetable before.</param>
+    /// <param name="now">The watch's figure after, with its room.</param>
+    /// <param name="after">The timetable after.</param>
+    /// <param name="watch">The watch.</param>
+    /// <returns>The two shares; null when they can't be compared or neither timetable has an estimate.</returns>
+    public static (double Was, double Now)? Change(WatchHosted was, AccessInputs before, WatchHosted now, AccessInputs after, AccessWatch watch)
+    {
+        static double? Share(WatchHosted h) => h.Room ?? (h.Status == SeatStatus.NoFullSlate ? 0 : null);
+        if (was.Room is null && now.Room is null || Share(was) is not { } a || Share(now) is not { } b) return null;
+        var sections = watch.CoveredSections(before).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        return sections.SetEquals(watch.CoveredSections(after).Select(s => s.Id)) ? (a, b) : null;
+    }
+
     /// <summary>A share in whole percent: what is shown, so also what counts as a change. Never 0 or 100 for a share that is neither.</summary>
     /// <param name="share">The share, from <see cref="Of"/>.</param>
     /// <returns>The percentage.</returns>
-    public static int Percent(double share) => share >= 1 ? 100 : Math.Clamp((int)Math.Round(100 * share), 1, 99);
+    public static int Percent(double share) => share <= 0 ? 0 : share >= 1 ? 100 : Math.Clamp((int)Math.Round(100 * share), 1, 99);
 }

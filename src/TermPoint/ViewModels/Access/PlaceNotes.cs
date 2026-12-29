@@ -12,7 +12,10 @@ namespace TermPoint.ViewModels.Access;
 /// </summary>
 /// <param name="Worse">What gets worse, each a red reason ("every slate would use CHEM 101 A").</param>
 /// <param name="Better">What gets better, each a green reason.</param>
-/// <param name="Students">The students figure when it changes; null when it doesn't or is not known. Left out of a row whose verdict already gives seats.</param>
+/// <param name="Students">
+/// The students figure; null when not known. One that stays the same is said only beside a problem the user set out to fix
+/// (Greg, 2026-12-29: a fix says what it gained). Left out of a row whose verdict already gives seats.
+/// </param>
 public sealed record PlaceNote(IReadOnlyList<string> Worse, IReadOnlyList<string> Better, StudentsFigure? Students);
 
 /// <summary>Works out the <see cref="PlaceNote"/>s of a place. Pure: safe on a background thread.</summary>
@@ -52,11 +55,11 @@ public static class PlaceNotes
             var now = hostedNow.GetValueOrDefault(change.WatchId) ?? counted.GetValueOrDefault(change.WatchId);
             var watch = watches.First(w => w.TagId == change.WatchId);
             cancel.ThrowIfCancellationRequested();
-            var students = now is null || !then.TryGetValue(change.WatchId, out var after) ? null
+            var students = now is null || !then.TryGetValue(change.WatchId, out var after) || now.Unlimited && after.Unlimited && after.Status != SeatStatus.NoCaps ? null
                 : now.Status == SeatStatus.NoCaps && after.Status == SeatStatus.NoCaps
-                    ? AccessText.RoomText(EvenRoom.Of(saved.Inputs, watch), EvenRoom.Of(view, watch))
+                    ? AccessText.RoomText(now.Room ?? EvenRoom.Of(saved.Inputs, watch), EvenRoom.Of(view, watch))
+                : now.Status == SeatStatus.NoFullSlate && after.Status == SeatStatus.NoCaps ? AccessText.RoomText(0, EvenRoom.Of(view, watch))
                 : AccessText.WouldHoldText(now, after, watch.Students);
-            if (students is { Look: PlaceLook.Same, IsFewer: false }) students = null;
             if (worse.Count + better.Count > 0 || students is not null) notes[change.WatchId] = new PlaceNote(worse, better, students);
         }
         return notes;
