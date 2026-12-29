@@ -45,7 +45,8 @@ internal sealed class SignupRuns
 
     /// <summary>
     /// The number of a watch's students left out in each of the first <paramref name="runs"/> runs, working out any
-    /// not done yet (on every core, see <see cref="SignupSimulation.Cores"/>).
+    /// not done yet (on every core, see <see cref="SignupSimulation.Cores"/>), and a few more where that keeps every core
+    /// busy to the end (<see cref="Ensure"/>).
     /// </summary>
     /// <param name="member">The watch's index in the simulation.</param>
     /// <param name="runs">How many runs; clamped to 1..<see cref="Max"/>.</param>
@@ -63,11 +64,17 @@ internal sealed class SignupRuns
         }
     }
 
-    /// <summary>Works out the runs up to <paramref name="runs"/>; called under the lock.</summary>
+    /// <summary>
+    /// Works out the runs up to at least <paramref name="runs"/>; called under the lock. The batch is rounded up to a
+    /// whole number of runs per core, so no core waits for the others (10 runs on 4 cores take as long as 12). The extra
+    /// runs are kept for the next batch and never change an answer: a caller only sees the runs it asked for.
+    /// </summary>
     private void Ensure(int runs)
     {
         if (runs <= _done) return;
-        int threads = Math.Min(SignupSimulation.Cores, runs - _done);
+        int cores = SignupSimulation.Cores;
+        runs = Math.Min(Max, _done + (runs - _done + cores - 1) / cores * cores);
+        int threads = Math.Min(cores, runs - _done);
         var sims = _sims!;
         // Built one after another (building one may set up the searches' shared bit sets).
         while (sims.Count < threads) sims.Add(_make());

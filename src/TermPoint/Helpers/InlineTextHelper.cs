@@ -24,8 +24,9 @@ namespace TermPoint.Helpers
     ///   <item><c>[[text]]</c> or <c>[[text|color]]</c> — a rounded colored "pill" badge.
     ///         color = <c>accent</c>(default)/<c>info</c>/<c>warn</c>/<c>success</c>/<c>neutral</c> or a <c>#hex</c>.</item>
     ///   <item><c>[label](url)</c> — an underlined link; click opens the URL via the OS handler. A target that
-    ///         isn't a web URL is an in-app link: plain text that underlines on hover, its click sent to
+    ///         isn't a web URL is an in-app link: plain text with a faint underline, full on hover, its click sent to
     ///         <c>InlineFormatter.LinkCommand</c>.</item>
+    ///   <item><c>[label](tip:)</c> — words that show <c>InlineFormatter.Tip</c> as their hover; the rest of the text shows none.</item>
     ///   <item><c>{color}…{/}</c> — colored text: a brush's resource key (<c>AccessMarkAttention</c>), or a legacy named color or <c>#hex</c>.</item>
     /// </list>
     ///
@@ -49,8 +50,9 @@ namespace TermPoint.Helpers
         /// <summary>
         /// A command that receives a link's target when a link is clicked, instead of the OS opening it. Set it on a
         /// TextBlock whose links are in-app actions (the Access detail's section names, <c>[CHEM 213 A](section:id)</c>).
-        /// Such links are drawn as the surrounding text (its colour and weight), underlined only while the pointer is
-        /// over them (the r9 wireframe's <c>sref</c>), because a run of blue underlined names would swamp a sentence.
+        /// Such links are drawn as the surrounding text (its colour and weight) with a faint underline, full while the
+        /// pointer is over them: a run of blue underlined names would swamp a sentence, and with no line at all nobody
+        /// saw that they can be clicked (Greg, 2026-12-28).
         /// Read when a link is clicked, so the binding may arrive after the text.
         /// </summary>
         public static readonly AttachedProperty<System.Windows.Input.ICommand?> LinkCommandProperty =
@@ -69,6 +71,26 @@ namespace TermPoint.Helpers
         /// <param name="value">The command, or null to open links in the OS.</param>
         public static void SetLinkCommand(TextBlock element, System.Windows.Input.ICommand? value) =>
             element.SetValue(LinkCommandProperty, value);
+
+        /// <summary>
+        /// The hover of the words marked <c>[label](tip:)</c>. Only those words show it, where a <c>ToolTip.Tip</c> on the
+        /// TextBlock would open anywhere over the paragraph and cover it (Greg, 2026-12-28). May be set after the text.
+        /// </summary>
+        public static readonly AttachedProperty<object?> TipProperty =
+            AvaloniaProperty.RegisterAttached<TextBlock, object?>("Tip", typeof(InlineFormatter));
+
+        /// <summary>Gets the hover of the marked words.</summary>
+        /// <param name="element">The TextBlock.</param>
+        /// <returns>The hover's content, or null.</returns>
+        public static object? GetTip(TextBlock element) => element.GetValue(TipProperty);
+
+        /// <summary>Sets the hover of the marked words.</summary>
+        /// <param name="element">The TextBlock.</param>
+        /// <param name="value">The hover's content, or null for none.</param>
+        public static void SetTip(TextBlock element, object? value) => element.SetValue(TipProperty, value);
+
+        /// <summary>The target that marks words with a hover: <c>[label](tip:)</c>.</summary>
+        public const string TipTarget = "tip:";
 
         // One pass over the text, matching any supported token. Ordered alternation;
         // pill (`[[ ]]`) is tried before link (`[ ]( )`) so the double-bracket wins.
@@ -128,11 +150,13 @@ namespace TermPoint.Helpers
                     else if (m.Groups["link"].Success)
                     {
                         string href = m.Groups["href"].Value, label = m.Groups["lcontent"].Value;
-                        if (IsWebLink(href))
+                        if (href == TipTarget)
+                            tb.Inlines.Add(BuildTipped(tb, label));
+                        else if (IsWebLink(href))
                             tb.Inlines.Add(BuildLink(label, href));
                         else
                         {
-                            tb.Inlines.Add(new AppLinkRun { Text = label, Target = href });
+                            tb.Inlines.Add(new AppLinkRun { Text = label, Target = href, TextDecorations = FaintUnderline() });
                             HookAppLinks(tb);
                         }
                     }
@@ -224,9 +248,25 @@ namespace TermPoint.Helpers
         }
 
         /// <summary>
+        /// Builds words with a hover (<see cref="TipProperty"/>). They look as the host view's <c>TextBlock.htip</c> style says
+        /// (the Access tab: a dotted underline and a help cursor).
+        /// </summary>
+        /// <param name="host">The TextBlock that holds the words and their hover.</param>
+        /// <param name="label">The words.</param>
+        /// <returns>The words as an inline box, so that the hover belongs to them alone.</returns>
+        private static InlineUIContainer BuildTipped(TextBlock host, string label)
+        {
+            var words = new TextBlock { Text = label };
+            words.Classes.Add("htip");
+            words.Bind(ToolTip.TipProperty, host.GetObservable(TipProperty));
+            // TextBottom, measured: level with the text beside it to half a pixel; Baseline puts the box 3 pixels too high
+            return new InlineUIContainer(words) { BaselineAlignment = BaselineAlignment.TextBottom };
+        }
+
+        /// <summary>
         /// An in-app link (any target that isn't a web link): a plain Run, so it takes the host's colour, size and
         /// weight and sits exactly on the line's baseline (an inline box drifts off it). The host finds it by
-        /// hit-testing its text (<see cref="AppLinkAt"/>): a hand cursor and an underline while the pointer is over it,
+        /// hit-testing its text (<see cref="AppLinkAt"/>): a faint underline, and a hand cursor and full underline while the pointer is over it,
         /// and a click hands <see cref="Target"/> to the host's <see cref="LinkCommandProperty"/>.
         /// </summary>
         private sealed class AppLinkRun : Run
@@ -256,7 +296,12 @@ namespace TermPoint.Helpers
             };
         }
 
-        /// <summary>Underlines the hovered in-app link (and no other) and shows a hand cursor over it.</summary>
+        /// <summary>The underline of an in-app link at rest, in the colour <c>InlineAppLinkUnderline</c>.</summary>
+        /// <returns>The decoration.</returns>
+        private static TextDecorationCollection FaintUnderline() =>
+            [new TextDecoration { Location = TextDecorationLocation.Underline, Stroke = GetResourceBrush("InlineAppLinkUnderline") }];
+
+        /// <summary>Gives the hovered in-app link (and no other) its full underline and shows a hand cursor over it.</summary>
         /// <param name="tb">The host TextBlock.</param>
         /// <param name="hovered">The link under the pointer, or null.</param>
         private static void ShowHover(TextBlock tb, AppLinkRun? hovered)
@@ -264,23 +309,26 @@ namespace TermPoint.Helpers
             if (tb.Inlines is null) return;
             foreach (var link in tb.Inlines.OfType<AppLinkRun>())
             {
-                // ClearValue, not null: a decoration the host's style sets (a dotted underline) comes back
-                if (link == hovered) link.TextDecorations = TextDecorations.Underline;
-                else link.ClearValue(Inline.TextDecorationsProperty);
+                bool isFull = link.TextDecorations == TextDecorations.Underline;
+                if (link == hovered && !isFull) link.TextDecorations = TextDecorations.Underline;
+                else if (link != hovered && isFull) link.TextDecorations = FaintUnderline();
             }
             if (hovered is not null) tb.Cursor = new Cursor(StandardCursorType.Hand);
             else tb.ClearValue(InputElement.CursorProperty);
         }
 
-        /// <summary>The in-app link under a point of the TextBlock, if any.</summary>
+        /// <summary>
+        /// The in-app link under a point of the TextBlock, if any. Asks for each link's own rectangles rather than for the
+        /// character at the point: <c>TextLayout.HitTestPoint</c> says "not inside" everywhere in text that wraps
+        /// (Avalonia 12.1.3), which left every section name in a long sentence dead.
+        /// </summary>
         /// <param name="tb">The host TextBlock.</param>
         /// <param name="point">The point, relative to the TextBlock.</param>
         /// <returns>The link, or null.</returns>
         private static AppLinkRun? AppLinkAt(TextBlock tb, Point point)
         {
             if (tb.Inlines is null) return null;
-            var hit = tb.TextLayout.HitTestPoint(new Point(point.X - tb.Padding.Left, point.Y - tb.Padding.Top));
-            if (!hit.IsInside) return null;
+            var inText = new Point(point.X - tb.Padding.Left, point.Y - tb.Padding.Top);
             int offset = 0;
             foreach (var inline in tb.Inlines)
             {
@@ -291,7 +339,7 @@ namespace TermPoint.Helpers
                     LineBreak => Environment.NewLine.Length,
                     _ => 1,
                 };
-                if (hit.TextPosition >= offset && hit.TextPosition < offset + length) return inline as AppLinkRun;
+                if (inline is AppLinkRun link && tb.TextLayout.HitTestTextRange(offset, length).Any(r => r.Contains(inText))) return link;
                 offset += length;
             }
             return null;

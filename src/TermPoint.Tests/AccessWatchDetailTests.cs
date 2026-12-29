@@ -114,7 +114,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.Empty(_detail.SourceText);   // a watch's name is in the header only
         Assert.True(_detail.ShowWatching);
         Assert.True(_detail.CanChange);
-        Assert.Equal("No seat limit", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
+        Assert.Equal("Section capacities not set", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
         Assert.Empty(_detail.Flags);
         Assert.False(_detail.ShowUntagged);
         Assert.True(_detail.HasSlatesToStep);   // three slates: the box shows, but stepping waits for the user
@@ -137,7 +137,7 @@ public sealed class AccessWatchDetailTests : IDisposable
 
         Assert.False(b.IsTicked);
         Assert.True(_detail.ShowTickAll);
-        Assert.StartsWith("1 of 2 courses · No seat limit", _detail.HealthLine);
+        Assert.StartsWith("1 of 2 courses · Section capacities not set", _detail.HealthLine);
         var a = _detail.Courses.Single(r => r.Code == "A");
         Assert.False(a.IsTickEnabled);
         Assert.Equal("At least one course stays ticked.", a.TickTip);
@@ -149,7 +149,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         _detail.TickAllCommand.Execute(null);
         Assert.False(_detail.ShowTickAll);
         Assert.True(b.IsTicked);
-        Assert.Equal("No seat limit", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
+        Assert.Equal("Section capacities not set", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
     }
 
     [Fact]
@@ -160,10 +160,10 @@ public sealed class AccessWatchDetailTests : IDisposable
 
         Assert.True(_detail.HasPins);
         Assert.Equal("A 1", _detail.PinChips.Single().Label);
-        Assert.StartsWith("1 section pinned · No seat limit", _detail.HealthLine);
+        Assert.StartsWith("1 section pinned · Section capacities not set", _detail.HealthLine);
         _detail.PinChips[0].UnpinCommand.Execute(null);
         Assert.False(_detail.HasPins);
-        Assert.Equal("No seat limit", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
+        Assert.Equal("Section capacities not set", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
     }
 
     [Fact]
@@ -434,7 +434,7 @@ public sealed class AccessWatchDetailTests : IDisposable
         Assert.Equal(["Fall", "Winter"], _detail.SemesterChoices.Select(c => c.Name).OrderBy(n => n).ToArray());
         Assert.Equal("Winter", _detail.SemesterChoices.Single(c => c.IsSelected).Name); // no full slate there
         _detail.SemesterChoices.Single(c => c.Name == "Fall").ChooseCommand.Execute(null);
-        Assert.Equal("No seat limit", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
+        Assert.Equal("Section capacities not set", _detail.HealthLine);   // a watch leads with its seats; slates and conflicts aren't said (Greg, 2026-12-21)
     }
 
     /// <summary>A watch with no full slate says why in its health line, without "try moving": the problem list offers the moves.</summary>

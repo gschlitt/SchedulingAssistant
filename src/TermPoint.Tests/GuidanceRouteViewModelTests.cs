@@ -392,7 +392,7 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
         _vm.Hover(Tuesday9.Day, Tuesday9.Start, moveAlone: true);
 
         // W1's ticked stranding is fixed (green, with why); W2 is unchanged (yellow). No progress line: no seats here.
-        await Until(() => _vm.PointerRows.Count > 0, "Tuesday's rows");
+        await Until(() => _vm.PointerRows.Count > 0 && _vm.PointerLine is null, "Tuesday's rows");
         Assert.Equal([new PlaceRow(PlaceLook.Better, "W1", "No longer strands A A1"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)],
             _vm.PointerRows);
         Assert.Null(_vm.PointerLine);
@@ -418,8 +418,9 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
         _vm.Hover(Tuesday9.Day, Tuesday9.Start, moveAlone: true);
         _vm.Hover(5, 600, moveAlone: true);   // Friday 10:00
 
-        await Until(() => _vm.PointerRows.Count > 0, "Friday's rows");
-        Assert.Equal([new PlaceRow(PlaceLook.Improved, "W1", "No longer strands A A1"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)], _vm.PointerRows);
+        await Until(() => _vm.PointerRows.Count > 0 && _vm.PointerLine is null, "Friday's rows");
+        Assert.Equal([new PlaceRow(PlaceLook.Improved, "W1", "No longer strands A A1; slates would no longer all use A A2; "
+            + "room for about 100% of the students it could hold (was 50%)"), new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText)], _vm.PointerRows);
         Assert.False(_vm.PointerLineIsBad);
         _vm.Unhover();
         Assert.Empty(_vm.PointerRows);
@@ -439,7 +440,7 @@ public sealed class GuidanceRouteViewModelTests : IDisposable
         await TickAndStartWithoutMap(_w1);
         _vm.Hold(_a1.Id, 0, moveAlone: true);
         _vm.Hover(Tuesday9.Day, Tuesday9.Start, moveAlone: true);
-        await Until(() => _vm.PointerRows.Count > 0, "Tuesday's rows");
+        await Until(() => _vm.PointerRows.Count > 0 && _vm.PointerLine is null, "Tuesday's rows");
         var drag = new MeetingDragSession(_a1.Id, 0, _a1.Schedule, _legal);
         var preview = drag.Preview(Tuesday9.Day, Tuesday9.Start, free: false, moveAlone: true, 480, 1080);
 

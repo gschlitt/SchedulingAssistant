@@ -75,7 +75,7 @@ public static partial class AccessText
         public void Dispose() => t_linkSections = before;
     }
 
-    /// <summary>The text with every section link replaced by its label and every colour taken off (for hovers and other plain places).</summary>
+    /// <summary>The text with every section link and hover mark replaced by its label and every colour taken off (for hovers and other plain places).</summary>
     /// <param name="text">Text that may hold section links and coloured words; null gives null.</param>
     /// <returns>The plain text.</returns>
     [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(text))]
@@ -86,8 +86,8 @@ public static partial class AccessText
     [System.Text.RegularExpressions.GeneratedRegex(@"\{[^{}/]+\}(.*?)\{/\}")]
     private static partial System.Text.RegularExpressions.Regex ColourRegex();
 
-    /// <summary>Matches a section link: <c>[label](section:id)</c>.</summary>
-    [System.Text.RegularExpressions.GeneratedRegex(@"\[([^\]]+)\]\(section:[^)]*\)")]
+    /// <summary>Matches a section link, <c>[label](section:id)</c>, or words with a hover, <c>[label](tip:)</c>.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"\[([^\]]+)\]\((?:section|tip):[^)]*\)")]
     private static partial System.Text.RegularExpressions.Regex SectionLinkRegex();
 
     /// <summary>The label as a section link to <paramref name="section"/> while linking is on; else the label.</summary>
@@ -96,6 +96,12 @@ public static partial class AccessText
     /// <returns>The label, linked or plain.</returns>
     private static string Link(Section section, string label) =>
         t_linkSections ? $"[{label}]({SectionLinkScheme}{section.Id})" : label;
+
+    /// <summary>Words that carry the line's hover while linking is on (<see cref="Helpers.InlineFormatter.TipProperty"/>); else the words.</summary>
+    /// <param name="words">The words.</param>
+    /// <returns>The words, marked or plain.</returns>
+    private static string WithTip(string words) =>
+        t_linkSections ? $"[{words}]({Helpers.InlineFormatter.TipTarget})" : words;
 
     /// <summary>A section's code alone ("A"), linked while linking is on; for use where the course is already named.</summary>
     /// <param name="section">The section.</param>

@@ -253,6 +253,7 @@ public partial class ScheduleGridViewModel : ViewModelBase
         // After a context-menu save, refresh the shared section cache so all views
         // (including this one via SectionsChanged below) reload in one shot.
         Route = route ?? new GuidanceRouteViewModel(accessState, instructorRepo, roomRepo, history: history);
+        PlainDrag = new PlainDragViewModel(accessState, instructorRepo, roomRepo);
         ContextMenu = new SectionContextMenuViewModel(sectionRepo, ReloadSectionStore, lockService, cardState, Marks, picture, history,
             Filter.ShowSectionsWithTags, StartRoute, RouteOffered);
 
@@ -556,140 +557,25 @@ public partial class ScheduleGridViewModel : ViewModelBase
         }
     }
 
-    // ── The drag line (Access Analyzer piece G, round 7b) ───────────────────────────────────────────
+    // ── The box by the pointer of a plain drag ──────────────────────────────────────────────────────
+
+    /// <summary>What a drop would do, for the box by the pointer while no route is on (a route has its own: <see cref="Route"/>).</summary>
+    public PlainDragViewModel PlainDrag { get; }
 
     /// <summary>
-    /// The Access lines for where a held meeting would land ("Access: Enviro Y2 would have no full slate."), shown
-    /// in a box under the drag's time label, by the pointer: one line for every watch covering the section, changed or
-    /// not ("still 34 full slates"), so the box is never silent for a watched section; empty when no watch covers it.
-    /// </summary>
-    [ObservableProperty] private IReadOnlyList<WhatIfLine> _dragAccessLines = [];
-
-    /// <summary>True when <see cref="DragAccessLines"/> holds bad news (the bar gets the attention border); false for good news only.</summary>
-    [ObservableProperty] private bool _dragAccessIsBad;
-
-    /// <summary>The schedule the latest what-if was asked for, so a pointer move to the same snapped spot asks nothing.</summary>
-    private List<SectionDaySchedule>? _dragAccessAsked;
-    /// <summary>Cancels the what-if in flight when the spot changes or the drag ends.</summary>
-    private CancellationTokenSource? _dragAccessCancel;
-
-    /// <summary>
-    /// The held meeting moved to a new spot: works out, off the UI thread, what a drop there would do to the watches
-    /// covering the section, and shows it in <see cref="DragAccessLines"/>. Only the newest spot's answer is shown;
-    /// an older one still running is cancelled or dropped. The drop itself is unchanged (it saves, and the save makes
-    /// the notices). Why a background task: measured on UBC, one what-if is under 2 ms nine times in ten but up to
-    /// 160 ms on a few sections, which would stutter the drag (item notes, "Drag what-if measured").
+    /// The held meeting moved: has <see cref="PlainDrag"/> work out what a drop there would do to the watches covering the
+    /// section. While a route is on the route answers instead, so nothing is asked here.
     /// </summary>
     /// <param name="session">The drag.</param>
     /// <param name="preview">What a drop at the current spot would do.</param>
     public void UpdateDragAccess(MeetingDragSession session, MeetingDragPreview preview)
     {
-        // The route's drag map replaces this box (the route judges the spot with the full verdict in its own bar).
-        if (Route.IsActive) { ShowDragAccess([], false); return; }
-        var schedule = preview.CanDrop ? preview.Result.Schedule : null;
-        if (schedule is not null && _dragAccessAsked is not null && SameMeetings(schedule, _dragAccessAsked)) return;
-        CancelDragAccess();
-        _dragAccessAsked = schedule;
-        if (schedule is null) { ShowDragAccess([], false); return; }
-
-        SemesterAccess? saved;
-        Section? section;
-        try
-        {
-            saved = _accessState.Current.Semesters.Values
-                .FirstOrDefault(s => s.Inputs.Sections.Any(x => x.Id == session.SectionId));
-            section = saved?.Inputs.Sections.First(x => x.Id == session.SectionId);
-        }
-        catch (Exception ex)
-        {
-            App.Logger.LogError(ex, "ScheduleGridViewModel.UpdateDragAccess");
-            return;
-        }
-        if (saved is null || section is null || !saved.Watches.Any(w => section.TagIds.Contains(w.Tag.Id)))
-        {
-            ShowDragAccess([], false);
-            return;
-        }
-
-        var moved = SectionListViewModel.CloneSection(section);
-        moved.Schedule = schedule;
-        var cancel = new CancellationTokenSource();
-        _dragAccessCancel = cancel;
-        // The watches' students figures now, read here on the UI thread (worked out in the background after each change).
-        var hostedNow = saved.Watches.ToDictionary(w => w.Tag.Id, w => _accessState.HostedOf(saved.SemesterId, w.Tag.Id));
-        _ = RunDragAccessAsync(saved, moved, cancel, hostedNow);
+        if (Route.IsActive) PlainDrag.End();
+        else PlainDrag.Hover(session.SectionId, session.MeetingIndex, preview.CanDrop ? preview.Result.Schedule : null);
     }
 
-    /// <summary>
-    /// Runs one what-if on the thread pool and, back on the caller's thread, shows its lines if it is still the
-    /// newest. Never throws: a failure is logged and leaves the bar as it was.
-    /// </summary>
-    /// <param name="saved">The semester's saved results.</param>
-    /// <param name="moved">The dragged section with its meetings where the drop would put them.</param>
-    /// <param name="cancel">This what-if's cancellation; it is the newest while it is <see cref="_dragAccessCancel"/>.</param>
-    /// <param name="hostedNow">Each watch's students figure now (null where not known), compared with the figure after the drop.</param>
-    /// <returns>A task that completes when the lines are shown or dropped.</returns>
-    private async Task RunDragAccessAsync(SemesterAccess saved, Section moved, CancellationTokenSource cancel,
-        IReadOnlyDictionary<string, WatchHosted?> hostedNow)
-    {
-        var token = cancel.Token;
-        try
-        {
-            // No token on Task.Run: a cancelled what-if returns null rather than throwing (AccessChanges.WhatIf says why).
-            var answer = await Task.Run(() =>
-            {
-                if (AccessChanges.WhatIf(saved, new Proposal([moved], []), token) is not var (view, changes)) return null;
-                var names = saved.Watches.ToDictionary(w => w.Tag.Id, w => w.Tag.Name);
-                // The students figure after the drop, for the touched watches only (Greg, 2026-12-21: it leads the line
-                // in place of the full slates); a line is bad when its watch would hold fewer than its goal.
-                var touched = changes.Select(c => c.WatchId).ToHashSet(StringComparer.Ordinal);
-                var goals = saved.Watches.ToDictionary(w => w.Tag.Id, w => w.Watch.Students);
-                var then = SeatCheck.MostHosted(view, saved.Watches.Where(w => touched.Contains(w.Tag.Id)).Select(w => w.Watch).ToList())
-                    .ToDictionary(h => h.WatchId);
-                if (token.IsCancellationRequested) return null;
-                var lines = AccessText.WhatIfLines(view, changes, id => names[id],
-                    id => then.TryGetValue(id, out var h) ? AccessText.WouldHoldText(hostedNow.GetValueOrDefault(id), h, goals[id]) : null);
-                return new { Lines = lines, Bad = lines.Any(l => l.IsLoss) };
-            });
-            if (answer is not null && _dragAccessCancel == cancel) ShowDragAccess(answer.Lines, answer.Bad);
-        }
-        catch (OperationCanceledException) { /* a newer spot, or the drag ended */ }
-        catch (Exception ex) { App.Logger.LogError(ex, "ScheduleGridViewModel.RunDragAccessAsync"); }
-    }
-
-    /// <summary>The drag ended (dropped or cancelled): stops any what-if in flight and hides the lines.</summary>
-    public void EndDragAccess()
-    {
-        CancelDragAccess();
-        _dragAccessAsked = null;
-        ShowDragAccess([], false);
-    }
-
-    /// <summary>Cancels the what-if in flight, if any.</summary>
-    private void CancelDragAccess()
-    {
-        _dragAccessCancel?.Cancel();
-        _dragAccessCancel?.Dispose();
-        _dragAccessCancel = null;
-    }
-
-    /// <summary>Sets the lines and their kind.</summary>
-    /// <param name="lines">The lines; empty to hide the bar.</param>
-    /// <param name="bad">True when any line is bad news.</param>
-    private void ShowDragAccess(IReadOnlyList<WhatIfLine> lines, bool bad)
-    {
-        DragAccessIsBad = bad;
-        if (lines.Count != 0 || DragAccessLines.Count != 0) DragAccessLines = lines;
-    }
-
-    /// <summary>Whether two meeting lists put the same meetings at the same days and times.</summary>
-    /// <param name="a">One list.</param>
-    /// <param name="b">The other.</param>
-    /// <returns>True when they match meeting for meeting.</returns>
-    private static bool SameMeetings(IReadOnlyList<SectionDaySchedule> a, IReadOnlyList<SectionDaySchedule> b) =>
-        a.Count == b.Count && a.Zip(b).All(p =>
-            p.First.Day == p.Second.Day && p.First.StartMinutes == p.Second.StartMinutes
-            && p.First.DurationMinutes == p.Second.DurationMinutes);
+    /// <summary>The drag ended (dropped or cancelled): stops the checks in flight and hides the box.</summary>
+    public void EndDragAccess() => PlainDrag.End();
 
 #if DEBUG
     /// <summary>

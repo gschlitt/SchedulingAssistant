@@ -8,7 +8,8 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Start here (2026-12-28): the practice database**, the last section of this file, then the design
+- **Start here (2026-12-28): the practice database** (built), the last section of this file, with its
+  [checklist](PRACTICE_CHECKLIST.md) and `PracticeWatches.cs` in the test project, then the design
   [registration-risk-cause.md](../../../designs/access-guidance/registration-risk-cause.md) (its wording section), then
   `ViewModels/Access/AccessTextProblems.cs` (`RiskLine`, `PartsCauseText`) and `Seats/RegistrationTuning.cs` (when each sentence appears).
 - **The problem list (2026-12-27):** the last three sections of this file ("Options ranked by reach" onwards): what is built
@@ -1811,42 +1812,141 @@ what, or that it is about moving. Approved instead (Greg, 2026-12-27), as UVic n
   limit, or once the over-capacity setting changed since the last save.
 - *Tests:* the full suite passed on commit 700012f (5,835 passed, 134 skipped). The second figure came after it: Access and Guidance areas.
 
-## The practice database (agreed with Greg 2026-12-28, not started)
+## The practice database (built 2026-12-28, Greg's walk-through under way)
 
 **Why:** Greg wants to see every situation and its wording in the running app. Real timetables only show what they happen to hold:
 none tried has a tight part with a few seats to spare, or one that several watches need.
 
-**What:** a made-up database Greg opens in the app, with one small watch per situation, named and numbered after what it shows ("05 Tight
-part, none to spare"), and a checklist beside it: the watch, the expected sentence, and the drag to try where there is one. The same
-definitions feed a test that checks each watch still shows its sentence, and that no sentence of the area is without a watch.
+**What:** one small watch per different sentence about registration risk, named and numbered after what it shows, and a
+[checklist](PRACTICE_CHECKLIST.md): each watch, the lines to expect word for word, and the drags to try. 23 watches, 10 drags.
+On GregDesktop it is `C:\ProgramData\TermPoint\DEMO\Practice-TT.db`; it is not in git, so another computer writes its own
+(how: the remarks of `PracticeDatabase.cs`).
 
-**Greg's decisions:**
-1. Every different *sentence* once, plus singular and plural where the words change; not every combination.
-2. Real-looking course names, very few sections, so each claim can be checked by eye on the grid.
-3. Registration risk first. If the method works for Greg, then seat shortages, bottlenecks and the rest of the drag wording.
+**Where (Greg, 2026-12-28):** the test project builds it, and the checklist is generated into this folder.
+- `PracticeWatches.cs`: the watches, the only place to change one. `PracticeDatabase.cs`: fills the database and words the checklist.
+- `PracticeDatabaseTests.cs`: every page and drag word for word, no listed wording without a watch, and the tracked checklist up to date.
+  A brand-new wording is not noticed by itself: it needs a line in `Wordings`.
 
-**Situations on the watch's page:**
-- nothing shown: "Students choose their own sections" unticked; ticked with no risk
-- capacities but no goal: "Registration risk not checked: set a Registration Goal."
-- a goal that doesn't fit: the seat shortage only, no risk
-- cause by sections: one, two or three, more than three (on each side of the sentence); one needed section ("that section") or several
-- cause by a pair of course parts
-- cause by a tight part: no seats, 1 seat, several seats to spare; shared by several watches; a course without section types ("seats left", no part word)
-- no cause found: the first sentence alone
-- no capacities: "assuming the sections are similar in size, about 1 in 7", with and without a goal, alone, by sections, by a pair (a tight part never
-  applies: made-up sizes can't be tight)
+**Greg's decisions:** every different *sentence* once, plus singular and plural where the words change; real-looking course names and
+few sections, so a claim can be checked by eye on the grid; registration risk first, then, if the method works for Greg, seat
+shortages, bottlenecks and the rest of the drag wording.
 
-**Drags (a second list):** the risk appears, gets worse, gets smaller, goes away, isn't checked (no goal).
+**Found while building it (for Greg; no app code or wording was changed):**
+- *The pair sentence is often not literally true.* "... until the seats left in one clash with the seats left in the other": in watches 10b
+  and 19 the two parts never overlap; they exclude each other through a third part. Measured (throwaway probe, removed) at the moment
+  the first student is stuck, how often the open sections of the two parts all clash directly: GEOE-Y2 22 of 22 registrations,
+  CPEN-Y2 13 of 26, MECH-Y2 15 of 38; of 444 random small timetables with a pair, 3 did so in most registrations and in 147 the two
+  parts never overlap at all. It follows from the order of the steps: a pair that clashes directly is mostly named by its sections first.
+  Which two parts are named is not in doubt, only the reason given. 10a shows a pair where the words fit. A draft: "... until no full
+  slate can use both the seats left in one and the seats left in the other."
+- *A drag can say the same loss twice:* PHYS110 A02 (watch 10b) to Monday 08:30 gives "Seats for 30 of 50 students (was 50)" and also "Registration
+  risk: about 20 of 50 ..." (figures from the first draft of the watch). The page leaves the risk out when seats are short.
 
 **What it can't show:** "Looking for the cause…" flashes by on a small watch, so Toronto ENG-Y1 (goal 1,272) is the place to see it and to move
 a section while it runs (the old answer must not appear). Failure messages: approve them from a list. Finish with a short tour of UBC, UVic,
 Georgia Tech and Toronto, because small timetables read more neatly than real ones.
 
 **Watch out for:**
-- The simulated draws are seeded from the ids. A watch near a cutoff (1% of the goal, 2 students) shows its sentence only for some ids: one test
-  failed about 1 time in 150 this way. Give the database fixed ids and keep each watch well clear of the lines in `RegistrationTuning`.
-- The tuning report (`RegistrationRiskReport`, how to run it is in `RegistrationTuning.cs`) prints how close each watch is to every line.
-- Finding a small timetable whose cause is a pair, or a tight part with a few to spare, may need a search over random small ones;
-  `GuidanceRegistrationPricesTests` has examples of both kinds of cause.
+- The simulated draws are seeded from the ids, which are fixed: renumbering a watch or renaming a course or section changes its figures.
+- After a change in `RegistrationTuning` or the wording, the failing test says what each watch shows now. Closest to a line: 16 and 17
+  (no cause; their top pair explains about 40% and 45%, the line is 50%).
+- A default section capacity (Configuration, Scheduling) gives the "no capacities" watches one, and their sentences change.
 - Watches must not share courses unless the situation is about sharing: linked watches change each other's figures.
-- Not decided: where the database is built (a test helper, or a dev tool in `tools/`) and where the checklist lives. Discuss with Greg first.
+- How the pair, tight-part and no-cause timetables were found: a search over random small ones, keeping those whose answer stayed the same under five
+  different sets of ids.
+
+## Greg's comments from the walk-through (2026-12-28; built the same day, not yet seen in the app)
+
+In Greg's own copy, `PRACTICE_CHECKLIST_GREG.md`. All done, watch 19 and the drag of 21 included (Greg forgot to tick them).
+1. *06, section names should be live* (a click selects the section): they already are on a watch's page (`AccessText.LinkSections`), drawn as plain
+   text with an underline only under the pointer, so nothing showed it. **Now** a faint underline always (`InlineAppLinkUnderline`).
+   *Greg then found that clicking did nothing:* Avalonia's `HitTestPoint` answers "not inside" everywhere in text that wraps, so a name worked
+   only in a one-line sentence (since the links were first built). `InlineFormatter.AppLinkAt` now asks for the name's own rectangles.
+   *For later:* "What changed" in the list and the route's rows are not live.
+2. *08, prominent help on registration risk*, saying that the figure comes from simulated random registrations. **Now** a "Registration Risk" section in
+   `Help/access.html`, and a hover with the line's own figure (`AccessText.RiskTip`), on the words
+   "Registration risk" only: over the whole paragraph it was in Greg's way (`InlineFormatter.Tip`).
+   The Access tab's dotted underline for words with a hover never showed (drawn just outside the text's box); it does now.
+3. *10a, "Early students" / "later students"* become "Earlier registering students" / "later registering students" throughout.
+   One place: `AccessText.PartsCauseText`, the sentence whose ending was also open (10b and 19, "The practice database"). **Now**
+   "... until no full slate can use both the seats left in one and the seats left in the other."
+4. *16, say when no cause was found.* Greg's draft: "Simulated enrolment showed the registration deficit, but could not identify any single cause." **Now**
+   "Simulated registrations showed this risk, but no single cause stood out." Only when the cause was really looked for
+   (`RegistrationRisk.NoCauseFound`); the browser has no solver for the second search, so its line stays as it was.
+5. *17, "No registration goal set" in place of "No seat limit", here and elsewhere.* The words show when sections have no capacity
+   (`HostedPhrase`, `Unlimited`), goal or not: watch 18 has a goal of 76 and shows them too, so those words would be wrong there. **Now** "Section capacities not set".
+   The drag box still says "would have no seat limit" (a draft).
+
+## The same answer in every drag (built 2026-12-28, not yet seen in the app)
+
+Design: [same-answer-every-drag.md](../../../designs/access-guidance/same-answer-every-drag.md), mock-up
+`designs/wireframes/drag-box-r1.html`.
+
+**How it came up:** Greg dragged CHEM102 A01 (watch 02) plainly and got no red dot; the panel named the risk after the drop. The plain
+box (`AccessText.WhatIfLines`) never looks at registration risk; only a route's does. Printed for all ten practice drags, the plain box
+was yellow every time, though four make the risk worse and four better.
+
+**Greg's view:** "I need to move this" sets up a route; it should not decide what a drag shows. If affordable, every drag shows the same,
+without the green check, and a drop while a dot is still grey is fine.
+
+**Measured** (throwaway probe: `RouteSession.Start` + `Warm`, then `Judge` stage by stage; copies of the UVic, GT and Toronto databases, 45 s
+each; table in the design). Code kept outside the repo, on GregDesktop only: `ZzPlainDragProbe.cs.txt` in Claude's session notes
+folder. Toronto rests on 5 drags and 20 places. Slowest: CIV100H1 LEC0107 to Monday 08:30, 12 s.
+
+**Built.** Code: `PlainDragViewModel` (a drag with no route; its remarks say how it gets ready), `PlaceAnswer.WorkOutAsync` (the steps, shared
+with the route), `PlaceNotes` and `AccessText.BeyondTheVerdict` (what the verdict leaves out: students figure, every slate using one
+section or mixing campuses, closer or further), `GuidanceText.PlaceRows` (`Fold`, `QuickLosses`), `ScheduleGridView.UpdateDragAccessBox`
+(one box). `TypicalSignup.Compare` can now be stopped, and `SignupRuns` rounds a batch up to whole runs per core.
+The browser demo keeps the quick check (one thread).
+- *A route's box gained the plain box's lines too*, so an unstranding can read "No longer strands A A1; slates would no longer all use A A2".
+- *The quick red row against the full check* (throwaway probe, UVic and GT, 180 random places): the same every time but one, where only the
+  order of the names differed. The box settled in 0.75-0.85 s, 1.5 s at worst (the databases' own settings, unoptimised build).
+- *Bigger batches gave no measurable gain on Toronto; the optimised build halves it* (design, "Can we afford it?").
+
+**To try by hand:** the checklist's drags without "I need to move this"; dropping on a grey dot; then Toronto ENG-Y1 with goals set and the box
+ticked, CIV100H1 LEC0107 to Monday 08:30: does the drag stay smooth while the dot is grey?
+
+## A seat shortage no move can fix (Greg on Georgia Tech, 2026-12-29; built)
+
+- *What Greg saw:* NRE-Y1 (goal 400) with ME-Y1 (450): "Fixing the seat shortage", "Drag one of these sections", "Sections that could move", then
+  "Moving any one of these 6 sections would not seat any more students".
+- *Cause (throwaway probe, removed):* MATH1552 has 824 seats, lectures and labs alike, for 850 students. Freeing all 216 timed sections
+  at once still seats 824 (44 ms); freeing each alone, none helps (6.6 s). `WatchProblems` tells "the course is too small" only for one watch's own
+  shortage; a shared one always reads "they need the same sections" and always gets options.
+- *Built* (`SeatRemedies`): every timed section is freed at once; if that seats nobody more, the line says the course is short of seats and offers
+  no fix. Otherwise, in the background, the likely sections are freed one by one, then all the others if none helps: only those that
+  help are listed, and if none does the line says so. Until that is known the line offers no fix. It holds for one watch's shortage too.
+- *Approved wording (Greg, 2026-12-29):* "Seats for 824 of 850 students (the Registration Goals of NRE-Y1 and ME-Y1 together): there aren't enough
+  seats in MATH1552 lectures and MATH1552 studios. No move adds seats." · "Seats for 402 of 410 students (the Registration Goals of ENG-Y1 and
+  MANU-Y3 together): they need the same sections. Moving just one section would not seat any more students."
+- *Gone:* "Moving any one of the other 39 sections would not seat any more students" and "no more students would be seated".
+- *Draft:* " No move would seat any more students." ends the line when no move helps but no course part is too small by itself (not seen on real data).
+- *Not changed:* the drag box still says "Seats for 402 of 410 students in ENG-Y1 and MANU-Y3 (was 410)".
+
+## The hover of "Section capacities not set" (Greg, 2026-12-29; built)
+
+- *What Greg saw:* UBC demo, GEOE-Y2: "Some full slate of this watch has no section with a cap." (a draft). No section of that database has a capacity.
+- *Now two approved hovers* (`NoCapacitiesTip`, `SomeCapacitiesMissingTip`): none of the watch's sections has a capacity (`SeatStatus.NoCaps`), or some
+  have but a full slate can be made only of sections without one (`Counted` and `Unlimited`).
+- *The second case has its own heading* (Greg, 2026-12-29): "Some section capacities not set".
+
+## Without capacities, stranding never lowers the estimate (Greg on UBC ENVE-Y2, 2026-12-29; built)
+
+- *What Greg saw:* CHBE241 T1A to T1D moved one by one onto ENVE200 101 (Thu 11:00). Each is flagged stranded; nothing says the watch holds fewer students until the fourth.
+- *Cause:* the made-up signup gives a stranded section no share (`TypicalSignup`, "Even shares": every *usable* section holds an even share), so the ones left
+  grow to hold everyone. With 3 of 4 stranded, T1D is taken to hold the whole watch and the risk stays 0%.
+- *It follows the charter* ("Without numbers ... Not said at all: whether a stranded section matters"), because other programs may fill the rest: CHBE-Y2 and CHML-Y2 can still use all four.
+- *Probe (throwaway, removed):* every section of a part, stranded or not, given the same size, then `SeatCheck.MostHosted`, as a share of what the part holds:
+  ENVE-Y2 100, 75, 50, 25, 0% after 0 to 4 moves; the two other watches stay at 100%. As the demo stands, of 12 watches it would flag GEOE-Y2 (67%) and
+  MINE-Y2 (90%); BMEG-Y2 has no full slate; the other nine are at 100%.
+- *Built* (`EvenRoom`, `RouteProblemKind.FewerSeats`, `PlaceNotes`), wording approved by Greg: a line on the watch's page after the stranded sections and
+  bottlenecks and before the registration risk, whether or not "Students choose" is ticked, with nothing to press; and the drag box's "Room for about 25% ...
+  (was 50%)". Only when no section of the watch has a capacity, the watch has a full slate and the share reads under 100%. The browser has no solver, so no estimate.
+- *The assumption is said once* (Greg, 2026-12-29: the lines were long and repeated it): under the warnings, only when a "Fewer seats" or even-size
+  "Registration risk" line shows, "Without section capacities set, TermPoint estimates seats and registration risk assuming each course's sections of the same
+  type are similar in size." (`SizesAssumedText`). The lines and the drag box no longer say it. "Same type" within one course: a lecture holds 100%, each of
+  two labs 50%. The line ends "if every section could be filled": with a bottleneck every section can be used, yet some can't be filled.
+- *The page's fraction* is the nearest everyday one ("3 in 4", "2 in 3", "9 in 10"); the drag box gives the percentage.
+- *To watch for:* with a bottleneck the registration risk counts some of the same lost students (practice watch 20: room for 3 in 5, risk 5 in 10). With
+  capacities a seat shortage hides the risk; here both show.
+- Practice watches 19 (one drag) and 20 (page) have the new words; their checklist lines are written again. The practice database itself is the same.

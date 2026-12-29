@@ -108,15 +108,27 @@ public sealed class GuidanceRegistrationProblemTests : IDisposable
 
         Assert.Equal(risk + " Looking for the cause…", Line(null, true));
         Assert.Equal(risk, Line(null));
-        Assert.Equal(risk + " The main cause is how ENGR sections and CHEM sections fit together. Early students can take seats that later students "
-            + "needed, until the seats left in one clash with the seats left in the other.", Line(new PartsCause(engr, chem, null)));
+        Assert.Equal(risk + " Simulated registrations showed this risk, but no single cause stood out.", Line(null, notFound: true));
+        Assert.Equal(risk + " The main cause is how ENGR sections and CHEM sections fit together. Earlier registering students can take seats that later "
+            + "registering students needed, until no full slate can use both the seats left in one and the seats left in the other.", Line(new PartsCause(engr, chem, null)));
         Assert.Equal(risk + " The main cause is that CHEM sections have no seats to spare: 1,272 seats for 1,272 students. Everyone gets a full slate "
             + "only if every one of those seats is used, but as sections fill, some of the seats left no longer fit with the other sections still open.", Line(new PartsCause(chem, null, new PartRoom(1272, 1272, 1))));
         Assert.Contains(" have only 8 seats to spare: 1,280 seats for 1,272 students. Everyone gets a full slate only if nearly every one ", Line(new PartsCause(chem, null, new PartRoom(1280, 1272, 1))));
         Assert.Contains(" have only 1 seat to spare: 1,273 seats for the 1,272 students of 2 watches. ", Line(new PartsCause(chem, null, new PartRoom(1273, 1272, 2))));
 
-        string Line(PartsCause? parts, bool seeking = false) => AccessText.Plain(AccessText.ProblemLine(_picture.Semester!,
-            new RouteProblem(RouteProblemKind.RegistrationRisk, _tag.Id, [], [], Registration: new RegistrationRisk(1272, 50.6, null, false, parts, seeking)), null));
+        string Line(PartsCause? parts, bool seeking = false, bool notFound = false) => AccessText.Plain(AccessText.ProblemLine(_picture.Semester!,
+            new RouteProblem(RouteProblemKind.RegistrationRisk, _tag.Id, [], [], Registration: new RegistrationRisk(1272, 50.6, null, false, parts, seeking, notFound)), null));
+    }
+
+    /// <summary>The hover says where the figure comes from, with the line's own figure; a share when sizes are assumed (Greg, 2026-12-28).</summary>
+    [Fact]
+    public void TheHover_SaysTheFigureIsSimulated()
+    {
+        const string how = "TermPoint simulates registration many times. Students arrive in random order, and each picks at random among the sections "
+            + "that are still open and can still complete a full slate. On average, about ";
+
+        Assert.Equal(how + "38 of 190 students couldn't get one.", AccessText.RiskTip(new RegistrationRisk(190, 38.2, null)));
+        Assert.Equal(how + "1 in 7 students couldn't get one.", AccessText.RiskTip(new RegistrationRisk(140, 20, null, SizesAssumed: true)));
     }
 
     /// <summary>With the box unticked the department places the students, so there is no risk to report.</summary>
@@ -136,7 +148,7 @@ public sealed class GuidanceRegistrationProblemTests : IDisposable
         Assert.DoesNotContain(_detail.Flags, f => f.Text == AccessText.RiskNeedsGoalText);
     }
 
-    /// <summary>Without capacities the sections are taken to be similar in size, with a goal or without, and the line says so.</summary>
+    /// <summary>Without capacities the sections are taken to be similar in size, with a goal or without, and the line gives a share.</summary>
     [Theory]
     [InlineData(null)]
     [InlineData(76)]
@@ -147,7 +159,7 @@ public sealed class GuidanceRegistrationProblemTests : IDisposable
 
         var text = Assert.Single(ProblemsWith(studentsChoose: true, goal));
 
-        Assert.Matches(@"^Registration risk: assuming the sections are similar in size, about 1 in \d+ students could be left without a full slate\. "
+        Assert.Matches(@"^Registration risk: about 1 in \d+ students could be left without a full slate\. "
             + @"CHEM P1 students can register only in ENGR L1\. ", text);
         Assert.DoesNotContain(_detail.Flags, f => f.Text == AccessText.RiskNeedsGoalText);
     }

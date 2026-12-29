@@ -32,6 +32,12 @@ public enum RouteProblemKind
     /// (signups are slow) and has no options yet, so no route starts from it.
     /// </summary>
     RegistrationRisk,
+
+    /// <summary>
+    /// With no capacities known, sections no student of the watch can use (or only too few can) leave it less room than its
+    /// sections could give (<see cref="EvenRoom"/>). It has no options: the stranded sections' own problems offer the moves.
+    /// </summary>
+    FewerSeats,
 }
 
 /// <summary>One problem on a route. Immutable; pure data.</summary>
@@ -68,6 +74,15 @@ public sealed record RouteProblem(
     IReadOnlyList<RouteProblem>? AlsoFix = null,
     RegistrationRisk? Registration = null)
 {
+    /// <summary>For <see cref="RouteProblemKind.SeatShortage"/>: whether moves can ease it (<see cref="SeatRemedies"/>).</summary>
+    public SeatRemedy Remedy { get; init; }
+
+    /// <summary>For a shortage no move can ease: the sections of the course parts that have too few seats; empty when no part is too small by itself.</summary>
+    public IReadOnlyList<string> SmallPartIds { get; init; } = [];
+
+    /// <summary>For <see cref="RouteProblemKind.FewerSeats"/>: the share of its students the watch has room for (<see cref="EvenRoom.Of"/>).</summary>
+    public double? Room { get; init; }
+
     /// <summary>"I need to move this": the meeting's current day and start are ruled out; Options is the section alone.</summary>
     /// <param name="section">The section to move.</param>
     /// <param name="meetingIndex">The index of the meeting the user pressed.</param>

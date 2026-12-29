@@ -104,8 +104,8 @@ public static partial class AccessText
     /// <summary>
     /// The first phrase of a watch's line in the Access tab (Greg, 2026-12-21, in place of the full slates): the most
     /// students the watch's sections can hold, each with a full slate, "470 students", whether or not the watch has a
-    /// number of students. "Counting seats…" while it is worked out; "No seat limit" when a full slate has no capped
-    /// section. Null when it can't be worked out (no solver, the solver failed, not checked): the line then says the
+    /// number of students. "Counting seats…" while it is worked out; "Section capacities not set" when no section has a
+    /// capacity, "Some section capacities not set" when some have but a full slate can do without those. Null when it can't be worked out (no solver, the solver failed, not checked): the line then says the
     /// full slates as before.
     /// <para>"470 (410) students" when linked watches have a number of students, their minimum: the second figure is the
     /// most with every one of them at its minimum. When they can't all meet it, they are as near to it as they can get, and
@@ -122,13 +122,15 @@ public static partial class AccessText
     // approved wording (Greg, 2026-12-21: "470 students", "470 (410) students", "470 students (note)",
     // and the hovers of both figures and the note; 2026-12-27: "at most 10% over capacity",
     // "400/450 (325/450) students", the hover's sentence about the goal, and "with those watches as close to their minimums as
-    // they can get."). Drafts: "Counting seats…", and "No seat limit" with its hover
+    // they can get."). "Section capacities not set": Greg, 2026-12-28; "Some section capacities not set" and both hovers: 2026-12-29. Draft: "Counting seats…"
     public static HealthPhrase? HostedPhrase(TermPoint.Services.Access.Guidance.WatchHosted? hosted, bool pending,
         Func<string, string> watchName, int overagePercent = 0, int? goal = null)
     {
         if (hosted is null) return pending ? new HealthPhrase("Counting seats…") : null;
         if (hosted.Unlimited)
-            return new HealthPhrase("No seat limit", "Some full slate of this watch has no section with a cap.");
+            return hosted.Status == TermPoint.Services.Access.Guidance.SeatStatus.NoCaps
+                ? new HealthPhrase("Section capacities not set", NoCapacitiesTip)
+                : new HealthPhrase("Some section capacities not set", SomeCapacitiesMissingTip);
         if (hosted is not { Hosted: { } n, Status: TermPoint.Services.Access.Guidance.SeatStatus.Counted }) return null;
         string students = Plural(n, "student", "students");
         string canEnroll = "can enroll in all of the courses in this watch, with each section " +
@@ -163,6 +165,17 @@ public static partial class AccessText
         }
         return new HealthPhrase(line, tip + goalTip);
     }
+
+    /// <summary>The hover of "Section capacities not set" when none of the watch's sections has a capacity.</summary>
+    // approved wording (Greg, 2026-12-29)
+    public const string NoCapacitiesTip = "None of this watch's sections has a capacity set, so TermPoint can't say how many " +
+        "students can enroll in all of its courses. To see that number, set the sections' capacities.";
+
+    /// <summary>The hover of "Some section capacities not set": some sections have a capacity, but a full slate needs none of them.</summary>
+    // approved wording (Greg, 2026-12-29)
+    public const string SomeCapacitiesMissingTip = "Some of this watch's sections have no capacity set. A student could take all " +
+        "of its courses using only those sections, so TermPoint can't say how many students can enroll. To see that number, " +
+        "set the missing capacities.";
 
     /// <summary>The resource key of the note's red (<c>AppColors.axaml</c>).</summary>
     private const string NoteColour = "AccessMarkAttention";

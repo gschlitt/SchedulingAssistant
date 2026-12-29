@@ -216,6 +216,66 @@
         <figcaption>A right-click in Schedule View</figcaption>
     </figure>
 
+    <!-- ── REGISTRATION RISK ───────────────────────────────────────────────── -->
+    <h2>Registration Risk</h2>
+
+    <p>
+        A watch can have enough seats for everyone and still leave students without a full slate. When students choose
+        their own sections, those who register earlier can fill the sections that others needed.
+    </p>
+
+    <p>
+        For example, suppose students in lecture A01 can only take lab B01, while students in lecture A02 can take B01 or
+        B02. If too many A02 students choose B01, some A01 students are left without a lab, though B02 still has seats.
+        TermPoint calls this <strong>registration risk</strong>.
+    </p>
+
+    <h3>Where the number comes from</h3>
+
+    <p>
+        "About 38 of 190 students could be left without a full slate" is the result of a <strong>simulation</strong>, not a
+        count of actual students. TermPoint simulates registration many times:
+    </p>
+
+    <ul>
+        <li>The students arrive in random order, as many as the watch's Registration Goal.</li>
+        <li>
+            Each one goes through the courses, picking at random among the sections that are still open and can still
+            complete a full slate.
+        </li>
+        <li>A student who finds no full slate left is counted as left out.</li>
+    </ul>
+
+    <p>
+        The number shown is the average over all of the simulated registrations. Real students don't choose at random, so
+        read it as a sign of how easily registration could go wrong, not as a forecast.
+    </p>
+
+    <h3>What TermPoint needs</h3>
+
+    <ul>
+        <li>
+            <strong>Students choose their own sections</strong> must be ticked for the watch. If your department places
+            students, leave it unticked and this risk isn't checked.
+        </li>
+        <li>
+            If your sections have capacities, set the watch's <strong>Registration Goal</strong>: the number of students
+            you want to be able to register.
+        </li>
+        <li>
+            If your sections have no capacities, TermPoint assumes they are similar in size and gives a share, such as
+            "about 1 in 7 students".
+        </li>
+    </ul>
+
+    <h3>The cause</h3>
+
+    <p>
+        Where it can, TermPoint names what usually leaves students stuck: particular sections, two parts of courses that
+        fit together badly, or a part with hardly any seats to spare. Sometimes the risk comes from many small effects, and
+        TermPoint says that no single cause stood out.
+    </p>
+
     <!-- ── SUGGESTED MOVES ─────────────────────────────────────────────────── -->
     <h2>How TermPoint Decides What Moves to Suggest</h2>
 

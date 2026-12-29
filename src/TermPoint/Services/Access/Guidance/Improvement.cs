@@ -58,8 +58,10 @@ public static class Improvement
     /// <summary>What makes the seats better <paramref name="there"/> than <paramref name="now"/>, as <see cref="WatchGains"/> gives it, with the students seated in both.</summary>
     /// <param name="there">The seat state of the timetable being judged.</param>
     /// <param name="now">The seat state of the timetable now.</param>
+    /// <param name="cancel">Stops the comparison of signups (<see cref="TypicalSignup.Compare"/>).</param>
     /// <returns>The seat harms undone; empty when the seats are no better.</returns>
-    /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public static IReadOnlyList<Harm> SeatGains(SeatState there, SeatState now) =>
-        SeatHarm.Since(there, now).Select(h => SeatHarm.WithStudents(h, there, now)).ToList();
+    /// <exception cref="ArgumentNullException">A state is null.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
+    public static IReadOnlyList<Harm> SeatGains(SeatState there, SeatState now, CancellationToken cancel = default) =>
+        SeatHarm.Since(there, now, cancel).Select(h => SeatHarm.WithStudents(h, there, now)).ToList();
 }

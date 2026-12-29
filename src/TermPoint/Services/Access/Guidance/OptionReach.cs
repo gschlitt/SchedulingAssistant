@@ -214,7 +214,7 @@ public static class OptionReach
     /// <param name="Now">The students that can have a seat now.</param>
     /// <param name="Covered">Ids of the sections the watches cover: freeing any other changes nothing.</param>
     /// <param name="Seeds">The slates the figure now ended with; each option's program starts from them.</param>
-    private sealed record Shortage(IReadOnlyList<AccessWatch> Members, StudentsSeated Now, IReadOnlySet<string> Covered, SeatSeeds? Seeds)
+    internal sealed record Shortage(IReadOnlyList<AccessWatch> Members, StudentsSeated Now, IReadOnlySet<string> Covered, SeatSeeds? Seeds)
     {
         /// <summary>Whether this is the shortage a problem is about.</summary>
         /// <param name="problem">A seat shortage.</param>
@@ -241,7 +241,7 @@ public static class OptionReach
     }
 
     /// <summary>The shortage of a watch on its own, when <see cref="ShortagesOf"/> only lists the one it shares; null when it can't be counted.</summary>
-    private static Shortage? OwnShortage(AccessInputs now, IReadOnlyList<AccessWatch> watches, RouteProblem problem)
+    internal static Shortage? OwnShortage(AccessInputs now, IReadOnlyList<AccessWatch> watches, RouteProblem problem)
     {
         var ids = (problem.Cause == ShortCause.Shared ? problem.WithWatchIds ?? [] : []).Append(problem.WatchId);
         return ShortageOf(now, watches.Where(w => ids.Contains(w.TagId)).ToList());
@@ -253,7 +253,7 @@ public static class OptionReach
             : new Shortage(members, figure, members.SelectMany(w => w.CoveredSections(now)).Select(s => s.Id).ToHashSet(StringComparer.Ordinal), seeds);
 
     /// <summary>The students of a shortage's watches that could have a seat with one section free; null when it can't be counted.</summary>
-    private static StudentsSeated? SeatedWithFree(AccessInputs now, Shortage shortage, string optionId)
+    internal static StudentsSeated? SeatedWithFree(AccessInputs now, Shortage shortage, string optionId)
     {
         if (now.Sections.FirstOrDefault(s => s.Id == optionId) is not { } section) return null;
         return shortage.Covered.Contains(optionId)

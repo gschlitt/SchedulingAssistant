@@ -155,7 +155,8 @@ public sealed partial class AccessProblemViewModel : ObservableObject
 /// and joins the end of the list. When its cause can't be named by sections, prices look for one in the background
 /// (<see cref="RegistrationPrices"/>; up to a minute on the biggest watches): the line shows at once and is replaced when the
 /// answer is in. That work stops when the timetable, a setting or the watch shown changes, and its answer is kept until the
-/// timetable or a setting does. Sections the user keeps in place ("Don't suggest moving this") are not
+/// timetable or a setting does. Whether one move could ease a seat shortage takes a seat check for each section
+/// (<see cref="SeatRemedies"/>), so that too joins later: until it is known the shortage's line offers no fix. Sections the user keeps in place ("Don't suggest moving this") are not
 /// offered.</para>
 /// </summary>
 public sealed class WatchProblemList
@@ -246,10 +247,20 @@ public sealed class WatchProblemList
             bool atOnce = work.IsCompleted;
             var found = await work;
             if (!ReferenceEquals(semester, _semester) || tagId != _tagId) return;
-            _items = found.Select(f => Item(semester, watches, seats, f.Problem, f.Seats, select)).ToList();
-            RefreshCanFix();
-            foreach (var item in _items.Where(i => _open.Contains(KeyOf(i.Problem))).ToList()) item.IsOpen = true;
+            // a shortage offers no fix until it is known that a move helps
+            Put(found.Select(f => Item(semester, watches, seats, SeatRemedies.CanBeEased(f.Problem) ? f.Problem with { Options = [] } : f.Problem, f.Seats, select)));
             if (!atOnce) Changed?.Invoke();
+
+            if (found.Any(f => SeatRemedies.CanBeEased(f.Problem)))
+            {
+                var singleWork = OffUi(() => found.Select(f => SeatRemedies.CheckSingleMoves(semester.Inputs, f.Problem, watches, stop)).ToList());
+                atOnce = singleWork.IsCompleted;
+                var checkedOnes = await singleWork;
+                if (stop.IsCancellationRequested) return;   // another timetable or watch is wanted
+                Put(_items.Select((item, i) => SeatRemedies.CanBeEased(found[i].Problem)
+                    ? Item(semester, watches, seats, checkedOnes[i], found[i].Seats, select) : item).ToList());
+                if (!atOnce) Changed?.Invoke();
+            }
 
             if (watches.FirstOrDefault(w => w.TagId == tagId) is not { StudentsChoose: true }) return;
             var riskWork = OffUi(() => RegistrationRiskFinder.Find(semester.Inputs, watches, tagId, seats.Value.Model, seats.Value.State));
@@ -258,7 +269,8 @@ public sealed class WatchProblemList
             if (risk is null || !ReferenceEquals(semester, _semester) || tagId != _tagId) return;
             var others = _items;
             bool seek = risk.Cause is null && SeatSolver.Available && !_causes.ContainsKey(tagId);
-            Show(risk with { IsSeekingCause = seek, Parts = _causes.GetValueOrDefault(tagId) });
+            Show(risk with { IsSeekingCause = seek, Parts = _causes.GetValueOrDefault(tagId),
+                NoCauseFound = risk.Cause is null && _causes.TryGetValue(tagId, out var known) && known is null });
             if (!atOnce) Changed?.Invoke();
             if (!seek) return;
 
@@ -269,8 +281,16 @@ public sealed class WatchProblemList
             var parts = await causeWork;
             if (stop.IsCancellationRequested) return;   // another timetable or watch is wanted
             _causes[tagId] = parts;
-            Show(risk with { Parts = parts });
+            Show(risk with { Parts = parts, NoCauseFound = parts is null });
             if (!atOnce) Changed?.Invoke();
+
+            // shows these problems, those that were open still open
+            void Put(IEnumerable<AccessProblemViewModel> items)
+            {
+                _items = items.ToList();
+                RefreshCanFix();
+                foreach (var item in _items.Where(i => _open.Contains(KeyOf(i.Problem))).ToList()) item.IsOpen = true;
+            }
 
             // the risk's line, after the other problems and in place of the one before
             void Show(RegistrationRisk now) => _items = [.. others, Item(semester, watches, seats, new RouteProblem(RouteProblemKind.RegistrationRisk, tagId,
@@ -289,13 +309,21 @@ public sealed class WatchProblemList
     private static Task<T> OffUi<T>(Func<T> work) =>
         SynchronizationContext.Current is AvaloniaSynchronizationContext ? Task.Run(work) : Task.FromResult(work());
 
-    /// <summary>The watch's problems, each seat shortage with how many of the students can have a seat.</summary>
+    /// <summary>
+    /// The watch's problems, each seat shortage with how many of the students can have a seat; last, without capacities, the
+    /// room lost to sections the watch can't use (<see cref="EvenRoom"/>; Greg, 2026-12-29).
+    /// </summary>
     private static IReadOnlyList<(RouteProblem Problem, StudentsSeated? Seats)> Find(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, string tagId,
         Lazy<(SeatModel Model, SeatState State)> seats)
     {
         if (watches.FirstOrDefault(w => w.TagId == tagId) is not { } watch) return [];
-        if (watch.Students is null) return WatchProblems.Of(inputs, watch).Select(p => (p, (StudentsSeated?)null)).ToList();
-        return WatchProblems.Of(inputs, watch, seats.Value.State, watches).Select(p => (p, SeatedIn(p, inputs, watches))).ToList();
+        var found = watch.Students is null
+            ? WatchProblems.Of(inputs, watch).Select(p => (p, (StudentsSeated?)null)).ToList()
+            : WatchProblems.Of(inputs, watch, seats.Value.State, watches)
+                .Select(p => (SeatRemedies.CheckAllMoves(inputs, p, watches), SeatedIn(p, inputs, watches))).ToList();
+        if (EvenRoom.Of(inputs, watch) is { } room && EvenRoom.Percent(room) < 100)
+            found.Add((new RouteProblem(RouteProblemKind.FewerSeats, tagId, [], []) { Room = room }, null));
+        return found;
     }
 
     /// <summary>How many students of the watches a shortage names can have a seat; null for any other problem.</summary>

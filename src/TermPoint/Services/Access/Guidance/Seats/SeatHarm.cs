@@ -32,9 +32,11 @@ public static class SeatHarm
     /// </summary>
     /// <param name="start">The seat state at the route's start.</param>
     /// <param name="now">The seat state being compared.</param>
+    /// <param name="cancel">Stops the comparison of signups (<see cref="TypicalSignup.Compare"/>).</param>
     /// <returns>The harms; empty when nothing got worse.</returns>
-    /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public static IReadOnlyList<Harm> Since(SeatState start, SeatState now)
+    /// <exception cref="ArgumentNullException">A state is null.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
+    public static IReadOnlyList<Harm> Since(SeatState start, SeatState now, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(now);
@@ -66,7 +68,7 @@ public static class SeatHarm
         foreach (var n in now.Signups)
         {
             if (start.SignupOf(n.WatchId) is not { } before) continue;
-            var compared = TypicalSignup.Compare(before, n);
+            var compared = TypicalSignup.Compare(before, n, cancel);
             if (!compared.Worse) continue;
             harms.Add(new Harm(HarmKind.RegistrationRisk, n.WatchId, [], Basis: BasisOf(n), RiskWas: compared.Was,
                 RiskNow: compared.Now, Cohort: n.Cohort));
@@ -90,16 +92,18 @@ public static class SeatHarm
     /// <param name="start">The seat state at the route's start.</param>
     /// <param name="now">The seat state of the current timetable.</param>
     /// <param name="spot">The seat state with the spot dropped.</param>
+    /// <param name="cancel">Stops the comparison of signups (<see cref="TypicalSignup.Compare"/>).</param>
     /// <returns>The new harms, in <see cref="Since"/>'s order; empty when the spot adds none.</returns>
-    /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public static IReadOnlyList<Harm> New(SeatState start, SeatState now, SeatState spot)
+    /// <exception cref="ArgumentNullException">A state is null.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled.</exception>
+    public static IReadOnlyList<Harm> New(SeatState start, SeatState now, SeatState spot, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(now);
         ArgumentNullException.ThrowIfNull(spot);
-        var nowHarms = Since(start, now);
+        var nowHarms = Since(start, now, cancel);
         var added = new List<Harm>();
-        foreach (var harm in Since(start, spot))
+        foreach (var harm in Since(start, spot, cancel))
         {
             var already = nowHarms.FirstOrDefault(h => h.Kind == harm.Kind && h.WatchId == harm.WatchId
                 && (h.Cause == ShortCause.Shared) == (harm.Cause == ShortCause.Shared));
@@ -109,7 +113,7 @@ public static class SeatHarm
                 if (harm.SeatsNow > already.SeatsNow) added.Add(WithStudents(harm with { SeatsWas = already.SeatsNow }, now, spot));
             }
             else if (now.SignupOf(harm.WatchId!) is { } nowRisk && spot.SignupOf(harm.WatchId!) is { } spotRisk
-                && TypicalSignup.Compare(nowRisk, spotRisk) is { Worse: true } step)
+                && TypicalSignup.Compare(nowRisk, spotRisk, cancel) is { Worse: true } step)
             {
                 added.Add(harm with { RiskWas = step.Was, RiskNow = step.Now });
             }

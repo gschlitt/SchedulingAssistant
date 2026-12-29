@@ -111,6 +111,8 @@
 	<SolidColorBrush x:Key="AccessRouteBackground" Color="#F1F5F9" />
 	<SolidColorBrush x:Key="AccessLegendBackground" Color="#F1F5F9" />
 	<SolidColorBrush x:Key="AccessLegendBorder" Color="#CBD5E1" />
+	<!--  The faint line under a section name that selects the section when clicked (InlineFormatter's in-app links)  -->
+	<SolidColorBrush x:Key="InlineAppLinkUnderline" Color="#94A3B8" />
 	<!--  An open watch's picture on the grid: the outline of a section every slate uses (essential by timing).  -->
 	<SolidColorBrush x:Key="AccessEssentialOutline" Color="#B7791F" />
 

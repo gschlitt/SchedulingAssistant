@@ -46,6 +46,22 @@ public sealed class GuidanceHostedWithOthersTests
     }
 
     /// <summary>
+    /// No figure without the sections' capacities, and the words and hover say which case it is (Greg, 2026-12-29): none set, or
+    /// some set but a full slate can do without those. With every section's capacity set there is a figure.
+    /// </summary>
+    [Fact]
+    public void CapacitiesNotSet_TheLineSaysWhetherNoneOrSome()
+    {
+        HealthPhrase? Phrase(int? first, int? second) => AccessText.HostedPhrase(
+            Hosted(In([S("X", "1", Lecture, At(0, 9, 10), first, "A"), S("X", "2", Lecture, At(1, 9, 10), second, "A")],
+                Crs("X", Lecture)), W("A", null))["A"], pending: false, id => id);
+
+        Assert.Equal(new HealthPhrase("Section capacities not set", AccessText.NoCapacitiesTip), Phrase(null, null));
+        Assert.Equal(new HealthPhrase("Some section capacities not set", AccessText.SomeCapacitiesMissingTip), Phrase(20, null));
+        Assert.Equal("50 students", Phrase(20, 30)?.Text);
+    }
+
+    /// <summary>
     /// No second figure without a linked minimum: B has no number (A's is then for B alone), and C shares only an
     /// uncapped lecture, so it takes no seat A could use.
     /// </summary>

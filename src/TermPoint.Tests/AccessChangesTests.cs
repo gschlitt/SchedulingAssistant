@@ -128,7 +128,9 @@ public sealed class AccessChangesTests : IDisposable
     {
         var hosted = await HostedAsync(_fall);
         Assert.True(hosted?.Unlimited);
-        Assert.Equal("No seat limit", AccessText.HostedPhrase(hosted, pending: false, id => id)?.Text);
+        var phrase = AccessText.HostedPhrase(hosted, pending: false, id => id);
+        Assert.Equal("Section capacities not set", phrase?.Text);
+        Assert.Equal(AccessText.NoCapacitiesTip, phrase?.Tip);
 
         var a = Get(_fall, "A");
         a.Capacity = 20;

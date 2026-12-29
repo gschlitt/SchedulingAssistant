@@ -21,9 +21,8 @@ public sealed record ChangeText(string Line, IReadOnlyList<string> Details)
 /// <param name="Watch">The watch's name.</param>
 /// <param name="Text">The change, e.g. "would add access to 9 sections".</param>
 /// <param name="Look">
-/// The dot the drag box puts before the line (<see cref="PlaceLook"/>, never the check): red for any loss
-/// (<see cref="WatchChange.HasLoss"/>, or fewer students than the watch's goal), yellow when it holds fewer but still meets
-/// its goal, else green for a gain, else yellow; grey when the watch could not
+/// The dot the browser demo's drag box puts before the line (<see cref="PlaceLook"/>, never the check): red for any loss
+/// (<see cref="WatchChange.HasLoss"/>), else green for a gain, else yellow; grey when the watch could not
 /// be checked (Greg, 2026-12-27). The text is its reason.
 /// </param>
 public sealed record WhatIfLine(string Watch, string Text, PlaceLook Look = PlaceLook.Same)
@@ -88,9 +87,8 @@ public static partial class AccessText
     /// <param name="change">The change; may be empty only in the would form.</param>
     /// <param name="would">True for the what-if form.</param>
     /// <param name="seats">
-    /// The students figure that leads. In the would form it stands in place of the number of full slates (the drag box, Greg
-    /// 2026-12-21: "the max enrolment number, not the slates"; see <see cref="WouldHoldText"/>); null keeps the slates. In
-    /// the plain form it is <see cref="StudentsChangeText"/>, or null when the number did not change or is not known.
+    /// In the plain form, the students figure that leads (<see cref="StudentsChangeText"/>), or null when the number did not
+    /// change or is not known. Not used in the would form.
     /// </param>
     /// <returns>The line and, when it was collapsed, its full list.</returns>
     // approved wording (reporting-by-change table, Greg 2026-11-30); the "would" forms follow the table with "would"
@@ -116,7 +114,7 @@ public static partial class AccessText
                     : (would ? "its sections would no longer fit together" : "Its sections no longer fit together"));
             else
                 events.Add(gained
-                    ? (would ? seats ?? $"would have {SlateCountText(c.SlatesNow, c.CappedNow)}" : "Has a full slate now")
+                    ? (would ? $"would have {SlateCountText(c.SlatesNow, c.CappedNow)}" : "Has a full slate now")
                     : (would ? "would have no full slate" : "No full slate now"));
             if (gained && c.StrandedNow > 0)
                 events.Add(Plural(c.StrandedNow, "section stranded", "sections stranded"));
@@ -127,24 +125,13 @@ public static partial class AccessText
             // approved wording (Greg, 2026-12-02): the level leads every what-if line, changed or not.
             if (c.SlatesNow > 0)
                 events.Add(c.SingleSection ? "its sections still fit together"
-                    : seats is not null ? seats
                     : c.SlateCountChanged ? SlateCountChangeText(c, lead: false)
                     : $"still {SlateCountText(c.SlatesNow, c.CappedNow)}");
             else
             {
                 events.Add(c.SingleSection ? "its sections still don't fit together" : "still no full slate");
-                if (c.BestNow is { Complete: true } level)
-                {
-                    events.Add(c.Partial > 0 ? $"closer: {level.Covers} of {level.Of} courses would fit"
-                        : c.Partial < 0 ? $"further: {level.Covers} of {level.Of} courses would fit"
-                        : $"{level.Covers} of {level.Of} courses fit");
-                    // Greg, 2026-12-03: a move closer or further names who is now out of reach, as the old line did.
-                    if (c.Partial != 0 && level.CantFit.Count > 0)
-                    {
-                        string cantFit = CantFitNow(inputs, level, would: true);
-                        events.Add(c.Partial > 0 ? OnlyPrefix(cantFit) : cantFit);
-                    }
-                }
+                if (c.Partial != 0) events.AddRange(WouldBeCloser(inputs, c));
+                else if (c.BestNow is { Complete: true } level) events.Add($"{level.Covers} of {level.Of} courses fit");
             }
         }
 
@@ -182,19 +169,17 @@ public static partial class AccessText
 
         if (c.NowEssential.Count > 0)
         {
-            string names = CompactSections(inputs, c.NowEssential);
-            events.Add(would ? $"every slate would use {names}" : $"Every slate now uses {names}");
+            events.Add(would ? WouldAllUse(inputs, c) : $"Every slate now uses {CompactSections(inputs, c.NowEssential)}");
         }
         if (c.NoLongerEssential.Count > 0)
         {
-            string names = CompactSections(inputs, c.NoLongerEssential);
-            events.Add(would ? $"slates would no longer all use {names}" : $"Slates no longer all use {names}");
+            events.Add(would ? WouldNotAllUse(inputs, c) : $"Slates no longer all use {CompactSections(inputs, c.NoLongerEssential)}");
         }
 
         if (c.Mixes is bool mixes)
             events.Add(mixes
-                ? (would ? "every slate would mix campuses" : "Every slate now mixes campuses")
-                : (would ? "slates would no longer all mix campuses" : "Slates no longer all mix campuses"));
+                ? (would ? WouldAllMix : "Every slate now mixes campuses")
+                : (would ? WouldNotAllMix : "Slates no longer all mix campuses"));
 
         string addWord = would ? "would add access to" : "Added access to";
         string loseWord = would ? "would lose access to" : "Lost access to";
@@ -222,6 +207,50 @@ public static partial class AccessText
         return new ChangeText(string.Join(PhraseSeparator, events), details);
     }
 
+    private const string WouldAllMix = "every slate would mix campuses";
+    private const string WouldNotAllMix = "slates would no longer all mix campuses";
+
+    /// <summary>"every slate would use CHEM 101 A": the sections of <see cref="WatchChange.NowEssential"/>.</summary>
+    private static string WouldAllUse(AccessInputs inputs, WatchChange c) => $"every slate would use {CompactSections(inputs, c.NowEssential)}";
+
+    /// <summary>"slates would no longer all use CHEM 101 A": the sections of <see cref="WatchChange.NoLongerEssential"/>.</summary>
+    private static string WouldNotAllUse(AccessInputs inputs, WatchChange c) => $"slates would no longer all use {CompactSections(inputs, c.NoLongerEssential)}";
+
+    /// <summary>
+    /// For a watch with no full slate that an edit would bring closer to one or further from it (a non-zero
+    /// <see cref="WatchChange.Partial"/>): "closer: 6 of 8 courses would fit", and who is then out of reach (Greg, 2026-12-03).
+    /// </summary>
+    private static IEnumerable<string> WouldBeCloser(AccessInputs inputs, WatchChange c)
+    {
+        if (c.BestNow is not { Complete: true } level) yield break;
+        yield return $"{(c.Partial > 0 ? "closer" : "further")}: {level.Covers} of {level.Of} courses would fit";
+        if (level.CantFit.Count == 0) yield break;
+        string cantFit = CantFitNow(inputs, level, would: true);
+        yield return c.Partial > 0 ? OnlyPrefix(cantFit) : cantFit;
+    }
+
+    /// <summary>
+    /// What a change says that a place's verdict (<c>SpotVerdict</c>) does not: every slate using one section, every slate mixing
+    /// campuses, and a watch without a full slate getting closer to one or further from it. The full slate itself and the
+    /// sections stranded are the verdict's.
+    /// </summary>
+    /// <param name="inputs">The semester view with the what-if laid over it.</param>
+    /// <param name="c">The watch's change.</param>
+    /// <returns>The losses and the gains, in lower case, in the words of <see cref="ChangeLine"/>; both empty for a watch that was not checked.</returns>
+    public static (IReadOnlyList<string> Worse, IReadOnlyList<string> Better) BeyondTheVerdict(AccessInputs inputs, WatchChange c)
+    {
+        var worse = new List<string>();
+        var better = new List<string>();
+        if (c.TooLarge || c.Incomplete) return (worse, better);
+        string closeness = string.Join(PhraseSeparator, WouldBeCloser(inputs, c));
+        if (c.Partial < 0 && closeness.Length > 0) worse.Add(closeness);
+        if (c.Partial > 0 && closeness.Length > 0) better.Add(closeness);
+        if (c.NowEssential.Count > 0) worse.Add(WouldAllUse(inputs, c));
+        if (c.NoLongerEssential.Count > 0) better.Add(WouldNotAllUse(inputs, c));
+        if (c.Mixes is { } mixes) (mixes ? worse : better).Add(mixes ? WouldAllMix : WouldNotAllMix);
+        return (worse, better);
+    }
+
     /// <summary>
     /// Names sections by course, each course's section codes joined: "CHEM 213 A and PSYCH 101 A and B" (the mock's
     /// <c>compactIds</c>). Courses come in order of first appearance.
@@ -244,7 +273,7 @@ public static partial class AccessText
     }
 
     /// <summary>
-    /// The drag box's lines and the section card's "If applied:" lines: one per watch the edit touches, changed or not
+    /// The section card's "If applied:" lines, and the browser demo's drag box (every other drag box: <see cref="GuidanceText.PlaceRows"/>): one per watch the edit touches, changed or not
     /// ("still 34 full slates" when nothing changed), every watch in full
     /// (trimming is to be decided once it is seen in use), each the watch's name and its change in the "would" form,
     /// collapsed past <see cref="MaxNamedSections"/> sections (there is no ▸ list there).
@@ -252,35 +281,25 @@ public static partial class AccessText
     /// <param name="inputs">The semester view with the what-if laid over it.</param>
     /// <param name="changes">The touched watches' changes (<see cref="AccessChanges.WhatIf"/>).</param>
     /// <param name="watchName">Gives a watch's name from its tag id.</param>
-    /// <param name="seats">
-    /// Gives a watch's students figure, now and after the edit (<see cref="WouldHoldText"/>), to lead in place of the
-    /// full slates, or null for a watch without one; null for none at all (the section card). Its look counts
-    /// towards the line's; fewer students that still meet the goal keep a gain from showing green.
-    /// </param>
     /// <returns>The lines, e.g. "**MECH-Y2:** still 34 full slates · would add access to 9 sections"; empty when no watch covers the section.</returns>
     // approved wording (reporting-by-change revision, "While editing")
     public static IReadOnlyList<WhatIfLine> WhatIfLines(AccessInputs inputs, IReadOnlyList<WatchChange> changes,
-        Func<string, string> watchName, Func<string, StudentsFigure?>? seats = null) =>
-        changes.Select(c =>
-        {
-            var figure = seats?.Invoke(c.WatchId);
-            return new WhatIfLine(watchName(c.WatchId), ChangeLine(inputs, c, would: true, figure?.Text).Line,
-                c.TooLarge || c.Incomplete ? PlaceLook.Unknown
-                : c.HasLoss || figure is { Look: PlaceLook.Worse } ? PlaceLook.Worse
-                : figure is { IsFewer: true } ? PlaceLook.Same
-                : c.HasGain || figure is { Look: PlaceLook.Improved } ? PlaceLook.Improved
-                : PlaceLook.Same);
-        }).ToList();
+        Func<string, string> watchName) =>
+        changes.Select(c => new WhatIfLine(watchName(c.WatchId), ChangeLine(inputs, c, would: true).Line,
+            c.TooLarge || c.Incomplete ? PlaceLook.Unknown
+            : c.HasLoss ? PlaceLook.Worse
+            : c.HasGain ? PlaceLook.Improved
+            : PlaceLook.Same)).ToList();
 
     /// <summary>
-    /// The students figure of a what-if line (Greg, 2026-12-21: the drag box shows the max enrolment changing, not the
+    /// The students figure of the drag box (Greg, 2026-12-21: the drag box shows the max enrolment changing, not the
     /// slates): "still 470 students", "would hold 452 students (470 now)", or "would have no seat limit". Fewer is worse only
     /// when the watch then misses its goal, or has none; when it still meets it, the text says so (Greg, 2026-12-27).
     /// </summary>
     /// <param name="now">The figure now (<see cref="AccessState.HostedOf"/>), or null when not known.</param>
     /// <param name="then">The figure after the edit.</param>
     /// <param name="goal">The watch's Registration Goal; null when it has none.</param>
-    /// <returns>The figure (the same as now when now is not known); null when <paramref name="then"/> can't be worked out (the line keeps the slates).</returns>
+    /// <returns>The figure (the same as now when now is not known); null when <paramref name="then"/> can't be worked out.</returns>
     // draft wording
     public static StudentsFigure? WouldHoldText(TermPoint.Services.Access.Guidance.WatchHosted? now,
         TermPoint.Services.Access.Guidance.WatchHosted then, int? goal = null)
@@ -299,6 +318,23 @@ public static partial class AccessText
                 ? new($"{text}, still meets its goal of {N(g)}", PlaceLook.Same, IsFewer: true)
                 : new(text, PlaceLook.Worse, IsFewer: true);
         return new(text, was is null ? PlaceLook.Same : PlaceLook.Improved);
+    }
+
+    /// <summary>
+    /// The drag box's figure for a watch with no capacities: "room for about 25% of the students it could hold (was 50%)"
+    /// (<see cref="TermPoint.Services.Access.Guidance.EvenRoom"/>; the page says what it assumes, <see cref="SizesAssumedText"/>).
+    /// </summary>
+    /// <param name="now">The share of its students the watch has room for now; null when not known.</param>
+    /// <param name="then">The share after the edit; null when not known.</param>
+    /// <returns>The figure; null when either is not known or both read the same.</returns>
+    // approved wording (Greg, 2026-12-29)
+    public static StudentsFigure? RoomText(double? now, double? then)
+    {
+        if (now is not { } a || then is not { } b) return null;
+        int was = TermPoint.Services.Access.Guidance.EvenRoom.Percent(a), will = TermPoint.Services.Access.Guidance.EvenRoom.Percent(b);
+        return was == will ? null
+            : new($"room for about {will}% of the students it could hold (was {was}%)",
+                will < was ? PlaceLook.Worse : PlaceLook.Improved, IsFewer: will < was);
     }
 
     /// <summary>"30 → 48 students": how many can have a seat in a full slate of the watch, at the starting point and now.</summary>

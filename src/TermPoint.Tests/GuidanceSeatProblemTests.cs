@@ -224,6 +224,67 @@ public sealed class GuidanceSeatProblemTests
         Assert.False(WatchProblems.IsFixed(forB, route, SpotFor(inputs, "X P1", 0, 3, 9).ApplyTo(inputs)));
     }
 
+    /// <summary>Two watches of 8 students with one lab of 10 seats: no move adds seats, and the labs are named (Greg, 2026-12-29).</summary>
+    [Fact]
+    public void ACourseTooSmallForItsWatchesTogether_OffersNoMove()
+    {
+        var inputs = In([S("X", "L1", Lecture, At(0, 9, 10), null, "A", "B"), S("X", "P1", Lab, At(1, 9, 10), 10, "A", "B")], Crs("X", Lecture, Lab));
+        AccessWatch[] both = [W("A", 8), W("B", 8)];
+        var problem = SeatRemedies.CheckAllMoves(inputs, Shortage(inputs, both), both);
+
+        Assert.Equal(SeatRemedy.NoMove, problem.Remedy);
+        Assert.Empty(problem.Options);
+        Assert.Equal(["X P1"], problem.SmallPartIds);
+        Assert.Same(problem, SeatRemedies.CheckSingleMoves(inputs, problem, both));
+    }
+
+    /// <summary>
+    /// The timetable of (d): moving the full lab P1 seats nobody more, moving P2 does. With only P1 listed, the other
+    /// sections are tried too, and the lecture P2 clashes with helps as well.
+    /// </summary>
+    [Fact]
+    public void OnlyMovesThatSeatMoreStudentsStayOptions()
+    {
+        var inputs = SharedLabs(aTakesP2: true);
+        AccessWatch[] both = [W("A", 8), W("B", 8)];
+        var problem = Shortage(inputs, both);
+        Assert.Same(problem, SeatRemedies.CheckAllMoves(inputs, problem, both));
+
+        var eased = SeatRemedies.CheckSingleMoves(inputs, problem, both);
+        Assert.Equal(SeatRemedy.SomeMoves, eased.Remedy);
+        Assert.Equal(["X P2"], eased.Options);
+        Assert.Equal(["X L1", "X P2"], SeatRemedies.CheckSingleMoves(inputs, problem with { Options = ["X P1"] }, both).Options.Order());
+
+        using var stopped = new CancellationTokenSource();
+        stopped.Cancel();
+        Assert.Same(problem, SeatRemedies.CheckSingleMoves(inputs, problem, both, stopped.Token));
+    }
+
+    /// <summary>
+    /// Two courses each have a second lab lost to a clash with that course's only lecture. All 16 students need both second labs, so one
+    /// move seats nobody more and two seat everyone.
+    /// </summary>
+    [Fact]
+    public void WhenItTakesTwoMoves_NoSingleMoveIsOffered()
+    {
+        var inputs = In(
+        [
+            S("X", "L1", Lecture, At(0, 9, 10), null, "A", "B"), S("X", "P1", Lab, At(1, 9, 10), 10, "A", "B"), S("X", "P2", Lab, At(0, 9.5, 10.5), 10, "A", "B"),
+            S("Y", "L1", Lecture, At(2, 9, 10), null, "A", "B"), S("Y", "P1", Lab, At(3, 9, 10), 10, "A", "B"), S("Y", "P2", Lab, At(2, 9.5, 10.5), 10, "A", "B"),
+        ], Crs("X", Lecture, Lab), Crs("Y", Lecture, Lab));
+        AccessWatch[] both = [W("A", 8), W("B", 8)];
+        var problem = Shortage(inputs, both);
+        Assert.Same(problem, SeatRemedies.CheckAllMoves(inputs, problem, both));
+
+        var tried = SeatRemedies.CheckSingleMoves(inputs, problem, both);
+        Assert.Equal(SeatRemedy.NoSingleMove, tried.Remedy);
+        Assert.Empty(tried.Options);
+    }
+
+    /// <summary>The seat shortage on the first watch's list.</summary>
+    private static RouteProblem Shortage(AccessInputs inputs, AccessWatch[] watches) =>
+        Assert.Single(Problems(inputs, watches[0], watches), p => p.Kind == RouteProblemKind.SeatShortage);
+
     /// <summary>
     /// (e) A cache trap. As (d) but only B covers P2 (stranded for B alone); the problem is A's shared shortage. P2 is
     /// not covered by A, so a cache keyed by A's watch alone would take a move of P2 for a move nothing of A's covers

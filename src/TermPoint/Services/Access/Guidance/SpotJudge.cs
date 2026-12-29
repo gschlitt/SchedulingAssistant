@@ -300,7 +300,7 @@ public static class SpotJudge
             var seatsNow = _route.UsesSeats ? _cache.SeatsNow : null;
             var seatsThere = seats ?? seatsNow;
             var gains = judged.SelectMany(w => Improvement.WatchGains(_cache.FactsIn(w, state), _cache.FactsNow(w), seatsThere, seatsNow)).ToList();
-            if (!IsNow(seats)) gains.AddRange(Improvement.SeatGains(seats!, _cache.SeatsNow));
+            if (!IsNow(seats)) gains.AddRange(Improvement.SeatGains(seats!, _cache.SeatsNow, _cancel));
             return gains;
         }
 
@@ -336,7 +336,7 @@ public static class SpotJudge
 
         /// <summary>The seat harms a state adds to what the timetable now has (<see cref="SeatHarm.New"/>).</summary>
         private IReadOnlyList<Harm> SeatHarmsIn(SeatState? seats) =>
-            IsNow(seats) ? [] : SeatHarm.New(_route.SeatsAtStart, _cache.SeatsNow, seats!);
+            IsNow(seats) ? [] : SeatHarm.New(_route.SeatsAtStart, _cache.SeatsNow, seats!, _cancel);
 
         /// <summary>The exposure notes a state adds to what the timetable now has (<see cref="SeatHarm.NewNotes"/>).</summary>
         private IReadOnlyList<ExposureFinding> NotesIn(SeatState? seats) =>

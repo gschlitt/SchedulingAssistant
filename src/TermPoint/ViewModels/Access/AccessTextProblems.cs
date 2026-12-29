@@ -74,17 +74,35 @@ public static partial class AccessText
             case RouteProblemKind.SeatShortage:
                 // students, not seats: they compare with the Registration Goal box and the watch's own figure (Greg, 2026-12-27)
                 string lead = seats is null ? "Not enough seats" : $"Seats for {Count(seats.Seated)} of {Plural(seats.Students, "student", "students")}";
+                // approved wording (Greg, 2026-12-29), but for "No move would seat any more students." (draft)
+                string noMove = problem.Remedy switch
+                {
+                    SeatRemedy.NoMove => " No move would seat any more students.",
+                    SeatRemedy.NoSingleMove => " Moving just one section would not seat any more students.",
+                    _ => string.Empty,
+                };
+                if (problem.Cause == ShortCause.Shared)
+                {
+                    string names = JoinAnd([semester.WatchName(problem.WatchId!), .. (problem.WithWatchIds ?? []).Select(semester.WatchName)]);
+                    string shared = seats is null ? $"{lead} in {names}" : $"{lead} (the Registration Goals of {names} together)";
+                    var small = SectionsOf(inputs, problem.SmallPartIds);
+                    bool oneSection = small.GroupBy(s => PartOf(inputs, s)).Any(g => g.Count() == 1);   // "the PHYS111 lecture" needs its "the"
+                    return small.Count > 0
+                        ? $"{shared}: there aren't enough seats in {(oneSection ? ManyParts(inputs, small) : PartNames(inputs, small))}. No move adds seats."
+                        : $"{shared}: they need the same sections.{noMove}";
+                }
                 return problem.Cause switch
                 {
                     // approved wording (Greg, 2026-12-27)
                     ShortCause.CourseSmaller => $"{lead}: there aren't enough seats in {ManyParts(inputs, sections)} to meet the Registration Goal. No move adds seats.",
-                    ShortCause.Stranded => $"{lead}: the seats in {ManyNames(inputs, sections)} can't be used, because {(sections.Count == 1 ? "it is" : "they are")} stranded.",
-                    ShortCause.Shared => $"{lead} in {JoinAnd([semester.WatchName(problem.WatchId!), .. (problem.WithWatchIds ?? []).Select(semester.WatchName)])}: "
-                                         + "they need the same sections.",
-                    _ => $"{lead}: the sections that fit together don't have enough seats.",
+                    ShortCause.Stranded => $"{lead}: the seats in {ManyNames(inputs, sections)} can't be used, because {(sections.Count == 1 ? "it is" : "they are")} stranded.{noMove}",
+                    _ => $"{lead}: the sections that fit together don't have enough seats.{noMove}",
                 };
             case RouteProblemKind.RegistrationRisk when problem.Registration is { } risk:
                 return RiskLine(inputs, risk);
+            case RouteProblemKind.FewerSeats when problem.Room is { } room:
+                // approved wording (Greg, 2026-12-29)
+                return $"Fewer seats: this watch has room for about {NIn(room)} of the students it could hold if every section could be filled.";
             default:
                 return $"{ManyNames(inputs, sections)} would be stranded however the full slate is fixed.";
         }
@@ -94,17 +112,17 @@ public static partial class AccessText
     /// "Registration risk: about 27 of 446 students could be left without a full slate. ENGR141 A02 students can register only
     /// in CHEM150 B01, B05 or B06. ENGR141 A01 students can also register in those sections, in addition to other options.
     /// If too many CHEM150 seats go to A01 students, A02 students will be left without a CHEM150 lab." The first sentence
-    /// alone when the cause is not known. Without capacities it is a share: "assuming the sections are similar in size,
-    /// about 1 in 7 students could be left without a full slate".
+    /// alone while the cause has not been looked for; <see cref="NoCauseText"/> after it when none was found. Without capacities it is a share:
+    /// "about 1 in 7 students could be left without a full slate".
     /// </summary>
     // approved wording (Greg, 2026-12-28; the cause is in his words)
     private static string RiskLine(AccessInputs inputs, RegistrationRisk risk)
     {
-        string text = risk.SizesAssumed
-            ? $"Registration risk: assuming the sections are similar in size, about {OneIn(risk.LeftOut / risk.Students)} students could be left without a full slate."
-            : $"Registration risk: about {Count((int)Math.Round(risk.LeftOut, MidpointRounding.AwayFromZero))} of {Plural(risk.Students, "student", "students")} could be left without a full slate.";
+        string text = $"{WithTip("Registration risk")}: about {RiskFigure(risk)} could be left without a full slate.";
         if (risk.Cause is not { } cause)
-            return risk.IsSeekingCause ? $"{text} {SeekingCauseText}" : risk.Parts is { } parts ? $"{text} {PartsCauseText(inputs, parts)}" : text;
+            return risk.IsSeekingCause ? $"{text} {SeekingCauseText}"
+                : risk.Parts is { } parts ? $"{text} {PartsCauseText(inputs, parts)}"
+                : risk.NoCauseFound ? $"{text} {NoCauseText}" : text;
         var (left, needed, choosers) = (SectionsOf(inputs, cause.LeftIds), SectionsOf(inputs, cause.NeededIds), SectionsOf(inputs, cause.ChooserIds));
         var neededPart = PartOf(inputs, needed[0]);
         string neededCourse = inputs.CourseCode(neededPart.CourseId);
@@ -120,13 +138,31 @@ public static partial class AccessText
         string ShortName(IReadOnlyList<Section> of, string many) => of.Count <= MostNamed ? $"{JoinAnd(of.Select(CodeOf).ToList())} students" : many;
     }
 
+    /// <summary>How many students a risk leaves out: "38 of 190 students", or as a share without capacities: "1 in 7 students".</summary>
+    private static string RiskFigure(RegistrationRisk risk) => risk.SizesAssumed
+        ? $"{OneIn(risk.LeftOut / risk.Students)} students"
+        : $"{Count((int)Math.Round(risk.LeftOut, MidpointRounding.AwayFromZero))} of {Plural(risk.Students, "student", "students")}";
+
+    /// <summary>The hover of the words "Registration risk" in a risk's line: where its figure comes from (Greg, 2026-12-28: "how 38 was arrived at is not clear").</summary>
+    /// <param name="risk">The risk.</param>
+    /// <returns>The hover, with the same figure as the line.</returns>
+    // approved wording (Greg, 2026-12-28)
+    public static string RiskTip(RegistrationRisk risk) =>
+        "TermPoint simulates registration many times. Students arrive in random order, and each picks at random among the sections that are still open "
+        + $"and can still complete a full slate. On average, about {RiskFigure(risk)} couldn't get one.";
+
+    /// <summary>Follows the risk's first sentence when its cause was looked for and none explains enough of it.</summary>
+    // approved wording (Greg, 2026-12-28)
+    public const string NoCauseText = "Simulated registrations showed this risk, but no single cause stood out.";
+
     /// <summary>Follows the risk's first sentence while its cause is being worked out (<see cref="RegistrationPrices"/>).</summary>
     // approved with the design (Greg, 2026-12-28)
     public const string SeekingCauseText = "Looking for the cause…";
 
     /// <summary>
-    /// The cause told by course parts. A pair: "The main cause is how EOSC210 labs and EOSC220 labs fit together. Early students can
-    /// take seats that later students needed, until the seats left in one clash with the seats left in the other." One tight part: "The main
+    /// The cause told by course parts. A pair: "The main cause is how EOSC210 labs and EOSC220 labs fit together. Earlier registering
+    /// students can take seats that later registering students needed, until no full slate can use both the seats left in one and the seats left
+    /// in the other." (Not "clash": the two often exclude each other only through a third part.) One tight part: "The main
     /// cause is that APS110H1 tutorials have no seats to spare: 1,272 seats for 1,272 students. Everyone gets a full slate only if
     /// every one of those seats is used, but as sections fill, some of the tutorial seats left no longer fit with the other sections
     /// still open." It gives no more of a story than that: the loss is many small knock-on effects, and the seats are not gone, they are
@@ -138,8 +174,8 @@ public static partial class AccessText
         const int several = 2;   // any count but one: the plural
         string first = PartName(inputs, cause.First, several);
         if (cause.Second is { } second)
-            return $"The main cause is how {first} and {PartName(inputs, second, several)} fit together. Early students can take seats that later "
-                 + "students needed, until the seats left in one clash with the seats left in the other.";
+            return $"The main cause is how {first} and {PartName(inputs, second, several)} fit together. Earlier registering students can take "
+                 + "seats that later registering students needed, until no full slate can use both the seats left in one and the seats left in the other.";
         if (cause.Room is not { } room) return string.Empty;
         string students = room.Watches > 1 ? $"the {Plural(room.Students, "student", "students")} of {room.Watches} watches" : Plural(room.Students, "student", "students");
         string word = cause.First.ComponentTypeId is null ? "" : PartWord(inputs, cause.First.ComponentTypeId) + " ";
@@ -155,6 +191,40 @@ public static partial class AccessText
     private static string OneIn(double share) =>
         share < TenthsFrom ? $"1 in {Count((int)Math.Round(1 / share))}" : $"{Math.Round(10 * share)} in 10";
 
+    /// <summary>Whether a problem's line gives an estimate that rests on <see cref="SizesAssumedText"/>.</summary>
+    /// <param name="problem">The problem.</param>
+    /// <returns>True for the room of a watch without capacities, and for its registration risk.</returns>
+    public static bool AssumesSizes(RouteProblem problem) =>
+        problem is { Kind: RouteProblemKind.FewerSeats } or { Kind: RouteProblemKind.RegistrationRisk, Registration.SizesAssumed: true };
+
+    /// <summary>
+    /// Shown once under the warnings when any of them is such an estimate, so the lines don't each repeat it (Greg, 2026-12-29).
+    /// "Of the same type" and "each course's": a lab is compared with that course's other labs only.
+    /// </summary>
+    // approved wording (Greg, 2026-12-29)
+    public const string SizesAssumedText = "Without section capacities set, TermPoint estimates seats and registration risk assuming "
+        + "each course's sections of the same type are similar in size.";
+
+    /// <summary>
+    /// A share as the nearest everyday fraction: "1 in 4", "2 in 3", "9 in 10". Near none or all it is told by the few
+    /// ("29 in 30"), so it never reads as none or all.
+    /// </summary>
+    /// <param name="share">The share, above 0 and below 1.</param>
+    /// <returns>The words.</returns>
+    internal static string NIn(double share)
+    {
+        const double end = 0.075;   // nearer none or all than the last tenth
+        if (share <= end) return $"1 in {Count((int)Math.Round(1 / share))}";
+        if (share >= 1 - end)
+        {
+            int all = (int)Math.Round(1 / (1 - share));
+            return $"{Count(all - 1)} in {Count(all)}";
+        }
+        var (n, of) = new[] { 2, 3, 4, 5, 6, 8, 10 }.Select(d => (N: Math.Clamp((int)Math.Round(share * d), 1, d - 1), Of: d))
+            .MinBy(f => Math.Abs((double)f.N / f.Of - share));   // the first, so the simplest, of equals
+        return $"{n} in {of}";
+    }
+
     /// <summary>Shown when only a Registration Goal is missing to check a watch's registration risk (<see cref="RegistrationRiskFinder.NeedsGoal"/>).</summary>
     // approved wording (Greg, 2026-12-28)
     public const string RiskNeedsGoalText = "Registration risk not checked: set a Registration Goal.";
@@ -166,7 +236,8 @@ public static partial class AccessText
     /// The lines under "Sections that could move" for one problem, in the ranking's order. For a stranded section, the
     /// sections of one course part share a line: a slate with the stranded section must use the one that moved, so
     /// moving any of them opens that one section of the part and no other. Otherwise one line a section, the first
-    /// <see cref="OptionLinesShown"/> written out and the rest gathered in a last line; for a seat shortage, the moves that would seat nobody more in another.
+    /// <see cref="OptionLinesShown"/> written out and the rest gathered in a last line. A seat shortage's options are only those
+    /// that could seat more students (<see cref="SeatRemedies"/>).
     /// </summary>
     /// <param name="inputs">The timetable the problem was found in.</param>
     /// <param name="problem">The problem.</param>
@@ -194,17 +265,10 @@ public static partial class AccessText
             }).ToList();
         }
 
-        // Moves that seat nobody more and fix nothing else are gathered in one line: up to 44 lines saying so (GT) hide the rest.
-        var idle = options.Where(o => o.Option is { Seats: { } s, Gains.Count: 0 } && s.Seated == o.Option.SeatedNow).ToList();
-        if (idle.Count > 1) options = options.Except(idle).ToList();
-        else idle.Clear();
-
         var lines = options.Select(o => MoveLine(inputs, o.Section, Effect(inputs, problem, target, o.Option, o.Section)))
             .Zip(options, (line, o) => line with { Text = line.Text + AlsoFixes(problem, [o.Option], watchName) }).ToList();
         if (lines.Count > OptionLinesShown + 1)   // never "1 more": that line could name it
             lines = [.. lines.Take(OptionLinesShown), Gathered($"{lines.Count - OptionLinesShown} more", options.Skip(OptionLinesShown))];
-        // approved wording (Greg, 2026-12-27)
-        if (idle.Count > 0) lines.Add(Gathered($"Moving any one of {(lines.Count == 0 ? "these" : "the other")} {idle.Count} sections would not seat any more students", idle));
         return lines;
 
         OptionLine Gathered(string text, IEnumerable<(RankedOption Option, Section Section)> of) =>
@@ -316,7 +380,6 @@ public static partial class AccessText
         {
             null => null,
             { Unseated: 0 } => "everyone could have a seat",
-            { } s when s.Seated == option.SeatedNow => "no more students would be seated",
             { } s => $"{Count(s.Seated)} of the {Plural(s.Students, "student", "students")} could have a seat{(option.SeatedNow is { } was ? $", up from {Count(was)}" : string.Empty)}",
         },
         RouteProblemKind.Narrowed when target is not null && option.Tightest is { } opening =>
@@ -360,9 +423,16 @@ public static partial class AccessText
     /// <summary>The course parts sections belong to, "the CIVL315 labs and CIVL332 lectures"; more than <see cref="MostNamed"/> as "5 course parts".</summary>
     private static string ManyParts(AccessInputs inputs, IReadOnlyList<Section> sections)
     {
+        bool named = sections.Select(s => PartOf(inputs, s)).Distinct().Count() <= MostNamed;
+        return (named ? "the " : string.Empty) + PartNames(inputs, sections);
+    }
+
+    /// <summary><see cref="ManyParts"/> without "the": "MATH1552 lectures and MATH1552 labs".</summary>
+    private static string PartNames(AccessInputs inputs, IReadOnlyList<Section> sections)
+    {
         var parts = sections.GroupBy(s => PartOf(inputs, s)).ToList();
         return parts.Count > MostNamed ? $"{parts.Count} course parts"
-            : "the " + JoinAnd(parts.Select(g => PartName(inputs, g.Key, g.Count())).ToList());
+            : JoinAnd(parts.Select(g => PartName(inputs, g.Key, g.Count())).ToList());
     }
 
     /// <summary>The sections with the given ids, in the ids' order; ids the timetable doesn't know are left out.</summary>

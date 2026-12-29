@@ -91,17 +91,29 @@ public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper outp
             + "If too many CHEM150 seats go to A01 students, A02 students will be left without a CHEM150 lab.",
             ListedRisk(UVic, "ENG-Y1", 446, ("CHEM150", "B02", 4, 13 * 60)));
 
-    /// <summary>UBC's timetable has no capacities, so the sections are taken to be similar in size, and the line says so; no goal is needed.</summary>
+    /// <summary>UBC's timetable has no capacities, so the sections are taken to be similar in size, and the line gives a share; no goal is needed.</summary>
     [FactRequiresDbFile(Ubc)]
     public void WithoutCapacitiesOrAGoal_TheRiskAssumesSimilarSizes() =>
-        Assert.StartsWith("Registration risk: assuming the sections are similar in size, about 1 in ", ListedRisk(Ubc, "ENPH-Y3", null));
+        Assert.StartsWith("Registration risk: about 1 in ", ListedRisk(Ubc, "ENPH-Y3", null));
 
     /// <summary>A watch whose cause can't be told by its sections: the prices name the two sets of labs (the page's line once the answer is in).</summary>
     [FactRequiresDbFile(Ubc)]
     public void WhenNoSectionsCanBeNamed_ThePricesNameTwoCourseParts() =>
         Assert.EndsWith(" students could be left without a full slate. The main cause is how EOSC210 labs and EOSC220 labs fit together. "
-            + "Early students can take seats that later students needed, until the seats left in one clash with the seats left in the other.",
+            + "Earlier registering students can take seats that later registering students needed, until no full slate can use both the seats left in one and the seats left in the other.",
             ListedRisk(Ubc, "GEOE-Y2", null));
+
+    /// <summary>Two watches short of seats in a course that is too small for both: it says so, and offers no fix (Greg, 2026-12-29).</summary>
+    [FactRequiresDbFile(GeorgiaTech)]
+    public void FirstYears_TooManyForOneCourse_OfferNoFix()
+    {
+        var shortage = Assert.Single(Listed(GeorgiaTech, "NRE-Y1", 400, ("ME-Y1", 450)), f => f.Problem!.Problem.Kind == RouteProblemKind.SeatShortage);
+
+        Assert.Matches("^Seats for 824 of 850 students \\(the Registration Goals of NRE-Y1 and ME-Y1 together\\): "
+            + "there aren't enough seats in MATH1552 .+ and MATH1552 .+\\. No move adds seats\\.$", AccessText.Plain(shortage.Text));
+        Assert.False(shortage.Problem!.HasOptions);
+        Assert.False(shortage.Problem.CanFix);
+    }
 
     /// <summary>The registration risk listed in a watch's detail, its box ticked and no other watch with a goal.</summary>
     /// <param name="path">The database; a copy is used.</param>
@@ -109,7 +121,14 @@ public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper outp
     /// <param name="goal">Its Registration Goal; null for none.</param>
     /// <param name="move">A section whose first meeting is saved at another day (1 = Monday) and start first; null for none.</param>
     /// <returns>The line.</returns>
-    private string ListedRisk(string path, string watchName, int? goal, (string Course, string Code, int Day, int Start)? move = null)
+    private string ListedRisk(string path, string watchName, int? goal, (string Course, string Code, int Day, int Start)? move = null) =>
+        Assert.Single(Listed(path, watchName, goal, move: move).Select(f => AccessText.Plain(f.Text)),
+            l => l.StartsWith("Registration risk: ", StringComparison.Ordinal));
+
+    /// <summary>The problems listed in a watch's detail; the arguments are those of <see cref="ListedRisk"/>.</summary>
+    /// <param name="alsoWithGoal">Another watch with a goal; null for none.</param>
+    private IReadOnlyList<AccessFlagViewModel> Listed(string path, string watchName, int? goal, (string Name, int Goal)? alsoWithGoal = null,
+        (string Course, string Code, int Day, int Start)? move = null)
     {
         File.Copy(path, _copy);
         using var db = new DatabaseContext(_copy);
@@ -130,6 +149,8 @@ public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper outp
         var toggler = new AccessWatchToggler(env, state, notifier, () => true);
         toggler.SetStudentsChoose(tag.Id, true);
         toggler.SetStudents(tag.Id, goal);
+        if (alsoWithGoal is { } also)
+            toggler.SetStudents(env.GetAll(SchedulingEnvironmentTypes.Tag).Single(t => t.Name == also.Name).Id, also.Goal);
         if (move is { } m)
         {
             var courseId = new CourseRepository(db).GetAll().Single(c => c.CalendarCode == m.Course).Id;
@@ -147,9 +168,8 @@ public sealed class GuidanceRegistrationRiskRealDataTests(ITestOutputHelper outp
         store.Reload(sections, [semester.Id]);
         picture.OpenWatch(tag.Id);
 
-        var lines = detail.Flags.Where(f => f.Problem is not null).Select(f => AccessText.Plain(f.Text)).ToList();
         output.WriteLine(string.Join("\n", detail.Flags.Select(f => AccessText.Plain(f.Text))));
-        return Assert.Single(lines, l => l.StartsWith("Registration risk: ", StringComparison.Ordinal));
+        return detail.Flags.Where(f => f.Problem is not null).ToList();
     }
 
     /// <summary>Saves the watch's settings, starts a route on a section's first meeting and rests on a place until every check has run.</summary>

@@ -59,7 +59,7 @@ public sealed class GuidancePlaceRowsTests
         Assert.Equal([new PlaceRow(PlaceLook.Same, "W1", GuidanceText.NothingChangedText)], rows);
     }
 
-    /// <summary>A shared seat shortage marks every watch of the group red, listed or not; a clash is its own red row, last.</summary>
+    /// <summary>A shared seat shortage marks every watch of the group red, listed or not; a clash is its own red row; the unchanged watch comes last.</summary>
     [Fact]
     public void ASharedShortage_MarksEveryWatchOfTheGroup_AndAClashIsItsOwnRow()
     {
@@ -71,9 +71,9 @@ public sealed class GuidancePlaceRowsTests
 
         Assert.Equal([
             new PlaceRow(PlaceLook.Worse, "W1", "Seats for 47 of 50 students in W1 and W3 (was 50)"),
-            new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText),
             new PlaceRow(PlaceLook.Worse, "W3", "Seats for 47 of 50 students in W1 and W3 (was 50)"),
             new PlaceRow(PlaceLook.Worse, "Instructor clash", "Lee, with T"),
+            new PlaceRow(PlaceLook.Same, "W2", GuidanceText.NothingChangedText),
         ], rows);
     }
 
@@ -145,6 +145,43 @@ public sealed class GuidancePlaceRowsTests
         Assert.Equal(new PlaceRow(PlaceLook.Unknown, "W1", "Not checked: a course is missing a component"), Row(notChecked, WatchStatus.Incomplete));
         Assert.Equal(new PlaceRow(PlaceLook.Unknown, "W1", "Seats not checked"), Row(notChecked, WatchStatus.Checked));
         Assert.Equal(new PlaceRow(PlaceLook.Unknown, "W1", GuidanceText.NothingChangedSoFarText), Row(Verdict(false, [], JudgeStage.Quick), WatchStatus.Checked));
+    }
+
+    /// <summary>
+    /// What the verdict leaves out joins the watch's row: a loss is red, a gain green, and fewer students that still meet the goal
+    /// yellow. The students figure is left out when the row already says how many have seats.
+    /// </summary>
+    [Fact]
+    public void Notes_JoinTheRows_AndSeatsAreSaidOnce()
+    {
+        IReadOnlyList<PlaceRow> Rows(PlaceNote note, IReadOnlyList<Harm>? harms = null, bool stillChecking = false) =>
+            GuidanceText.PlaceRows(Verdict(false, harms ?? []), ["w1"], Declared, Names, "s",
+                notes: new Dictionary<string, PlaceNote> { ["w1"] = note }, stillChecking: stillChecking);
+        var fewer = new StudentsFigure("would hold 452 students (470 now)", PlaceLook.Worse, IsFewer: true);
+        var enough = new StudentsFigure("would hold 452 students (470 now), still meets its goal of 400", PlaceLook.Same, IsFewer: true);
+        var stranded = new Harm(HarmKind.Stranded, "w1", ["a1"]);
+        var shortage = new Harm(HarmKind.SeatShortage, "w1", [], SeatsWas: 0, SeatsNow: 8) { Seated = new StudentsSeated(402, 410), SeatedWas = 410 };
+
+        Assert.Equal([new PlaceRow(PlaceLook.Worse, "W1", "Strands A1; every slate would use B1; would hold 452 students (470 now)")],
+            Rows(new PlaceNote(["every slate would use B1"], [], fewer), [stranded]));
+        Assert.Equal([new PlaceRow(PlaceLook.Worse, "W1", "Seats for 402 of 410 students (was 410)")], Rows(new PlaceNote([], [], fewer), [shortage]));
+        Assert.Equal([new PlaceRow(PlaceLook.Improved, "W1", "Slates would no longer all mix campuses")],
+            Rows(new PlaceNote([], ["slates would no longer all mix campuses"], null)));
+        Assert.Equal([new PlaceRow(PlaceLook.Same, "W1", "Would hold 452 students (470 now), still meets its goal of 400")], Rows(new PlaceNote([], [], enough)));
+        // yellow only once every check has run
+        Assert.Equal(PlaceLook.Unknown, Assert.Single(Rows(new PlaceNote([], [], enough), stillChecking: true)).Look);
+    }
+
+    /// <summary>What changed comes first; several watches with nothing to say share the last line, grey while a check still runs.</summary>
+    [Fact]
+    public void UnchangedWatches_ShareOneLine_AfterTheRest()
+    {
+        IReadOnlyList<PlaceRow> Rows(bool stillChecking) => GuidanceText.PlaceRows(Verdict(false, [new Harm(HarmKind.Stranded, "w2", ["a1"])]),
+            ["w1", "w2", "w3"], Declared, Names, "s", stillChecking: stillChecking);
+
+        Assert.Equal([new PlaceRow(PlaceLook.Worse, "W2", "Strands A1"), new PlaceRow(PlaceLook.Same, "", "No change: W1, W3")], Rows(false));
+        Assert.Equal(new PlaceRow(PlaceLook.Unknown, "", "No change so far: W1, W3"), Rows(true)[^1]);
+        Assert.Equal(GuidanceText.CheckingSeats, GuidanceText.PlaceFooter(Verdict(false, []), stillChecking: true));
     }
 
     /// <summary>A watch that only lacks a Registration Goal is grey once every check has run, never "No change"; what did get worse still shows.</summary>

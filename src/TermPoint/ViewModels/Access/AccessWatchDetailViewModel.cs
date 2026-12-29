@@ -35,6 +35,9 @@ public sealed partial class AccessFlagViewModel : ObservableObject
     /// <summary>"I want to fix this" and the sections that could move, for a line that is one of the watch's problems; null for any other.</summary>
     public AccessProblemViewModel? Problem { get; init; }
 
+    /// <summary>The hover of the words "Registration risk" in the line: how its figure was found; null for any other line.</summary>
+    public string? Tip => Problem?.Problem.Registration is { } risk ? AccessText.RiskTip(risk) : null;
+
     /// <summary>
     /// The route that is on, when it fixes this line's problem: it shows in place under the line (Greg, 2026-12-27). Null
     /// for every other line. Set while the lines are built, before they show.
@@ -319,6 +322,9 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
 
     /// <summary>The flags that show: all of <see cref="Flags"/>, or the first <see cref="MaxFlagsShown"/>.</summary>
     [ObservableProperty] private IReadOnlyList<AccessFlagViewModel> _visibleFlags = [];
+
+    /// <summary>What the estimates among <see cref="VisibleFlags"/> assume (<see cref="AccessText.SizesAssumedText"/>); null when none shows.</summary>
+    [ObservableProperty] private string? _sizesAssumedNote;
 
     /// <summary>Whether there are more flags than <see cref="MaxFlagsShown"/>.</summary>
     [ObservableProperty] private bool _hasMoreFlags;
@@ -964,6 +970,7 @@ public sealed partial class AccessWatchDetailViewModel : ViewModelBase, IDisposa
         HasMoreFlags = Flags.Count > limit;
         if (HasMoreFlags && Flags.Skip(limit).Any(f => f.Route is not null)) IsShowingAllFlags = true;
         VisibleFlags = (IsShowingAllFlags ? Flags : Flags.Take(limit)).ToList();
+        SizesAssumedNote = VisibleFlags.Any(f => f.HasText && f.Problem is { } p && AccessText.AssumesSizes(p.Problem)) ? AccessText.SizesAssumedText : null;
         MoreFlagsText = !HasMoreFlags ? string.Empty : IsShowingAllFlags ? AccessText.FewerProblemsText : AccessText.MoreProblemsText(Flags.Count - limit);
     }
 

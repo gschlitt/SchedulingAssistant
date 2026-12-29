@@ -79,9 +79,9 @@ public sealed class GuidanceEarlyStopTests(ITestOutputHelper output)
             var (before, _, watch) = Case(seed);
             var pieces = Risk(before, watch);
             var oneGo = Risk(before, watch);
-            Assert.Equal(RegistrationTuning.FirstRuns, pieces.Source!.Done);
+            Assert.InRange(pieces.Source!.Done, RegistrationTuning.FirstRuns, RegistrationTuning.FirstRuns + SignupSimulation.Cores - 1);
             pieces.Source.Left(0, 37);
-            Assert.Equal(37, pieces.Source.Done);
+            Assert.InRange(pieces.Source.Done, 37, 37 + SignupSimulation.Cores - 1);   // rounded up to whole runs per core
             Assert.Equal(oneGo.Source!.Left(0, RegistrationTuning.MostRuns), pieces.Source.Left(0, RegistrationTuning.MostRuns));
             Assert.Equal(pieces.Source.Left(0, RegistrationTuning.FirstRuns).Average(), pieces.Mean, 9);
             Assert.Equal(RegistrationTuning.FirstRuns, pieces.Runs);
@@ -94,9 +94,31 @@ public sealed class GuidanceEarlyStopTests(ITestOutputHelper output)
     {
         var (before, _, watch) = Case(3);
         var risk = Risk(before, watch);
+        int done = risk.Source!.Done;
         var compared = TypicalSignup.Compare(risk, risk);
         Assert.False(compared.Worse);
-        Assert.Equal(RegistrationTuning.FirstRuns, risk.Source!.Done);
+        Assert.Equal(done, risk.Source!.Done);
+    }
+
+    /// <summary>
+    /// A cancelled comparison stops before working out another batch, and leaves its records as good as new: the same
+    /// answer comes when it is asked again (a drag that moved on and came back).
+    /// </summary>
+    [Fact]
+    public void ACancelledComparison_Stops_AndLosesNothing()
+    {
+        var (before, after, watch) = Case(3);
+        var fresh = TypicalSignup.Compare(Risk(before, watch), Risk(after, watch));
+        var b = Risk(before, watch);
+        var a = Risk(after, watch);
+        int done = b.Source!.Done;
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => TypicalSignup.Compare(b, a, cancel.Token));
+
+        Assert.Equal(done, b.Source.Done);
+        Assert.Equal(fresh, TypicalSignup.Compare(b, a));
     }
 
     /// <summary>

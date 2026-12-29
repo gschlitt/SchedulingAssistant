@@ -108,9 +108,14 @@ public static class TypicalSignup
     /// </summary>
     /// <param name="before">The record before the move.</param>
     /// <param name="after">The record after the move.</param>
+    /// <param name="cancel">
+    /// Stops the comparison between two batches of runs, so a drag that moved on or ended does not keep every core busy.
+    /// The runs already done are kept, so nothing is lost when the place is looked at again.
+    /// </param>
     /// <returns>Whether it is worse, and the two averages and the number of runs the answer rests on.</returns>
-    /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public static SignupComparison Compare(SignupRisk before, SignupRisk after)
+    /// <exception cref="ArgumentNullException">A record is null.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancel"/> was cancelled before the answer was known.</exception>
+    public static SignupComparison Compare(SignupRisk before, SignupRisk after, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
@@ -130,7 +135,9 @@ public static class TypicalSignup
         int n = Math.Min(RegistrationTuning.FirstRuns, max);
         while (true)
         {
+            cancel.ThrowIfCancellationRequested();
             var b = before.Source.Left(before.Member, n);
+            cancel.ThrowIfCancellationRequested();
             var a = after.Source.Left(after.Member, n);
             double sum = 0, sumB = 0, sumA = 0;
             for (int i = 0; i < n; i++) { sum += a[i] / perAfter - b[i] / perBefore; sumB += b[i]; sumA += a[i]; }

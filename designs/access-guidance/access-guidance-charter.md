@@ -99,7 +99,8 @@ and the loop goes round. "A route, as a conversation" (under Purpose) is an exam
   - *The user declares it* by saying "I need to move this" about one section, without saying why. That is a problem
     naming exactly one section, with its current spot ruled out.
 - **Only these start a route.** A plain drag starts nothing and opens no guidance: at timetable construction most
-  moves need none, and guidance popping up after each would distract.
+  moves need none, and guidance popping up after each would distract. The box by the pointer says the same in every
+  drag, though: a route keeps track, it doesn't decide what a drag shows (Greg, 2026-12-28).
 - **A declared problem lasts until it's resolved.** Once the section has moved, it's gone; dragging it back later
   raises nothing. Nothing is stored (principles 4 and 5).
 - **The user declares a section, not a rule.** "Never on Tuesdays" or "not before 10" are soft constraints the user
@@ -249,10 +250,11 @@ under a second.
 **Without numbers** (no size on the watch, or no caps):
 - **Stated as fact:** no full slate, stranded sections, the fewest moves, and the map's verdicts on weeks and on
   instructor and room clashes. None of these need seats.
-- **Worded as "assuming the sections are similar in size":** narrowing, the inside-exposure note when several
-  sections are depended on, and the typical signup as shares.
+- **Estimated, assuming each course's sections of the same type are similar in size (said once, under the warnings):** narrowing, the inside-exposure note when several
+  sections are depended on, the typical signup as shares, and the room a watch loses to sections its students can't use
+  (Greg, 2026-12-29: 3 of 4 discussions stranded leaves room for about 1 in 4 of the students it could hold).
 - **A quiet nudge** on a watch without a size, to add one (approved wording in the item notes).
-- **Not said at all:** whether a stranded section matters, spare seats, programs competing, a course not every
+- **Not said at all:** spare seats, programs competing, a course not every
   student takes.
 
 </details>

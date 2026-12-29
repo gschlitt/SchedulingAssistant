@@ -129,15 +129,16 @@ than half of the loss. It needs no solver, so it is what the browser demo uses. 
 
 Each follows the approved risk line.
 
-- **A pair:** "The main cause is how EOSC210 labs and EOSC220 labs fit together. Early students can take seats that later
-  students needed, until the seats left in one clash with the seats left in the other."
+- **A pair:** "The main cause is how EOSC210 labs and EOSC220 labs fit together. Earlier registering students can
+  take seats that later registering students needed, until no full slate can use both the seats left in one and the seats left in the other."
+  (Greg, 2026-12-28, after the practice database: the two parts often never overlap.)
 - **One tight part:** "The main cause is that APS110H1 tutorials have no seats to spare: 1,272 seats for 1,272 students. Everyone gets
   a full slate only if every one of those seats is used, but as sections fill, some of the tutorial seats left no longer fit with
   the other sections still open." (Greg, 2026-12-28, after seeing the first version in the app: "later than what?")
   With a few spare: "… have only 8 seats to spare: 1,280 seats for 1,272 students. Everyone gets a full slate only if nearly every …"
   When other watches need the part too: "… 1,280 seats for the 1,272 students of 2 watches. …"
 - **While step 2 runs:** "Looking for the cause…"
-- **Nothing found:** the risk line alone, as today.
+- **Nothing found:** "Simulated registrations showed this risk, but no single cause stood out." (Greg, 2026-12-28; the line alone before.)
 
 ## Risks
 

@@ -74,7 +74,7 @@
 			<Setter Property="TextWrapping" Value="Wrap" />
 		</Style>
 		<!--  The detail's health line, phrase by phrase (the mock's segsHtml): the warning colour for a warning phrase,
-		      a dotted underline and help cursor for a phrase with a hover  -->
+		      a dotted underline and help cursor for a phrase with a hover. An offset of 2 falls outside the TextBlock, which clips it away  -->
 		<Style Selector="TextBlock.hwarn">
 			<Setter Property="Foreground" Value="{StaticResource AccessMarkFragile}" />
 		</Style>
@@ -82,7 +82,7 @@
 			<Setter Property="Cursor" Value="Help" />
 			<Setter Property="TextDecorations">
 				<TextDecorationCollection>
-					<TextDecoration Location="Underline" StrokeDashArray="1,2" StrokeThickness="1" StrokeThicknessUnit="Pixel" StrokeOffset="2" StrokeOffsetUnit="Pixel" />
+					<TextDecoration Location="Underline" StrokeDashArray="1,2" StrokeThickness="1" StrokeThicknessUnit="Pixel" StrokeOffset="1" StrokeOffsetUnit="Pixel" />
 				</TextDecorationCollection>
 			</Setter>
 		</Style>

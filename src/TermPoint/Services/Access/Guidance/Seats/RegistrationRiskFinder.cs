@@ -16,8 +16,9 @@ public sealed record RegistrationCause(IReadOnlyList<string> LeftIds, IReadOnlyL
 /// <param name="SizesAssumed">Whether the sections were taken to be similar in size, because none has a capacity.</param>
 /// <param name="Parts">The cause told by course parts, worked out later and only when <paramref name="Cause"/> is null; null while unknown or for none.</param>
 /// <param name="IsSeekingCause">Whether <paramref name="Parts"/> is still being worked out.</param>
+/// <param name="NoCauseFound">Whether both ways of finding a cause were tried and neither gave one. False when the second could not run (no solver, as in the browser).</param>
 public sealed record RegistrationRisk(int Students, double LeftOut, RegistrationCause? Cause, bool SizesAssumed = false,
-    PartsCause? Parts = null, bool IsSeekingCause = false);
+    PartsCause? Parts = null, bool IsSeekingCause = false, bool NoCauseFound = false);
 
 /// <summary>
 /// Registration risk of a watch as the timetable stands (Greg, 2026-12-27: "registration risk should be registered as a

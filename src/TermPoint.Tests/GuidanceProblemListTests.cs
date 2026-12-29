@@ -91,10 +91,35 @@ public sealed class GuidanceProblemListTests : IDisposable
 
     private void Reload() => _store.Reload(_sections, [_fall]);
 
-    /// <summary>The one line of the detail that is a problem of the watch.</summary>
-    private AccessFlagViewModel Flag => Assert.Single(_detail.Flags, f => f.Problem is not null);
+    /// <summary>The one line of the detail that is a problem of the watch, beside the room lost without capacities (its own test).</summary>
+    private AccessFlagViewModel Flag => Assert.Single(_detail.Flags, f => f.Problem is not null && !IsRoom(f));
+
+    private static bool IsRoom(AccessFlagViewModel f) => f.Problem?.Problem.Kind == RouteProblemKind.FewerSeats;
 
     private static IReadOnlyList<string> Plain(AccessProblemViewModel p) => p.Lines.Select(l => AccessText.Plain(l.Text)).ToList();
+
+    /// <summary>
+    /// Without capacities, the room lost to the stranded lab has a line of its own after it, with nothing to press, though the
+    /// "Students choose" box is unticked (Greg, 2026-12-29). It goes once a section has a capacity.
+    /// </summary>
+    [Fact]
+    public void WithoutCapacities_TheRoomLostIsSaidAfterTheStrandedSection()
+    {
+        var problems = _detail.Flags.Where(f => f.Problem is not null).ToList();
+        Assert.Equal(2, problems.Count);
+        Assert.Equal("Fewer seats: this watch has room for about 1 in 2 of the students it could hold "
+            + "if every section could be filled.", AccessText.Plain(problems[1].Text));
+        Assert.False(problems[1].Problem!.HasOptions);
+        Assert.False(problems[1].Problem!.CanFix);
+        Assert.Equal(AccessText.SizesAssumedText, _detail.SizesAssumedNote);   // said once, under the lines
+
+        var section = _sections.GetById(_e1)!;
+        section.Capacity = 30;
+        _sections.Update(section);
+        Reload();
+        Assert.DoesNotContain(_detail.Flags, IsRoom);
+        Assert.Null(_detail.SizesAssumedNote);
+    }
 
     /// <summary>The stranded section's own line carries the problem, says it clashes with all the lectures, and lists the two kinds of move.</summary>
     [Fact]
@@ -308,17 +333,41 @@ public sealed class GuidanceProblemListTests : IDisposable
         Assert.EndsWith(": 38 of the 40 students could have a seat, up from 32", lines[2]);
         Assert.Equal("2 more", lines[5]);
         Assert.Equal(6, AccessText.OptionLines(semester.Inputs, problem, ranked.Take(6).ToList(), _ => "?").Count);   // never "1 more"
-        IReadOnlyList<string> Of(params int[] seated) => AccessText.OptionLines(semester.Inputs, problem,
-            seated.Select((n, i) => new RankedOption(ids[i], [], new StudentsSeated(n, 40)) { SeatedNow = 32 }).ToList(), _ => "?").Select(l => l.Text).ToList();
-        Assert.Equal("Moving any one of the other 3 sections would not seat any more students", Of(35, 32, 32, 32)[1]);
-        Assert.Equal(["Moving any one of these 2 sections would not seat any more students"], Of(32, 32));
-        Assert.EndsWith(": no more students would be seated", Assert.Single(Of(32)));
         Assert.Equal("Seats for 37 of 40 students: the seats in PHYS P1 can't be used, because it is stranded.",
             AccessText.ProblemLine(semester, problem, new StudentsSeated(37, 40)));
-        Assert.Equal("Seats for 37 of 40 students in Y1 and Y1: they need the same sections.", AccessText.ProblemLine(semester,
-            problem with { Cause = ShortCause.Shared, WithWatchIds = [_tag.Id] }, new StudentsSeated(37, 40)));
+        var shared = problem with { Cause = ShortCause.Shared, WithWatchIds = [_tag.Id] };
+        const string Lead = "Seats for 37 of 40 students (the Registration Goals of Y1 and Y1 together): ";
+        Assert.Equal(Lead + "they need the same sections.", AccessText.ProblemLine(semester, shared, new StudentsSeated(37, 40)));
+        Assert.Equal(Lead + "they need the same sections. Moving just one section would not seat any more students.",
+            AccessText.ProblemLine(semester, shared with { Remedy = SeatRemedy.NoSingleMove }, new StudentsSeated(37, 40)));
+        string TooSmall(params string[] ids) =>
+            AccessText.ProblemLine(semester, shared with { Remedy = SeatRemedy.NoMove, SmallPartIds = ids }, new StudentsSeated(37, 40));
+        var p2 = semester.Inputs.Sections.Single(s => s.SectionCode == "P2").Id;
+        Assert.Equal(Lead + "there aren't enough seats in PHYS sections. No move adds seats.", TooSmall(_p1, p2));
+        Assert.Equal(Lead + "there aren't enough seats in the PHYS section. No move adds seats.", TooSmall(_p1));
         Assert.Matches("^Seats for 37 of 40 students: there aren't enough seats in the .+ to meet the Registration Goal. No move adds seats.$",
             AccessText.ProblemLine(semester, problem with { Cause = ShortCause.CourseSmaller }, new StudentsSeated(37, 40)));
+    }
+
+    /// <summary>A shortage a move can ease is offered with only the sections that help, once they have been tried (Greg, 2026-12-29).</summary>
+    [Fact]
+    public void ASeatShortage_OffersOnlyMovesThatHelp()
+    {
+        foreach (var s in _sections.GetAll(_fall).Where(s => s.SectionCode.StartsWith('P')))
+        {
+            s.Capacity = 10;
+            _sections.Update(s);
+        }
+        _toggler.SetStudents(_tag.Id, 15);
+        Reload();
+
+        var flag = Assert.Single(_detail.Flags, f => f.Problem?.Problem.Kind == RouteProblemKind.SeatShortage);
+        Assert.StartsWith("Seats for 10 of 15 students: ", AccessText.Plain(flag.Text));
+        Assert.Equal(SeatRemedy.SomeMoves, flag.Problem!.Problem.Remedy);
+        Assert.True(flag.Problem.CanFix);
+        flag.Problem.ToggleCommand.Execute(null);
+        Assert.NotEmpty(flag.Problem.Lines);
+        Assert.All(flag.Problem.Lines, l => Assert.Contains("could have a seat", l.Text));
     }
 
     /// <summary>Type names as Georgia Tech has them: no asterisk in a sentence, and a proper plural.</summary>

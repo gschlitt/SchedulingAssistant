@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drag box, round 1: the same answer in every drag</title>
+<style>
+  body { font: 14px/1.45 "Segoe UI", sans-serif; color: #000; background: #fff; max-width: 1040px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 30px 0 4px; }
+  p { margin: 4px 0 10px; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; }
+  figure { margin: 0; flex: 1 1 300px; } figcaption { font-weight: 600; margin-bottom: 4px; }
+  /* a piece of the grid with the held meeting over it */
+  .grid { position: relative; min-height: 172px; border: 1px solid #cbd5e1; border-radius: 4px; padding: 14px 12px;
+    background: repeating-linear-gradient(#fff 0 27px, #e2e8f0 27px 28px); }
+  .tile { display: inline-block; border: 1px dashed #475569; background: #dbeafe; border-radius: 3px; padding: 6px 12px; font-size: 12px; }
+  .time { display: table; margin: 6px 0 2px 26px; background: #1e293b; color: #fff; border-radius: 3px; padding: 1px 5px; font-size: 11px; }
+  .box { display: table; margin-left: 26px; max-width: 320px; background: #FFFBF5; border: 1px solid #94A3B8; border-radius: 3px; padding: 3px 6px; font-size: 12px; }
+  .box.bad { border-color: #C03030; }
+  .line { display: flex; align-items: flex-start; }
+  .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin: 5px 5px 0 0; }
+  .red { background: #C03030; } .green { background: #2F855A; } .yellow { background: #EAB308; } .grey { background: #94A3B8; }
+  .check { flex: none; width: 10px; height: 10px; margin: 4px 4px 0 0; stroke: #2F855A; stroke-width: 2; fill: none; }
+  .foot { font-style: italic; color: #1e2836; }
+  .note { font-size: 13px; color: #334155; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>Drag box, round 1: the same answer in every drag</h1>
+<p>For <code>designs/access-guidance/same-answer-every-drag.md</code>. A static picture, not the app.</p>
+
+<h2>1. The drag you tried: CHEM102 A01 to Tuesday 08:30</h2>
+<p>A plain drag, in watch 02 of the practice database. Both texts are the app's own.</p>
+<div class="row">
+  <figure><figcaption>Today</figcaption><div class="grid"><span class="tile">CHEM102 A01</span><span class="time">Tue 08:30</span>
+    <div class="box"><div class="line"><i class="dot yellow"></i><span><b>02 No risk:</b> still 80 students</span></div></div></div></figure>
+  <figure><figcaption>Proposed</figcaption><div class="grid"><span class="tile">CHEM102 A01</span><span class="time">Tue 08:30</span>
+    <div class="box bad"><div class="line"><i class="dot red"></i><span><b>02 No risk</b>&nbsp; Registration risk: about 3 of 78 students could be left without a full slate (was 0)</span></div></div></div></figure>
+</div>
+
+<h2>2. While the checks run</h2>
+<p>You can drop at any of these moments. The move is saved and the check stops.</p>
+<div class="row">
+  <figure><figcaption>Just picked up</figcaption><div class="grid"><span class="tile">CHEM102 A01</span><span class="time">Tue 08:30</span>
+    <div class="box"><div class="line foot">Working this out…</div></div></div><div class="note">About a second, once per section until the timetable changes. A loss the quick check finds shows red at once.</div></figure>
+  <figure><figcaption>Still checking</figcaption><div class="grid"><span class="tile">CHEM102 A01</span><span class="time">Tue 08:30</span>
+    <div class="box"><div class="line"><i class="dot grey"></i><span><b>02 No risk</b>&nbsp; No change so far</span></div><div class="line foot">Checking registration…</div></div></div><div class="note">Mostly under a second; up to about 12 s in Toronto's first year.</div></figure>
+  <figure><figcaption>Every check done</figcaption><div class="grid"><span class="tile">CHEM102 A01</span><span class="time">Tue 08:30</span>
+    <div class="box bad"><div class="line"><i class="dot red"></i><span><b>02 No risk</b>&nbsp; Registration risk: about 3 of 78 students could be left without a full slate (was 0)</span></div></div></div><div class="note">The small line is gone. A yellow dot is only ever shown at this point.</div></figure>
+</div>
+
+<h2>3. A section in several watches</h2>
+<p>Changes first, then one line for every watch that doesn't change. Invented figures.</p>
+<div class="row">
+  <figure><figcaption>A row for each watch</figcaption><div class="grid"><span class="tile">MATH101 A02</span><span class="time">Thu 11:30</span>
+    <div class="box bad">
+      <div class="line"><i class="dot yellow"></i><span><b>CIVE-Y1</b>&nbsp; No change</span></div>
+      <div class="line"><i class="dot yellow"></i><span><b>ELEC-Y1</b>&nbsp; No change</span></div>
+      <div class="line"><i class="dot red"></i><span><b>ENG-Y1</b>&nbsp; Strands PHYS111 B07</span></div>
+      <div class="line"><i class="dot yellow"></i><span><b>MECH-Y1</b>&nbsp; No change</span></div>
+    </div></div></figure>
+  <figure><figcaption>Proposed: no-change watches folded</figcaption><div class="grid"><span class="tile">MATH101 A02</span><span class="time">Thu 11:30</span>
+    <div class="box bad">
+      <div class="line"><i class="dot red"></i><span><b>ENG-Y1</b>&nbsp; Strands PHYS111 B07; would hold 452 students (470 now)</span></div>
+      <div class="line"><i class="dot yellow"></i><span>No change: CIVE-Y1, ELEC-Y1, MECH-Y1</span></div>
+    </div></div><div class="note">The students figure, which only a plain drag shows today, joins the row when it changes.</div></figure>
+</div>
+
+<h2>4. The same place, plain and on a route</h2>
+<p>The only difference in the box is the check mark. Invented figures.</p>
+<div class="row">
+  <figure><figcaption>Plain drag: a green dot</figcaption><div class="grid"><span class="tile">PHYS111 B07</span><span class="time">Wed 14:30</span>
+    <div class="box"><div class="line"><i class="dot green"></i><span><b>ENG-Y1</b>&nbsp; No longer strands PHYS111 B07</span></div></div></div><div class="note">Something got better.</div></figure>
+  <figure><figcaption>On a route to fix it: a green check</figcaption><div class="grid"><span class="tile">PHYS111 B07</span><span class="time">Wed 14:30</span>
+    <div class="box"><div class="line"><svg class="check" viewBox="0 0 10 10"><path d="M1 5.5 4 8.5 9 1.5"/></svg><span><b>ENG-Y1</b>&nbsp; No longer strands PHYS111 B07</span></div></div></div><div class="note">It fixes the problem you set out to fix. The panel also lists the moves so far and what is left.</div></figure>
+</div>
+</body>
+</html>

@@ -112,7 +112,12 @@
 							<Path Width="8" Height="8" Data="{StaticResource AccessMarkCautionIcon}" Fill="{StaticResource AccessMarkFragile}" IsVisible="{Binding IsCaution}" Stretch="Uniform" />
 						</Panel>
 						<StackPanel Grid.Column="1">
-							<TextBlock Classes="body" IsVisible="{Binding HasText}" h:InlineFormatter.LinkCommand="{Binding #DetailRoot.DataContext.SelectSectionCommand}" h:InlineFormatter.Text="{Binding Text}" />
+							<TextBlock Classes="body" IsVisible="{Binding HasText}" h:InlineFormatter.LinkCommand="{Binding #DetailRoot.DataContext.SelectSectionCommand}" h:InlineFormatter.Text="{Binding Text}">
+								<!--  Over the marked words only ("Registration risk"): over the whole paragraph it was in the way (Greg, 2026-12-28)  -->
+								<h:InlineFormatter.Tip>
+									<TextBlock MaxWidth="{StaticResource AccessTipMaxWidth}" Text="{Binding Tip}" TextWrapping="Wrap" />
+								</h:InlineFormatter.Tip>
+							</TextBlock>
 							<!--  The selected stranded section's numbered "why" (clarity design, Greg 2026-11-27): the hover gives the last step only  -->
 							<ItemsControl Margin="8,2,0,2" IsVisible="{Binding IsWhyShown}" ItemsSource="{Binding WhyLines}">
 								<ItemsControl.ItemTemplate>
@@ -167,6 +172,9 @@
 				<TextBlock VerticalAlignment="Center" Text="{Binding MoreFlagsText}" />
 			</StackPanel>
 		</Button>
+
+		<!--  What the estimates among the flags assume, said once (Greg, 2026-12-29)  -->
+		<TextBlock Classes="quiet" Margin="14,2,0,2" FontStyle="Italic" Padding="0,0,2,0" IsVisible="{Binding SizesAssumedNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Text="{Binding SizesAssumedNote}" TextWrapping="Wrap" />
 
 		<!--  8g: one very quiet line, never a list  -->
 		<TextBlock Classes="quiet" FontStyle="Italic" IsVisible="{Binding ShowUntagged}" Text="{Binding UntaggedText}" />

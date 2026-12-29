@@ -125,7 +125,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     /// How long the pointer must rest on one place, with the map off, before that place is judged. A drag snaps to a
     /// new place every few pixels; judging each one passed over would keep the cores busy with answers nobody reads.
     /// </summary>
-    private static readonly TimeSpan RestDelay = TimeSpan.FromMilliseconds(150);
+    internal static readonly TimeSpan RestDelay = TimeSpan.FromMilliseconds(150);
 
     /// <summary>The least time between two announcements of changed spots.</summary>
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(60);
@@ -164,6 +164,8 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
     private volatile bool _ready;
     private volatile PointerSpot? _pointer;
     private readonly ConcurrentDictionary<(int Day, int Start), SpotVerdict> _verdicts = new();
+    // What the box says beyond each verdict (map off); UI thread only. Emptied with _verdicts.
+    private readonly Dictionary<(int Day, int Start), IReadOnlyDictionary<string, PlaceNote>> _notes = [];
     private long _lastFlush;
     private int _flushQueued;
 
@@ -494,8 +496,15 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         }
     }
 
-    /// <summary>The names the sentences use, from the semester's timetable and watches and the instructor and room lists.</summary>
-    private GuidanceNames BuildNames(SemesterAccess semester)
+    /// <summary><see cref="NamesOf"/> for this route.</summary>
+    private GuidanceNames BuildNames(SemesterAccess semester) => NamesOf(semester, _instructorRepo, _roomRepo);
+
+    /// <summary>The names the sentences use, from the semester's timetable and watches and the instructor and room lists. Reads the database, so call it on the UI thread.</summary>
+    /// <param name="semester">The semester's access results.</param>
+    /// <param name="instructorRepo">The instructors.</param>
+    /// <param name="roomRepo">The rooms.</param>
+    /// <returns>The lookups; a failed read is logged and leaves those names empty.</returns>
+    internal static GuidanceNames NamesOf(SemesterAccess semester, IInstructorRepository instructorRepo, IRoomRepository roomRepo)
     {
         var sections = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var s in semester.Inputs.Sections) sections.TryAdd(s.Id, SectionName(semester.Inputs, s));
@@ -504,14 +513,14 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         var rooms = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
-            foreach (var i in _instructorRepo.GetAll())
+            foreach (var i in instructorRepo.GetAll())
                 instructors.TryAdd(i.Id, string.IsNullOrEmpty(i.LastName) ? i.Initials : i.LastName);
-            foreach (var r in _roomRepo.GetAll())
+            foreach (var r in roomRepo.GetAll())
                 rooms.TryAdd(r.Id, $"{r.Building} {r.RoomNumber}".Trim());
         }
         catch (Exception ex)
         {
-            App.Logger.LogError(ex, "GuidanceRouteViewModel.BuildNames");
+            App.Logger.LogError(ex, "GuidanceRouteViewModel.NamesOf");
         }
         static string Of(Dictionary<string, string> d, string id, string fallback) => d.TryGetValue(id, out var v) ? v : fallback;
         return new GuidanceNames(id => Of(sections, id, id), id => Of(watches, id, id), id => Of(instructors, id, string.Empty),
@@ -528,7 +537,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         _semesterId = null;
         FixingProblem = null;
         _pending = Task.CompletedTask;
-        _verdicts.Clear();
+        ForgetPlaces();
         _statusLine = string.Empty;
         _choosingFor = null;
         _firstMap = null;
@@ -688,18 +697,20 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         if (_session is not { } session) return;
         var section = session.Cache.NowSection(sectionId);
         var watchIds = section is null ? [] : session.Cache.Watches.Where(w => w.Covers(section)).Select(w => w.TagId).ToList();
-        var rows = GuidanceText.PlaceRows(verdict, watchIds, session.Current, _names, sectionId, StatusIn(session), NeedsGoalIn(session));
+        bool noted = _notes.TryGetValue((day, startMinutes), out var notes);
+        var rows = GuidanceText.PlaceRows(verdict, watchIds, session.Current, _names, sectionId, StatusIn(session), NeedsGoalIn(session),
+            notes, stillChecking: !noted);
         PointerRows = rows;
-        PointerLine = GuidanceText.PlaceFooter(verdict);
+        PointerLine = GuidanceText.PlaceFooter(verdict, stillChecking: !noted);
         PointerLineIsBad = rows.Any(row => row.Look == PlaceLook.Worse);
     }
 
     /// <summary>How far each watch of a route can be checked, by its id (the facts are the route's shared, already worked out ones).</summary>
-    private static Func<string, WatchStatus> StatusIn(RouteSession session) =>
+    internal static Func<string, WatchStatus> StatusIn(RouteSession session) =>
         id => session.Cache.Watches.FirstOrDefault(w => w.TagId == id) is { } watch ? session.Cache.FactsNow(watch).Status : WatchStatus.Checked;
 
     /// <summary>Whether only a Registration Goal is missing to check a watch's registration risk, by its id, as its page says it.</summary>
-    private static Func<string, bool> NeedsGoalIn(RouteSession session) =>
+    internal static Func<string, bool> NeedsGoalIn(RouteSession session) =>
         id => session.Cache.Watches.FirstOrDefault(w => w.TagId == id) is { } watch && RegistrationRiskFinder.NeedsGoal(session.Now, watch);
 
     /// <summary>The pointer is on no place: the bar shows the route's state again (map on), or the pointer's box goes (map off).</summary>
@@ -785,7 +796,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         if (_dragCts is not null && _dragSectionId == sectionId && _dragMeetingIndex == meetingIndex && _dragAlone == moveAlone)
             return;
         CancelDrag();
-        _verdicts.Clear();
+        ForgetPlaces();
         _hovered = null;
         _ready = false;
         _dragSectionId = sectionId;
@@ -1005,7 +1016,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         var key = (day, startMinutes);
         bool knownAt = _verdicts.TryGetValue(key, out var known);
         if (knownAt) ShowPlace(day, startMinutes, known, _dragSectionId);
-        if (knownAt && (_showsMap || known!.IsComplete)) return;
+        if (knownAt && (_showsMap || (known!.IsComplete && _notes.ContainsKey(key)))) return;
         var spot = session.SpotAt(_dragSectionId, _dragMeetingIndex, _dragAlone, day, startMinutes);
         if (spot is null) { ClearPlaceLine(); return; }
         if (!knownAt) ShowPlace(day, startMinutes, null, _dragSectionId);
@@ -1020,9 +1031,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
 
     /// <summary>
     /// With the map off: waits for the pointer to rest (<see cref="RestDelay"/>; none when part of the verdict is already
-    /// known), then judges the place stage by stage (<see cref="JudgeStage"/>), from the stage after the one known,
-    /// showing each verdict as it comes, until one is complete or the pointer moves on (which cancels). No trades are
-    /// looked for. Each stage's verdict is kept, so a drop uses the furthest one as its promise (the check after the drop
+    /// known), then works the place out as a plain drag does (<see cref="PlaceAnswer.WorkOutAsync"/>). Each stage's verdict is kept, so a drop uses the furthest one as its promise (the check after the drop
     /// compares only what that stage covered).
     /// </summary>
     /// <param name="generation">The route's generation; nothing is shown if it was stopped or replaced meanwhile.</param>
@@ -1039,22 +1048,18 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         try
         {
             if (known is null) await Task.Delay(RestDelay, cts.Token);
-            var stage = known is null ? JudgeStage.Quick : known.Stage + 1;
-            while (stage <= JudgeStage.Full)
-            {
-                var asked = stage;
-                // The cancel is caught inside the lambda, not at the await, so Visual Studio does not break on it (see JudgeSpots).
-                var verdict = await Task.Run(() =>
+            // The app's results for the route's timetable, read here on the UI thread.
+            SemesterAccess? saved = _semesterId is { } id && _accessState.Current.Semesters.TryGetValue(id, out var semester) ? semester : null;
+            var hosted = saved?.Watches.ToDictionary(w => w.Tag.Id, w => _accessState.HostedOf(saved.SemesterId, w.Tag.Id));
+            await PlaceAnswer.WorkOutAsync(session, spot, known is null ? null : new PlaceAnswer(known, _notes.GetValueOrDefault(key)),
+                token => saved is null || hosted is null ? PlaceNotes.None : PlaceNotes.Of(saved, sectionId, spot.Schedule, hosted, token),
+                answer =>
                 {
-                    try { return session.Judge(spot, cts.Token, asked, swaps: false); }
-                    catch (OperationCanceledException) when (cts.IsCancellationRequested) { return (SpotVerdict?)null; }
+                    if (generation != _generation) return;
+                    _verdicts[key] = answer.Verdict;
+                    if (answer.Notes is { } notes) _notes[key] = notes;
+                    if (_hovered == key) ShowPlace(key.Day, key.Start, answer.Verdict, sectionId);
                 }, cts.Token);
-                if (verdict is null || cts.IsCancellationRequested || generation != _generation) return;
-                _verdicts[key] = verdict;
-                if (_hovered == key) ShowPlace(key.Day, key.Start, verdict, sectionId);
-                if (verdict.IsComplete) return;
-                stage = verdict.Stage + 1;
-            }
         }
         catch (OperationCanceledException) { /* the pointer moved on */ }
         catch (Exception ex)
@@ -1111,6 +1116,13 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
             BarText = _statusLine;
             UpdateHeading();
         }
+    }
+
+    /// <summary>Forgets what was worked out for every place.</summary>
+    private void ForgetPlaces()
+    {
+        _verdicts.Clear();
+        _notes.Clear();
     }
 
     /// <summary>Cancels the drag's workers.</summary>
@@ -1171,7 +1183,7 @@ public sealed partial class GuidanceRouteViewModel : ObservableObject
         var spot = session.SpotAt(dragSession.SectionId, dragSession.MeetingIndex, _dragAlone, key.Day, key.Start);
         if (spot is null) return;   // the next drag finds the timetable changed and rebases
         _verdicts.TryGetValue(key, out var promised);
-        _verdicts.Clear();
+        ForgetPlaces();
         int generation = _generation;
         string movedId = dragSession.SectionId;
         ShowStatus(GuidanceText.WorkingThisOut);
