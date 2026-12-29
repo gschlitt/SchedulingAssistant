@@ -310,8 +310,9 @@ public sealed class WatchProblemList
         SynchronizationContext.Current is AvaloniaSynchronizationContext ? Task.Run(work) : Task.FromResult(work());
 
     /// <summary>
-    /// The watch's problems, each seat shortage with how many of the students can have a seat; last, without capacities, the
-    /// room lost to sections the watch can't use (<see cref="EvenRoom"/>; Greg, 2026-12-29).
+    /// The watch's problems, each seat shortage with how many of the students can have a seat; last, the room
+    /// lost to sections the watch can't use (<see cref="LostSeats"/>, or <see cref="EvenRoom"/> without capacities; Greg,
+    /// 2026-12-29). Beside a seat shortage the seats lost are left out: one problem would give two counts.
     /// </summary>
     private static IReadOnlyList<(RouteProblem Problem, StudentsSeated? Seats)> Find(AccessInputs inputs, IReadOnlyList<AccessWatch> watches, string tagId,
         Lazy<(SeatModel Model, SeatState State)> seats)
@@ -323,6 +324,8 @@ public sealed class WatchProblemList
                 .Select(p => (SeatRemedies.CheckAllMoves(inputs, p, watches), SeatedIn(p, inputs, watches))).ToList();
         if (EvenRoom.Of(inputs, watch) is { } room && EvenRoom.Percent(room) < 100)
             found.Add((new RouteProblem(RouteProblemKind.FewerSeats, tagId, [], []) { Room = room }, null));
+        else if (found.All(f => f.Item1.Kind != RouteProblemKind.SeatShortage) && LostSeats.Of(inputs, watch) is { } lost)
+            found.Add((new RouteProblem(RouteProblemKind.FewerSeats, tagId, [], []) { Lost = lost }, null));
         return found;
     }
 

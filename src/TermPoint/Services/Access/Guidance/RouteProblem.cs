@@ -34,8 +34,8 @@ public enum RouteProblemKind
     RegistrationRisk,
 
     /// <summary>
-    /// With no capacities known, sections no student of the watch can use (or only too few can) leave it less room than its
-    /// sections could give (<see cref="EvenRoom"/>). It has no options: the stranded sections' own problems offer the moves.
+    /// Sections no student of the watch can use (or only too few can) leave it less room than its sections could give: in
+    /// students (<see cref="LostSeats"/>), or as a share with no capacities known (<see cref="EvenRoom"/>). It has no options: the stranded sections' own problems offer the moves.
     /// </summary>
     FewerSeats,
 }
@@ -82,6 +82,9 @@ public sealed record RouteProblem(
 
     /// <summary>For <see cref="RouteProblemKind.FewerSeats"/>: the share of its students the watch has room for (<see cref="EvenRoom.Of"/>).</summary>
     public double? Room { get; init; }
+
+    /// <summary>For <see cref="RouteProblemKind.FewerSeats"/> with capacities: the students it can and could hold; null without (<see cref="Room"/>).</summary>
+    public LostSeats? Lost { get; init; }
 
     /// <summary>"I need to move this": the meeting's current day and start are ruled out; Options is the section alone.</summary>
     /// <param name="section">The section to move.</param>

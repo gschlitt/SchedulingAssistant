@@ -8,7 +8,7 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Start here (2026-12-29): enrolment without capacities**, the last sections of this file. Code: `Seats/EvenRoom.cs` (the estimate and when two can be
+- **Start here (2026-12-29): what stranding costs in students**, the last sections of this file. Code: `Seats/LostSeats.cs` (with capacities), `Seats/EvenRoom.cs` (the estimate and when two can be
   compared), `RouteSession.HostedSinceStart`, `AccessState.RoomChange`, `AccessTextChanges.cs` (`HoldsText`, `RoomText`, `RoomChangeText`),
   `GuidanceText.Rows` (what a fixed row adds), `PlaceNotes.cs`; tests `GuidanceEvenRoomTests`.
 - **The practice database (2026-12-28)** (built), its section near the end of this file, with its
@@ -1967,3 +1967,15 @@ ticked, CIV100H1 LEC0107 to Monday 08:30: does the drag stay smooth while the do
 - *Still drafts:* the Help sentence "If your sections have no capacities, TermPoint assumes each course's sections of the same type are similar in size, and gives a
   share, such as 'about 1 in 7 students'."
 - *Cost:* each step of a route counts its checked watches' students again (the start once), in the background; not timed on Toronto yet.
+
+## With capacities, the page says what stranding costs too (Greg, 2026-12-29; built, wording approved)
+
+- *Before:* with capacities the cost showed only as a seat shortage, so a watch with no Registration Goal, or one that still met it, said nothing.
+- *Now* (`LostSeats`, `RouteProblem.Lost`): "Fewer seats: this watch can hold 72 of the 96 students it could hold if every section could be filled." With a goal still met:
+  "..., still enough for its goal of 70." The second number is the smallest course part's seats, stranded sections included; only parts with a capacity on every section count.
+  Left out beside any seat shortage (its own or shared), so one problem doesn't give two seat counts.
+- *Real schools (probe, removed):* UVic MECH-Y3 144 of 180 (36 of ECE365's 180 seats stranded) and ELEC-Y3 30 of 76 (48 of ECE320's 78 lab seats stranded). Georgia Tech's six watches and UVic
+  ENG-Y1 have stranded sections but lose nothing: another course part is the limit. Toronto's database had no watch ticked. At most 0.3 s a watch, in the background.
+- *To watch for:* it also shows with nothing stranded, when the sections don't combine to fill every seat (practice watches 10a, 12, 13, 15a, 16; as little as 70 of 71). No real watch did this.
+  *Decided (Greg, 2026-12-29): it always shows.* These losses are real and come from section sizes: in 10a two MATH110 sections at one time have 60 seats, but the only ENGR110
+  section their students can take has 50. Showing it only beside a stranded section or a bottleneck would hide them.

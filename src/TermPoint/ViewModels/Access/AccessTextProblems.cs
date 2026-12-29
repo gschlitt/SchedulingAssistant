@@ -100,6 +100,10 @@ public static partial class AccessText
                 };
             case RouteProblemKind.RegistrationRisk when problem.Registration is { } risk:
                 return RiskLine(inputs, risk);
+            case RouteProblemKind.FewerSeats when problem.Lost is { } lost:
+                // approved wording (Greg, 2026-12-29)
+                return $"Fewer seats: this watch can hold {Count(lost.Hosted)} of the {Plural(lost.Whole, "student", "students")} it could hold if every section could be filled"
+                     + (lost.Goal is { } goal ? $", still enough for its goal of {Count(goal)}." : ".");
             case RouteProblemKind.FewerSeats when problem.Room is { } room:
                 // approved wording (Greg, 2026-12-29)
                 return $"Fewer seats: this watch has room for about {NIn(room)} of the students it could hold if every section could be filled.";
@@ -195,7 +199,7 @@ public static partial class AccessText
     /// <param name="problem">The problem.</param>
     /// <returns>True for the room of a watch without capacities, and for its registration risk.</returns>
     public static bool AssumesSizes(RouteProblem problem) =>
-        problem is { Kind: RouteProblemKind.FewerSeats } or { Kind: RouteProblemKind.RegistrationRisk, Registration.SizesAssumed: true };
+        problem is { Kind: RouteProblemKind.FewerSeats, Room: not null } or { Kind: RouteProblemKind.RegistrationRisk, Registration.SizesAssumed: true };
 
     /// <summary>
     /// Shown once under the warnings when any of them is such an estimate, so the lines don't each repeat it (Greg, 2026-12-29).

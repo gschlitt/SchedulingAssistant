@@ -21,13 +21,13 @@ means it is in the app, tested in the charter's four layers, hand-checked by Gre
 whether it goes into 1.2.6.
 
 **State:** On branch access-guidance; nothing half-built. The practice database is walked through, and Greg is touring the real schools in the app.
-Newest (2026-12-29): lost room estimated without capacities, and a move or a fix says what it did to enrolment. Greg hasn't seen
-the last part on screen, and its cost on Toronto is not timed.
+Newest (2026-12-29): a watch's page says what stranded sections cost in students, with or without capacities, and a move or a fix says what it did
+to enrolment. Greg hasn't seen these on screen, and the cost on Toronto is not timed (its database has no watch ticked now).
 
 <details>
 <summary>Steps (7 left)</summary>
 
-1. Greg goes on touring the four real schools: looks again at UBC GEOE-Y2 (a freed lab says the room it gained) and ENVE-Y2, and Georgia Tech NRE-Y1; then UVic and Toronto.
+1. Greg goes on touring the four real schools: looks again at UBC GEOE-Y2 (a freed lab says the room it gained) and ENVE-Y2, and Georgia Tech NRE-Y1; then UVic (MECH-Y3 and ELEC-Y3 now say the seats lost with capacities set) and Toronto.
 2. On Toronto: a slow drag (ENG-Y1 with a goal; CIV100H1 LEC0107 to Monday 08:30), and how soon the route updates after a drop; time it if it feels slow.
 3. If the method works for Greg: the same for seat shortages, bottlenecks and the rest of the drag wording.
 4. Greg's eye pass goes on: the seven changes, the route under its problem and on its page, the watch's line with both figures (UVic shows none), the over-capacity box

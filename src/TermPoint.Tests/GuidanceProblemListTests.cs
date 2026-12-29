@@ -121,6 +121,48 @@ public sealed class GuidanceProblemListTests : IDisposable
         Assert.Null(_detail.SizesAssumedNote);
     }
 
+    /// <summary>
+    /// With capacities the line gives students, with or without a goal the watch still meets; it goes when the watch is short of
+    /// its goal (the shortage says it), when another part is the limit, and when no part has all its capacities.
+    /// </summary>
+    [Fact]
+    public void WithCapacities_TheSeatsLostAreSaid_UnlessTheShortageSaysIt()
+    {
+        void Size(char part, int? seats)
+        {
+            foreach (var s in _sections.GetAll(_fall).Where(s => s.SectionCode[0] == part)) { s.Capacity = seats; _sections.Update(s); }
+        }
+        string? Line() => _detail.Flags.SingleOrDefault(IsRoom) is { } f ? AccessText.Plain(f.Text) : null;
+        const string Lost = "Fewer seats: this watch can hold 20 of the 40 students it could hold if every section could be filled";
+
+        Size('P', 20);                       // the lecture's sizes unknown: it limits nothing
+        Reload();
+        Assert.Equal(Lost + ".", Line());
+        Assert.Null(_detail.SizesAssumedNote);
+        Size('E', 30);
+        Reload();
+        Assert.Equal(Lost + ".", Line());
+
+        _toggler.SetStudents(_tag.Id, 15);
+        Reload();
+        Assert.Equal(Lost + ", still enough for its goal of 15.", Line());
+        _toggler.SetStudents(_tag.Id, 25);
+        Reload();
+        Assert.Null(Line());
+        Assert.Single(_detail.Flags, f => f.Problem?.Problem.Kind == RouteProblemKind.SeatShortage);
+
+        _toggler.SetStudents(_tag.Id, null);
+        Size('E', 5);                        // four lectures of 5: the stranded lab costs nothing
+        Reload();
+        Assert.Null(Line());
+        var lab = _sections.GetById(_p1)!;
+        lab.Capacity = null;
+        _sections.Update(lab);
+        Size('E', null);
+        Reload();
+        Assert.Null(Line());
+    }
+
     /// <summary>The blue line's figure without capacities: the room at the starting point and now, once the lab is freed (Greg, 2026-12-29).</summary>
     [Fact]
     public void WithoutCapacities_TheChangeInRoomSinceTheStartIsKnown()

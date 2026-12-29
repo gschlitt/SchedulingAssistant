@@ -50,6 +50,7 @@ internal static class PracticeWatches
         ]),
         new("10a Pair, seats clash", 80, [new("ENGR110", null, "c50 d40 d30"), new("CHEM110", null, "c40 a60"), new("MATH110", null, "d20 d40 e30")],
         [
+            "Fewer seats: this watch can hold 80 of the 90 students it could hold if every section could be filled, still enough for its goal of 80.",
             "Registration risk: about 5 of 80 students could be left without a full slate. The main cause is how ENGR110 sections and MATH110 sections fit together. Earlier registering students can take seats that later registering students needed, until no full slate can use both the seats left in one and the seats left in the other.",
         ], Note: "ENGR110 A02 and A03 and MATH110 A01 and A02 meet at the same times, so the last words can be seen on the grid."),
         new("10b Pair, through a third part", 50, [new("PHYS110", Lec, "a60 c30 a60"), new("PHYS110", Lab, "a40 d30"), new("BIOL110", null, "b20 c30")],
@@ -65,10 +66,12 @@ internal static class PracticeWatches
         ]),
         new("12 Tight part, one to spare", 70, [new("ENGR112", null, "c30 c30 e60 a30"), new("MATH112", Lec, "a10 e60 c40"), new("MATH112", Tut, "b30 e41")],
         [
+            "Fewer seats: this watch can hold 70 of the 71 students it could hold if every section could be filled, still enough for its goal of 70.",
             "Registration risk: about 14 of 70 students could be left without a full slate. The main cause is that MATH112 tutorials have only 1 seat to spare: 71 seats for 70 students. Everyone gets a full slate only if nearly every one of those seats is used, but as sections fill, some of the tutorial seats left no longer fit with the other sections still open.",
         ]),
         new("13 Tight part, a few to spare", 70, [new("ENGR113", null, "c30 c30 e60 a30"), new("MATH113", Lec, "a10 e60 c40"), new("MATH113", Tut, "b32 e42")],
         [
+            "Fewer seats: this watch can hold 72 of the 74 students it could hold if every section could be filled, still enough for its goal of 70.",
             "Registration risk: about 12 of 70 students could be left without a full slate. The main cause is that MATH113 tutorials have only 4 seats to spare: 74 seats for 70 students. Everyone gets a full slate only if nearly every one of those seats is used, but as sections fill, some of the tutorial seats left no longer fit with the other sections still open.",
         ]),
         new("14 Tight course without components", 70, [new("ENGR114", null, "c30 c30 e60 a30"), new("CHEM114", null, "a10 e60 c40"), new("MATH114", null, "b30 e40")],
@@ -77,11 +80,13 @@ internal static class PracticeWatches
         ]),
         new("15a Tight part, two watches", 70, [new("ENGR115", null, "c30 c30 e60 a30"), new("CHEM115", null, "a10 e60 c40"), new("MATH115", null, "b40 e50")],
         [
+            "Fewer seats: this watch can hold 80 of the 90 students it could hold if every section could be filled, still enough for its goal of 70.",
             "Registration risk: about 11 of 70 students could be left without a full slate. The main cause is that MATH115 sections have no seats to spare: 90 seats for the 90 students of 2 watches. Everyone gets a full slate only if every one of those seats is used, but as sections fill, some of the seats left no longer fit with the other sections still open.",
         ]),
         new("15b The other watch", 20, [new("MATH115", null, "b40 e50"), new("BIOL115", null, "c30 d30")], [], Note: "It takes MATH115 seats that 15a needs."),
         new("16 No cause found", 100, [new("ENGR116", null, "e60 b10 a60"), new("CHEM116", null, "d20 a50 e50 c50"), new("MATH116", null, "b50 a10 a20 a50"), new("PHYS116", null, "c50 d20 e60")],
         [
+            "Fewer seats: this watch can hold 100 of the 130 students it could hold if every section could be filled, still enough for its goal of 100.",
             "Registration risk: about 24 of 100 students could be left without a full slate. Simulated registrations showed this risk, but no single cause stood out.",
         ], Drags:
         [

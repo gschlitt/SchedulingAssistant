@@ -54,6 +54,7 @@ public sealed class PracticeDatabaseTests(ITestOutputHelper output) : IDisposabl
         @"some of the seats left no longer fit",
         @"seats for the \d+ students of 2 watches\.",
         @"^Fewer seats: this watch has room for about \d in \d of the students it could hold if every section could be filled\.$",
+        @"^Fewer seats: this watch can hold \d+ of the \d+ students it could hold if every section could be filled, still enough for its goal of \d+\.$",
         // the rows of a drag
         @"; room for about \d+% of the students it could hold \(was \d+%\)$",
         @"^Registration risk: about \d+ of \d+ students could be left without a full slate \(was 0\)$",

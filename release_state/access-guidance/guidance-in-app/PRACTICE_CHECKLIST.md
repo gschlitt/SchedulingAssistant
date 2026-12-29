@@ -69,6 +69,7 @@ Registration Goal 163, "Students choose their own sections" ticked.
 
 Registration Goal 80, "Students choose their own sections" ticked. ENGR110 A02 and A03 and MATH110 A01 and A02 meet at the same times, so the last words can be seen on the grid.
 
+- [ ] Page: "Fewer seats: this watch can hold 80 of the 90 students it could hold if every section could be filled, still enough for its goal of 80."
 - [ ] Page: "Registration risk: about 5 of 80 students could be left without a full slate. The main cause is how ENGR110 sections and MATH110 sections fit together. Earlier registering students can take seats that later registering students needed, until no full slate can use both the seats left in one and the seats left in the other."
 
 ## 10b Pair, through a third part
@@ -88,12 +89,14 @@ Registration Goal 70, "Students choose their own sections" ticked.
 
 Registration Goal 70, "Students choose their own sections" ticked.
 
+- [ ] Page: "Fewer seats: this watch can hold 70 of the 71 students it could hold if every section could be filled, still enough for its goal of 70."
 - [ ] Page: "Registration risk: about 14 of 70 students could be left without a full slate. The main cause is that MATH112 tutorials have only 1 seat to spare: 71 seats for 70 students. Everyone gets a full slate only if nearly every one of those seats is used, but as sections fill, some of the tutorial seats left no longer fit with the other sections still open."
 
 ## 13 Tight part, a few to spare
 
 Registration Goal 70, "Students choose their own sections" ticked.
 
+- [ ] Page: "Fewer seats: this watch can hold 72 of the 74 students it could hold if every section could be filled, still enough for its goal of 70."
 - [ ] Page: "Registration risk: about 12 of 70 students could be left without a full slate. The main cause is that MATH113 tutorials have only 4 seats to spare: 74 seats for 70 students. Everyone gets a full slate only if nearly every one of those seats is used, but as sections fill, some of the tutorial seats left no longer fit with the other sections still open."
 
 ## 14 Tight course without components
@@ -106,6 +109,7 @@ Registration Goal 70, "Students choose their own sections" ticked.
 
 Registration Goal 70, "Students choose their own sections" ticked.
 
+- [ ] Page: "Fewer seats: this watch can hold 80 of the 90 students it could hold if every section could be filled, still enough for its goal of 70."
 - [ ] Page: "Registration risk: about 11 of 70 students could be left without a full slate. The main cause is that MATH115 sections have no seats to spare: 90 seats for the 90 students of 2 watches. Everyone gets a full slate only if every one of those seats is used, but as sections fill, some of the seats left no longer fit with the other sections still open."
 
 ## 15b The other watch
@@ -118,6 +122,7 @@ Registration Goal 20, "Students choose their own sections" ticked. It takes MATH
 
 Registration Goal 100, "Students choose their own sections" ticked.
 
+- [ ] Page: "Fewer seats: this watch can hold 100 of the 130 students it could hold if every section could be filled, still enough for its goal of 100."
 - [ ] Page: "Registration risk: about 24 of 100 students could be left without a full slate. Simulated registrations showed this risk, but no single cause stood out."
 - [ ] Drag ENGR116 A02 to Monday 10:00: red dot, "Registration risk: about 26 of 100 students could be left without a full slate (was 24)"
 
