@@ -25,16 +25,17 @@ Newest (2026-12-29): a watch's page says what stranded sections cost in students
 to enrolment. Greg hasn't seen these on screen, and the cost on Toronto is not timed (its database has no watch ticked now).
 
 <details>
-<summary>Steps (7 left)</summary>
+<summary>Steps (8 left)</summary>
 
 1. Greg goes on touring the four real schools: looks again at UBC GEOE-Y2 (a freed lab says the room it gained) and ENVE-Y2, and Georgia Tech NRE-Y1; then UVic (MECH-Y3 and ELEC-Y3 now say the seats lost with capacities set) and Toronto.
-2. On Toronto: a slow drag (ENG-Y1 with a goal; CIV100H1 LEC0107 to Monday 08:30), and how soon the route updates after a drop; time it if it feels slow.
+2. On Toronto: how soon the route updates after a drop (the slow drag is tried: 5-8 s at times, accepted for now).
 3. If the method works for Greg: the same for seat shortages, bottlenecks and the rest of the drag wording.
 4. Greg's eye pass goes on: the seven changes, the route under its problem and on its page, the watch's line with both figures (UVic shows none), the over-capacity box
    under the watches, a watch's problems and "I want to fix this" (UVic ENG-Y1: PHYS111 B07), and whether an undo now feels as quick as a move.
 5. Charter: rewrite the ranks and what guidance is for (effect of a move, drag first, "Also fix", seats as students).
 6. Greg's usability check goes on alongside.
 7. Greg's hand check, then a field test.
+8. Later: make the registration check of a slow Toronto drag faster (item notes).
 
 </details>
 

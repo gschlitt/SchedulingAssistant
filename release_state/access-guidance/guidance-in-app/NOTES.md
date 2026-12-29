@@ -1909,6 +1909,11 @@ The browser demo keeps the quick check (one thread).
 **To try by hand:** the checklist's drags without "I need to move this"; dropping on a grey dot; then Toronto ENG-Y1 with goals set and the box
 ticked, CIV100H1 LEC0107 to Monday 08:30: does the drag stay smooth while the dot is grey?
 
+**Greg on Toronto (2026-12-29):** with "Students choose their own sections" ticked, a drag sometimes waits 5-8 s, often much less. Accepted for now: Toronto is the
+acid test; speed-ups come later. This fits the probe above (later places: median 0.2 s, 9 in 10 within 7.8 s). Why it varies: the comparison starts at 20 simulated
+registrations and adds 10 at a time until the answer is clear, up to 500, so a place near the "worse" line (1 student) takes many times longer than a clear one.
+*Where to start:* time it in an optimised (Release) build first, since the probe found that halves it; then count the runs a slow place takes.
+
 ## A seat shortage no move can fix (Greg on Georgia Tech, 2026-12-29; built)
 
 - *What Greg saw:* NRE-Y1 (goal 400) with ME-Y1 (450): "Fixing the seat shortage", "Drag one of these sections", "Sections that could move", then
