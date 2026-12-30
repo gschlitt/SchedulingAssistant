@@ -8,7 +8,9 @@ philosophy; principle 12, "the verdict must be true", comes first). The older sp
 <details>
 <summary>Files to read first</summary>
 
-- **Start here (2026-12-29): what stranding costs in students**, the last sections of this file. Code: `Seats/LostSeats.cs` (with capacities), `Seats/EvenRoom.cs` (the estimate and when two can be
+- **Start here (2026-12-29): reserves, the next thing to build.** The design [reserves.md](../../../designs/access-guidance/reserves.md), then the last section of this file,
+  which lists the code to read.
+- **What stranding costs in students (2026-12-29)**, the sections "A fix says what it did to enrolment" and "With capacities, the page says what stranding costs too". Code: `Seats/LostSeats.cs` (with capacities), `Seats/EvenRoom.cs` (the estimate and when two can be
   compared), `RouteSession.HostedSinceStart`, `AccessState.RoomChange`, `AccessTextChanges.cs` (`HoldsText`, `RoomText`, `RoomChangeText`),
   `GuidanceText.Rows` (what a fixed row adds), `PlaceNotes.cs`; tests `GuidanceEvenRoomTests`.
 - **The practice database (2026-12-28)** (built), its section near the end of this file, with its
@@ -1971,7 +1973,7 @@ registrations and adds 10 at a time until the answer is clear, up to 500, so a p
 - *Seen in a test on the UBC demo:* freeing EOSC220 L1A (to Monday 08:00) takes GEOE-Y2 from 67% to 83%.
 - *Still drafts:* the Help sentence "If your sections have no capacities, TermPoint assumes each course's sections of the same type are similar in size, and gives a
   share, such as 'about 1 in 7 students'."
-- *Cost:* each step of a route counts its checked watches' students again (the start once), in the background; not timed on Toronto yet.
+- *Cost:* each step of a route counts its checked watches' students again (the start once), in the background; timed on Toronto: last section.
 
 ## With capacities, the page says what stranding costs too (Greg, 2026-12-29; built, wording approved)
 
@@ -1984,3 +1986,53 @@ registrations and adds 10 at a time until the answer is clear, up to 500, so a p
 - *To watch for:* it also shows with nothing stranded, when the sections don't combine to fill every seat (practice watches 10a, 12, 13, 15a, 16; as little as 70 of 71). No real watch did this.
   *Decided (Greg, 2026-12-29): it always shows.* These losses are real and come from section sizes: in 10a two MATH110 sections at one time have 60 seats, but the only ENGR110
   section their students can take has 50. Showing it only beside a stranded section or a bottleneck would hide them.
+
+## What a drop costs on Toronto (timed 2026-12-29; nothing changed in the app)
+
+Throwaway probe on a copy of the database, every watch on, each goal at the most the watch can hold; 4 cores, unoptimised build. 5 drops
+with "Students choose their own sections" ticked, 10 without; a small sample. No disagreement after any drop. Code kept outside the repo, on GregDesktop
+only: `ZzTorontoDropProbe.cs.txt` in Claude's session notes. All of it runs in the background.
+
+| | ENG-Y1 (1,272 students) | the seven other watches |
+|---|---|---|
+| Watch's page: the "Fewer seats" line (`LostSeats`) | 1.5 s | up to 0.03 s |
+| Route's page the first time (counts the start and now) | 3.0-3.2 s | up to 0.07 s |
+| After a drop, box unticked | 1.8-2.2 s, 1.3-1.6 s of it counting students | 0.1-0.2 s |
+| After a drop, box ticked | 6.8 and 9.3 s, 1.3-1.4 s of it counting students | 0.7-0.9 s |
+
+- *So the new enrolment figures are most of the wait after an unticked ENG-Y1 drop*, and a small part of a ticked one, where the registration check takes the most.
+- *Toronto's watches lose no seats:* no "Fewer seats" line shows on any of the eight as the timetable stands.
+- *Where to start, if the wait bothers Greg:* `RouteSession.HostedSinceStart` counts from nothing each time (`SeatCheck.MostHosted`), and right after the route begins it counts
+  the same timetable twice (start and now). Reusing the start's figure there halves the first wait; starting the later counts from the previous slates is untried.
+
+## The charter's rewrite (drafted 2026-12-29, awaiting Greg)
+
+- *Changed:* Purpose, The loop, Seats, principles 4, 6, 9 and 12, open questions. The map's ranks are now a closed piece under The loop
+  ("The map, kept but switched off", still marked as the first shape); marks replace them. Principle numbers and section names are kept, because code comments cite them.
+- *Gone from it:* "not that" (it made sense when TermPoint proposed routes) and "check this too"; both are questions to Greg in the charter. Also the bad-year figure ("in a bad year, 18"), which nothing on
+  screen shows; the ledger already asks about it.
+- *Found while checking it against the app (users see these):*
+  1. The "Students choose their own sections" hover promised "exposure risk", which nothing on screen shows. Fixed 2026-12-29 (below).
+  2. The over-capacity hover says "Students outside the watches are assumed to fill the rest of each course's seats"; since 2026-12-28 they are left out. Fixed 2026-12-29.
+  3. `Help/access.html` still describes "up to three suggested moves" and "How TermPoint Decides What Moves to Suggest"; "Moves that might help" went on 2026-12-27.
+     Fixed 2026-12-29 (new section "Fixing a Problem"), wording approved by Greg. The "Show on grid" bullet and its picture are out of the page too (the file `schedule-view-2.png` is still in the project, unused). Left: older pictures of the panel.
+- *"Exposure risk" is dropped* (Greg, 2026-12-29), from the charter and the hover: registration risk counts what such a shape costs and names its cause.
+  The engine still works it out: `InsideExposure`, `OutsideExposureFinder`, `ExposureFinding`, `SeatHarm.NewNotes`, `SpotVerdict.Notes`, `WatchFacts.InsideExposures`,
+  the trapped pairings in `Narrowing`, and the note checks in `VerdictCheck`. Taking it out is its own step (about 12 engine files and their tests); narrowing itself must stay.
+
+## Reserves in the seat check (designed with Greg 2026-12-29, nothing built)
+
+Design, approved by Greg 2026-12-29 with its wording: [reserves.md](../../../designs/access-guidance/reserves.md).
+
+- *Why:* a watch is counted as able to use every seat of a section that also serves students outside it (UVic's Math sections for ENG-Y1).
+- *Settled by Greg:* an ordinary reserve is a guaranteed minimum, and its program may also take open seats. A Maximum both holds the seats and limits the program to them.
+  Where the scheduler places the students an ordinary reserve is ignored; a Maximum counts either way.
+- *Settled by Greg:* today's reserves already mean seats ("Athletes 10" keeps 10 for athletes), so with no tag they count against every watch. A section can mix them with
+  reserves linked to tags. (Claude had taken the number for a possible registration-system code and proposed a "For" setting; dropped.)
+- *Settled by Greg:* a reserve is put on many sections from the Reserves pane with a course selector, added to a section's reserves and never twice (a section that has it keeps its number, and TermPoint offers to change it); Copy Semester copies reserves as an option (it already can).
+- *Turned down by Greg:* one reserve shared by several tags (complicated, hard to explain, rarely needed). A reserve links to one tag at most.
+- *Asked for by Greg:* reserves already in production stay exactly as they are, and making a reserve from a tag first looks for one with the same name and offers to link it.
+- *Dead end:* a checkbox on the course, "Open seats go to other students". For a section with no reserve it would claim 0 seats where today claims all of them, and Greg: the right number
+  "would depend very much on the situation". So the user enters it, and the watch's page says what a blank means.
+- *Checked:* no reserve is entered in the UVic, Toronto, Georgia Tech or UBC demo databases.
+- *Read first when building:* `SignupSimulation` (`IsOpenTo`, `Take`), `SeatModel`, `SeatCheck` (the section rows of the LP), `SeatMemo`, `LostSeats`, `SeatRemedy`, `SectionReserve`.

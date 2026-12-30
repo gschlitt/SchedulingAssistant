@@ -64,7 +64,7 @@ public sealed record PlaceRow(PlaceLook Look, string Name, string Reason)
 /// pointer and the line after a drop. Pure and static, so the wording can be tested and changed in one place.
 ///
 /// <para><b>Draft wording, awaiting Greg's approval</b>, except the problem names ("No full slate", "Stranded",
-/// "Bottleneck", "Seat shortage", "Registration risk", "Exposure risk", "Instructor clash", "Room clash", "Not
+/// "Bottleneck", "Seat shortage", "Registration risk", "Instructor clash", "Room clash", "Not
 /// checked"), which are approved. Every sentence built here is built from these constants.</para>
 /// </summary>
 public static class GuidanceText

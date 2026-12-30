@@ -59,9 +59,9 @@ public static partial class AccessText
     public const string StudentsChooseLabel = "Students choose their own sections";
 
     /// <summary>The "Students choose their own sections" box's tooltip.</summary>
-    // approved wording (Greg, 2026-12-11)
+    // approved wording (Greg, 2026-12-11; "and exposure risk" dropped 2026-12-29)
     public const string StudentsChooseTip =
-        "Ticked: students register themselves, so TermPoint also checks registration risk and exposure risk. Unticked: the department places students. Saved with the watch.";
+        "Ticked: students register themselves, so TermPoint also checks registration risk. Unticked: the department places students. Saved with the watch.";
 
     /// <summary>What the detail says when saving the "Students choose" box failed.</summary>
     // approved wording (Greg, 2026-12-21, as Multi-campus's)
@@ -89,9 +89,8 @@ public static partial class AccessText
     public const string OverageUnit = "%";
 
     /// <summary>The over-capacity setting's tooltip.</summary>
-    // approved wording (Greg, 2026-12-27)
-    public const string OverageTip =
-        "Applies to every watch, wherever TermPoint counts seats. Students outside the watches are assumed to fill the rest of each course's seats.";
+    // approved wording (Greg, 2026-12-27; shortened 2026-12-29, as students outside the watches are no longer counted)
+    public const string OverageTip = "Applies to every watch, wherever TermPoint counts seats.";
 
     /// <summary>The over-capacity setting's tooltip while a route is on, when it can't be changed.</summary>
     // approved wording (Greg, 2026-12-27)
