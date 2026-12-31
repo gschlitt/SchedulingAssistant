@@ -540,8 +540,12 @@ public sealed class AccessState : IDisposable
         var kept = _keptInPlace.ToHashSet();
 
         var result = new Dictionary<string, SemesterAccess>();
-        // The seat rules: the stored overage and the app's default section capacity (charter, Seats).
-        var seatRules = new SeatRules(_seatSettings?.GetOveragePercent() ?? 0, AppSettings.Current.DefaultSectionCapacity);
+        // The seat rules: the stored overage, the app's default section capacity (charter, Seats), the reserves' tags and
+        // every watch (which reserves count depends on all of them, not on the watches one check is given).
+        var reserveTags = _envRepo.GetAll(SchedulingEnvironmentTypes.Reserve).Where(r => r.ReserveTagId is not null)
+            .ToDictionary(r => r.Id, r => r.ReserveTagId!, StringComparer.Ordinal);
+        var watchChooses = tags.ToDictionary(t => t.Id, t => AccessWatch.FromTag(t).StudentsChoose, StringComparer.Ordinal);
+        var seatRules = new SeatRules(_seatSettings?.GetOveragePercent() ?? 0, AppSettings.Current.DefaultSectionCapacity, reserveTags, watchChooses);
         foreach (var (semesterId, sections) in bySemester)
         {
             var inputs = new AccessInputs(sections, courses, types, setUp, suggestion, seatRules: seatRules);

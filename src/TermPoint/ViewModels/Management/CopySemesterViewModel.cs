@@ -375,12 +375,7 @@ public partial class CopySemesterViewModel : ViewModelBase, IDisposable
                 }).ToList();
 
         if (IncludeAllReserves)
-            s.Reserves = source.Reserves
-                .Select(r => new SectionReserve
-                {
-                    ReserveId = r.ReserveId,
-                    Code = r.Code
-                }).ToList();
+            s.Reserves = source.Reserves.Select(r => r.Clone()).ToList();   // Maximum included
 
         return s;
     }

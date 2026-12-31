@@ -705,7 +705,7 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
             allReserves.Select(r =>
             {
                 var existing = section.Reserves.FirstOrDefault(x => x.ReserveId == r.Id);
-                return new ReserveSelectionViewModel(r, existing?.Code);
+                return new ReserveSelectionViewModel(r, existing?.Code, existing?.Maximum ?? false);
             }));
         WireReserveSummary();
 
@@ -742,7 +742,7 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
         InstructorSelections.Where(i => i.IsSelected).Select(i => UnappliedChangesKey.Of(i.Value.Id, i.ParsedWorkload ?? (object)i.WorkloadText.Trim())),
         TagSelections.Where(t => t.IsSelected).Select(t => t.Value.Id),
         ResourceSelections.Where(r => r.IsSelected).Select(r => r.Value.Id),
-        ReserveSelections.Where(r => r.IsSelected).Select(r => UnappliedChangesKey.Of(r.Value.Id, r.CodeText?.Trim())),
+        ReserveSelections.Where(r => r.IsSelected).Select(r => UnappliedChangesKey.Of(r.Value.Id, r.CodeText?.Trim(), r.Maximum)),
         Meetings.Select(m => m.StateKey()));
 
     /// <inheritdoc/>
@@ -1225,11 +1225,18 @@ public partial class SectionEditViewModel : UnappliedChangesEditor
             .Select(r => r.Value.Id)
             .ToList();
 
-        // Reserves map back to their original by reserve id (a newly added reserve has none).
+        // Reserves map back to their original by reserve id (a newly added reserve has none): the original's clone keeps
+        // every field and its unknown JSON fields, and the editor's number and Maximum box are written over it.
         _section.Reserves = ReserveSelections
             .Where(r => r.IsSelected && r.ParsedCode.HasValue)
-            .Select(r => new SectionReserve { ReserveId = r.Value.Id, Code = r.ParsedCode!.Value }
-                .WithExtensionDataFrom(originalReserves.FirstOrDefault(x => x.ReserveId == r.Value.Id)))
+            .Select(r =>
+            {
+                var reserve = originalReserves.FirstOrDefault(x => x.ReserveId == r.Value.Id)?.Clone() ?? new SectionReserve();
+                reserve.ReserveId = r.Value.Id;
+                reserve.Code      = r.ParsedCode!.Value;
+                reserve.Maximum   = r.Maximum;
+                return reserve;
+            })
             .ToList();
 
         await _onSave(_section);

@@ -5,7 +5,10 @@ namespace TermPoint.Services.Access.Guidance;
 /// <param name="Students">How many students.</param>
 /// <param name="Search">The watch's slate search: its groups and candidates. Its slates are never listed.</param>
 /// <param name="SimIndexOfCandidate">For each candidate index of <paramref name="Search"/>, the index of that section in the simulation's sections.</param>
-internal sealed record SimWatch(string WatchId, int Students, SlateSearch Search, int[] SimIndexOfCandidate);
+/// <param name="HeldOfCandidate">For each candidate index, the seats held there for this watch by a reserve (<see cref="SeatSplit"/>); null for none anywhere.</param>
+/// <param name="MaximumOfCandidate">For each candidate index, whether that reserve is a Maximum (the watch takes no open seat there); null for none anywhere.</param>
+internal sealed record SimWatch(string WatchId, int Students, SlateSearch Search, int[] SimIndexOfCandidate,
+    int[]? HeldOfCandidate = null, bool[]? MaximumOfCandidate = null);
 
 /// <summary>
 /// Random signups over whole seats. Every student of every watch arrives in an order drawn
@@ -34,8 +37,9 @@ internal sealed record SimWatch(string WatchId, int Students, SlateSearch Search
 ///
 /// <para>Students in no watch are not simulated: they enrol after the watches' students (see <see cref="TypicalSignup"/>).
 /// A section with no seat limit never fills. Whether a section is open is always asked for a watch
-/// (<see cref="IsOpenTo"/>, <see cref="Take"/>), though today every watch gets the same answer: seats reserved for a
-/// watch's students (Greg, 2026-12-28: a possible later feature) would change only those two. Built once, run many times, with arrays reused so a run allocates almost nothing.</para>
+/// (<see cref="IsOpenTo"/>, <see cref="Take"/>): with reserves (designs/access-guidance/reserves.md) a section's open
+/// seats are shared, and a watch with seats held there takes those first, then open ones unless its reserve is a
+/// Maximum. So a section can be full for one watch and open to another. Built once, run many times, with arrays reused so a run allocates almost nothing.</para>
 /// </summary>
 internal sealed class SignupSimulation
 {
@@ -52,6 +56,8 @@ internal sealed class SignupSimulation
     private readonly string[][] _courseId;     // [watch][course] -> course id
     private readonly ulong[][] _candKey;       // [watch][candidate] -> key of the section id
     private readonly bool[][] _avoided0;       // [watch][candidate] -> section has no seat at the start
+    private readonly int[][] _held0;           // [watch][candidate] -> seats held for the watch at the start
+    private readonly bool[][] _maximum;        // [watch][candidate] -> the watch takes no open seat there
     private readonly int[][] _holders;         // [sim section] -> pairs (watch, candidate) holding it, flattened
     private readonly SlateBits[] _bits;        // [watch] the search's bit sets
     private readonly SlateBits.Scratch[] _scratch; // [watch] working space for its searches
@@ -64,7 +70,8 @@ internal sealed class SignupSimulation
     private readonly int[] _studentOwner;      // watch index
 
     // Per-run working state.
-    private readonly int[] _left;
+    private readonly int[] _left;              // [sim section] -> open seats left
+    private readonly int[][] _heldLeft;        // [watch][candidate] -> held seats left
     private readonly bool[][] _avoided;        // [watch][candidate] -> full, or in no open full slate (set aside)
     private readonly ulong[][] _open;          // [watch] the candidates not avoided, as bits
     private readonly int[] _anyHeld;           // [watch] how many groups the current student holds
@@ -100,7 +107,7 @@ internal sealed class SignupSimulation
     /// Builds the simulation.
     /// </summary>
     /// <param name="sectionCount">How many sections the indexes in the other arguments range over.</param>
-    /// <param name="seats">Each section's whole seats; <see cref="int.MaxValue"/> for no limit.</param>
+    /// <param name="seats">Each section's open seats (its whole seats when it has no reserve); <see cref="int.MaxValue"/> for no limit.</param>
     /// <param name="watches">The watches, in canonical order.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     public SignupSimulation(int sectionCount, int[] seats, IReadOnlyList<SimWatch> watches)
@@ -117,6 +124,9 @@ internal sealed class SignupSimulation
         _courseId = new string[w][];
         _candKey = new ulong[w][];
         _avoided0 = new bool[w][];
+        _held0 = new int[w][];
+        _maximum = new bool[w][];
+        _heldLeft = new int[w][];
         _avoided = new bool[w][];
         _bits = new SlateBits[w];
         _scratch = new SlateBits.Scratch[w];
@@ -190,10 +200,13 @@ internal sealed class SignupSimulation
         _candKey[i] = new ulong[n];
         _avoided0[i] = new bool[n];
         _avoided[i] = new bool[n];
+        _held0[i] = _watches[i].HeldOfCandidate ?? new int[n];
+        _maximum[i] = _watches[i].MaximumOfCandidate ?? new bool[n];
+        _heldLeft[i] = new int[n];
         for (int c = 0; c < n; c++)
         {
             _candKey[i][c] = StableRandom.Key(search.SectionAt(c).Id);
-            _avoided0[i][c] = _seats0[_watches[i].SimIndexOfCandidate[c]] <= 0;
+            _avoided0[i][c] = _held0[i][c] <= 0 && (_maximum[i][c] || _seats0[_watches[i].SimIndexOfCandidate[c]] <= 0);
         }
         _bits[i] = search.Bits;
         _scratch[i] = _bits[i].NewScratch();
@@ -263,6 +276,7 @@ internal sealed class SignupSimulation
         for (int i = 0; i < _watches.Length; i++)
         {
             Array.Copy(_avoided0[i], _avoided[i], _avoided0[i].Length);
+            Array.Copy(_held0[i], _heldLeft[i], _held0[i].Length);
             Array.Copy(_open0[i], _open[i], _open0[i].Length);
             _dead[i] = false;
             _hasCached[i] = false;
@@ -414,22 +428,43 @@ internal sealed class SignupSimulation
         return true;
     }
 
+    /// <summary>
+    /// Whether a watch's student taking a seat of a section now would take one held for the watch (there are some left)
+    /// rather than an open one. Asked from <see cref="OnPlaced"/>, before the student's seats are taken.
+    /// </summary>
+    /// <param name="watch">The watch index.</param>
+    /// <param name="candidate">The candidate index of the watch's search.</param>
+    /// <returns><c>true</c> when a held seat is left.</returns>
+    internal bool HasHeldLeft(int watch, int candidate) => _heldLeft[watch][candidate] > 0;
+
     /// <summary>Whether a section still has a seat a watch's student may take, at this point of the run.</summary>
     /// <param name="watch">The watch index.</param>
     /// <param name="candidate">The candidate index of the watch's search.</param>
     /// <returns><c>true</c> when it does.</returns>
-    internal bool IsOpenTo(int watch, int candidate) => _left[_watches[watch].SimIndexOfCandidate[candidate]] > 0;
+    internal bool IsOpenTo(int watch, int candidate) =>
+        _heldLeft[watch][candidate] > 0
+        || (!_maximum[watch][candidate] && _left[_watches[watch].SimIndexOfCandidate[candidate]] > 0);
 
-    /// <summary>A watch's student takes one seat of a section; when it was the last, marks the section avoided for every watch that holds it.</summary>
+    /// <summary>
+    /// A watch's student takes one seat of a section: one held for the watch while any is left, else an open one. When
+    /// it was the watch's last held seat and it may take no open one, the section is set aside for that watch; when it
+    /// was the last open seat, for every watch that holds the section and has no held seat left there.
+    /// </summary>
     /// <param name="watch">The student's watch.</param>
     /// <param name="candidate">The candidate index of the watch's search.</param>
     private void Take(int watch, int candidate)
     {
         int section = _watches[watch].SimIndexOfCandidate[candidate];
+        if (_heldLeft[watch][candidate] > 0)
+        {
+            if (--_heldLeft[watch][candidate] == 0 && (_maximum[watch][candidate] || _left[section] <= 0)) SetAside(watch, candidate);
+            return;
+        }
         if (_left[section] == int.MaxValue) return;
         if (--_left[section] > 0) return;
         var pairs = _holders[section];
-        for (int p = 0; p < pairs.Length; p += 2) SetAside(pairs[p], pairs[p + 1]);
+        for (int p = 0; p < pairs.Length; p += 2)
+            if (_heldLeft[pairs[p]][pairs[p + 1]] <= 0) SetAside(pairs[p], pairs[p + 1]);
     }
 
     /// <summary>Takes a candidate out of a watch's searches for the rest of the run (it is full, or in no open full slate).</summary>

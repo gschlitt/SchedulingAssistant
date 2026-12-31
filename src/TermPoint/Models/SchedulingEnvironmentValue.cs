@@ -61,9 +61,37 @@ public class SchedulingEnvironmentValue : PersistedRecord
     public bool IsComponent { get; set; }
 
     /// <summary>
+    /// Reserve only: the id of the tag (and so the access watch) whose students the reserve's seats are for; null means
+    /// students in no watch (designs/access-guidance/reserves.md). A reserve links to one tag at most. Written only when
+    /// set; deleting the tag clears it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string? ReserveTagId { get; set; }
+
+    /// <summary>
     /// Display only, never saved: what the Section Type list's Component box shows. <see cref="IsComponent"/> once
     /// the access-watch setup is done; before it, TermPoint's guess (nothing is stored yet). Set by the list's load.
     /// </summary>
     [JsonIgnore]
     public bool ComponentBoxChecked { get; set; }
+
+    /// <summary>
+    /// Returns a copy with every persisted field and the unknown JSON fields of this record, for an editor that saves
+    /// the whole copy back. A new persisted field is added here, and <c>SchedulingEnvironmentValueEdit_CopiesEveryPersistedField</c>
+    /// fails until it is. Display-only fields are not copied.
+    /// </summary>
+    /// <returns>A new <see cref="SchedulingEnvironmentValue"/> equal to this one.</returns>
+    public SchedulingEnvironmentValue Clone() => new SchedulingEnvironmentValue
+    {
+        Id                      = Id,
+        Name                    = Name,
+        SectionCodeAbbreviation = SectionCodeAbbreviation,
+        SortOrder               = SortOrder,
+        IsAccessWatch           = IsAccessWatch,
+        WatchMultiCampus        = WatchMultiCampus,
+        WatchStudentsChoose     = WatchStudentsChoose,
+        WatchStudents           = WatchStudents,
+        IsComponent             = IsComponent,
+        ReserveTagId            = ReserveTagId,
+    }.WithExtensionDataFrom(this);
 }

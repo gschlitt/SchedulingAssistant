@@ -2020,7 +2020,7 @@ only: `ZzTorontoDropProbe.cs.txt` in Claude's session notes. All of it runs in t
   The engine still works it out: `InsideExposure`, `OutsideExposureFinder`, `ExposureFinding`, `SeatHarm.NewNotes`, `SpotVerdict.Notes`, `WatchFacts.InsideExposures`,
   the trapped pairings in `Narrowing`, and the note checks in `VerdictCheck`. Taking it out is its own step (about 12 engine files and their tests); narrowing itself must stay.
 
-## Reserves in the seat check (designed with Greg 2026-12-29, nothing built)
+## Reserves in the seat check (designed with Greg 2026-12-29; what is saved built the same day)
 
 Design, approved by Greg 2026-12-29 with its wording: [reserves.md](../../../designs/access-guidance/reserves.md).
 
@@ -2036,3 +2036,32 @@ Design, approved by Greg 2026-12-29 with its wording: [reserves.md](../../../des
   "would depend very much on the situation". So the user enters it, and the watch's page says what a blank means.
 - *Checked:* no reserve is entered in the UVic, Toronto, Georgia Tech or UBC demo databases.
 - *Read first when building:* `SignupSimulation` (`IsOpenTo`, `Take`), `SeatModel`, `SeatCheck` (the section rows of the LP), `SeatMemo`, `LostSeats`, `SeatRemedy`, `SectionReserve`.
+- *Built 2026-12-29, slice 1 (what is saved):* `SectionReserve.Maximum` and `SchedulingEnvironmentValue.ReserveTagId`, both written only when set. One `SectionReserve.Clone()` now serves
+  `Section.Clone`, the section editor (the original's clone, with the editor's number and Maximum written over it) and Copy Semester (which used to drop a reserve's unknown JSON fields).
+  `SchedulingEnvironmentValue.Clone()` replaces the field-by-field copy in the list's Edit. Deleting a tag unlinks its reserve, in the same transaction.
+  `ReserveSelectionViewModel.Maximum` exists and counts as an unapplied change, but no screen shows it yet. Tests: `ReserveSavedFieldsTests` (released reserves survive an edit, Maximum
+  saved and removed, rename keeps the link or its absence, tag delete unlinks); the reflection guards in `SectionCloneTests` and `ExtensionDataSavePathTests` cover the new fields.
+- *Built 2026-12-29, slice 2 (seat check and registrations):* the reserves' tag links ride on `SeatRules.ReserveTags` (built in `AccessState.Compute`; `SeatRules` now has value equality
+  over them, since `SinceStart` compares rules). `Seats/SeatSplit.cs` splits a capped section into open seats and seats held per watch, and decides which reserves count (an ordinary one is
+  ignored only when no watch choosing its students is on the section's course: course level, a superset of the candidates). `SeatModel.SplitOf`/`SeatsFor` give it out; the memo's alone
+  key appends `SeatSplit.KeyText` (empty without reserves).
+  - *The program:* a section without reserves keeps its one row, so the program is the same as before. With reserves it has an open pool and a pool per watch with held seats, each with
+    its own extras column. A watch that may use both gets a choice row (its slates through the section, less a column into each pool, = 0). A watch's price of a section is the turned dual
+    of the row its slates enter, so prices differ by watch. `Seating.Prices` takes the dearest watch's price; `ShortSections` adds a section's pool extras together.
+  - *The cause:* `WhyShort` uses the seats the watch could take (`SeatsFor`), so a part limited by reserves reads as "course smaller" or "stranded". The wording that names the reserve is still for the screens.
+  - *Registrations:* `SimWatch` carries held seats and Maximum per candidate; `Take` uses held seats first; a section is set aside for one watch at a time. `TypicalSignup.SimulationOf` feeds open seats.
+  - *Tests:* `GuidanceReserveTests`: the tables (11 cases), a wasted ordinary reserve together, uncapped, Bob's story (2500/1200/1080/960), three signup cases, a brute force over whole
+    students on 250 random timetables (its own reading of the rule; a mutation that let a Maximum take open seats failed 8 tests), and no signup run beats the seat check's optimum.
+  - *Known simplification:* outside students stay out of the programs. With reserves the argument for that weakens (the seats left over may be held seats that outside students can't take); left as is.
+- *Built 2026-12-30, slice 3 (the other seat readers):*
+  - *Same seats whatever is asked:* slice 2 decided which reserves count from the watches a check was given, but `MostHosted` is called with one watch or a few (lost seats, place
+    notes, the route's hosted figures), so an ordinary reserve of a left-out watch counted there and not in the full check. The timetable's watches (tag id to "Students choose") now ride on
+    `SeatRules.Watches` (built in `AccessState.Compute`, value-compared), and `SeatSplit.Of(inputs, section)` reads only the rules. Seats held for a watch the check leaves out are used by no one.
+    `RegistrationRiskFinder`'s what-if that turns other watches' "choose" off no longer changes which reserves count: the reserve rule follows the real settings.
+  - *Readers:* `LostSeats.Whole` sums `SeatsFor` of the watch; `SeatRemedy.SmallParts` sums `SeatSplit.SeatsForAny` of the short watches; `RegistrationPrices.RoomOf` likewise.
+    `TypicalSignup.Trace` starts from `SeatsFor`, and records another watch's student only where it took an open seat the watch could take (asked through `SignupSimulation.HasHeldLeft`
+    from `OnPlaced`, before the seats are taken). `SeatingProgram` needed nothing: it reads the trace's seats.
+  - *Left alone:* `EvenRoom` (no capacities), `OutsideExposureFinder` (being dropped).
+  - *Tests:* `GuidanceReserveTests` 22 → 26 (same answer alone and together, lost seats 70/170, small part with athletes' seats, the trace's seats and others' takes). The test helper now
+    gives the rules the timetable's watches. Guidance + AccessSeat 471 passed, 8 skipped; Access 587 passed.
+- *Next:* the screens.

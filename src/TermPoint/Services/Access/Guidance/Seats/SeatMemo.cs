@@ -104,7 +104,8 @@ internal static class SeatKeys
 
     /// <summary>
     /// The key of a counted watch's alone seat program: its id, its students, then for each group in order its
-    /// candidates in order, each with its whole seats ("-" for no limit), then the clash signature of its search
+    /// candidates in order, each with its whole seats ("-" for no limit) and their split by reserves (<see cref="SeatSplit.KeyText"/>,
+    /// nothing without reserves), then the clash signature of its search
     /// (<see cref="SlateSearch.ClashSignature"/>). The slates are not listed (there may be millions): the same
     /// candidates with the same clashes have the same full slates, and so the same program.
     /// </summary>
@@ -118,7 +119,8 @@ internal static class SeatKeys
         foreach (var group in watch.Search.Groups)
         {
             foreach (var section in group.Candidates)
-                text.Append(section.Id).Append('=').Append(model.SeatsOf(section.Id)?.ToString() ?? "-").Append(Record);
+                text.Append(section.Id).Append('=').Append(model.SeatsOf(section.Id)?.ToString() ?? "-")
+                    .Append(model.SplitOf(section.Id)?.KeyText()).Append(Record);
             text.Append(Block);
         }
         text.Append(Field).Append(watch.Search.Search.ClashSignature());

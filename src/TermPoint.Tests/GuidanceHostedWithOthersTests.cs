@@ -271,6 +271,6 @@ public sealed class GuidanceHostedWithOthersTests
         Assert.Equal("400/325 (325/325) students", P(both, 325).Text);   // met exactly: not red
         Assert.Equal("400/400 students", P(alone, 400).Text);
         Assert.Equal("{AccessMarkAttention}400/1,450{/} students {AccessMarkAttention}(note){/}", P(alone with { OthersShort = ["B"] }, 1450).Text);
-        Assert.EndsWith("This watch's Registration Goal is 450 students. A figure below it is red.", P(both, 450).Tip);
+        Assert.EndsWith("This watch's Registration Goal is 450 students.", P(both, 450).Tip);
     }
 }

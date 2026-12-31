@@ -100,14 +100,19 @@ public static class SeatRemedies
 
     /// <summary>
     /// The sections of the course parts that have fewer seats, all sections together, than the watches needing the part
-    /// have students.
+    /// have students. Only the seats those watches may take count (<see cref="SeatSplit.SeatsForAny"/>): seats held for
+    /// other students are not theirs.
     /// </summary>
     /// <returns>Their ids, part by part; empty when no part is too small by itself. A part with an uncapped section never is.</returns>
-    private static IReadOnlyList<string> SmallParts(AccessInputs now, IReadOnlyList<AccessWatch> members) =>
-        members.SelectMany(w => WatchSearch.Of(now, w).Groups.Select(g => (Watch: w, Group: g)))
+    private static IReadOnlyList<string> SmallParts(AccessInputs now, IReadOnlyList<AccessWatch> members)
+    {
+        var ids = members.Select(w => w.TagId).ToList();
+        return members.SelectMany(w => WatchSearch.Of(now, w).Groups.Select(g => (Watch: w, Group: g)))
             .GroupBy(x => new PartKey(x.Group.CourseId, x.Group.ComponentTypeId))
             .Select(part => (Students: part.Sum(x => x.Watch.Students ?? 0),
                 Sections: part.SelectMany(x => x.Group.Candidates).DistinctBy(s => s.Id).ToList()))
-            .Where(part => part.Sections.All(s => now.SeatsOf(s).HasValue) && part.Sections.Sum(s => now.SeatsOf(s)!.Value) < part.Students)
+            .Select(part => (part.Students, part.Sections, Splits: part.Sections.Select(s => SeatSplit.Of(now, s)).ToList()))
+            .Where(part => part.Splits.All(x => x is not null) && part.Splits.Sum(x => x!.SeatsForAny(ids)) < part.Students)
             .SelectMany(part => part.Sections.Select(s => s.Id)).ToList();
+    }
 }

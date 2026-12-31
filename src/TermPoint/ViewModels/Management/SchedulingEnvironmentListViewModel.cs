@@ -382,18 +382,7 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
     private void Edit()
     {
         if (SelectedItem is null) return;
-        var copy = new SchedulingEnvironmentValue
-        {
-            Id = SelectedItem.Id,
-            Name = SelectedItem.Name,
-            SectionCodeAbbreviation = SelectedItem.SectionCodeAbbreviation,
-            SortOrder = SelectedItem.SortOrder,
-            IsAccessWatch = SelectedItem.IsAccessWatch,
-            WatchMultiCampus = SelectedItem.WatchMultiCampus,
-            WatchStudentsChoose = SelectedItem.WatchStudentsChoose,
-            WatchStudents = SelectedItem.WatchStudents,
-            IsComponent = SelectedItem.IsComponent,
-        }.WithExtensionDataFrom(SelectedItem); // Save writes the whole copy back: keep unknown JSON fields.
+        var copy = SelectedItem.Clone(); // Save writes the whole copy back: every field and the unknown JSON fields.
         EditVm = new SchedulingEnvironmentEditViewModel(copy, isNew: false,
             onSave: v => { _repo.Update(v); Load(); SelectedItem = Items.FirstOrDefault(x => x.Id == v.Id); EditVm = null; _sectionListVm.Reload(); _changeNotifier?.NotifyGridContentChanged(); },
             onCancel: () => EditVm = null,
@@ -471,6 +460,14 @@ public partial class SchedulingEnvironmentListViewModel : ViewModelBase, IDismis
                 {
                     if (course.TagIds.Remove(id))
                         _courseRepo.Update(course, tx);
+                }
+
+                // A reserve linked to the tag is unlinked: its seats are then held for students in no watch
+                // (designs/access-guidance/reserves.md, "What is saved").
+                foreach (var reserve in _repo.GetAll(SchedulingEnvironmentTypes.Reserve).Where(r => r.ReserveTagId == id))
+                {
+                    reserve.ReserveTagId = null;
+                    _repo.Update(reserve, tx);
                 }
             }
 

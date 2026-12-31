@@ -75,8 +75,8 @@ public class SectionCloneTests
         ],
         Reserves =
         [
-            new SectionReserve { ReserveId = "rsv-1", Code = 7, ExtensionData = FutureFields.Make("reserve-rsv-1") },
-            new SectionReserve { ReserveId = "rsv-2", Code = 9, ExtensionData = FutureFields.Make("reserve-rsv-2") },
+            new SectionReserve { ReserveId = "rsv-1", Code = 7, Maximum = true, ExtensionData = FutureFields.Make("reserve-rsv-1") },
+            new SectionReserve { ReserveId = "rsv-2", Code = 9, Maximum = true, ExtensionData = FutureFields.Make("reserve-rsv-2") },
         ],
         PermittedOverlaps =
         [
@@ -177,7 +177,7 @@ public class SectionCloneTests
     /// editor row (and so survives Save) when its instructor is in this list.
     /// </param>
     /// <param name="allReserves">Reserve values offered by the editor, with the same rule.</param>
-    private static SectionEditViewModel MakeEditorVm(
+    internal static SectionEditViewModel MakeEditorVm(
         Section section,
         IReadOnlyList<SchedulingEnvironmentValue> roomTypes,
         Func<Section, Task> onSave,

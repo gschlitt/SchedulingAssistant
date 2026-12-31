@@ -12,7 +12,9 @@ namespace TermPoint.Services.Access.Guidance;
 /// to exactly the students the registration left out, so every student left out is accounted for once.</para>
 ///
 /// <para><b>Other watches' students</b> register alongside, as they do for the risk figure. Only places lost by this watch count,
-/// whoever's choice cost them: what the watch can still seat is asked with the seats the others have taken so far gone.</para>
+/// whoever's choice cost them: what the watch can still seat is asked with the seats the others have taken so far gone. With
+/// reserves, only the seats the watch may take count, so another watch's student taking a seat held for that watch costs it
+/// nothing (<see cref="TypicalSignup.Trace"/>).</para>
 ///
 /// <para><b>Halving.</b> The number never rises, so a stretch of choices with the same number at both ends holds no costly one.
 /// The rest are halved until single choices are left: about 120 questions instead of 1,231 on Toronto's first year.</para>
@@ -114,7 +116,8 @@ internal sealed class RegistrationPrices
 
     /// <summary>
     /// A part's room: the seats of its usable sections less the students who need one, for the watch alone and for it with every
-    /// watch that needs the part; the smaller, since either can run out.
+    /// watch that needs the part; the smaller, since either can run out. Only the seats those watches may take count
+    /// (<see cref="SeatSplit.SeatsForAny"/>).
     /// </summary>
     /// <param name="model">The seat model.</param>
     /// <param name="watchId">The watch.</param>
@@ -131,7 +134,8 @@ internal sealed class RegistrationPrices
 
         PartRoom? Room(IReadOnlyList<(string WatchId, int Students, WatchPart? Part)> of)
         {
-            var seats = of.SelectMany(w => w.Part!.UsableIds).Distinct(StringComparer.Ordinal).Select(model.SeatsOf).ToList();
+            var ids = of.Select(w => w.WatchId).ToList();
+            var seats = of.SelectMany(w => w.Part!.UsableIds).Distinct(StringComparer.Ordinal).Select(id => model.SeatsForAny(ids, id)).ToList();
             return seats.Any(s => s is null) ? null : new PartRoom(seats.Sum(s => s!.Value), of.Sum(w => w.Students), of.Count);
         }
     }

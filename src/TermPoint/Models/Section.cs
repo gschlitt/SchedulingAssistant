@@ -97,8 +97,7 @@ public class Section : SchedulableBase
         CampusId        = CampusId,
         TagIds          = new List<string>(TagIds),
         ResourceIds     = new List<string>(ResourceIds),
-        Reserves        = Reserves.Select(r => new SectionReserve
-            { ReserveId = r.ReserveId, Code = r.Code }.WithExtensionDataFrom(r)).ToList(),
+        Reserves        = Reserves.Select(r => r.Clone()).ToList(),
         // Kept, unlike the Copy command: the editor's Save and the grid's meeting moves write this clone back, and a
         // moved section keeps its permits (they name the same two sections).
         PermittedOverlaps = PermittedOverlaps.Select(p => new PermittedOverlap

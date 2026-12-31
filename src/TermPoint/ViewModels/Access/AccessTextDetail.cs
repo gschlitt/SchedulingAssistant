@@ -141,7 +141,7 @@ public static partial class AccessText
             : figure < g ? $"{{{NoteColour}}}{N(figure)}/{N(g)}{{/}}" : $"{N(figure)}/{N(g)}";
         string unit = (goal ?? n) == 1 ? "student" : "students";
         string goalTip = goal is { } wanted
-            ? $"\n\nThis watch's Registration Goal is {Plural(wanted, "student", "students")}. A figure below it is red." : string.Empty;
+            ? $"\n\nThis watch's Registration Goal is {Plural(wanted, "student", "students")}." : string.Empty;
         var others = hosted.OthersShort ?? [];
         string line = AgainstGoal(n);
         if (hosted.WithOthers is { } with)

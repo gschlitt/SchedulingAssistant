@@ -398,34 +398,38 @@ public static class SeatCheck
         var capped = watches.SelectMany(w => w.Parts.SelectMany(p => p.UsableIds))
             .Where(id => model.SeatsOf(id).HasValue).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
-        var (lp, extras) = BuildProgram(model, watches, slates, capped, mostSeated, held, heldShort);
+        var (lp, extras, entryRows) = BuildProgram(model, watches, slates, capped, mostSeated, held, heldShort);
         using var program = SeatSolver.Open(lp, maximize: false);
         if (program is null) return new Seating(null, extras, new Dictionary<string, double>(), Snapshot(slates));
-        // The rows: one per watch, then one per capped section, then the held watches' cap if any (BuildProgram).
-        var rowOf = capped.Select((id, k) => (id, Row: watches.Count + k)).ToDictionary(x => x.id, x => x.Row, StringComparer.Ordinal);
 
         for (int round = 0; round < MaxRounds; round++)
         {
             var solution = program.Solve();
             if (!solution.Optimal) return new Seating(solution, extras, new Dictionary<string, double>(), Snapshot(slates));
 
+            // Each watch's price of a section is the dual of the row its slates enter there (the section's row, or with
+            // reserves its pool or the watch's choice between pools: see BuildProgram); turned, as for any "at most" row.
+            // A section's price is the dearest of its watches' prices (the same for every watch without reserves).
+            double top = held is null ? 1 : double.PositiveInfinity;
+            var watchPrices = entryRows.Select(rows => rows.ToDictionary(r => r.Key,
+                r => Math.Clamp(-solution.RowDual[r.Value], 0, top), StringComparer.Ordinal)).ToList();
             var prices = new Dictionary<string, double>(StringComparer.Ordinal);
-            for (int k = 0; k < capped.Count; k++)
-            {
-                double price = Math.Clamp(-solution.RowDual[watches.Count + k], 0, held is null ? 1 : double.PositiveInfinity);
-                if (price > 0) prices[capped[k]] = price;
-            }
+            foreach (var mine in watchPrices)
+                foreach (var (id, price) in mine)
+                    if (price > prices.GetValueOrDefault(id)) prices[id] = price;
 
             bool added = false;
             for (int w = 0; w < watches.Count; w++)
             {
                 double value = solution.RowDual[w];
-                var cheapest = watches[w].Search.Search.CheapestSlate(id => prices.GetValueOrDefault(id), value - PriceTolerance);
+                var mine = watchPrices[w];
+                var cheapest = watches[w].Search.Search.CheapestSlate(id => mine.GetValueOrDefault(id), value - PriceTolerance);
                 if (cheapest is null) continue;
                 var ids = cheapest.Select(s => s.Id).ToList();
                 if (!known[w].Add(SlateKey(ids))) continue;   // already in: only noise, not a better slate
                 slates[w].Add(ids);
-                program.AddColumn(0, [w, .. ids.Where(rowOf.ContainsKey).Select(id => rowOf[id])]);
+                var rows = entryRows[w];
+                program.AddColumn(0, [w, .. ids.Where(rows.ContainsKey).Select(id => rows[id])]);
                 added = true;
             }
             if (!added) return new Seating(solution, extras, prices, Snapshot(slates));
@@ -444,24 +448,35 @@ public static class SeatCheck
 
     /// <summary>
     /// Writes the seat program for the slates so far: for each watch one column per slate and a row that makes them
-    /// sum to its students; then, per capped section, an extra-seats column (cost 1) and a row holding the slates
-    /// through it, less the extras, to its seats.
+    /// sum to its students; then, per capped section, its seat pools (designs/access-guidance/reserves.md): without
+    /// reserves one pool, the section's row, holding the slates through it, less the extras, to its seats, exactly as
+    /// before reserves. With reserves (<see cref="SeatSplit"/>) the open pool holds the open seats and each watch with
+    /// seats held there gets a pool of its own. A watch's slates through the section enter the one pool it may use
+    /// (the open pool, or its own with a Maximum); a watch that may use both gets a choice row instead (its slates
+    /// through the section, less what it takes from each pool, is 0) and a column into each pool. Each pool gets an
+    /// extra-seats column (cost 1). Rows: one per watch, then the sections' rows in section order, then the held cap.
     /// </summary>
-    /// <param name="model">The seat model (for seats).</param>
+    /// <param name="model">The seat model (for seats and their splits).</param>
     /// <param name="watches">The watches, ordinal by id.</param>
     /// <param name="slates">The slates so far of each watch, in the watches' order.</param>
     /// <param name="capped">The capped usable sections of the watches, ordinal.</param>
     /// <param name="mostSeated">True for the fewest unseated students instead: an unseated column (cost 1) per watch, no extra seats (see <see cref="Solve"/>).</param>
     /// <param name="held">The watches that get no unseated column (of cost 1); null for none.</param>
     /// <param name="heldShort">Above 0: how many students of the held watches may be left unseated in all (see <see cref="Solve"/>).</param>
-    /// <returns>The program and each extra-seats column (none with <paramref name="mostSeated"/>).</returns>
-    private static (LpModel Program, List<(string SectionId, int Column)> Extras) BuildProgram(
+    /// <returns>
+    /// The program; each extra-seats column with its section (a section with reserves may have several; none with
+    /// <paramref name="mostSeated"/>); and for each watch, the row its slates enter at each capped section it can use.
+    /// </returns>
+    private static (LpModel Program, List<(string SectionId, int Column)> Extras, List<Dictionary<string, int>> EntryRows) BuildProgram(
         SeatModel model, IReadOnlyList<CountedWatch> watches, List<List<IReadOnlyList<string>>> slates, IReadOnlyList<string> capped,
         bool mostSeated = false, IReadOnlyCollection<string>? held = null, double heldShort = 0)
     {
         var lp = new LpModel();
         var heldUnseated = new List<int>();
-        var through = capped.ToDictionary(id => id, _ => new List<int>(), StringComparer.Ordinal);
+        // For each watch, the capped sections it can use (its slates only ever go through those).
+        var usable = watches.Select(w => w.Parts.SelectMany(p => p.UsableIds).ToHashSet(StringComparer.Ordinal)).ToList();
+        // Each watch's slate columns through each capped section.
+        var through = watches.Select(_ => new Dictionary<string, List<int>>(StringComparer.Ordinal)).ToList();
         for (int w = 0; w < watches.Count; w++)
         {
             var columns = new List<int>();
@@ -470,7 +485,11 @@ public static class SeatCheck
                 int c = lp.AddColumn(0, 0, double.PositiveInfinity);
                 columns.Add(c);
                 foreach (var id in slate)
-                    if (through.TryGetValue(id, out var list)) list.Add(c);
+                    if (model.SeatsOf(id).HasValue)
+                    {
+                        if (!through[w].TryGetValue(id, out var list)) through[w][id] = list = [];
+                        list.Add(c);
+                    }
             }
             if (mostSeated && held?.Contains(watches[w].WatchId) != true) columns.Add(lp.AddColumn(1, 0, double.PositiveInfinity));   // unseated
             else if (mostSeated && heldShort > 0)
@@ -482,19 +501,64 @@ public static class SeatCheck
         }
 
         var extras = new List<(string SectionId, int Column)>();
+        var entryRows = watches.Select(_ => new Dictionary<string, int>(StringComparer.Ordinal)).ToList();
         foreach (var id in capped)
         {
-            if (mostSeated)
+            var split = model.SplitOf(id)!;
+            var users = Enumerable.Range(0, watches.Count).Where(w => usable[w].Contains(id)).ToList();
+            List<int> SlatesOf(int w) => through[w].GetValueOrDefault(id) ?? [];
+            var entries = new List<(int Column, double Coefficient)>();
+
+            if (split.IsPlain)
             {
-                lp.AddRow(double.NegativeInfinity, model.SeatsOf(id)!.Value, through[id].Select(c => (c, 1.0)));
+                foreach (int w in users) entries.AddRange(SlatesOf(w).Select(c => (c, 1.0)));
+                int row = AddPool(split.Seats, entries);
+                foreach (int w in users) entryRows[w][id] = row;
                 continue;
             }
-            int e = lp.AddColumn(1, 0, double.PositiveInfinity);
-            extras.Add((id, e));
-            lp.AddRow(double.NegativeInfinity, model.SeatsOf(id)!.Value, through[id].Select(c => (c, 1.0)).Append((e, -1.0)));
+
+            // Pools: the open one (if any watch may take open seats), then one per watch with seats held here.
+            var openEntries = new List<(int Column, double Coefficient)>();
+            var ownEntries = users.ToDictionary(w => w, _ => new List<(int Column, double Coefficient)>());
+            var choices = new List<(int Watch, int Own, int Open)>();
+            foreach (int w in users)
+            {
+                string watchId = watches[w].WatchId;
+                bool own = split.HeldFor(watchId) > 0, open = split.TakesOpen(watchId);
+                if (own && open)
+                {
+                    int toOwn = lp.AddColumn(0, 0, double.PositiveInfinity), toOpen = lp.AddColumn(0, 0, double.PositiveInfinity);
+                    ownEntries[w].Add((toOwn, 1.0));
+                    openEntries.Add((toOpen, 1.0));
+                    choices.Add((w, toOwn, toOpen));
+                }
+                else if (own) ownEntries[w].AddRange(SlatesOf(w).Select(c => (c, 1.0)));
+                else openEntries.AddRange(SlatesOf(w).Select(c => (c, 1.0)));
+            }
+            int openRow = users.Any(w => split.TakesOpen(watches[w].WatchId)) ? AddPool(split.Open, openEntries) : -1;
+            foreach (int w in users)
+            {
+                string watchId = watches[w].WatchId;
+                int ownRow = split.HeldFor(watchId) > 0 ? AddPool(split.HeldFor(watchId), ownEntries[w]) : -1;
+                entryRows[w][id] = ownRow < 0 ? openRow : split.TakesOpen(watchId) ? -1 : ownRow;
+            }
+            foreach (var (w, toOwn, toOpen) in choices)
+                entryRows[w][id] = lp.AddRow(0, 0, SlatesOf(w).Select(c => (c, 1.0)).Append((toOwn, -1.0)).Append((toOpen, -1.0)));
+
+            // A pool's row: what enters it, less its extra seats (none when counting unseated students), at most its seats.
+            int AddPool(int seats, List<(int Column, double Coefficient)> into)
+            {
+                if (!mostSeated)
+                {
+                    int e = lp.AddColumn(1, 0, double.PositiveInfinity);
+                    extras.Add((id, e));
+                    into = [.. into, (e, -1.0)];
+                }
+                return lp.AddRow(double.NegativeInfinity, seats, into);
+            }
         }
         if (heldUnseated.Count > 0) lp.AddRow(double.NegativeInfinity, heldShort, heldUnseated.Select(c => (c, 1.0)));
-        return (lp, extras);
+        return (lp, extras, entryRows);
     }
 
     /// <summary>
@@ -511,9 +575,11 @@ public static class SeatCheck
     private static List<SectionShort> ShortSections(Seating seating, IReadOnlyList<CountedWatch> members)
     {
         var result = new List<SectionShort>();
-        foreach (var (id, column) in seating.Extras)
+        // A section with reserves has an extras column per pool: its extra seats are their sum.
+        foreach (var bySection in seating.Extras.GroupBy(x => x.SectionId, StringComparer.Ordinal))
         {
-            double extra = seating.Solution!.X[column];
+            string id = bySection.Key;
+            double extra = bySection.Sum(x => seating.Solution!.X[x.Column]);
             if (extra <= SeatFacts.Tolerance) continue;
             var users = members.Where(w => w.Parts.Any(p => p.UsableIds.Contains(id))).Select(w => w.WatchId)
                 .Order(StringComparer.Ordinal).ToList();
@@ -535,20 +601,20 @@ public static class SeatCheck
     private static (ShortCause Cause, IReadOnlyList<PartSeats> Parts, IReadOnlyList<string> Stranded, IReadOnlyList<string> Sections) WhyShort(
         SeatModel model, CountedWatch watch, Seating alone)
     {
-        var smaller = watch.Parts.Where(p => SeatsOfIds(model, p.CandidateIds) is int seats && seats < watch.Students)
-            .Select(p => new PartSeats(p.Part.CourseId, p.Part.ComponentTypeId, SeatsOfIds(model, p.CandidateIds)!.Value, watch.Students))
+        var smaller = watch.Parts.Where(p => SeatsOfIds(model, watch.WatchId, p.CandidateIds) is int seats && seats < watch.Students)
+            .Select(p => new PartSeats(p.Part.CourseId, p.Part.ComponentTypeId, SeatsOfIds(model, watch.WatchId, p.CandidateIds)!.Value, watch.Students))
             .ToList();
         if (smaller.Count > 0)
         {
-            var smallParts = watch.Parts.Where(p => SeatsOfIds(model, p.CandidateIds) is int seats && seats < watch.Students);
+            var smallParts = watch.Parts.Where(p => SeatsOfIds(model, watch.WatchId, p.CandidateIds) is int seats && seats < watch.Students);
             return (ShortCause.CourseSmaller, smaller, [], SortedIds(smallParts.SelectMany(p => p.CandidateIds)));
         }
 
-        var stranded = watch.Parts.Where(p => SeatsOfIds(model, p.UsableIds) is int seats && seats < watch.Students).ToList();
+        var stranded = watch.Parts.Where(p => SeatsOfIds(model, watch.WatchId, p.UsableIds) is int seats && seats < watch.Students).ToList();
         if (stranded.Count > 0)
         {
             var parts = stranded.Select(p => new PartSeats(p.Part.CourseId, p.Part.ComponentTypeId,
-                SeatsOfIds(model, p.UsableIds)!.Value, watch.Students)).ToList();
+                SeatsOfIds(model, watch.WatchId, p.UsableIds)!.Value, watch.Students)).ToList();
             var ids = stranded.SelectMany(p => p.CandidateIds.Except(p.UsableIds, StringComparer.Ordinal))
                 .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
             return (ShortCause.Stranded, parts, ids, SortedIds(stranded.SelectMany(p => p.UsableIds)));
@@ -561,13 +627,13 @@ public static class SeatCheck
     private static IReadOnlyList<string> SortedIds(IEnumerable<string> ids) =>
         ids.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
-    /// <summary>The seats of some sections added up; null when any has no limit.</summary>
-    private static int? SeatsOfIds(SeatModel model, IReadOnlyList<string> ids)
+    /// <summary>The seats a watch could take in some sections (<see cref="SeatModel.SeatsFor"/>: seats held for others left out), added up; null when any has no limit.</summary>
+    private static int? SeatsOfIds(SeatModel model, string watchId, IReadOnlyList<string> ids)
     {
         int total = 0;
         foreach (var id in ids)
         {
-            if (model.SeatsOf(id) is not int seats) return null;
+            if (model.SeatsFor(watchId, id) is not int seats) return null;
             total += seats;
         }
         return total;

@@ -16,6 +16,6 @@ internal sealed record SignupRun(IReadOnlyList<SignupChoice> Choices, int LeftOu
 /// </summary>
 /// <param name="Search">The watch's slate search, whose candidate indexes the choices use.</param>
 /// <param name="Students">The watch's students.</param>
-/// <param name="Seats">Each candidate's seats at the start; <see cref="int.MaxValue"/> for no limit.</param>
+/// <param name="Seats">Each candidate's seats the watch may take at the start (<see cref="SeatSplit.SeatsFor"/>); <see cref="int.MaxValue"/> for no limit.</param>
 /// <param name="Runs">The registrations, the first of those the figure rests on.</param>
 internal sealed record SignupTrace(SlateSearch Search, int Students, int[] Seats, IReadOnlyList<SignupRun> Runs);

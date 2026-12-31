@@ -97,13 +97,15 @@ internal sealed class SeatModel
     public IReadOnlyList<SeatModelGroup> Groups { get; }
 
     private readonly IReadOnlyDictionary<string, int?> _seats;
+    private readonly IReadOnlyDictionary<string, SeatSplit> _splits;
     private readonly IReadOnlyDictionary<SeatPart, ModelPart> _partByKey;
     private readonly IReadOnlyDictionary<string, string> _groupOfWatch;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _aloneKeys = new(StringComparer.Ordinal);
 
     private SeatModel(IReadOnlyList<SeatWatch> sized, IReadOnlyList<CountedWatch> counted, IReadOnlyList<ModelPart> parts,
-        IReadOnlyList<SeatModelGroup> groups, IReadOnlyDictionary<string, int?> seats)
+        IReadOnlyList<SeatModelGroup> groups, IReadOnlyDictionary<string, int?> seats, IReadOnlyDictionary<string, SeatSplit> splits)
     {
+        _splits = splits;
         Sized = sized;
         Counted = counted;
         Parts = parts;
@@ -117,6 +119,26 @@ internal sealed class SeatModel
     /// <param name="sectionId">The section id.</param>
     /// <returns>The seats; <c>null</c> for no limit (uncapped, or not a section the model uses).</returns>
     public int? SeatsOf(string sectionId) => _seats.TryGetValue(sectionId, out var seats) ? seats : null;
+
+    /// <summary>A capped section's seats split by its reserves (<see cref="SeatSplit"/>), for any section used by the model.</summary>
+    /// <param name="sectionId">The section id.</param>
+    /// <returns>The split; null for no limit (uncapped, or not a section the model uses).</returns>
+    public SeatSplit? SplitOf(string sectionId) => _splits.GetValueOrDefault(sectionId);
+
+    /// <summary>The most seats of a section a watch's students could take with no other watch present (<see cref="SeatSplit.SeatsFor"/>).</summary>
+    /// <param name="watchId">The watch's tag id.</param>
+    /// <param name="sectionId">The section id.</param>
+    /// <returns>The seats; null for no limit.</returns>
+    public int? SeatsFor(string watchId, string sectionId) => SplitOf(sectionId)?.SeatsFor(watchId);
+
+    /// <summary>The most seats of a section some watches' students could take together (<see cref="SeatSplit.SeatsForAny"/>).</summary>
+    /// <param name="watchIds">The watches' tag ids.</param>
+    /// <param name="sectionId">The section id.</param>
+    /// <returns>The seats; null for no limit.</returns>
+    public int? SeatsForAny(IEnumerable<string> watchIds, string sectionId) => SplitOf(sectionId)?.SeatsForAny(watchIds);
+
+    /// <summary>True when some section the model uses has a reserve that counts (otherwise every figure is as before reserves).</summary>
+    public bool HasReserves => _splits.Values.Any(x => !x.IsPlain);
 
     /// <summary>A counted watch's alone key for the <see cref="SeatMemo"/> (worked out once per watch).</summary>
     /// <param name="watch">The counted watch.</param>
@@ -174,10 +196,15 @@ internal sealed class SeatModel
         var byId = new Dictionary<string, Section>(StringComparer.Ordinal);
         foreach (var section in inputs.Sections) byId.TryAdd(section.Id, section);
         var seats = new Dictionary<string, int?>(StringComparer.Ordinal);
+        var splits = new Dictionary<string, SeatSplit>(StringComparer.Ordinal);
         foreach (var id in parts.SelectMany(p => p.SectionIds).Concat(counted.SelectMany(w => w.Parts.SelectMany(p => p.CandidateIds))))
-            if (byId.TryGetValue(id, out var found)) seats[id] = inputs.SeatsOf(found);
+        {
+            if (!byId.TryGetValue(id, out var found) || seats.ContainsKey(id)) continue;
+            seats[id] = inputs.SeatsOf(found);
+            if (SeatSplit.Of(inputs, found) is { } split) splits[id] = split;
+        }
 
-        return new SeatModel(sized, counted, parts, BuildGroups(counted), seats);
+        return new SeatModel(sized, counted, parts, BuildGroups(counted), seats, splits);
     }
 
     /// <summary>

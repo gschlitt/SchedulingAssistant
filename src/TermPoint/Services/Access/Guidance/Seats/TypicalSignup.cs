@@ -241,10 +241,16 @@ public static class TypicalSignup
             var search = m.Search.Search;
             var simOfCandidate = new int[search.CandidateCount];
             for (int c = 0; c < simOfCandidate.Length; c++) simOfCandidate[c] = Index(search.SectionAt(c).Id);
-            simWatches.Add(new SimWatch(m.WatchId, m.Students, search, simOfCandidate));
+            // Seats held for the watch by reserves, and whether it may take no open seat (designs/access-guidance/reserves.md).
+            var splits = Enumerable.Range(0, search.CandidateCount).Select(c => model.SplitOf(search.SectionAt(c).Id)).ToArray();
+            bool anyHeld = splits.Any(x => x is not null && x.HeldFor(m.WatchId) > 0);
+            simWatches.Add(new SimWatch(m.WatchId, m.Students, search, simOfCandidate,
+                anyHeld ? splits.Select(x => x?.HeldFor(m.WatchId) ?? 0).ToArray() : null,
+                anyHeld ? splits.Select(x => x?.IsMaximumFor(m.WatchId) ?? false).ToArray() : null));
         }
+        // Each section's open seats: its whole seats less every reserve that counts (all of them without reserves).
         var seats = new int[index.Count];
-        foreach (var (id, i) in index) seats[i] = model.SeatsOf(id) ?? int.MaxValue;
+        foreach (var (id, i) in index) seats[i] = model.SplitOf(id)?.Open ?? model.SeatsOf(id) ?? int.MaxValue;
         return () => new SignupSimulation(index.Count, seats, simWatches) { OnStuck = onStuck, OnPlaced = onPlaced };
     }
 
@@ -273,7 +279,9 @@ public static class TypicalSignup
 
     /// <summary>
     /// Works out signup orders one by one, as <see cref="Watched"/> does, keeping who took what of the sections the watch could
-    /// use (<see cref="RegistrationPrices"/>).
+    /// use (<see cref="RegistrationPrices"/>). With reserves (designs/access-guidance/reserves.md) the seats are the ones the
+    /// watch may take (<see cref="SeatSplit.SeatsFor"/>), and another watch's student uses one up only by taking an open
+    /// seat the watch could have taken: not a seat held for that other watch, and none where the watch has a Maximum.
     /// </summary>
     /// <param name="inputs">The timetable.</param>
     /// <param name="watch">The watch; it must be one <see cref="Run(AccessInputs, IReadOnlyList{AccessWatch})"/> gives a figure for.</param>
@@ -297,12 +305,17 @@ public static class TypicalSignup
         // each member's candidates as the watch's own; -1 for one the watch can't use
         var asOwn = members.Select(m => Enumerable.Range(0, m.Search.Search.CandidateCount)
             .Select(c => indexOf.GetValueOrDefault(m.Search.Search.SectionAt(c).Id, -1)).ToArray()).ToArray();
-        var left = SimulationOf(model, members, null, (member, run, held) =>
+        var takesOpen = Enumerable.Range(0, own.CandidateCount).Select(c => model.SplitOf(own.SectionAt(c).Id)?.TakesOpen(watch.TagId) ?? true).ToArray();
+        SignupSimulation? sim = null;
+        var makeGroup = SimulationOf(model, members, null, (member, run, held) =>
         {
-            var taken = held.Select(c => asOwn[member][c]).Where(c => c >= 0).ToArray();
+            var taken = held.Where(c => asOwn[member][c] >= 0 && (member == at || (takesOpen[asOwn[member][c]] && !sim!.HasHeldLeft(member, c))))
+                .Select(c => asOwn[member][c]).ToArray();
             if (taken.Length > 0) choices[run].Add(new SignupChoice(member == at, taken));
-        })().Run(runs)[at];
-        var seats = Enumerable.Range(0, own.CandidateCount).Select(c => model.SeatsOf(own.SectionAt(c).Id) ?? int.MaxValue).ToArray();
+        });
+        sim = makeGroup();
+        var left = sim.Run(runs)[at];
+        var seats = Enumerable.Range(0, own.CandidateCount).Select(c => model.SeatsFor(watch.TagId, own.SectionAt(c).Id) ?? int.MaxValue).ToArray();
         return TraceOf(own, members[at].Students, seats, left);
 
         SignupTrace TraceOf(SlateSearch search, int students, int[] startSeats, int[] leftOut) =>

@@ -4,8 +4,8 @@
 it is pulled into an eventual 1.2.6 branch and this entry moves to that release's ledger.
 **Goal:** Access guidance as the charter describes it, in the app, with verdicts users can trust.
 **MinimumVersionToWrite:** Yes when this joins a release (a watch's size and checkbox, the overage setting and, once built, a reserve's tag and Maximum are
-saved, which 1.2.5 keeps but can't edit). Nothing set on this trial branch.
-**Updated:** 2026-12-29
+saved, which 1.2.5 keeps but can't edit; the reserve fields are now built). Nothing set on this trial branch.
+**Updated:** 2026-12-30
 
 ## Work
 
@@ -20,14 +20,14 @@ every drop spot stays in the code, switched off, for later (Greg, 2026-12-21). D
 means it is in the app, tested in the charter's four layers, hand-checked by Greg and field-tested; then Greg decides
 whether it goes into 1.2.6.
 
-**State:** On branch access-guidance; nothing half-built. Next to build: reserves (seats held in a section for a program), designed and approved 2026-12-29, no code yet.
+**State:** On branch access-guidance; nothing half-built. Building reserves (seats held in a section for a program): what is saved, the seat check, the simulated registrations and the other seat readers are built and tested (2026-12-29/30); the screens are next.
 Alongside, Greg is touring the real schools and hasn't yet seen the newest enrolment figures on screen (what stranded sections cost, what a move or a fix did).
 The charter is rewritten and the hovers and Help page corrected (2026-12-29); Greg still has to read the charter.
 
 <details>
 <summary>Steps (11 left)</summary>
 
-1. Reserves (design approved 2026-12-29): build it. First what is saved and the released-version test, then the seat check and the simulated registrations, then the screens.
+1. Reserves: the screens (Maximum box on the card, the card line, the Reserves pane, tag link, watch page lines); wording to Greg first. The engine is built (2026-12-29/30).
 2. Greg goes on touring the four real schools: looks again at UBC GEOE-Y2 (a freed lab says the room it gained) and ENVE-Y2, and Georgia Tech NRE-Y1; then UVic (MECH-Y3 and ELEC-Y3 now say the seats lost with capacities set) and Toronto.
 3. On Toronto: does the wait after a drop feel all right (timed, item notes: about 2 s for ENG-Y1, 7-9 s with the box ticked, under 1 s elsewhere)?
 4. If the method works for Greg: the same for seat shortages, bottlenecks and the rest of the drag wording.
